@@ -6,12 +6,15 @@ import { COLORS } from "./lobby.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 32, DEEP = 18, REACH = 0.9, BOW = 6, CELL = 65_000, CELL_REACH = 0.7, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
-const HULL = 20, FOE_HULL = 250, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, THIN = 0.25, GUNNER = { x: 18.5, y: 2.5 }, MUZZLE = { x: 19.5, y: -0.8 };
+const HULL = 20, FOE_HULL = 200, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, THIN = 0.25, GUNNER = { x: 18.5, y: 2.5 }, MUZZLE = { x: 19.5, y: -0.8 };
 /** The rooms, in the order of `air`: from where to where. */
 const ROOMS = [[0, 0, 21.75, 6.25], [0, 11.75, 21.75, 18], [21.75, 0, 32, 18], [0, 6.25, 21.75, 11.75]];
 /** What the screen shows if it is large enough: the deck for the crew, and both ships for whoever steers. Whoever
  * shoots sees far, but only what the gun points at: so many radians to each side. */
 const DECK = { left: -4, right: 36, top: -6.2, bottom: 23.5 }, BOTH = { left: -14, right: 50, top: -35, bottom: 24 }, SIGHT = { left: 19.5 - 40, right: 19.5 + 40, top: -52, bottom: 5 }, ARC = 0.24;
+/** Where to stand for the star map, and what is on it: places in space, which `space.heading` and our ship's own place go with. */
+const NAVIGATOR = { x: 2.6, y: 9 }, CONSOLE = { x: 0.7, y: 9 };
+const LAIRS = [{ x: 230, y: -90 }, { x: 620, y: -40 }], YARD = { x: 420, y: 150 }, GATE = { x: 820, y: -230 }, MAP = { left: -70, right: 900, top: -330, bottom: 230 };
 const SEAT = { x: 28.5, y: 9 }, WHEEL = { x: 30.2, y: 9 }, SEAT_REACH = 2.6, SEATED = 0.4;
 const SOCKETS = [{ x: 3.5, y: 3, name: "Gun", at: [11, 4.6] }, { x: 3.5, y: 15, name: "Air", at: [19.1, 15] }, { x: 25, y: 13.5, name: "Helm", at: [25.4, 4.6] }];
 /** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
@@ -42,7 +45,7 @@ export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
   // One at a time, until each was done once.
   const isTouch = matchMedia("(pointer: coarse)").matches;
-  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the gun to shoot, until it is too hot", "Hold a second finger at a hole to patch it"] : ["Run with WASD", "Hold left click to grab a power cell, or press E", "Hold Space at the wheel to steer", "Hold Space at the gun and left click to shoot, until it is too hot", "Hold Space at a hole to patch it"];
+  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the star map", "Hold a second finger at the gun to shoot, until it is too hot", "Hold a second finger at a hole to patch it"] : ["Run with WASD", "Hold left click to grab a power cell, or press E", "Hold Space at the wheel to steer: W and S for speed, A and D to turn", "Hold Space at the star map to find the way", "Hold Space at the gun and left click to shoot, until it is too hot", "Hold Space at a hole to patch it"];
   const toDo = new Set(hints);
   const hint = el("p", { class: "hint" }, hints[0]);
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -57,7 +60,7 @@ export function hold(main, room) {
   // Left click grabs while it is down, and E until it is pressed again or the cell is lost: `gripAt` is when we last had one. Space works.
   // On a touch screen, any finger after the first does both.
   const held = new Set(), fingers = new Set();
-  let steerer = null, aim = null, mouse = null, isGunner = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
+  let steerer = null, aim = null, mouse = null, picked = 0, isGunner = false, isNavigator = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
@@ -65,7 +68,9 @@ export function hold(main, room) {
       y += KEYS[code][1];
     }
     const at = aim ?? mouse;
-    if (!held.size && isGunner && at && room.space) {
+    // At the star map one stands still, and the keys go from place to place.
+    if (isNavigator) x = y = 0;
+    else if (!held.size && isGunner && at && room.space) {
       // The gun turns to where the mouse or the finger is.
       const [a, b] = [(at[0] - left) / scale - MUZZLE.x, (at[1] - top) / scale - MUZZLE.y];
       if (b < 0) x = (Math.atan2(b, a) - room.space.aim) / 0.12;
@@ -81,6 +86,7 @@ export function hold(main, room) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code in KEYS) {
       held.add(event.code);
+      if (isNavigator && !event.repeat) picked += KEYS[event.code][0] + KEYS[event.code][1];
       // Until it moves again.
       mouse = null;
     }
@@ -162,10 +168,10 @@ export function hold(main, room) {
       if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
       shake = 1;
     }
-    if (seen && foe && space.foeHull < seen.foeHull) flashes.push({ x: foe.x + (Math.random() - 0.5) * 3, y: foe.y + 1 + Math.random() * 2, at: now, size: 1.4 });
-    // The one that is lost goes up in flames.
-    const lost = space.over > 0 && (space.hull === 0 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : { x: foe.x, y: foe.y, wide: 8, deep: 10 });
-    if (lost && space.over < 80 && flashes.length < 12) flashes.push({ x: lost.x + (Math.random() - 0.5) * lost.wide, y: lost.y + (Math.random() - 0.5) * lost.deep, at: now + Math.random() * 200, size: 4 });
+    if (seen && space.foeHull < seen.foeHull) flashes.push({ x: foe.x + (Math.random() - 0.5) * 3, y: foe.y + (Math.random() - 0.5) * 3, at: now, size: 1.4 });
+    // Whichever is lost goes up in flames.
+    const lost = space.hull === 0 && space.over < 80 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : space.foeHull === 0 && space.lair < LAIRS.length ? { x: foe.x, y: foe.y, wide: 9, deep: 9 } : null;
+    if (lost && flashes.length < 12) flashes.push({ x: lost.x + (Math.random() - 0.5) * lost.wide, y: lost.y + (Math.random() - 0.5) * lost.deep, at: now + Math.random() * 200, size: 4 });
     flashes = flashes.filter((one) => now - one.at < 500);
     seen = space;
   }
@@ -183,6 +189,7 @@ export function hold(main, room) {
     // As in `pilot` in space.blood.
     const pilot = powered[2] ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, SEAT, SEAT_REACH)) : null;
     const gunner = powered[0] ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, GUNNER, SEAT_REACH)) : null;
+    const navigator = all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, NAVIGATOR, SEAT_REACH));
     const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && one !== gunner ? cells.filter((cell) => near(one, cell, REACH + CELL_REACH + ARM)) : []);
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
@@ -197,16 +204,18 @@ export function hold(main, room) {
     if (space && foe) notice(space, foe, now);
     if (me) {
       isGunner = me === gunner;
+      isNavigator = me.work && me.breath >= 0 && near(me, NAVIGATOR, SEAT_REACH);
       // At the gun, E is the trigger.
       if (heldBy(me).length || isGunner) gripAt = now;
       else if (now - gripAt > WAIT) isGripped = false;
       if (Math.hypot(me.vx, me.vy) > 3) toDo.delete(hints[0]);
       if (heldBy(me).length) toDo.delete(hints[1]);
       if (me === pilot) toDo.delete(hints[2]);
-      if (isGunner && space.heat > 0.1) toDo.delete(hints[3]);
-      if (me.work && space.holes.some((hole) => near(me, hole, PATCH_REACH) && hole.left < PATCH)) toDo.delete(hints[4]);
+      if (isNavigator) toDo.delete(hints[3]);
+      if (isGunner && space.heat > 0.1) toDo.delete(hints[4]);
+      if (me.work && space.holes.some((hole) => near(me, hole, PATCH_REACH) && hole.left < PATCH)) toDo.delete(hints[5]);
       // A hole is more urgent than anything else, and there is nothing to say about it before.
-      const next = space.holes.length && toDo.has(hints[4]) ? hints[4] : [...toDo].find((one) => one !== hints[4]);
+      const next = space.holes.length && toDo.has(hints[5]) ? hints[5] : [...toDo].find((one) => one !== hints[5]);
       if (next && next !== hint.textContent) hint.textContent = next;
       hint.classList.toggle("gone", !next);
     }
@@ -215,7 +224,7 @@ export function hold(main, room) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
     if (!ship || !foe) return;
-    drawSky(ship);
+    drawSky(ship, space.heading);
     shake *= Math.exp(-6 * seconds);
     const [homeLeft, homeTop] = [left, top];
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -223,7 +232,8 @@ export function hold(main, room) {
       top += Math.cos(now / 13) * shake * 5;
     }
     drawFlames(ship, now, ratio);
-    if (space.foeHull > 0 || space.over < 30) drawFoe(foe, space.foeHull);
+    drawPlaces(ship, space.heading, now);
+    if (space.lair < LAIRS.length) drawFoe(foe, space.foeHull);
     c.setTransform(1, 0, 0, 1, 0, 0);
     const sheet = sheets.find((one) => one.scale > scale * ratio * 0.99) ?? sheets.at(-1), zoom = sheet && (scale * ratio) / sheet.scale;
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
@@ -237,12 +247,14 @@ export function hold(main, room) {
     for (const hole of space.holes) drawHole(hole);
     SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i]));
     drawWheel(powered[2], ship);
+    drawConsole();
+    if (!navigator) drawSeat(NAVIGATOR);
     if (powered[2] && !pilot) drawSeat(SEAT);
     if (powered[0] && !gunner) drawSeat(GUNNER);
     for (const cell of cells) drawCell(cell);
     for (const one of all) if (known.has(one.id)) {
       const cell = heldBy(one)[0], hole = one.work && one.breath >= 0 && space.holes.find((hole) => near(one, hole, PATCH_REACH));
-      const [does, to] = one === pilot ? ["hold", WHEEL] : one === gunner ? ["hold", MUZZLE] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
+      const [does, to] = one === pilot ? ["hold", WHEEL] : one === gunner ? ["hold", MUZZLE] : one === navigator ? ["work", CONSOLE] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
       drawRunner(one, known.get(one.id), seconds, does, to);
     }
     drawGun(space, powered[0], gunner, seconds, now);
@@ -251,17 +263,22 @@ export function hold(main, room) {
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
     if (narrow > 0.01) drawDark();
     [left, top] = [homeLeft, homeTop];
-    if (space.over > ENDING && !end) main.append((end = ending(space.hull > 0 ? { isWon: true, title: "They're gone" } : { isWon: false })));
+    if (space.over > ENDING && !end) main.append((end = ending({ isWon: space.hull > 0 })));
+    if (space.over) return;
+    if (me && me === pilot) drawCompass(space.heading);
+    else if (isNavigator) drawMap(ship, foe, space, now);
   }
 
   /** Stars go by as the ship flies, the near ones faster. */
-  function drawSky(ship) {
-    const ratio = devicePixelRatio, w = canvas.width, h = canvas.height, unit = scale * ratio;
-    c.setTransform(1, 0, 0, 1, 0, 0);
+  function drawSky(ship, heading) {
+    // Turned around the middle of the screen, so there have to be stars as far as its corners.
+    const ratio = devicePixelRatio, long = Math.hypot(canvas.width, canvas.height), unit = scale * ratio;
+    c.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2);
+    c.rotate(-heading);
     const wrap = (x, long) => ((x % long) + long) % long;
     for (const { x, y, depth } of STARS) {
       const size = depth * 2.4 * ratio, dx = ship.vx * depth * unit * 0.03, dy = ship.vy * depth * unit * 0.03;
-      const sx = wrap(x * w - ship.x * depth * unit, w), sy = wrap(y * h - ship.y * depth * unit, h);
+      const sx = wrap(x * long - ship.x * depth * unit, long) - long / 2, sy = wrap(y * long - ship.y * depth * unit, long) - long / 2;
       c.strokeStyle = depth > 0.45 ? "#eadccb" : "#8a5a5e";
       c.lineWidth = size;
       c.lineCap = "round";
@@ -273,7 +290,7 @@ export function hold(main, room) {
   }
 
   /** The engines blow the other way than the ship is pushed. */
-  function drawFlames({ px, py }, now, ratio) {
+  function drawFlames({ px, py, vx, vy }, now, ratio) {
     c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
     const flame = ([x, y, half], dx, dy, power) => {
       if (power < 0.05) return;
@@ -287,12 +304,14 @@ export function hold(main, room) {
       c.lineTo(x + dy * half, y + dx * half);
       c.fill();
     };
-    for (const one of ENGINES) flame(one, -1, 0, px);
-    for (const one of BRAKES) flame(one, 1, 0, -px);
-    for (const one of SIDES) {
-      flame(one, 0, -1, py);
-      flame([one[0], DEEP - one[1], one[2]], 0, 1, -py);
-    }
+    // `px` is how it is turned, and `py` how it is slowed down. The engines never go out while it flies.
+    for (const one of ENGINES) flame(one, -1, 0, Math.max(-py, (Math.hypot(vx, vy) / CRUISE) * 0.35));
+    for (const one of BRAKES) flame(one, 1, 0, py);
+    // The first is aft, and the second at the bow.
+    SIDES.forEach((one, i) => {
+      flame(one, 0, -1, i ? px : -px);
+      flame([one[0], DEEP - one[1], one[2]], 0, 1, i ? -px : px);
+    });
   }
 
   /** A socket for a cell. It lights up, and the name of its room with it, when a cell sits in it. */
@@ -456,7 +475,8 @@ export function hold(main, room) {
   function drawFoe({ x, y }, hull) {
     c.save();
     c.translate(x, y);
-    c.rotate(-Math.PI / 2);
+    const nose = Math.atan2(y - DEEP / 2, x - WIDE / 2);
+    c.rotate(nose);
     const body = c.createLinearGradient(-5, -4, 5, 4);
     ["#5a4a4c", "#241a1c", "#0c0b0b"].forEach((color, i) => body.addColorStop(i / 2, color));
     c.fillStyle = body;
@@ -472,12 +492,12 @@ export function hold(main, room) {
     c.beginPath();
     c.arc(-2.2, 0, 0.6, 0, 7);
     c.fill();
-    c.rotate(Math.PI / 2);
+    c.rotate(-nose);
     c.font = "1.5px Anton, sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#a2a2a2";
-    c.fillText("NPC", 0, -1.6);
+    c.fillText("NPC", Math.cos(nose) * 1.6, Math.sin(nose) * 1.6);
     c.restore();
     drawHull(x - 5, y - 6.2, 10, Math.ceil(hull / 10), FOE_HULL / 10);
   }
@@ -555,6 +575,170 @@ export function hold(main, room) {
     c.fillStyle = "#7d0f3c";
     c.fillRect(x0, y0, x1 - x0, y1 - y0);
     c.restore();
+  }
+
+  // ---- What the navigator and the helmsman see over the ship ----
+
+  /** An angle in space as people say it: 0 is up on the star map, and 90 to the right. */
+  const degrees = (angle) => ((Math.round((angle * 180) / Math.PI + 90) % 360) + 360) % 360;
+  const three = (n) => String(n).padStart(3, "0") + "\u00b0";
+
+  /** A sheet of the ship's steel with something on it, in pixels of the page. */
+  function drawPanel(x, y, wide, deep) {
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    const steel = c.createLinearGradient(0, y, 0, y + deep), cut = 14;
+    steel.addColorStop(0, "#1b2028f4");
+    steel.addColorStop(1, "#090a0df4");
+    c.beginPath();
+    for (const [px, py] of [[x + cut, y], [x + wide - cut, y], [x + wide, y + cut], [x + wide, y + deep - cut], [x + wide - cut, y + deep], [x + cut, y + deep], [x, y + deep - cut], [x, y + cut]]) c.lineTo(px, py);
+    c.closePath();
+    c.fillStyle = steel;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = "#4a4e57";
+    c.stroke();
+    c.fillStyle = "#a3182c";
+    c.fillRect(x + cut, y - 1, wide - cut * 2, 3);
+  }
+
+  function say(text, x, y, size, color, font = "Anton, sans-serif") {
+    c.font = `${size}px ${font}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = color;
+    c.fillText(text, x, y);
+  }
+
+  /** The helmsman's compass: a tape that goes by under a mark. Where to go is for the navigator to say. */
+  function drawCompass(heading) {
+    const wide = Math.min(440, width - 190), x = width / 2, y = 12, now = (heading * 180) / Math.PI + 90, each = wide / 90;
+    drawPanel(x - wide / 2, y, wide, 74);
+    c.save();
+    c.beginPath();
+    c.rect(x - wide / 2 + 6, y, wide - 12, 74);
+    c.clip();
+    for (let at = Math.ceil((now - 50) / 5) * 5; at < now + 50; at += 5) {
+      const px = x + (at - now) * each, isLong = at % 10 === 0;
+      c.fillStyle = isLong ? "#eadccb" : "#6b6f78";
+      c.fillRect(px - 1, y + 6, 2, isLong ? 12 : 7);
+      const round = ((at % 360) + 360) % 360;
+      if (at % 30 === 0) say({ 0: "N", 90: "E", 180: "S", 270: "W" }[round] ?? round, px, y + 29, 14, round % 90 ? "#a2a2a2" : "#ff4258");
+    }
+    c.restore();
+    c.fillStyle = "#ff4258";
+    c.beginPath();
+    for (const [px, py] of [[x - 7, y - 2], [x + 7, y - 2], [x, y + 10]]) c.lineTo(px, py);
+    c.fill();
+    say(three(degrees(heading)), x, y + 55, 26, "#f2f2f2");
+  }
+
+  /** The star map: where we are and where we fly, the places one could go to, and which way the one is that the mouse or the keys point at. */
+  function drawMap(ship, foe, space, now) {
+    const deep = Math.min(height - 90, ((width - 24) * (MAP.bottom - MAP.top)) / (MAP.right - MAP.left) + 64), one = (deep - 64) / (MAP.bottom - MAP.top), wide = (MAP.right - MAP.left) * one;
+    const x0 = (width - wide) / 2, y0 = (height - deep) / 2, on = ({ x, y }) => [x0 + (x - MAP.left) * one, y0 + (y - MAP.top) * one];
+    drawPanel(x0, y0, wide, deep);
+    c.fillStyle = "#bfe9ff12";
+    for (let x = 0; x < MAP.right; x += 100) c.fillRect(on({ x, y: 0 })[0], y0 + 4, 1, deep - 68);
+    for (let y = -300; y < MAP.bottom; y += 100) c.fillRect(x0 + 2, on({ x: 0, y })[1], wide - 4, 1);
+    // The other ship is where it is, also when it comes after us.
+    const [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)], [fx, fy] = [foe.x - WIDE / 2, foe.y - DEEP / 2];
+    const places = [...LAIRS.map((lair, i) => (i === space.lair ? { x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos, name: "NPC RAIDER", color: "#ff4258" } : { ...lair, name: "NPC RAIDER", color: "#ff4258", isGone: i < space.lair })), { ...YARD, name: "YARD", color: "#7fc0ff" }, { ...GATE, name: "GATE", color: "#eadccb" }].filter((one) => !one.isGone);
+    places.sort((a, b) => a.x - b.x);
+    const [sx, sy] = on(ship), at = aim ?? mouse;
+    if (at) {
+      const far = places.map((one) => Math.hypot(on(one)[0] - at[0], on(one)[1] - at[1]));
+      picked = far.indexOf(Math.min(...far));
+    }
+    const to = places[((picked % places.length) + places.length) % places.length], [tx, ty] = on(to);
+    c.save();
+    c.beginPath();
+    c.rect(x0 + 2, y0 + 4, wide - 4, deep - 68);
+    c.clip();
+    // Where we fly
+    c.lineWidth = 2;
+    c.strokeStyle = "#a2a2a2";
+    c.setLineDash([3, 7]);
+    c.beginPath();
+    c.moveTo(sx, sy);
+    c.lineTo(sx + cos * wide, sy + sin * wide);
+    c.stroke();
+    c.setLineDash([]);
+    c.strokeStyle = to.color;
+    c.beginPath();
+    c.moveTo(sx, sy);
+    c.lineTo(tx, ty);
+    c.stroke();
+    for (const place of places) {
+      const [x, y] = on(place), size = place === to ? 11 : 8;
+      c.strokeStyle = c.fillStyle = place.color;
+      c.lineWidth = 3;
+      c.beginPath();
+      if (place.name === "GATE") c.arc(x, y, size, 0, 7);
+      else if (place.name === "YARD") c.rect(x - size, y - size, size * 2, size * 2);
+      else for (const [px, py] of [[0, -size], [size, 0], [0, size], [-size, 0]]) c.lineTo(x + px, y + py);
+      c.closePath();
+      c.fillStyle = "#0b0c0f";
+      c.fill();
+      c.stroke();
+      say(place.name, x, y + size + 13, 13, place === to ? "#f2f2f2" : "#a2a2a2");
+    }
+    c.translate(sx, sy);
+    c.rotate(space.heading);
+    c.fillStyle = "#dc1f3a";
+    c.strokeStyle = "#0b0c0f";
+    c.lineWidth = 2;
+    c.beginPath();
+    for (const [px, py] of [[17, 0], [-8, -6], [-13, -9], [-10, 0], [-13, 9], [-8, 6]]) c.lineTo(px, py);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+    const [say1, say2] = [x0 + wide * 0.3, x0 + wide * 0.7], y = y0 + deep - 30;
+    say(`WE FLY ${three(degrees(space.heading))}`, say1, y, Math.min(24, wide / 18), "#a2a2a2");
+    say(`${to.name.replace("NPC ", "")} ${three(degrees(Math.atan2(to.y - ship.y, to.x - ship.x)))}`, say2, y, Math.min(30, wide / 14), to.color);
+  }
+
+  // ---- What is out there ----
+
+  /** The yard and the Gate, as large as they are, where they are from our deck. */
+  function drawPlaces(ship, heading, now) {
+    const [sin, cos] = [Math.sin(heading), Math.cos(heading)], from = ({ x, y }) => [WIDE / 2 + (x - ship.x) * cos + (y - ship.y) * sin, DEEP / 2 - (x - ship.x) * sin + (y - ship.y) * cos];
+    const ring = (x, y, reach, wide, color, dash = []) => {
+      c.lineWidth = wide;
+      c.strokeStyle = color;
+      c.setLineDash(dash);
+      c.beginPath();
+      c.arc(x, y, reach, 0, 7);
+      c.stroke();
+      c.setLineDash([]);
+    };
+    const [gx, gy] = from(GATE), [dx, dy] = from(YARD);
+    const light = c.createRadialGradient(gx, gy, 0, gx, gy, 30);
+    ["#eadccb60", "#dc1f3a30", "#dc1f3a00"].forEach((color, i) => light.addColorStop(i / 2, color));
+    c.fillStyle = light;
+    c.fillRect(gx - 30, gy - 30, 60, 60);
+    ring(gx, gy, 28, 5, "#17191d");
+    ring(gx, gy, 28, 3.6, "#3b3f47", [9, 1]);
+    ring(gx, gy, 25.4, 0.5, now % 1600 < 800 ? "#ff4258" : "#a3182c");
+    ring(dx, dy, 13, 7, "#17191d");
+    ring(dx, dy, 13, 5.6, "#3b3f47", [6, 0.8]);
+    ring(dx, dy, 45, 0.35, "#7fc0ff60", [2, 3]);
+    c.fillStyle = "#7fc0ff";
+    c.fillRect(dx - 4, dy - 1.2, 8, 2.4);
+    c.fillRect(dx - 1.2, dy - 4, 2.4, 8);
+  }
+
+  /** The star map's desk, on the aft wall of the hall. */
+  function drawConsole() {
+    const { x, y } = CONSOLE;
+    c.fillStyle = "#17191d";
+    c.fillRect(x - 0.6, y - 1.8, 1.5, 3.6);
+    c.fillStyle = "#3b3f47";
+    c.fillRect(x - 0.5, y - 1.7, 1.3, 3.4);
+    c.fillStyle = "#12222c";
+    c.fillRect(x - 0.3, y - 1.4, 0.9, 2.8);
+    c.fillStyle = "#bfe9ff";
+    for (const [px, py] of [[0, -0.9], [0.35, 0.1], [-0.05, 0.9]]) c.fillRect(x + px, y + py, 0.16, 0.16);
   }
 
   /** The legs and the body of a color, as large as they are drawn now, or null until they have come. */
@@ -662,7 +846,7 @@ export function hold(main, room) {
 const STARS = (() => {
   let seed = 7;
   const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  return Array.from({ length: 130 }, () => ({ x: dice(), y: dice(), depth: 0.12 + dice() ** 3 * 0.6 }));
+  return Array.from({ length: 230 }, () => ({ x: dice(), y: dice(), depth: 0.12 + dice() ** 3 * 0.6 }));
 })();
 
 /** A picture at `part` of its size. Making a large one much smaller in every frame would flicker. */

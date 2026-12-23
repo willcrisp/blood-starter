@@ -1,4 +1,4 @@
-/// The fight: our gun, the other ship, shells, the holes they make, and the air that gets out through them.
+/// The way through space and the fight: places to go to, our gun, the other ship, shells, the holes they make, and the air that gets out through them.
 ///
 /// `Space` is everything there is in a round. `step` is one moment of it, and like all of `space.blood`, it gives the same on the
 /// server and on every page. So the other ship is no surprise either: what it does follows from the number of the moment and of its shots.
@@ -6,7 +6,7 @@ namespace live
 
 /// Shells that our ship takes, and rounds from our gun that the other one takes. Both are sent as one byte.
 pub const HULL: u64 = 20
-pub const FOE_HULL: u64 = 250
+pub const FOE_HULL: u64 = 200
 /// The other ship has this number, and is hit this near to its middle.
 pub const FOE: u64 = 64_001
 const FOE_REACH: f64 = 4.2
@@ -16,8 +16,19 @@ const FOE_THRUST: f64 = 10.0
 /// Where to stand to work the gun, and what it turns around. It is on the upper side of the hull, and the other ship flies alongside there.
 pub const GUNNER: Spot = Spot { x: 18.5, y: 2.5 }
 pub const MUZZLE: Spot = Spot { x: 19.5, y: -0.8 }
-/// Moments at the start in which the other ship doesn't shoot, so that everyone can get to a place. It is sent as one byte.
-const PEACE: u64 = 250
+/// What there is in space. The other ships wait at `LAIRS`, one after the other, and come when we are nearer than `WAKE`. At `YARD`, a ship that is slow gets repaired,
+/// by one every `REPAIR` moments. Whoever gets to `GATE` has made it.
+pub const LAIRS: [Spot; 2] = [Spot { x: 230.0, y: -90.0 }, Spot { x: 620.0, y: -40.0 }]
+pub const YARD: Spot = Spot { x: 420.0, y: 150.0 }
+pub const GATE: Spot = Spot { x: 820.0, y: -230.0 }
+const WAKE: f64 = 130.0
+const YARD_REACH: f64 = 45.0
+const YARD_SPEED: f64 = 6.0
+const REPAIR: u64 = 20
+const GATE_REACH: f64 = 40.0
+/// Moments until another ship shoots after it has seen us, and how long one burns that is lost. Both are sent as one byte.
+const PEACE: u64 = 120
+const BURNS: u64 = 60
 /// Straight out of the side, in radians. How fast our gun turns in a second and how far to each side.
 const OUTWARD: f64 = -1.570_796_326_794_896_6
 const TURN: f64 = 1.2
@@ -93,7 +104,11 @@ pub struct Space {
     /// Hits that are left.
     pub hull: u64
     pub foe_hull: u64
-    /// Moments since one of the ships came apart, or 0.
+    /// Which of `LAIRS` the other ship is from, or as many as there are when all are gone, whether it has seen us, and for how long it has been burning.
+    pub lair: u64
+    pub is_awake: bool
+    pub burns: u64
+    /// Moments since our ship came apart, or since it got through the gate, or 0.
     pub over: u64
     /// Moments since the start, and shots by anyone.
     pub time: u64
@@ -101,13 +116,12 @@ pub struct Space {
 }
 
 /// Something that rests at a place on board, or a ship.
-pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 } }
+pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 } }
 
 pub fn Space.new() -> Space {
-    let start = station(0)
     Space {
-        bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, GUN.x, GUN.y), resting(SHIP, 0.0, 0.0), resting(FOE, start.x, start.y)], shells: [], holes: []
-        air: [1.0, 1.0, 1.0, 1.0], aim: OUTWARD - 0.2, heat: 0, is_jammed: false, load: SPIN, foe_load: PEACE, volley: false, hull: HULL, foe_hull: FOE_HULL, over: 0, time: 0, shots: 0
+        bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, GUN.x, GUN.y), resting(SHIP, 0.0, 0.0), resting(FOE, LAIRS[0].x, LAIRS[0].y)], shells: [], holes: []
+        air: [1.0, 1.0, 1.0, 1.0], aim: OUTWARD - 0.2, heat: 0, is_jammed: false, load: SPIN, foe_load: PEACE, volley: false, hull: HULL, foe_hull: FOE_HULL, lair: 0, is_awake: false, burns: 0, over: 0, time: 0, shots: 0
     }
 }
 
@@ -128,22 +142,23 @@ priv fn station(time: u64) -> Spot {
     Spot { x: WIDE / 2.0 + 9.0 * (t * 0.41).sin(), y: -25.0 + 3.0 * (t * 0.23).sin() }
 }
 
-/// Our ship gets this much faster at once, and what is on board stays behind.
+/// Our ship gets this much faster at once, as seen on board, and what is on board stays behind.
 priv fn Space.shove(mut s: Space, x: f64, y: f64) {
     for b in mut s.bodies {
         if b.id == FOE { continue }
-        let way = if b.id == SHIP { 1.0 } else { -1.0 }
-        b.vx += x * way
-        b.vy += y * way
+        let by = if b.id == SHIP { turned(x, y, b.angle) } else { Spot { x: -x, y: -y } }
+        b.vx += by.x
+        b.vy += by.y
     }
 }
 
 priv fn Space.move_foe(mut s: Space, ship: Body) {
-    let to = station(s.time)
+    let at = station(s.time)
+    let to = to_space(ship, at.x, at.y)
     for b in mut s.bodies {
         if b.id != FOE { continue }
-        let x = (to.x - (b.x - ship.x)) * 1.5 - (b.vx - ship.vx) * 2.2
-        let y = (to.y - (b.y - ship.y)) * 1.5 - (b.vy - ship.vy) * 2.2
+        let x = (to.x - b.x) * 1.5 - (b.vx - ship.vx) * 2.2
+        let y = (to.y - b.y) * 1.5 - (b.vy - ship.vy) * 2.2
         let part = std.num.min(1.0, FOE_THRUST / std.num.max((x * x + y * y).sqrt(), 0.001)) * MOMENT
         b.vx += x * part
         b.vy += y * part
@@ -173,7 +188,9 @@ priv fn Space.work_gun(mut s: Space, ship: Body) {
     let way = s.aim + ((s.shots * 7 % 11).to_f64() - 5.0) / 5.0 * SPREAD
     let x = way.cos()
     let y = way.sin()
-    s.shells.push(Shell { id: s.shots, x: ship.x + MUZZLE.x + x * BARREL, y: ship.y + MUZZLE.y + y * BARREL, vx: ship.vx + x * SHELL, vy: ship.vy + y * SHELL, left: RANGE, is_ours: true })
+    let from = to_space(ship, MUZZLE.x + x * BARREL, MUZZLE.y + y * BARREL)
+    let v = turned(x * SHELL, y * SHELL, ship.angle)
+    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: RANGE, is_ours: true })
     s.shove(-x * KICK, -y * KICK)
 }
 
@@ -189,12 +206,12 @@ priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     s.foe_load = if s.volley { 10 } else { 190 - std.num.min(crew, 5) * 15 }
     s.shots += 1
     let to = TARGETS[s.shots * 7 % TARGETS.len()]
-    let from = Spot { x: foe.x, y: foe.y + 4.5 }
-    let x = ship.x + to.x - from.x
-    let y = ship.y + to.y - from.y
+    let at = to_space(ship, to.x, to.y)
+    let x = at.x - foe.x
+    let y = at.y - foe.y
     let left = ((x * x + y * y).sqrt() / FOE_SHELL / MOMENT).round().to_u64() + 1
     let seconds = left.to_f64() * MOMENT
-    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left, is_ours: false })
+    s.shells.push(Shell { id: s.shots, x: foe.x, y: foe.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left, is_ours: false })
 }
 
 priv fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
@@ -216,7 +233,9 @@ priv fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
                 b.vy += (one.vy - foe.vy) * ROUND_HIT
             }
         } else if one.left == 0 {
-            s.burst(one.x - ship.x - ship.vx * MOMENT, one.y - ship.y - ship.vy * MOMENT, one.vx - ship.vx, one.vy - ship.vy)
+            let at = to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)
+            let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
+            s.burst(at.x, at.y, v.x, v.y)
         }
     }
     s.shells.retain { one => one.left > 0 }
@@ -298,17 +317,46 @@ priv fn Space.breathe(mut s: Space) {
     }
 }
 
+/// Puts another ship somewhere in space, asleep until we are near. There is only ever one at a time.
+pub fn Space.bring_foe(mut s: Space, at: Spot, hull: u64) {
+    s.foe_hull = hull
+    s.is_awake = false
+    s.burns = 0
+    for b in mut s.bodies { if b.id == FOE { b = resting(FOE, at.x, at.y) } }
+}
+
+/// The other ship: it waits until we are near, fights, burns, and then the next one waits for us somewhere else.
+priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {
+    if s.lair >= LAIRS.len() { return }
+    if s.foe_hull == 0 {
+        s.burns += 1
+        if s.burns < BURNS { return }
+        s.burns = 0
+        s.is_awake = false
+        s.lair += 1
+        if s.lair < LAIRS.len() { s.bring_foe(LAIRS[s.lair], FOE_HULL) }
+    } else if s.is_awake {
+        s.move_foe(ship)
+        s.work_foe(ship, foe)
+    } else if far_from(foe, Spot { x: ship.x, y: ship.y }) < WAKE {
+        s.is_awake = true
+        s.foe_load = PEACE
+        s.volley = false
+    }
+}
+
 /// Moves everything on by one moment.
 pub fn step(mut s: Space) {
     s.time += 1
     let ship = s.find(SHIP)
     let foe = s.find(FOE)
-    if s.hull == 0 || s.foe_hull == 0 {
+    if s.hull == 0 || s.over > 0 || far_from(ship, GATE) < GATE_REACH {
         s.over += 1
     } else {
-        s.move_foe(ship)
         s.work_gun(ship)
-        s.work_foe(ship, foe)
+        s.meet_foe(ship, foe)
+        let is_slow = ship.vx * ship.vx + ship.vy * ship.vy < YARD_SPEED * YARD_SPEED
+        if is_slow && far_from(ship, YARD) < YARD_REACH && s.time % REPAIR == 0 { s.hull = std.num.min(s.hull + 1, HULL) }
     }
     s.move_shells(ship, foe)
     s.patch()

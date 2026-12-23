@@ -5,7 +5,7 @@ namespace live
 const PLACES: f64 = 1600.0
 const SPEEDS: f64 = 800.0
 /// How many bytes everything takes that is always there, and then each hole, shell and body.
-const ALWAYS: u64 = 95
+const ALWAYS: u64 = 129
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
@@ -25,14 +25,14 @@ priv fn exact(bytes: [u8], at: u64) -> f64 {
 priv fn push_byte_of(mut out: std.bytes.Bytes, n: u64) { out.push_byte(std.num.min(n, 255).to_u8()) }
 
 pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
-    for id in [SHIP, FOE] { for b in s.bodies { if b.id == id { for x in [b.x, b.y, b.vx, b.vy] { push_exact(mut out, x) } } } }
+    for id in [SHIP, FOE] { for b in s.bodies { if b.id == id { for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin] { push_exact(mut out, x) } } } }
     push_exact(mut out, s.aim)
     for x in s.air { out.push_u16_le((x * 65_535.0).round().to_u16()) }
     for n in [s.load, s.foe_load, s.hull, s.foe_hull, s.over] { push_byte_of(mut out, n) }
     out.push_u32_le(s.time.to_u32())
     out.push_u16_le((s.shots % 65_536).to_u16())
-    push_byte_of(mut out, (if s.volley { 1 } else { 0 }) + (if s.is_jammed { 2 } else { 0 }))
-    push_byte_of(mut out, s.heat)
+    push_byte_of(mut out, (if s.volley { 1 } else { 0 }) + (if s.is_jammed { 2 } else { 0 }) + (if s.is_awake { 4 } else { 0 }))
+    for n in [s.heat, s.lair, s.burns] { push_byte_of(mut out, n) }
     push_byte_of(mut out, s.holes.len())
     push_byte_of(mut out, s.shells.len())
     for hole in s.holes {
@@ -65,17 +65,17 @@ priv fn is_sound(x: f64) -> bool { x.is_finite() && x.abs() < 1.0e12 }
 /// Reads it from byte `i` on, or nothing if it makes no sense.
 pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     if bytes.len() < i + ALWAYS { return .None }
-    let holes = bytes[i + 93].to_u64()
-    let shells = bytes[i + 94].to_u64()
+    let holes = bytes[i + 127].to_u64()
+    let shells = bytes[i + 128].to_u64()
     let from = i + ALWAYS + holes * HOLE_BYTES + shells * SHELL_BYTES
     if bytes.len() < from || (bytes.len() - from) % BODY != 0 { return .None }
     let s = Space {
-        bodies: [], shells: [], holes: [], air: [], aim: exact(bytes, i + 64), load: bytes[i + 80].to_u64(), foe_load: bytes[i + 81].to_u64(), hull: bytes[i + 82].to_u64()
-        foe_hull: bytes[i + 83].to_u64(), over: bytes[i + 84].to_u64(), time: two(bytes, i + 85) + two(bytes, i + 87) * 65_536, shots: two(bytes, i + 89), volley: bytes[i + 91] % 2 == 1
-        is_jammed: bytes[i + 91] >= 2, heat: bytes[i + 92].to_u64()
+        bodies: [], shells: [], holes: [], air: [], aim: exact(bytes, i + 96), load: bytes[i + 112].to_u64(), foe_load: bytes[i + 113].to_u64(), hull: bytes[i + 114].to_u64()
+        foe_hull: bytes[i + 115].to_u64(), over: bytes[i + 116].to_u64(), time: two(bytes, i + 117) + two(bytes, i + 119) * 65_536, shots: two(bytes, i + 121), volley: bytes[i + 123] % 2 == 1
+        is_jammed: bytes[i + 123] / 2 % 2 == 1, is_awake: bytes[i + 123] / 4 % 2 == 1, heat: bytes[i + 124].to_u64(), lair: bytes[i + 125].to_u64(), burns: bytes[i + 126].to_u64()
     }
     if !is_sound(s.aim) { return .None }
-    for k in 0..4u64 { s.air.push(two(bytes, i + 72 + k * 2).to_f64() / 65_535.0) }
+    for k in 0..4u64 { s.air.push(two(bytes, i + 104 + k * 2).to_f64() / 65_535.0) }
     for k in 0..holes {
         let at = i + ALWAYS + k * HOLE_BYTES
         s.holes.push(Hole { x: part(bytes, at, PLACES) + WIDE / 2.0, y: part(bytes, at + 2, PLACES) + DEEP / 2.0, left: std.num.max(bytes[at + 4].to_u64(), 1) })
@@ -100,10 +100,12 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
         at += BODY
     }
     for k in 0..2u64 {
-        let b = resting(SHIP + k, exact(bytes, i + k * 32), exact(bytes, i + k * 32 + 8))
-        b.vx = exact(bytes, i + k * 32 + 16)
-        b.vy = exact(bytes, i + k * 32 + 24)
-        if !is_sound(b.x) || !is_sound(b.y) || !is_sound(b.vx) || !is_sound(b.vy) { return .None }
+        let b = resting(SHIP + k, exact(bytes, i + k * 48), exact(bytes, i + k * 48 + 8))
+        b.vx = exact(bytes, i + k * 48 + 16)
+        b.vy = exact(bytes, i + k * 48 + 24)
+        b.angle = exact(bytes, i + k * 48 + 32)
+        b.spin = exact(bytes, i + k * 48 + 40)
+        if !is_sound(b.angle) || !is_sound(b.spin) || !is_sound(b.x) || !is_sound(b.y) || !is_sound(b.vx) || !is_sound(b.vy) { return .None }
         s.bodies.push(b)
     }
     .Some(move s)

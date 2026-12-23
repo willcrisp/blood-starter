@@ -282,7 +282,7 @@ const tests = {
     assert.equal((await places(ann)).Ann.grab, false);
   },
 
-  async "steering the ship"() {
+  async "steering the ship, and the star map"() {
     const ann = await person("helm", "Ann", "&lag=40"), bob = await person("helm", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
@@ -290,16 +290,24 @@ const tests = {
     await go(bob, 18, 9);
     await go(bob, 28.5, 9);
     await bob.keyboard.down("Space");
+    await bob.keyboard.down("KeyW");
     await bob.keyboard.down("KeyD");
-    await bob.keyboard.down("KeyS");
-    await wait(700);
-    for (const code of ["KeyD", "KeyS", "Space"]) await bob.keyboard.up(code);
     await wait(1000);
-    const [from, there] = [await thing(ann, 64_000), await thing(bob, 64_000)];
-    assert.ok(from.vx > 3 && from.vy > 3 && Math.hypot(from.vx - there.vx, from.vy - there.vy) < 0.01, JSON.stringify({ from, there }));
-    // It goes on by itself.
+    for (const code of ["KeyW", "KeyD", "Space"]) await bob.keyboard.up(code);
+    await wait(2000);
+    const heading = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.heading));
+    const [from, there] = [await thing(ann, 64_000), await thing(bob, 64_000)], [hers, his] = [await heading(ann), await heading(bob)];
+    assert.ok(hers > 0.15 && Math.abs(hers - his) < 0.01, JSON.stringify({ hers, his }));
+    // It goes on by itself, where the bow points.
+    assert.ok(from.vx > 3 && Math.abs(Math.atan2(from.vy, from.vx) - hers) < 0.02 && Math.hypot(from.vx - there.vx, from.vy - there.vy) < 0.01, JSON.stringify({ from, there, hers }));
+    // Who reads the map stands still, and the keys are for the map.
+    await go(ann, 2.6, 9);
+    await ann.keyboard.down("Space");
+    await wait(300);
+    const before = (await places(ann)).Ann;
+    await ann.keyboard.down("KeyD");
     await wait(500);
-    assert.ok((await thing(ann, 64_000)).x > from.x + 1);
+    assert.ok(Math.abs((await places(ann)).Ann.x - before.x) < 0.3);
   },
 
   async "the fight: a gun that hits, and shells that make holes"() {
@@ -309,6 +317,11 @@ const tests = {
     await go(ann, 11, 8);
     await go(ann, 11, 3);
     await go(ann, 18.5, 2.5);
+    // Bob flies to where the other ship waits.
+    await go(bob, 18, 9);
+    await go(bob, 28.5, 9);
+    await bob.keyboard.down("Space");
+    await bob.keyboard.down("KeyW");
     await ann.keyboard.down("Space");
     const space = (page) => page.evaluate(() => (room.draw(performance.now()), room.space));
     // The gun turns to the mouse.
@@ -327,8 +340,8 @@ const tests = {
         held[is ? "add" : "delete"](code);
       }
       wasJammed ||= isJammed;
-      return wasJammed && foeHull < 250 && hull < 20 && holes.length > 0;
-    }, 30_000);
+      return wasJammed && foeHull < 200 && hull < 20 && holes.length > 0;
+    }, 45_000);
     await wait(300);
     const [hers, his] = [await space(ann), await space(bob)];
     assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 5 && his.holes.length > 0, JSON.stringify({ hers, his }));
@@ -390,9 +403,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([8, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([9, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [8, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [9, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
