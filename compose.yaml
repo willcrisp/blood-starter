@@ -6,6 +6,8 @@ services:
     container_name: starter
     restart: unless-stopped
     labels:
+      # Arcane may put a new image in place by itself. docs/hosting.md, "Deploying by itself"
+      - com.getarcaneapp.arcane.updater=true
       - traefik.enable=true
       - traefik.docker.network=traefik-public
       - traefik.http.routers.starter.entrypoints=websecure

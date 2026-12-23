@@ -99,6 +99,16 @@ Then open the address in two windows, and see whether both show up in the lobby.
 Push to `main`, wait for the green check, and press **Redeploy** in Arcane. Rooms are only in memory, so everyone lands in the lobby again. Their pages come back by themselves, and load themselves
 again if the messages changed.
 
+### Deploying by itself
+
+Arcane can look for a new image and put it in place without anyone pressing Redeploy. It has to ask, because GitHub can't reach an Arcane that is kept off the open internet.
+
+1. In `compose.yaml`, the app has the label `com.getarcaneapp.arcane.updater=true`. This one has it.
+2. In Arcane's settings, under Automations, turn on polling and automatic updates, both every five minutes (`*/5 * * * *`).
+3. **Set the mode to include.** Then only apps with the label are updated. The other mode, exclude, updates every container on the server.
+
+Only an image that passed the tests is ever published from `main`, so a red check on GitHub means that nothing changes. Everyone in a room lands in the lobby at each update.
+
 To go back, put an older image in `compose.yaml`. Each one is also published under the full id of its commit: `ghcr.io/OWNER/REPO:COMMIT`.
 
 ## When it doesn't work
