@@ -5,7 +5,7 @@ namespace live
 const PLACES: f64 = 1600.0
 const SPEEDS: f64 = 800.0
 /// How many bytes everything takes that is always there, and then each hole, shell and body.
-const ALWAYS: u64 = 129
+const ALWAYS: u64 = 137
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
@@ -24,6 +24,21 @@ priv fn exact(bytes: [u8], at: u64) -> f64 {
 
 priv fn push_byte_of(mut out: std.bytes.Bytes, n: u64) { out.push_byte(std.num.min(n, 255).to_u8()) }
 
+/// The map follows from the seed, so for each place only two bits go: whether its core is on board, and whether its guard is gone. `guard` is further up.
+priv fn push_mission(mut out: std.bytes.Bytes, m: Mission) {
+    let done: u64 = 0
+    let free: u64 = 0
+    let bit: u64 = 1
+    for p in m.places {
+        if p.is_done { done += bit }
+        if p.is_free { free += bit }
+        bit *= 2
+    }
+    out.push_u16_le(m.seed.to_u16())
+    for n in [done, free, m.at, m.taken] { push_byte_of(mut out, n) }
+    out.push_u16_le(m.opened.to_u16())
+}
+
 pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     for id in [SHIP, FOE] { for b in s.bodies { if b.id == id { for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin] { push_exact(mut out, x) } } } }
     push_exact(mut out, s.aim)
@@ -32,9 +47,10 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     out.push_u32_le(s.time.to_u32())
     out.push_u16_le((s.shots % 65_536).to_u16())
     push_byte_of(mut out, (if s.volley { 1 } else { 0 }) + (if s.is_jammed { 2 } else { 0 }) + (if s.is_awake { 4 } else { 0 }))
-    for n in [s.heat, s.lair, s.burns] { push_byte_of(mut out, n) }
+    for n in [s.heat, s.mission.guard, s.burns] { push_byte_of(mut out, n) }
     push_byte_of(mut out, s.holes.len())
     push_byte_of(mut out, s.shells.len())
+    push_mission(mut out, s.mission)
     for hole in s.holes {
         push_part(mut out, hole.x - WIDE / 2.0, PLACES)
         push_part(mut out, hole.y - DEEP / 2.0, PLACES)
@@ -62,6 +78,23 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
 
 priv fn is_sound(x: f64) -> bool { x.is_finite() && x.abs() < 1.0e12 }
 
+priv fn read_mission(bytes: [u8], i: u64, guard: u64) -> Mission {
+    let m = Mission.new(two(bytes, i))
+    let done = bytes[i + 2].to_u64()
+    let free = bytes[i + 3].to_u64()
+    for p in mut m.places {
+        p.is_done = done % 2 == 1
+        p.is_free = free % 2 == 1
+        done = done / 2
+        free = free / 2
+    }
+    m.guard = guard
+    m.at = bytes[i + 4].to_u64()
+    m.taken = bytes[i + 5].to_u64()
+    m.opened = two(bytes, i + 6)
+    m
+}
+
 /// Reads it from byte `i` on, or nothing if it makes no sense.
 pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     if bytes.len() < i + ALWAYS { return .None }
@@ -72,7 +105,7 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let s = Space {
         bodies: [], shells: [], holes: [], air: [], aim: exact(bytes, i + 96), load: bytes[i + 112].to_u64(), foe_load: bytes[i + 113].to_u64(), hull: bytes[i + 114].to_u64()
         foe_hull: bytes[i + 115].to_u64(), over: bytes[i + 116].to_u64(), time: two(bytes, i + 117) + two(bytes, i + 119) * 65_536, shots: two(bytes, i + 121), volley: bytes[i + 123] % 2 == 1
-        is_jammed: bytes[i + 123] / 2 % 2 == 1, is_awake: bytes[i + 123] / 4 % 2 == 1, heat: bytes[i + 124].to_u64(), lair: bytes[i + 125].to_u64(), burns: bytes[i + 126].to_u64()
+        is_jammed: bytes[i + 123] / 2 % 2 == 1, is_awake: bytes[i + 123] / 4 % 2 == 1, heat: bytes[i + 124].to_u64(), mission: read_mission(bytes, i + 129, bytes[i + 125].to_u64()), burns: bytes[i + 126].to_u64()
     }
     if !is_sound(s.aim) { return .None }
     for k in 0..4u64 { s.air.push(two(bytes, i + 104 + k * 2).to_f64() / 65_535.0) }

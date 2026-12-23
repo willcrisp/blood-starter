@@ -158,6 +158,13 @@ pub fn Room.rename(mut r: Room, id: u64, name: str) {
     r.is_new = true
 }
 
+/// Another map for every round and every room. There are no dice in here, but each page has made up its pass with some.
+priv fn Room.seed(r: Room) -> u64 {
+    let seed = r.round * 7_919
+    for g in r.guests { for i in 0..g.pass.len() { seed = (seed * 31 + g.pass.byte(i).to_u64()) % 65_521 } }
+    seed % 65_521
+}
+
 /// Everyone goes to the holding screen.
 pub fn Room.start(mut r: Room) {
     if r.is_started { return }
@@ -172,6 +179,7 @@ pub fn Room.start(mut r: Room) {
     let ids: Vec<u64> = []
     for p in r.people { ids.push(p.id) }
     r.space = Space.new()
+    r.space.mission = Mission.new(r.seed())
     // The crew comes first.
     let rest = std.mem.replace(mut r.space.bodies, [])
     for id in ids { r.place(id) }

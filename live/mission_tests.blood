@@ -1,0 +1,97 @@
+namespace live
+
+/// Lets some moments pass with the ship at rest in a place, and returns who came.
+priv fn wait_at(mut m: Mission, place: u64, moments: u64) -> u64 {
+    let came = NOWHERE
+    for i in 1..=moments {
+        let news = m.step(m.places[place].x, m.places[place].y, 0.0, i)
+        if news.comes < STOPS { came = news.comes }
+    }
+    came
+}
+
+test "a map: everything is there once, the Gate is last, and one can tell places apart" (random: u64) {
+    let m = Mission.new(random % 65_536)
+    assert m.places.len() == STOPS && m.places[GATE].kind == .Gate && m.cores() == 0
+    for kind in [Kind.Wreck, Kind.Station, Kind.Raider, Kind.Rocks, Kind.Yard, Kind.Gate] {
+        let n: u64 = 0
+        for p in m.places { if p.kind == kind { n += 1 } }
+        assert n == 1
+    }
+    for i in 0..STOPS {
+        // Nobody is so near that a guard would see us at the start, and none sees us while we are at another place.
+        assert way_to(m.places[i], 0.0, 0.0) > SEEN
+        assert m.places[i].x <= m.places[GATE].x
+        for k in 0..i { assert way_to(m.places[i], m.places[k].x, m.places[k].y) > SEEN }
+    }
+}
+
+test "a core: its guard has to go first, one has to stop there, and only then is it on board" (random: u64) {
+    let m = Mission.new(random % 65_536)
+    for i in 0..GATE {
+        if m.places[i].kind == .Yard { continue }
+        let is_quiet = m.places[i].kind == .Rocks
+        let before = m.cores()
+        let came = wait_at(mut m, i, TAKE - 1)
+        assert m.cores() == before && came == (if is_quiet { NOWHERE } else { i })
+        if !is_quiet {
+            assert wait_at(mut m, i, TAKE * 2) == NOWHERE && m.cores() == before
+            m.free()
+        }
+        // Too fast
+        for t in 1..200u64 { let _ = m.step(m.places[i].x, m.places[i].y, SLOW + 1.0, t) }
+        assert m.cores() == before && m.taken == 0
+        came = wait_at(mut m, i, TAKE)
+        assert m.cores() == before + 1 && came == (if is_quiet { i } else { NOWHERE })
+        m.free()
+    }
+    assert m.cores() == CORES + 1
+}
+
+test "a guard lets the ship go when it is far away, and is there again when it comes back" {
+    let m = Mission.new(1)
+    let i: u64 = 0
+    while m.places[i].kind == .Rocks || m.places[i].kind == .Yard { i += 1 }
+    let p = m.places[i]
+    assert m.step(p.x - 300.0, p.y, 16.0, 1).comes == i
+    assert !m.step(p.x - 420.0, p.y, 16.0, 2).leaves
+    let news = m.step(p.x - LET_GO - 1.0, p.y, 16.0, 3)
+    assert news.leaves && m.guard == NOWHERE
+    assert m.step(p.x - 300.0, p.y, 16.0, 4).comes == i
+}
+
+test "the Gate: it needs three cores, someone comes for them, and it takes a while" {
+    let m = Mission.new(7)
+    assert wait_at(mut m, GATE, OPEN) == NOWHERE && m.opened == 0
+    let left = CORES
+    for i in 0..GATE { if m.places[i].kind != .Yard && left > 0 {
+        m.places[i].is_done = true
+        left -= 1
+    } }
+    let p = m.places[GATE]
+    assert wait_at(mut m, GATE, 100) == GATE
+    // A bit too far away it stops, and then goes on.
+    for t in 1..100u64 { let _ = m.step(p.x + GATE_REACH + 5.0, p.y, 0.0, t) }
+    assert m.opened == 100
+    let is_through = false
+    for t in 1..=OPEN - 100 {
+        assert !is_through
+        is_through = m.step(p.x, p.y, 10.0, t).is_through
+    }
+    assert is_through
+}
+
+test "the yard repairs, and the Cold cracks the hull of who is too late" {
+    let m = Mission.new(3)
+    let repaired: u64 = 0
+    let cracked: u64 = 0
+    for t in 1..=200u64 {
+        for p in m.places.clone() { if p.kind == .Yard { if m.step(p.x, p.y, 0.0, t).is_repaired { repaired += 1 } } }
+        if m.step(cold_at(t) - 10.0, 5000.0, 0.0, t).is_cracked { cracked += 1 }
+        assert !m.step(cold_at(t) + 10.0, 5000.0, 0.0, t).is_cracked
+    }
+    assert repaired == 10 && cracked == 2
+    // It is at the Gate after about a quarter of an hour.
+    let minutes = (m.places[GATE].x + BEHIND) / COLD / 60.0
+    assert minutes > 12.5 && minutes < 15.0
+}

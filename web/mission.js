@@ -1,0 +1,46 @@
+// What this is about, in as few words as possible: the brief at the start, and then only the cores in a corner, with a line when there is something to do right now.
+// The rules are in `live/mission.blood`.
+
+import { el } from "./kit.js";
+
+/** The same as in live/mission.blood, in units of space. */
+const CORES = 3, NEAR = 45, SLOW = 6, GATE_REACH = 90, NOWHERE = 255;
+/** The brief stays at least this long, in seconds, and then until one runs. */
+const READ = 6;
+
+export function mission(main, room) {
+  const brief = el("p", { class: "brief" }, el("b", {}, room.goal), el("span", {}, "The Cold is right behind you."));
+  const marks = Array.from({ length: CORES }, () => el("i", {})), line = el("p", { role: "status" });
+  main.append(el("section", { class: "goal", ariaLabel: "Cores on board" }, el("div", {}, ...marks), line), brief);
+  let began = null, isRead = false;
+
+  /** What there is to do where we are, or nothing. */
+  function advice(space, ship, cores) {
+    const far = ({ x, y }) => Math.hypot(x - ship.x, y - ship.y), speed = Math.hypot(ship.vx, ship.vy), gate = space.places.at(-1);
+    if (cores >= CORES && far(gate) < GATE_REACH) return "Hold on, the Gate is opening";
+    const here = space.places.find((one) => one !== gate && !one.isDone && far(one) < NEAR * 1.6);
+    if (here && here.x > space.coldX && (here.isFree || here.kind === "rocks")) {
+      if (far(here) < NEAR && speed < SLOW) return here.kind === "yard" ? "The yard repairs the ship" : "Taking the core";
+      return here.kind === "yard" ? "Stop here for repairs" : "Stop here for the core";
+    }
+    if (ship.x < space.coldX) return "The Cold is breaking the hull";
+    if (cores >= CORES && space.guard === NOWHERE) return "To the Gate";
+    return "";
+  }
+
+  return {
+    /** Call it for every frame, with what `room.draw` gave, whether we run, and whether we are at a post, where the brief would be in the way. */
+    update(space, ship, isRunning, isBusy) {
+      began ??= space.seconds;
+      if (isBusy || (isRunning && space.seconds - began > READ)) isRead = true;
+      brief.classList.toggle("gone", isRead || space.over > 0);
+      const cores = space.places.filter((one) => one.isDone).length;
+      marks.forEach((mark, i) => {
+        mark.classList.toggle("full", i < cores);
+        mark.style.setProperty("--full", i === cores ? space.taken : 0);
+      });
+      const next = space.over > 0 ? "" : advice(space, ship, cores);
+      if (next !== line.textContent) line.textContent = next;
+    },
+  };
+}
