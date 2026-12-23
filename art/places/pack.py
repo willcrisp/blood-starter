@@ -1,14 +1,19 @@
 # Makes the game's pictures of the places, and their numbers, from what places.js rendered at 16 pixels for a unit: python3 pack.py FROM TO
 import json, sys
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter
 src, out = sys.argv[1:3]
 SCALE = 16
 def save(im, name):
     im.save(f'{out}/{name}.webp', quality=86, method=6, alpha_quality=90)
     return im.size
-def body(place, name):
-    return save(Image.open(f'{src}/{place}-body.png').convert('RGBA'), name)
+def dim(im):
+    """Darker and with less color, for what looks like our own ship, so that ours stands out above it."""
+    r = ImageEnhance.Brightness(ImageEnhance.Color(im.convert('RGB')).enhance(.55)).enhance(.5)
+    r.putalpha(im.getchannel('A'))
+    return r
+def body(place, name, look=lambda im: im):
+    return save(look(Image.open(f'{src}/{place}-body.png').convert('RGBA')), name)
 def light(place, layer, name, core, halo, reaches):
     """What shines, with a soft glow around it, on nothing. Its color is that of the light, all else is alpha."""
     a = Image.open(f'{src}/{place}-{layer}.png').convert('RGBA').getchannel('A')
@@ -36,6 +41,6 @@ if __name__ == '__main__':
     note('yard', 'The repair yard, open to the right. `yard-light.webp` goes over it while it has power. The arms are apart, so that they can move: draw `arm.picture` turned around its own middle, at each of `arms`, at `angle` (radians, clockwise, 0 is right). They may swing by `swing` to both sides, and slide along the rail by `slide`.', size, light='yard-light.webp', across=62, lamp={'x': -24.6, 'y': 0},
       arm={'picture': 'yard-arm.webp', 'light': 'yard-arm-light.webp', 'size': a, 'middle': [a[0] / 2, a[1] / 2], 'tip': 14},
       arms=[{'x': x, 'y': y, 'angle': g, 'swing': .5, 'slide': 3} for x, y, g in [(-11, -19.2, 1.2), (12, -19.2, 1.9), (-3, 19.2, -1.9), (17, 19.2, -1.75)]])
-    note('wreck', 'The wreck, in two halves. The core is between them.', body('wreck', 'wreck'), across=88, core={'x': 0, 'y': 0, 'radius': 5})
+    note('wreck', 'The wreck, in two halves. The core is between them.', body('wreck', 'wreck', dim), across=88, core={'x': 0, 'y': 0, 'radius': 5})
     note('raider-camp', 'Where the raiders keep their core: in the cage in the middle.', body('raider', 'raider-camp'), across=36, core={'x': 0, 'y': 0, 'radius': 3.7})
     note('rocks', 'The quiet rocks, without the one that sleeps among them. The core drifts in the middle. At `sleeper` is room for npcs/maw-asleep.webp and maw.webp, unturned, with their origin on it.', body('rocks', 'rocks'), across=100, core={'x': 0, 'y': 0, 'radius': 5}, sleeper={'x': 28, 'y': 15, 'wide': 45, 'high': 32})
