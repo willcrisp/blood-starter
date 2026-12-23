@@ -1,0 +1,206 @@
+/// What one page knows: the room, and where everyone is. The other half of `room.blood`.
+///
+/// It plays on from where the server says things are, as in `beat.blood`. So we move at once when we push, and bump into the
+/// others where they really will be.
+///
+/// There is no socket and no clock in this file either. The page gives it both.
+namespace live
+
+/// How often to check the connection, and how long to wait for an answer before giving up on it, in milliseconds.
+pub const PING: f64 = 2_000.0
+pub const LOST: f64 = 8_000.0
+
+/// How a body is drawn: where it was a moment ago, and what is left of a wrong guess.
+@derive(Copy)
+priv struct Shown { was: V3, drift: Drift }
+
+pub struct View {
+    priv room: str
+    priv name: str
+    priv pass: str
+    pub online: bool
+    pub you: u64
+    pub people: Vec<Person>
+    pub is_started: bool
+    priv round: u64
+    /// Why we can't be in this room, or nothing.
+    pub sorry: str
+    /// Whether the page has to show something else now.
+    pub is_new: bool
+    pub bodies: Vec<Body>
+    /// One for each body, in the same order.
+    priv shown: Vec<Shown>
+    pub beat: Beat<Push>
+    /// How far we were off about ourselves the last time, how many messages we compared, and how often it was enough to see.
+    pub off: f64
+    pub checks: u64
+    pub misses: u64
+    priv ping_at: f64
+    priv heard_at: f64
+    /// Messages for the socket.
+    pub outbox: Vec<Vec<u8>>
+}
+
+/// From here on, someone could see it.
+const VISIBLE: f64 = 0.15
+
+pub fn View.new(room: str, name: str, pass: str) -> View {
+    View {
+        room: room.clone(), name: name.clone(), pass: pass.clone(), online: false, you: 0, people: [], is_started: false, round: 0, sorry: "", is_new: true
+        bodies: [], shown: [], beat: Beat.new(REST), off: 0.0, checks: 0, misses: 0, ping_at: 0.0, heard_at: 0.0, outbox: []
+    }
+}
+
+priv fn View.say(mut v: View, message: ToServer) { v.outbox.push(encode(message)) }
+
+// ---- The connection ----
+
+/// The socket is open.
+pub fn View.open(mut v: View, now: f64) {
+    v.lose()
+    v.heard_at = now
+    v.ping_at = now + PING
+    v.say(.Hello { room: v.room.clone(), name: v.name.clone(), pass: v.pass.clone() })
+}
+
+/// The socket is gone. What is on the screen stays there until the next one.
+pub fn View.lose(mut v: View) {
+    v.online = false
+    v.is_new = true
+    v.outbox = []
+    v.beat.lose()
+}
+
+/// Whether the server has gone quiet, so the page should connect again.
+pub fn View.is_lost(v: View, now: f64) -> bool { v.online && now - v.heard_at > LOST }
+
+/// Queues what is due for sending, for when there are no frames, such as in the lobby. Returns how many milliseconds until there is more to do.
+pub fn View.send_due(mut v: View, now: f64) -> f64 {
+    if !v.online { return PING }
+    if now >= v.ping_at {
+        v.ping_at = now + PING
+        v.say(.Ping)
+    }
+    std.num.max(v.ping_at - now, 0.0)
+}
+
+/// A message came in. Returns whether we could read it. If not, this page is from another version of
+/// the app and should reload.
+pub fn View.receive(mut v: View, bytes: [u8], now: f64) -> bool {
+    let read: Option<ToPage> = decode(bytes)
+    let .Some(message) = read else { return false }
+    v.heard_at = now
+    match message {
+        .Welcome(you) => {
+            v.you = you
+            v.online = true
+            v.is_new = true
+        }
+        .Room { round, is_started, people } => {
+            // Each round counts from the start.
+            if round != v.round || !is_started { v.rest() }
+            v.round = round
+            v.is_started = is_started
+            v.people = people.clone()
+            for p in people { if p.id == v.you { v.name = p.name.clone() } }
+            v.is_new = true
+        }
+        .Sight(seen) => return v.see(seen, now)
+        .Pong => {}
+        .Sorry(why) => {
+            v.sorry = why.clone()
+            v.is_new = true
+        }
+    }
+    true
+}
+
+// ---- What we do ----
+
+pub fn View.rename(mut v: View, name: str) {
+    v.name = name.clone()
+    if v.online { v.say(.Rename(name.clone())) }
+}
+
+pub fn View.start(mut v: View) { if v.online { v.say(.Start) } }
+pub fn View.back(mut v: View) { if v.online { v.say(.Back) } }
+
+/// How we push from now on.
+pub fn View.push(mut v: View, x: u8, y: u8) { v.beat.act = Push { x: std.num.min(x, MOST), y: std.num.min(y, MOST) } }
+
+// ---- Where everyone is ----
+
+priv fn View.rest(mut v: View) {
+    v.bodies = []
+    v.shown = []
+    v.beat.lose()
+    v.beat.act = REST
+}
+
+priv fn place_of(b: Body) -> V3 { v3(b.x, b.y, 0.0) }
+priv fn speed_of(b: Body) -> V3 { v3(b.vx, b.vy, 0.0) }
+priv fn where_shown(b: Body, s: Shown, passed: f64) -> V3 { s.was.plus(place_of(b).minus(s.was).times(passed)).plus(s.drift.by) }
+
+/// Plays one moment with what we do in it.
+priv fn View.play(mut v: View, act: Push) {
+    for i in 0..v.bodies.len() {
+        if v.bodies[i].id == v.you { v.bodies[i].push = act }
+        v.shown[i].was = place_of(v.bodies[i])
+    }
+    step(mut v.bodies)
+}
+
+/// Reads what `Room.sight` wrote. Returns false if it makes no sense.
+priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
+    let .Some(bodies) = read_bodies(bytes) else { return false }
+    if !v.is_started { return true }
+    let from = v.beat.hear(stamp_of(bytes), now)
+
+    let before = std.mem.replace(mut v.bodies, move bodies)
+    let shown = std.mem.replace(mut v.shown, [])
+    for b in v.bodies { v.shown.push(Shown { was: place_of(b).minus(speed_of(b).times(MOMENT)), drift: NO_DRIFT }) }
+    // Up to the moment where our page is, with everything we did since.
+    for at in from..v.beat.at {
+        let act = v.beat.act_at(at)
+        v.play(act)
+    }
+
+    // Everything goes on from where it was drawn, with the speed that it had there.
+    let passed = v.beat.passed(now)
+    for i in 0..v.bodies.len() {
+        let b = v.bodies[i]
+        for k in 0..before.len() {
+            if before[k].id != b.id { continue }
+            let by = where_shown(before[k], shown[k], passed).minus(where_shown(b, v.shown[i], passed))
+            if b.id == v.you {
+                // Only what is new about it, without what still glides from before.
+                let new = by.minus(shown[k].drift.by)
+                v.off = (new.x * new.x + new.y * new.y).sqrt()
+                v.checks += 1
+                if v.off > VISIBLE { v.misses += 1 }
+            }
+            // Too far to be a wrong guess: it was put somewhere else, or we were away.
+            if std.num.max(by.x.abs(), by.y.abs()) >= 6.0 { continue }
+            v.shown[i].drift = Drift { by, v: speed_of(before[k]).plus(shown[k].drift.v).minus(speed_of(b)) }
+        }
+    }
+    true
+}
+
+/// Plays on to `now`, which is when the frame shows, and writes everyone as numbers for drawing: whose it is, x, y, and the speed in both directions.
+pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
+    while v.is_started && v.beat.is_due(now) {
+        let act = v.beat.act
+        if v.beat.says(now) { v.say(.Push { round: v.round, n: v.beat.n, at: v.beat.at, x: act.x, y: act.y }) }
+        v.play(act)
+        v.beat.next()
+    }
+    let seconds = v.beat.since_frame(now)
+    let passed = v.beat.passed(now)
+    for i in 0..v.bodies.len() {
+        let b = v.bodies[i]
+        v.shown[i].drift.settle(seconds)
+        let at = where_shown(b, v.shown[i], passed)
+        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y] { out.push_u32_le(x.to_f32().to_bits()) }
+    }
+}

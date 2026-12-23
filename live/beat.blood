@@ -1,0 +1,278 @@
+/// The standard way to make movement for several people feel good. `docs/movement.md` explains it with pictures, and why.
+///
+/// The server decides, but a page can't wait for it: a message is old when it gets here, and what we do now gets there
+/// later still. So both run the same physics, in moments of 50 ms, and number them the same way. Pages are ahead, by just
+/// as much as it takes for what we do to get to the server in time for the moment that we did it in. The server
+/// does it in that very moment, so both get the same out of it, and only what others do can prove a page wrong.
+///
+/// On the server, `Orders` keeps what everyone does until its moment is there:
+///
+///   take     when a message says what someone does
+///   due      at the start of a moment, for what to do in it, and then the physics, and `next`
+///
+/// On the page, `Beat` is the clock, and remembers what we did:
+///
+///   hear     with the stamp of a message. Put everyone where it says, and play on from the moment that it returns
+///            up to `at`, with `act_at` for what we did
+///   is_due   for every frame, while it is true: `says` whether to send `n`, `at` and `act` to the server, then play the
+///            moment `at` with `act`, and then `next`
+///   passed   how much of the moment is over, to draw between where things were and where they will be
+///
+/// What is left of a wrong guess is a `Drift`: things glide from where they were drawn to where they should be.
+///
+/// It takes two things. The physics must give the same on both sides, so there is no clock and there are no dice in them. And a
+/// page draws for the time that the frame shows, which `requestAnimationFrame` says, not for when it gets around to it.
+///
+/// Nothing in here knows what moves. `room.blood` and `view.blood` are the two sides that use it.
+namespace live
+
+/// One moment, in seconds and in milliseconds.
+pub const MOMENT: f64 = 0.05
+pub const MOMENT_MS: f64 = 50.0
+
+/// A place, a speed or a push, in up to three directions.
+@derive(Copy)
+pub struct V3 { pub x: f64, pub y: f64, pub z: f64 }
+
+pub fn v3(x: f64, y: f64, z: f64) -> V3 { V3 { x, y, z } }
+pub fn V3.plus(a: V3, b: V3) -> V3 { v3(a.x + b.x, a.y + b.y, a.z + b.z) }
+pub fn V3.minus(a: V3, b: V3) -> V3 { v3(a.x - b.x, a.y - b.y, a.z - b.z) }
+pub fn V3.times(a: V3, s: f64) -> V3 { v3(a.x * s, a.y * s, a.z * s) }
+
+/// How far in the future someone may do something, in moments.
+const FUTURE: u64 = 40
+/// Stands for no moments early, so that late fits into a byte as well.
+pub const ON_TIME: u64 = 100
+
+// ---- On the server ----
+
+/// What `who` does from moment `at` on.
+@derive(Copy)
+pub struct Order<A> { pub who: u64, pub at: u64, pub act: A }
+
+pub struct Orders<A> {
+    /// The number of the next moment.
+    pub at: u64
+    pub all: Vec<Order<A>>
+}
+
+pub fn Orders.new<A: Clone>() -> Orders<A> { Orders<A> { at: 1, all: [] } }
+
+/// Someone does something from moment `at` on. Returns how early that is, for the stamp.
+pub fn Orders.take<A: Clone>(mut o: Orders<A>, who: u64, at: u64, act: A) -> u64 {
+    // Too late is as soon as we can. Whatever they said before about later than that no longer counts.
+    let from = std.num.clamp(at, o.at, o.at + FUTURE)
+    o.all.retain { other => other.who != who || other.at < from }
+    o.all.push(Order<A> { who, at: from, act: act.clone() })
+    std.num.clamp(at + ON_TIME, o.at, o.at + 2 * ON_TIME) - o.at
+}
+
+/// Takes out what is to be done in this moment, in the order in which it came.
+pub fn Orders.due<A: Clone>(mut o: Orders<A>) -> Vec<Order<A>> {
+    let now = o.at
+    let out: Vec<Order<A>> = []
+    for one in o.all { if one.at <= now { out.push(one.clone()) } }
+    o.all.retain { one => one.at > now }
+    out
+}
+
+pub fn Orders.next<A: Clone>(mut o: Orders<A>) { o.at += 1 }
+
+pub fn Orders.forget<A: Clone>(mut o: Orders<A>, who: u64) { o.all.retain { other => other.who != who } }
+
+/// How a message to someone begins, so that their page knows what it is about.
+@derive(Copy)
+pub struct Stamp {
+    /// Which one is theirs, or 0 while they watch.
+    pub me: u64
+    /// The number of the last thing they did, and how many moments it came early, with `ON_TIME` for none.
+    pub n: u64
+    pub early: u64
+    /// The number of the next moment.
+    pub at: u64
+}
+
+/// How many bytes it takes.
+pub const STAMP: u64 = 11
+
+pub fn Stamp.push(s: Stamp, mut out: std.bytes.Bytes) {
+    out.push_u16_le(s.me.to_u16())
+    out.push_u32_le(s.n.to_u32())
+    out.push_u32_le(s.at.to_u32())
+    out.push_byte(s.early.to_u8())
+}
+
+pub fn two(bytes: [u8], at: u64) -> u64 { bytes[at].to_u64() + bytes[at + 1].to_u64() * 256 }
+
+/// Reads the first `STAMP` bytes. There have to be as many.
+pub fn stamp_of(bytes: [u8]) -> Stamp {
+    Stamp { me: two(bytes, 0), n: two(bytes, 2) + two(bytes, 4) * 65_536, at: two(bytes, 6) + two(bytes, 8) * 65_536, early: bytes[10].to_u64() }
+}
+
+// ---- On the page ----
+
+/// How many moments we remember, and how many we play again at most for one message.
+const HISTORY: u64 = 64
+const FAR_AHEAD: u64 = 16
+/// Something goes out at least this often, in moments, so that we know how early we are.
+const OFTEN: u64 = 5
+/// How many of the last answers count for that, and how much our clock can be off its beat.
+const RECENT: u64 = 8
+const HURRY: f64 = 0.06
+
+/// Something we did: its number and moment, when that was, and what we had gained by then.
+@derive(Copy)
+priv struct Began { n: u64, at: u64, sent_at: f64, gained: f64 }
+
+pub struct Beat<A> {
+    /// The number of the next moment.
+    pub at: u64
+    /// What we do from now on, and the number of the last time that we told the server.
+    pub act: A
+    pub n: u64
+    /// How long the server took to answer, in milliseconds.
+    pub trip: f64
+    /// When the next moment is, and how long the one before it takes, in milliseconds.
+    next_at: f64
+    long: f64
+    /// Whether `at` counts as the server does yet.
+    in_step: bool
+    /// By how many moments we got ahead of a steady beat, and by how many we still should.
+    gained: f64
+    to_gain: f64
+    /// How many moments early the last few things we did arrived, had we gained nothing by then.
+    early: Vec<f64>
+    acts: Vec<A>
+    began: Vec<Began>
+    drawn_at: f64
+}
+
+pub fn Beat.new<A: Clone>(idle: A) -> Beat<A> {
+    Beat<A> { at: 0, act: idle.clone(), n: 0, trip: 0.0, next_at: 0.0, long: MOMENT_MS, in_step: false, gained: 0.0, to_gain: 0.0, early: [], acts: Vec.filled(HISTORY, idle.clone()), began: [], drawn_at: 0.0 }
+}
+
+/// The server forgot us, because the connection is gone or because we left.
+pub fn Beat.lose<A: Clone>(mut b: Beat<A>) {
+    b.restart()
+    b.in_step = false
+    b.to_gain = 0.0
+}
+
+/// A new round began, so the server counts what we do from the start.
+pub fn Beat.restart<A: Clone>(mut b: Beat<A>) {
+    b.n = 0
+    b.began.clear()
+    b.early.clear()
+}
+
+/// A message is here. Returns the first moment to play again.
+pub fn Beat.hear<A: Clone>(mut b: Beat<A>, stamp: Stamp, now: f64) -> u64 {
+    if !b.in_step {
+        b.in_step = true
+        b.at = stamp.at + 3
+        b.next_at = now + MOMENT_MS
+    }
+    // We can't be behind. A tab that was hidden for a while is.
+    if b.at < stamp.at { b.skip(stamp.at - b.at) }
+    for one in mut b.began {
+        if one.n != stamp.n || one.sent_at == 0.0 { continue }
+        b.trip = now - one.sent_at
+        b.early.push(stamp.early.to_f64() - ON_TIME.to_f64() - one.gained)
+        one.sent_at = 0.0
+    }
+    let n = stamp.n
+    b.began.retain { one => one.n >= n }
+    b.keep_step()
+    // Too far ahead there would be too much to work out for each message.
+    std.num.max(stamp.at, b.at - std.num.min(b.at, FAR_AHEAD))
+}
+
+/// Works out from the last few answers whether we should be further ahead, and by how much.
+priv fn Beat.keep_step<A: Clone>(mut b: Beat<A>) {
+    while b.early.len() > RECENT { let _ = try b.early.remove(0) }
+    if b.early.len() == 0 { return }
+    // The latest but one, because a single slow message is no reason to change anything.
+    let least: f64 = 1000.0
+    let second: f64 = 1000.0
+    for by in b.early {
+        if by < least {
+            second = least
+            least = by
+        } else if by < second { second = by }
+    }
+    let by = b.gained + if b.early.len() < RECENT { least } else { second }
+    b.to_gain = if by < 0.0 { -by } else if by >= 2.0 && b.early.len() == RECENT { 1.0 - by } else { 0.0 }
+}
+
+/// Goes on `n` moments without playing them. The next message has where everyone is by then.
+priv fn Beat.skip<A: Clone>(mut b: Beat<A>, n: u64) {
+    let last = b.act_at(b.at + HISTORY - 1)
+    for i in 0..std.num.min(n, HISTORY) { b.acts[(b.at + n - 1 - i) % HISTORY] = last.clone() }
+    b.at += n
+    b.gained += n.to_f64()
+}
+
+/// What we did in one of the last moments.
+pub fn Beat.act_at<A: Clone>(b: Beat<A>, at: u64) -> A { b.acts[at % HISTORY].clone() }
+
+/// Whether it is time for the next moment.
+pub fn Beat.is_due<A: Clone>(mut b: Beat<A>, now: f64) -> bool {
+    if !b.in_step { return false }
+    // After a pause, such as in a hidden tab, there is no use in playing all of it.
+    if now - b.next_at > 500.0 {
+        let n = ((now - b.next_at) / MOMENT_MS).to_u64()
+        b.skip(n)
+        b.gained -= n.to_f64()
+        b.next_at += n.to_f64() * MOMENT_MS
+    }
+    now >= b.next_at
+}
+
+/// Whether the server has to hear what we do in this moment: when it is something else, and now and then anyway.
+pub fn Beat.says<A: Clone + Eq>(mut b: Beat<A>, now: f64) -> bool {
+    let is_old = if b.began.len() > 0 { b.at - b.began[b.began.len() - 1].at >= OFTEN } else { true }
+    if b.act == b.act_at(b.at + HISTORY - 1) && !is_old { return false }
+    b.n += 1
+    b.began.push(Began { n: b.n, at: b.at, sent_at: now, gained: b.gained })
+    true
+}
+
+/// This moment is played.
+pub fn Beat.next<A: Clone>(mut b: Beat<A>) {
+    b.acts[b.at % HISTORY] = b.act.clone()
+    b.at += 1
+    // To get further ahead or less, the clock goes a little faster or slower for a while, which nobody sees.
+    let gain = std.num.clamp(b.to_gain, -HURRY, HURRY)
+    b.to_gain -= gain
+    b.gained += gain
+    b.long = MOMENT_MS * (1.0 - gain)
+    b.next_at += b.long
+}
+
+/// How much of the current moment has passed, from 0 to 1.
+pub fn Beat.passed<A: Clone>(b: Beat<A>, now: f64) -> f64 { std.num.clamp(1.0 - (b.next_at - now) / b.long, 0.0, 1.0) }
+
+/// How many seconds it is since the last frame.
+pub fn Beat.since_frame<A: Clone>(mut b: Beat<A>, now: f64) -> f64 {
+    let seconds = std.num.clamp((now - b.drawn_at) / 1000.0, 0.0, 0.5)
+    b.drawn_at = now
+    seconds
+}
+
+/// What is left of a wrong guess: how far off something is drawn, in up to three directions, and how fast that changes. When
+/// a message moves something, `by` is where it was drawn less where it would be now, and `v` its speed on the screen less its new speed.
+/// So it goes on from there without a jump in place or speed.
+@derive(Copy)
+pub struct Drift { pub by: V3, pub v: V3 }
+
+pub const NO_DRIFT: Drift = Drift { by: V3 { x: 0.0, y: 0.0, z: 0.0 }, v: V3 { x: 0.0, y: 0.0, z: 0.0 } }
+/// How fast it goes away. After 0.3 seconds, hardly any of it is left.
+const SETTLE: f64 = 13.0
+
+/// A damped spring, exactly: it takes over the speed it finds and doesn't swing back and forth.
+pub fn Drift.settle(mut d: Drift, seconds: f64) {
+    let part = (-SETTLE * seconds).exp()
+    let pull = d.v.plus(d.by.times(SETTLE))
+    d.by = d.by.plus(pull.times(seconds)).times(part)
+    d.v = d.v.minus(pull.times(SETTLE * seconds)).times(part)
+}

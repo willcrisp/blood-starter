@@ -1,0 +1,408 @@
+/// The server: one thread that waits for something to happen on any connection, and handles it.
+///
+/// Each time round the loop:
+///   1. read what arrived, and tell the rooms
+///   2. every 50 ms, let a moment pass in every room that is started, and send everyone where the others are
+///   3. send every room that changed to everyone in it
+///   4. hang up on who is gone, and forget rooms that nobody is in
+///
+/// What happens in a room is all in `live/room.blood`. This file only has the connections.
+namespace server
+
+/// Someone who can't keep up with this many waiting bytes is disconnected. Their page connects again.
+const BEHIND: u64 = 1_048_576
+/// With this many waiting, they miss where people are until they caught up. Old places are of no use to anyone.
+const LATE: u64 = 16_384
+/// The most connections at the same time.
+const CLIENTS: u64 = 4000
+/// How long a plain request and a silent live connection may take, in milliseconds. Pages send
+/// something every 2 seconds. Browsers slow hidden tabs down to once a minute.
+const REQUEST_TIME: u64 = 10_000
+const SILENT: u64 = 90_000
+
+const LISTENER: u64 = 9_223_372_036_854_775_808
+const STOP: u64 = 9_223_372_036_854_775_809
+
+@derive(Copy)
+priv enum Stage { Request, Live, Closing }
+
+priv struct Client {
+    stage: Stage
+    inbox: std.bytes.Bytes
+    outbox: std.bytes.Bytes
+    /// How far the search for the end of the request got.
+    scanned: u64
+    /// The pieces so far of a message that comes in pieces.
+    pieces: std.bytes.Bytes
+    in_pieces: bool
+    /// The room, and who they are in it, or 0 before they said hello.
+    room: str
+    id: u64
+    heard_at: u64
+}
+
+priv struct Server {
+    clients: Map<i32, Client>
+    /// Only in memory: a restart forgets all rooms, and pages that come back find an empty lobby.
+    rooms: Map<str, live.Room>
+    files: Map<str, File>
+    /// Read the page's files again for every request, for working on them.
+    web: str
+    is_dev: bool
+}
+
+priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+
+priv fn log(line: str) needs { std.sys.Stdio } { std.sys.Stdio.eprintln(line) }
+
+// ---- Sending ----
+
+priv fn frame(message: live.ToPage) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    http.ws_encode_frame_into(mut out, true, 2, live.encode(message), .None)
+    out
+}
+
+priv fn Client.push(mut c: Client, bytes: std.bytes.Bytes) {
+    if c.stage is .Closing { return }
+    if c.outbox.len() > BEHIND {
+        c.outbox.clear()
+        c.stage = .Closing
+        return
+    }
+    c.outbox.push_bytes(bytes)
+}
+
+/// The last thing someone hears.
+priv fn Client.dismiss(mut c: Client, why: str) {
+    c.push(frame(.Sorry(why.clone())))
+    c.stage = .Closing
+}
+
+/// Sends every room that changed to everyone in it.
+priv fn Server.share(mut s: Server) {
+    let news: Vec<(str, std.bytes.Bytes)> = []
+    s.rooms.for_each_mut { code, mut room =>
+        if room.is_new { news.push((code.clone(), frame(.Room { round: room.round, is_started: room.is_started, people: room.people.clone() }))) }
+        room.is_new = false
+    }
+    if news.len() == 0 { return }
+    s.clients.for_each_mut { _, mut c => for one in news { if c.id > 0 && c.room == one.0 { c.push(one.1) } } }
+}
+
+/// Lets a moment pass, and sends everyone where the others are now.
+priv fn Server.tick(mut s: Server) {
+    s.rooms.for_each_mut { _, mut room => room.tick() }
+    show(mut s.clients, s.rooms)
+}
+
+priv fn show(mut clients: Map<i32, Client>, rooms: Map<str, live.Room>) {
+    let sight = std.bytes.Bytes.new()
+    let packed = std.bytes.Bytes.new()
+    clients.for_each_mut { _, mut c =>
+        if c.id == 0 || !(c.stage is .Live) || c.outbox.len() > LATE { return }
+        let .Some(room) = rooms.get_view(c.room) else { return }
+        // They hear first that the room started.
+        if room.is_new { return }
+        sight.clear()
+        if room.sight(c.id, mut sight) {
+            packed.clear()
+            live.push_sight(mut packed, sight)
+            http.ws_encode_frame_into(mut c.outbox, true, 2, packed, .None)
+        }
+    }
+}
+
+// ---- Rooms ----
+
+/// Lets someone into a room, and makes it if they are the first.
+priv fn Server.join(mut s: Server, mut c: Client, room: str, name: str, pass: str) -> bool {
+    if c.id > 0 || !live.is_room(room) { return false }
+    if !s.rooms.contains(room) { s.rooms.insert(room.clone(), live.Room.new()) }
+    let id: u64 = 0
+    let _ = s.rooms.modify(room.clone(), { mut r => id = r.join(name, pass) ?? 0 })
+    if id == 0 {
+        c.dismiss("This room is full.")
+        return true
+    }
+    // The same tab on a new connection, before we noticed that the old one is gone. Or a copy of the tab.
+    s.clients.for_each_mut { _, mut old =>
+        if old.id == id && old.room == room {
+            old.id = 0
+            old.dismiss("This room is open in another tab.")
+        }
+    }
+    c.room = room.clone()
+    c.id = id
+    c.push(frame(.Welcome(id)))
+    true
+}
+
+/// Handles one message from a page. Returns false if it makes no sense.
+priv fn Server.message(mut s: Server, mut c: Client, bytes: [u8]) -> bool {
+    let read: Option<live.ToServer> = live.decode(bytes)
+    let .Some(message) = read else {
+        // From another version, probably. Whatever we say has ours in front, so the page gets the new one.
+        c.dismiss("This page is out of date.")
+        return true
+    }
+    let id = c.id
+    match message {
+        .Hello { room, name, pass } => return s.join(mut c, room, name, pass)
+        .Rename(name) => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.rename(id, name) }) }
+        .Start => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.start() }) }
+        .Back => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.back() }) }
+        .Push { round, n, at, x, y } => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.push(id, round, n, at, live.Push { x, y }) }) }
+        .Ping => c.push(frame(.Pong))
+    }
+    true
+}
+
+// ---- Connections ----
+
+/// Reads the request that every connection starts with.
+priv fn Server.request(mut s: Server, mut c: Client) needs { std.sys.Clock, std.sys.Fs } {
+    let date = http.date_header(std.sys.Clock.wall())
+    match http.next_head(c.inbox, mut c.scanned) {
+        .More => {}
+        .Refused { status, .. } => {
+            answer(mut c.outbox, status, "That request makes no sense.\n", date)
+            c.stage = .Closing
+        }
+        .Whole { head, end } => {
+            if s.is_dev {
+                if (try read_files(s.web)) is .Ok(files) { s.files = move files }
+            }
+            c.stage = .Closing
+            if ask(c.inbox, head, s.files, mut c.outbox, date) is .Live { key } {
+                c.inbox.consume(end)
+                if http.write_websocket_upgrade(mut c.outbox, key, "", date) { c.stage = .Live } else { answer(mut c.outbox, 400, "The key is missing.\n", date) }
+            }
+        }
+    }
+}
+
+/// Reads the WebSocket messages that arrived. Returns false when the connection should end.
+priv fn Server.messages(mut s: Server, mut c: Client) -> bool {
+    let at: u64 = 0
+    let is_fine = loop {
+        match http.ws_decode_frame(c.inbox.view_range(at, c.inbox.len()), live.MESSAGE_BYTES) {
+            .Incomplete => break true
+            .TooLarge { .. } => break false
+            .Malformed => break false
+            .Frame { frame: f, consumed } => {
+                at += consumed
+                // Browsers always mask. Something that doesn't isn't a browser.
+                if !f.masked { break false }
+                if f.opcode == 8 { break false }
+                if f.opcode == 9 {
+                    let pong = std.bytes.Bytes.new()
+                    http.ws_encode_frame_into(mut pong, true, 10, f.payload, .None)
+                    c.push(pong)
+                    continue
+                }
+                if f.opcode == 10 { continue }
+                if (f.opcode == 0) != c.in_pieces || f.opcode == 1 { break false }
+                if f.fin && !c.in_pieces {
+                    if !s.message(mut c, f.payload) { break false }
+                    continue
+                }
+                if c.pieces.len() + f.payload.len() > live.MESSAGE_BYTES { break false }
+                c.pieces.push_bytes(f.payload)
+                c.in_pieces = !f.fin
+                if f.fin {
+                    let whole = std.mem.replace(mut c.pieces, std.bytes.Bytes.new())
+                    if !s.message(mut c, whole) { break false }
+                }
+            }
+        }
+    }
+    c.inbox.consume(at)
+    is_fine
+}
+
+priv fn close_fd(fd: i32) needs { std.sys.Net } { std.sys.Net.close_quiet(std.os.from_raw(fd)) }
+
+priv fn watch(mut poll: std.sys.Poller, fd: i32, token: u64, interest: std.sys.Interest, is_new: bool) -> bool needs { std.sys.Poll } {
+    let t = std.sys.Token { raw: token }
+    let done = if is_new { try std.sys.Poll.register(mut poll, fd, t, interest) } else { try std.sys.Poll.modify(mut poll, fd, t, interest) }
+    done is .Ok(_)
+}
+
+priv fn Server.accept(mut s: Server, mut poll: std.sys.Poller, listener: std.os.Fd) needs { std.sys.Clock, std.sys.Net, std.sys.Poll } {
+    loop {
+        let next = try std.sys.Net.accept_nonblocking(listener)
+        let .Ok(new) = move next else { break }
+        let fd = std.os.into_raw(move new)
+        if s.clients.len() >= CLIENTS || !watch(mut poll, fd, fd.to_u64(), std.sys.Interest.of(.Readable), true) {
+            close_fd(fd)
+            continue
+        }
+        s.clients.insert(fd, Client {
+            stage: .Request, inbox: std.bytes.Bytes.new(), outbox: std.bytes.Bytes.new(), scanned: 0
+            pieces: std.bytes.Bytes.new(), in_pieces: false, room: "", id: 0, heard_at: now_ms()
+        })
+    }
+}
+
+/// Reads what one client sent. Returns false when it is gone.
+priv fn Server.read(mut s: Server, fd: i32, mut c: Client) -> bool needs { std.sys.Clock, std.sys.Fs, std.sys.Net } {
+    let socket = std.os.from_raw(fd)
+    let got = try std.sys.Net.recv_upto(socket, mut c.inbox, 65_536)
+    let _ = std.os.into_raw(move socket)
+    match got {
+        .Ok(0) => return false
+        .Ok(_) => {}
+        .Err(err) => return err.kind is .WouldBlock
+    }
+    if c.stage is .Request { s.request(mut c) }
+    if c.stage is .Live {
+        c.heard_at = now_ms()
+        return s.messages(mut c)
+    }
+    true
+}
+
+/// Sends what is waiting for a client, as far as it goes. Returns false when the connection is done.
+priv fn flush(fd: i32, mut c: Client, mut poll: std.sys.Poller) -> bool needs { std.sys.Net, std.sys.Poll } {
+    let sent: u64 = 0
+    let socket = std.os.from_raw(fd)
+    let is_open = loop {
+        if sent == c.outbox.len() { break true }
+        let step = try std.sys.Net.send_from(socket, c.outbox, sent)
+        match step {
+            .Ok(n) => {
+                sent += n
+            }
+            .Err(err) => break err.kind is .WouldBlock
+        }
+    }
+    let _ = std.os.into_raw(move socket)
+    c.outbox.consume(sent)
+    if !is_open { return false }
+    if c.outbox.len() == 0 {
+        return !(c.stage is .Closing) && watch(mut poll, fd, fd.to_u64(), std.sys.Interest.of(.Readable), false)
+    }
+    watch(mut poll, fd, fd.to_u64(), std.sys.Interest.of(.Readable).with(.Writable), false)
+}
+
+priv fn Server.hang_up(mut s: Server, fd: i32) needs { std.sys.Clock, std.sys.Net } {
+    let .Some(c) = s.clients.remove(fd) else { return }
+    let id = c.id
+    let now = now_ms()
+    if id > 0 { let _ = s.rooms.modify(c.room.clone(), { mut r => r.lose(id, now) }) }
+    // Closing it also takes it off the list of connections to watch.
+    close_fd(fd)
+}
+
+priv fn run(mut s: Server, listener: std.os.Fd, mut poll: std.sys.Poller, stop: std.sys.SignalWatcher)
+    needs { std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Signals }
+    fails { std.sys.IoError }
+{
+    let ready: Vec<std.sys.PollEvent> = Vec.with_capacity(std.sys.POLL_BATCH)
+    let ticked_at: u64 = now_ms()
+    let swept_at: u64 = 0
+    let moment = live.MOMENT_MS.to_u64()
+    loop {
+        // With nobody in a holding screen, there is nothing to do until a message comes.
+        let is_busy = false
+        s.rooms.for_each { _, room => if room.is_started { is_busy = true } }
+        let since = now_ms() - ticked_at
+        let wait_ms = if !is_busy { 1000 } else if since >= moment { 0 } else { moment - since }
+        let _ = std.sys.Poll.wait(mut poll, mut ready, .Some(wait_ms * 1_000_000))?
+
+        let gone: Vec<i32> = []
+        for event in ready {
+            let token = event.token.raw
+            if token == LISTENER {
+                s.accept(mut poll, listener)
+            } else if token == STOP {
+                if std.sys.Signals.try_recv(stop)? is .Some(_) { return }
+            } else if event.readable || event.hangup || event.error {
+                let fd = token.to_i32()
+                // It is out of the map while it is read, so that the rest of the server can be changed.
+                if s.clients.remove(fd) is .Some(c) {
+                    if !s.read(fd, mut c) { gone.push(fd) }
+                    s.clients.insert(fd, move c)
+                }
+            }
+        }
+
+        let now = now_ms()
+        if now - ticked_at >= moment {
+            s.tick()
+            // Keep to the beat, unless we are far behind.
+            ticked_at = if now - ticked_at < 2 * moment { ticked_at + moment } else { now }
+        }
+        if now - swept_at >= 1000 {
+            swept_at = now
+            s.clients.for_each { fd, c => if now - c.heard_at > (if c.stage is .Live { SILENT } else { REQUEST_TIME }) { gone.push(fd) } }
+            let empty: Vec<str> = []
+            s.rooms.for_each_mut { code, mut room => if !room.sweep(now) { empty.push(code.clone()) } }
+            for code in empty { let _ = s.rooms.remove(code) }
+        }
+        for fd in gone { s.hang_up(fd) }
+        s.share()
+
+        let done: Vec<i32> = []
+        s.clients.for_each_mut { fd, mut c =>
+            if c.outbox.len() > 0 || c.stage is .Closing {
+                if !flush(fd, mut c, mut poll) { done.push(fd) }
+            }
+        }
+        for fd in done { s.hang_up(fd) }
+    }
+}
+
+/// Why the server can't start or go on.
+priv struct Trouble { why: str }
+
+priv fn setting(name: str, default: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? default.clone() }
+
+priv fn listen(address: str) -> std.os.Fd needs { std.sys.Net } fails { Trouble } {
+    let at = std.sys.SocketAddr.parse(address) ?? fail Trouble { why: "ADDRESS should look like 127.0.0.1:7777, not $address" }
+    try {
+        std.sys.Net.listen(at, std.sys.ListenOptions { backlog: 1024 })?
+    } catch {
+        err => fail Trouble { why: "Can't listen on $address: ${std.text.show(err)}" }
+    }
+}
+
+priv fn serve(address: str, web: str, is_dev: bool)
+    needs { std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Signals, std.sys.Stdio }
+    fails { Trouble, std.sys.IoError }
+{
+    let files = try { read_files(web)? } catch {
+        _ => fail Trouble { why: "The page isn't in the folder \"$web\". Run scripts/build.sh first." }
+    }
+    let s = Server { clients: Map.new(), rooms: Map.new(), files: move files, web: web.clone(), is_dev }
+    let stop = std.sys.Signals.open([.Int, .Term])?
+    defer { std.sys.Signals.close(move stop) ?? () }
+    let listener = listen(address)?
+    defer { std.sys.Net.close_quiet(move listener) }
+    std.sys.Net.set_nonblocking(listener, true)?
+    let poll = std.sys.Poll.open()?
+    defer { std.sys.Poll.close(mut poll) ?? () }
+    std.sys.Poll.register_fd(mut poll, listener.borrow(), std.sys.Token { raw: LISTENER }, std.sys.Interest.of(.Readable))?
+    if std.sys.Signals.poll_fd(stop) is .Some(fd) {
+        std.sys.Poll.register_fd(mut poll, fd, std.sys.Token { raw: STOP }, std.sys.Interest.of(.Readable))?
+    }
+    log("Open http://$address")
+    run(mut s, listener, mut poll, stop)?
+    log("Stopped.")
+}
+
+/// Settings are environment variables: `ADDRESS`, `WEB` (the folder with the page) and `DEV=1`.
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let trouble: str = try {
+            serve(setting("ADDRESS", "127.0.0.1:7777"), setting("WEB", "build/web"), setting("DEV", "") == "1")?
+            ""
+        } catch {
+            Trouble { why } => why
+            err => "Can't go on: ${std.text.show(err)}"
+        }
+        if trouble != "" { log(trouble) }
+        if trouble == "" { 0 } else { 1 }
+    }
+}

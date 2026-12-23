@@ -1,0 +1,26 @@
+# For whoever works on this, people and programs alike
+
+Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` before you touch anything that moves.
+
+- `live/` has no sockets, clock or files. Keep it that way: it is what lets the tests play out whole rooms with slow connections, different for
+  each seed.
+- The page and the server run the same `live/` code. Raise `VERSION` in `live/wire.blood` when a message changes. Open pages then
+  reload themselves.
+- `step` in `live/space.blood` must give the same on both sides: no dice and no clock in it. What it goes by has to be in `Body`, and `Body` in
+  `Room.sight` and `read_bodies`. Change those together.
+- `live/beat.blood` is the only clock, replay and smoothing there is. Don't write another one. If something is missing, add it there, and keep
+  it free of what your game is about.
+- Never apply what someone did when the message comes. `Orders.take` it, so that it happens in the same moment as on their page.
+- Draw for the time that `requestAnimationFrame` gives, never for `performance.now()`, or everything trembles.
+- Little and slow things go in `ToPage.Room`, all of it whenever some of it changes (set `is_new`). Many and fast things go in `Room.sight`.
+- Nothing in the server's loop may wait. It is one thread for everyone.
+- In `web/live.js`, take an answer (`#take`) before calling the module again. All answers share one buffer.
+- `WIDE`, `DEEP`, `REACH` and `COLORS` are also in `web/hold.js` and `web/lobby.js`, and the order of messages in `a full room` in `tests/browser.mjs`.
+- Only real people: no pretend players to fill a screen.
+- Keep to `docs/look.md` for anything that shows, and to few words on the page.
+
+Checking: `blood check --all-errors` and `blood test` take seconds. `scripts/test.sh` is everything. More random cases: `blood test live --seeds 0:48`. A
+failed one prints a token: `blood test --replay TOKEN`.
+
+Blood is young, and most of what you know about it may be out of date. `docs/blood.md` has what cost time here, and `.claude/skills/blood/` is Blood's
+own guide.

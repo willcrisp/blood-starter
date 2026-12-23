@@ -1,0 +1,124 @@
+/// What the page's JavaScript can call. `web/live.js` is the other half, and nothing else needs to
+/// know about this. Text and lists cross as JSON, and messages for the server as bytes.
+///
+/// Every function takes the handle that `live_open` returned. JavaScript can't be handed memory, so an answer waits in
+/// `answer` until `live_take` copies it out.
+namespace page
+
+priv struct Here {
+    view: live.View
+    answer: std.bytes.Bytes
+}
+
+priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
+
+@export("live_open") pub fn live_open(room: [u8], name: [u8], pass: [u8]) -> u64 {
+    std.hot.box_new(Here { view: live.View.new(read(room), read(name), read(pass)), answer: std.bytes.Bytes.new() })
+}
+
+/// The socket is open, or gone.
+@export("live_connect") pub fn live_connect(h: u64, now: f64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.open(now) }) }
+@export("live_lose") pub fn live_lose(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.lose() }) }
+
+@export("live_is_lost") pub fn live_is_lost(h: u64, now: f64) -> bool {
+    let lost = false
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => lost = p.view.is_lost(now) })
+    lost
+}
+
+/// Handles a message from the server. False means this page is out of date.
+@export("live_receive") pub fn live_receive(h: u64, bytes: [u8], now: f64) -> bool {
+    let is_known = true
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => is_known = p.view.receive(bytes, now) })
+    is_known
+}
+
+/// Queues what is due. Returns how many milliseconds until this should be called again.
+@export("live_due") pub fn live_due(h: u64, now: f64) -> f64 {
+    let wait: f64 = 1000.0
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => wait = p.view.send_due(now) })
+    wait
+}
+
+@export("live_rename") pub fn live_rename(h: u64, name: [u8]) {
+    let name = read(name)
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.rename(name) })
+}
+@export("live_start") pub fn live_start(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.start() }) }
+@export("live_back") pub fn live_back(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.back() }) }
+
+/// How we push from now on: 0 to 30 each, with 15 for none.
+@export("live_push") pub fn live_push(h: u64, x: u32, y: u32) {
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.push(std.num.min(x, 255).to_u8(), std.num.min(y, 255).to_u8()) })
+}
+
+/// Readies the next message for the server. Returns its length, or 0 if there is none.
+@export("live_message") pub fn live_message(h: u64) -> u32 {
+    let n: u32 = 0
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p =>
+        if p.view.outbox.len() > 0 {
+            p.answer = std.bytes.Bytes.from_vec(p.view.outbox.remove(0) ?? [])
+            n = p.answer.len().to_u32()
+        }
+    })
+    n
+}
+
+/// Plays on to `now` and readies everyone for drawing (see `View.draw`).
+@export("live_draw") pub fn live_draw(h: u64, now: f64) -> u32 {
+    let n: u32 = 0
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p =>
+        p.answer.clear()
+        p.view.draw(now, mut p.answer)
+        n = p.answer.len().to_u32()
+    })
+    n
+}
+
+/// Readies `{"online": true, "you": 1, "started": false, "sorry": "", "people": [{"id": 1, "name": "Ann", "color": 0, "here": true}]}`, or
+/// returns 0 if that is as it was.
+@export("live_news") pub fn live_news(h: u64) -> u32 {
+    let n: u32 = 0
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p =>
+        if !p.view.is_new { return }
+        p.view.is_new = false
+        let out = std.bytes.Bytes.new()
+        out.push_str("{\"online\":${p.view.online},\"you\":${p.view.you},\"started\":${p.view.is_started},\"sorry\":")
+        std.json.push_str(mut out, p.view.sorry)
+        out.push_str(",\"people\":[")
+        for i in 0..p.view.people.len() {
+            let who = p.view.people[i]
+            if i > 0 { out.push_byte(',') }
+            out.push_str("{\"id\":${who.id},\"name\":")
+            std.json.push_str(mut out, who.name)
+            out.push_str(",\"color\":${who.color},\"here\":${who.is_here}}")
+        }
+        out.push_str("]}")
+        p.answer = move out
+        n = p.answer.len().to_u32()
+    })
+    n
+}
+
+/// Readies how well it goes: `{"trip": 34, "off": 0.01, "checks": 200, "misses": 0}`. The round trip is in milliseconds, and the rest is about how far
+/// our own body was from where the server had it (see `View`).
+@export("live_stats") pub fn live_stats(h: u64) -> u32 {
+    let n: u32 = 0
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p =>
+        p.answer.clear()
+        p.answer.push_str("{\"trip\":${p.view.beat.trip},\"off\":${p.view.off},\"checks\":${p.view.checks},\"misses\":${p.view.misses}}")
+        n = p.answer.len().to_u32()
+    })
+    n
+}
+
+/// Copies the answer that is ready.
+@export("live_take") pub fn live_take(h: u64, mut into: [u8]) {
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p =>
+        let n = std.num.min(into.len, p.answer.len())
+        for i in 0..n { into[i] = p.answer.byte(i) }
+    })
+}
+
+/// Keeps the exports above in the build.
+pub fn main() {}

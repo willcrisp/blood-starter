@@ -1,0 +1,88 @@
+/// What the page and the server say to each other, as compact binary messages.
+///
+/// Messages are packed by position, so the page and the server have to come from the same build.
+/// `VERSION` goes in front of each one: raise it when you change a type here, and pages that are
+/// still open from before reload themselves instead of misreading.
+namespace live
+
+pub const VERSION: u8 = 1
+
+/// The most bytes one message to the server may take.
+pub const MESSAGE_BYTES: u64 = 4096
+
+@derive(bind.Pack, Eq, Show)
+pub enum ToServer {
+    /// The first message: which room, our name, and a secret of this tab. With the same `pass` we get our place back after
+    /// losing the connection.
+    Hello { room: str, name: str, pass: str }
+    Rename(str)
+    /// Everyone goes from the lobby to the holding screen, and back.
+    Start
+    Back
+    /// How we push from moment `at` on (see `space.blood`). `n` counts what we do in this `round`.
+    Push { round: u64, n: u64, at: u64, x: u8, y: u8 }
+    /// Keeps the connection open, and tells the page that it still works.
+    Ping
+}
+
+@derive(bind.Pack, Eq, Show)
+pub enum ToPage {
+    /// We are in, with this number.
+    Welcome(u64)
+    /// Everything about the room but where people are. Sent to everyone whenever any of it changes.
+    Room { round: u64, is_started: bool, people: Vec<Person> }
+    /// Where everyone is, 20 times a second. `Room.sight` writes it and `View.see` reads it.
+    Sight(Vec<u8>)
+    Pong
+    /// We can't be here, for this reason. The page doesn't try again by itself.
+    Sorry(str)
+}
+
+/// The place of `Sight` in `ToPage`.
+const SIGHT: u8 = 2
+
+@derive(bind.Pack, Eq, Show)
+pub struct Person {
+    pub id: u64
+    pub name: str
+    /// One of `COLORS` colors, that nobody else has as long as there are enough.
+    pub color: u8
+    /// False while their connection is gone and they may still come back.
+    pub is_here: bool
+}
+
+/// Packs a `Sight` in front of its bytes, without copying them into a message first.
+pub fn push_sight(mut out: std.bytes.Bytes, sight: std.bytes.Bytes) {
+    out.push_byte(VERSION)
+    out.push_byte(SIGHT)
+    let left = sight.len()
+    while left > 127 {
+        out.push_byte((left % 128 + 128).to_u8())
+        left = left / 128
+    }
+    out.push_byte(left.to_u8())
+    out.push_bytes(sight)
+}
+
+/// Packs a message, with the version in front.
+pub fn encode<T: bind.Pack>(message: T) -> Vec<u8> {
+    let out: buf<u8> = std.buf.new<u8>()
+    out.push(VERSION)
+    bind.Pack.pack(message, mut out)
+    bind.derive.vec_from_buf(move out)
+}
+
+/// Reads a message, or nothing if it is damaged or from another version.
+pub fn decode<T: bind.Pack>(bytes: [u8]) -> Option<T> {
+    if bytes.len() == 0 || bytes[0] != VERSION { return .None }
+    try {
+        let r = bind.reader(bytes)?
+        r.at = 1
+        let message: T = bind.Pack.unpack(bytes, mut r)?
+        bind.finished(bytes, r)?
+        .Some(move message)
+    } catch {
+        bind.TooLarge { .. } => .None
+        std.Malformed { .. } => .None
+    }
+}

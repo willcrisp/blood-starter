@@ -1,0 +1,72 @@
+/* Cut paper in black, with blood red showing through, after blood-lang.org: its black, red and grays, its rough stamps,
+   and Anton with a mono. Light comes from above, so every sheet has a lit top edge and a shadow below. */
+
+@font-face { font-family: Anton; src: url(anton.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(plex-mono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(plex-mono-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --black: #090909;
+  --ink: #f2f2f2;
+  --quiet: #a2a2a2;
+  --red: #dc1f3a;
+  --bright: #ff4258;
+  /* The reds, from cold to hot. Black covers most of the page and these show through it. */
+  --wine: #7d0f3c;
+  --rose: #d92b5c;
+  --scarlet: #dc1f3a;
+  --ember: #d9431f;
+  --bone: #eadccb;
+  /* A raised piece of paper, and a hole cut into one. */
+  --raised: inset 0 1px #ffffff2e, 0 1px 1px #0009, 0 4px 8px #0008;
+  --hole: inset 0 3px 6px #000c, inset 0 1px 1px #000, 0 1px #ffffff17;
+  /* Grain, the same everywhere so that it reads as one kind of paper. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .85 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E");
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.defs { position: absolute; }
+body { margin: 0; color: var(--ink); background: var(--black); font: 15px/1.6 "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+h1, h2, h3, p { margin: 0; }
+
+button, input { font: inherit; color: inherit; }
+button { min-height: 40px; padding: 6px 14px; border: 0; border-radius: 3px; background: var(--grain), linear-gradient(#2f2c2d, #1a1819); box-shadow: var(--raised); font-weight: 600; cursor: pointer; touch-action: manipulation; }
+button:hover:not(:disabled) { filter: brightness(1.25); }
+button:active:not(:disabled) { translate: 0 1px; }
+button:disabled { color: #857d7f; background: var(--grain), linear-gradient(#1a1819, #141313); cursor: default; }
+input { min-height: 40px; padding: 6px 12px; border: 0; border-radius: 3px; background: #060606; box-shadow: var(--hole); }
+input::placeholder { color: #8f7d80; }
+:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
+canvas:focus-visible { outline: none; }
+
+main { position: relative; display: grid; place-items: center; height: 100dvh; overflow: hidden; background: radial-gradient(900px 520px at 70% 0, #7d0f3c45, #0000), var(--grain), var(--black); }
+main:has(.card) { overflow: auto; padding: 20px; background: url(hills.svg) 50% calc(64dvh - max(33vw, 230px)) / max(100%, 700px) auto no-repeat, radial-gradient(900px 520px at 70% 0, #7d0f3c45, #0000), var(--grain), var(--black); }
+#state { position: fixed; top: 20px; left: 50%; translate: -50%; padding: 5px 14px; border-radius: 3px; background: #0a0808e0; font-size: 14px; font-weight: 600; }
+#state:empty { display: none; }
+
+/* A button for the one thing that most people came for */
+.main:not(:disabled) { color: #0a0a0a; background: linear-gradient(90deg, var(--rose), var(--scarlet) 45%, var(--ember)); }
+.link { min-height: 0; padding: 4px 6px; color: var(--quiet); background: none; box-shadow: none; font-weight: 400; font-size: 13px; }
+.row { display: flex; gap: 8px; }
+
+/* A raised sheet: the name, the lobby, and why you can't be here */
+.card { display: grid; gap: 14px; width: min(100%, 380px); padding: 24px; border-radius: 4px; background: var(--grain), linear-gradient(#242122, #131112); box-shadow: var(--raised), 0 14px 40px #000c; }
+.card label { font-weight: 600; }
+.card input { flex: 1; min-width: 0; font-size: 16px; }
+.lobby h1 { color: var(--red); font: 46px/1.1 Anton, Impact, sans-serif; text-transform: uppercase; overflow-wrap: anywhere; filter: url(#cut); }
+.lobby ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lobby li { display: flex; align-items: center; gap: 10px; min-height: 29px; }
+.lobby li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby li .link { margin-left: auto; }
+.lobby i { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--color); box-shadow: var(--raised); }
+.lobby .row button { flex: 1; }
+
+/* The holding screen */
+main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.leave { position: absolute; top: 28px; left: 28px; }
+.hint { position: absolute; bottom: 32px; left: 0; right: 0; padding: 0 16px; color: #d8cfcf; font-size: 13px; text-align: center; text-shadow: 0 1px 3px #000; pointer-events: none; transition: opacity 1s; }
+.hint.gone { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition: none !important; } }

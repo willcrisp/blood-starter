@@ -1,0 +1,103 @@
+/// What moves in the holding screen, and how: discs that people push around, on a sheet with an edge.
+///
+/// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here. This is
+/// the file to replace with a game of your own. Keep the shape of it: what someone does (`Push`), what moves (`Body`),
+/// and `step` for one moment.
+namespace live
+
+/// The size of the sheet, and half of the size of a body.
+pub const WIDE: f64 = 32.0
+pub const DEEP: f64 = 18.0
+pub const REACH: f64 = 0.9
+
+/// How fast a body goes with a full push, in units a second.
+const SPEED: f64 = 11.0
+/// How fast it gets there, and how fast it comes to rest once nobody pushes. More is snappier, less is heavier.
+const GRIP: f64 = 9.0
+const GLIDE: f64 = 3.5
+/// How much speed a bump gives back: 1 is all of it.
+const BOUNCE: f64 = 0.7
+/// Each moment is taken in parts, so that nobody jumps through anybody.
+const PARTS: u64 = 2
+
+/// What someone does: a push to the side and down, each from 0 to 30, with 15 for none. A few whole numbers, so that both sides
+/// have exactly the same, and it costs two bytes to send.
+@derive(Copy, Eq)
+pub struct Push { pub x: u8, pub y: u8 }
+
+pub const REST: Push = Push { x: 15, y: 15 }
+pub const MOST: u8 = 30
+
+@derive(Copy)
+pub struct Body {
+    /// Whose it is.
+    pub id: u64
+    pub x: f64
+    pub y: f64
+    pub vx: f64
+    pub vy: f64
+    pub push: Push
+}
+
+/// Speeds a body up or slows it down, for `seconds`.
+priv fn go(mut b: Body, seconds: f64) {
+    let x = (b.push.x.to_f64() - 15.0) / 15.0
+    let y = (b.push.y.to_f64() - 15.0) / 15.0
+    let long = (x * x + y * y).sqrt()
+    // Two keys at once are no faster than one.
+    let part = if long > 1.0 { SPEED / long } else { SPEED }
+    let grip = if b.push == REST { GLIDE } else { GRIP }
+    b.vx += (x * part - b.vx) * grip * seconds
+    b.vy += (y * part - b.vy) * grip * seconds
+}
+
+/// Keeps a body on the sheet.
+priv fn stay(mut b: Body) {
+    if b.x < REACH || b.x > WIDE - REACH {
+        b.x = std.num.clamp(b.x, REACH, WIDE - REACH)
+        // Only if it still goes that way.
+        if (b.x > WIDE / 2.0) == (b.vx > 0.0) { b.vx = -b.vx * BOUNCE }
+    }
+    if b.y < REACH || b.y > DEEP - REACH {
+        b.y = std.num.clamp(b.y, REACH, DEEP - REACH)
+        if (b.y > DEEP / 2.0) == (b.vy > 0.0) { b.vy = -b.vy * BOUNCE }
+    }
+}
+
+/// Two bodies of the same weight. What one gives, the other gets.
+priv fn meet(mut all: Vec<Body>, i: u64, k: u64) {
+    let x = all[k].x - all[i].x
+    let y = all[k].y - all[i].y
+    let far = (x * x + y * y).sqrt()
+    if far >= REACH * 2.0 { return }
+    // Exactly on top of each other, any way out is as good, as long as it is the same on both sides.
+    let nx = if far > 0.000_001 { x / far } else { 1.0 }
+    let ny = if far > 0.000_001 { y / far } else { 0.0 }
+    let apart = (REACH * 2.0 - far) / 2.0
+    all[i].x -= nx * apart
+    all[i].y -= ny * apart
+    all[k].x += nx * apart
+    all[k].y += ny * apart
+    let speed = (all[i].vx - all[k].vx) * nx + (all[i].vy - all[k].vy) * ny
+    if speed <= 0.0 { return }
+    let give = speed * (1.0 + BOUNCE) / 2.0
+    all[i].vx -= nx * give
+    all[i].vy -= ny * give
+    all[k].vx += nx * give
+    all[k].vy += ny * give
+}
+
+/// Moves all bodies on by one moment.
+pub fn step(mut all: Vec<Body>) {
+    let part = MOMENT / PARTS.to_f64()
+    for _p in 0..PARTS {
+        for b in mut all {
+            go(mut b, part)
+            b.x += b.vx * part
+            b.y += b.vy * part
+        }
+        // Every pair once. That is fine for a room. For hundreds, look only at those in the squares around (see docs/movement.md).
+        for i in 0..all.len() { for k in i + 1..all.len() { meet(mut all, i, k) } }
+        for b in mut all { stay(mut b) }
+    }
+}

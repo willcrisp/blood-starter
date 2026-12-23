@@ -1,0 +1,5 @@
+/// The realtime core that the server and the page share. It has no access to anything outside itself.
+Package {
+    name: "live"
+    caps: []
+}

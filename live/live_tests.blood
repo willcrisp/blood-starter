@@ -1,0 +1,187 @@
+/// Plays out whole rooms: the server's side and some pages, with wires between them that take a while. Each run has another seed.
+namespace live
+
+test "a page shows itself where the server will have it, and nobody jumps" (random: u64) {
+    let seed = random % 1_000_000
+    // From next door to the other side of the world, in milliseconds each way.
+    let slow = (seed % 180).to_f64()
+    let dice = std.rand.seeded(seed)
+    let r = Room.new()
+    let pages: Vec<View> = []
+    // Messages on their way: when they arrive, whose they are, and what they say. A wire keeps them in order.
+    let up: Vec<(f64, u64, Vec<u8>)> = []
+    let down: Vec<(f64, u64, Vec<u8>)> = []
+    let up_at: Vec<f64> = Vec.filled(4, 0.0)
+    let down_at: Vec<f64> = Vec.filled(4, 0.0)
+    for i in 0..4u64 {
+        let id = r.join("p", "pass $i") ?? 0
+        let v = View.new("a", "p", "pass $i")
+        v.open(0.0)
+        v.outbox.clear()
+        assert v.receive(encode<ToPage>(.Welcome(id)), 0.0)
+        pages.push(move v)
+    }
+    r.start()
+    for v in mut pages { assert v.receive(encode<ToPage>(.Room { round: r.round, is_started: true, people: r.people.clone() }), 0.0) }
+    // Where each page last drew everyone, and where it had itself at the end of each moment.
+    let drawn: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]
+    let places: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]
+    let bumped: Vec<u64> = Vec.filled(4, 0)
+    let checks: u64 = 0
+    let right: u64 = 0
+    // Every 10 ms. Pages draw at every other of those, and the server has a moment at every fifth.
+    for i in 1..4000u64 {
+        let now = i.to_f64() * 10.0
+        for p in 0..4u64 {
+            if dice.below(60) == 0 { pages[p].push(dice.below(31).to_u8(), dice.below(31).to_u8()) }
+            for m in down { if m.1 == p && m.0 <= now { assert pages[p].receive(m.2, now) } }
+            if i % 2 == 0 {
+                let out = std.bytes.Bytes.new()
+                pages[p].draw(now, mut out)
+                let passed = pages[p].beat.passed(now)
+                for k in 0..pages[p].bodies.len() {
+                    let at = where_shown(pages[p].bodies[k], pages[p].shown[k], passed)
+                    if drawn[p].lookup(pages[p].bodies[k].id) is .Some(was) {
+                        // At top speed it is 0.22 in 20 ms. A jump would be further.
+                        assert (at.x - was.0).abs() < 1.0 && (at.y - was.1).abs() < 1.0
+                    }
+                    drawn[p].insert(pages[p].bodies[k].id, (at.x, at.y))
+                    if pages[p].bodies[k].id == pages[p].you { places[p].insert(pages[p].beat.at, (pages[p].bodies[k].x, pages[p].bodies[k].y)) }
+                }
+            }
+            for m in std.mem.replace(mut pages[p].outbox, []) {
+                up_at[p] = std.num.max(up_at[p], now + slow + dice.below(20).to_f64())
+                up.push((up_at[p], p, m.clone()))
+            }
+        }
+        down.retain { m => m.0 > now }
+        for m in up {
+            if m.0 > now { continue }
+            let said: Option<ToServer> = decode(m.2)
+            if said is .Some(.Push { round, n, at, x, y }) { r.push(pages[m.1].you, round, n, at, Push { x, y }) }
+        }
+        up.retain { m => m.0 > now }
+        if i % 5 != 0 { continue }
+        r.tick()
+        for p in 0..4u64 {
+            let me = r.bodies[p]
+            // Somebody who is close can surprise us, and only then may a page be wrong.
+            for b in r.bodies { if b.id != me.id && (b.x - me.x).abs() < 5.0 && (b.y - me.y).abs() < 5.0 { bumped[p] = i } }
+            let sight = std.bytes.Bytes.new()
+            assert r.sight(me.id, mut sight)
+            down_at[p] = std.num.max(down_at[p], now + slow + dice.below(20).to_f64())
+            down.push((down_at[p], p, encode<ToPage>(.Sight(sight.into_vec()))))
+            if i < 1000 || i - bumped[p] < 100 { continue }
+            if places[p].lookup(r.orders.at) is .Some(it) {
+                checks += 1
+                if (it.0 - me.x).abs() < 0.05 && (it.1 - me.y).abs() < 0.05 { right += 1 }
+            }
+            // The page is no further ahead than it has to be.
+            assert pages[p].beat.at >= r.orders.at && (pages[p].beat.at - r.orders.at).to_f64() * MOMENT_MS <= slow + 250.0
+        }
+    }
+    assert checks > 200
+    assert right * 100 >= checks * 95
+}
+
+test "orders wait for their moment, and what comes too late is done at once" {
+    let o: Orders<Push> = Orders.new()
+    o.at = 10
+    assert o.take(1, 12, Push { x: 30, y: 15 }) == ON_TIME + 2
+    assert o.take(2, 7, Push { x: 0, y: 15 }) == ON_TIME - 3
+    let now = o.due()
+    assert now.len() == 1 && now[0].who == 2
+    o.next()
+    assert o.due().len() == 0
+    // They changed their mind about what comes later.
+    let _ = o.take(1, 11, REST)
+    let then = o.due()
+    assert then.len() == 1 && then[0].act == REST && o.all.len() == 0
+    // Nobody can fill the future.
+    for i in 0..1000u64 { let _ = o.take(3, i * 1000, REST) }
+    assert o.all.len() <= FUTURE + 1
+}
+
+test "nobody gets off the sheet or into each other" (random: u64) {
+    let dice = std.rand.seeded(random % 1_000_000)
+    let r = Room.new()
+    for i in 0..PEOPLE { assert r.join("p", "$i") is .Some(_) }
+    r.start()
+    for i in 1..400u64 {
+        for b in mut r.bodies { if dice.below(12) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8() } } }
+        step(mut r.bodies)
+        for b in r.bodies { assert b.x >= REACH && b.x <= WIDE - REACH && b.y >= REACH && b.y <= DEEP - REACH }
+    }
+    // Once nobody pushes, they come to rest side by side.
+    for b in mut r.bodies { b.push = REST }
+    for _i in 0..200u64 { step(mut r.bodies) }
+    for a in r.bodies {
+        assert a.vx.abs() < 0.01 && a.vy.abs() < 0.01
+        for b in r.bodies { if a.id < b.id { assert ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).sqrt() > REACH * 2.0 - 0.05 } }
+    }
+}
+
+test "a lobby: names, colors, and a full room" {
+    let r = Room.new()
+    assert r.join(" Ann\n", "a") == .Some(1)
+    assert r.join("Ann", "b") == .Some(2)
+    assert r.people[0].name == "Ann" && r.people[1].name == "Ann 2" && r.people[0].color != r.people[1].color
+    r.rename(2, "Bob")
+    r.rename(1, "Ann")
+    assert r.people[0].name == "Ann" && r.people[1].name == "Bob"
+    // Who leaves the lobby is gone at once, and their color is free again.
+    r.lose(1, 5)
+    assert r.people.len() == 1 && r.join("Cleo", "c") == .Some(3) && r.people[1].color == 0
+    for i in 2..PEOPLE { assert r.join("p", "p$i") is .Some(_) }
+    assert r.join("Late", "l") is .None
+    assert is_room("my-room-2") && !is_room("") && !is_room("My room") && !is_room("../x")
+    assert tidy_name("\n") == "Someone"
+}
+
+test "a place is kept for a while, and a new round forgets the old one" {
+    let r = Room.new()
+    let _ = r.join("Ann", "a")
+    let _ = r.join("Bob", "b")
+    r.start()
+    r.push(1, 1, 1, 1, Push { x: 30, y: 15 })
+    for _i in 0..5u64 { r.tick() }
+    let x = r.bodies[0].x
+    r.lose(1, 1000)
+    assert r.people.len() == 2 && !r.people[0].is_here && r.sweep(20_000)
+    // They come to rest, and are still there.
+    for _i in 0..100u64 { r.tick() }
+    assert r.bodies[0].x > x && r.bodies[0].vx.abs() < 0.01
+    assert r.join("Ann", "a") == .Some(1) && r.people[0].is_here
+    // Someone new goes right in, and nobody gets in with no pass at all as someone else.
+    assert r.join("Cleo", "") == .Some(3) && r.join("Dora", "") == .Some(4) && r.bodies.len() == 4
+    r.lose(1, 30_000)
+    assert r.sweep(60_000) && r.people.len() == 4
+    assert r.sweep(60_001) && r.people.len() == 3 && r.bodies.len() == 3
+    r.back()
+    assert r.bodies.len() == 0
+    r.start()
+    // This one is from the first round.
+    r.push(2, 1, 99, 1, Push { x: 0, y: 0 })
+    r.push(2, 2, 1, 1, Push { x: 30, y: 15 })
+    r.tick()
+    for b in r.bodies { if b.id == 2 { assert b.push.x == 30 } }
+}
+
+test "messages from another version, and broken ones, are refused" (random: u64) {
+    let dice = std.rand.seeded(random % 1_000_000)
+    let bytes = encode<ToServer>(.Hello { room: "a", name: "Ann", pass: "x" })
+    let read: Option<ToServer> = decode(bytes)
+    assert read is .Some(.Hello { .. })
+    bytes[0] = VERSION + 1
+    let other: Option<ToServer> = decode(bytes)
+    assert other is .None
+    for _i in 0..200u64 {
+        let junk: Vec<u8> = [VERSION]
+        for _k in 0..dice.below(40) { junk.push(dice.below(256).to_u8()) }
+        let _x: Option<ToServer> = decode(junk)
+        let v = View.new("a", "b", "c")
+        let _ = v.receive(junk, 0.0)
+        let out = std.bytes.Bytes.new()
+        v.draw(100.0, mut out)
+    }
+}

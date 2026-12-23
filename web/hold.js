@@ -1,0 +1,177 @@
+// The holding screen: everyone is a paper disc on a dark sheet, and can push theirs around. That is all there is, so this is the place to
+// start a game of your own. What moves and how is in `live/space.blood`. This file reads the keys and draws.
+
+import { el } from "./kit.js";
+import { COLORS } from "./lobby.js";
+
+// The same as in live/space.blood.
+const WIDE = 32, DEEP = 18, REACH = 0.9;
+/** At least so many pixels for one unit. On a phone the sheet is larger than the screen then, and the camera goes along. */
+const LEAST = 26;
+const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+
+export function hold(main, room) {
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The holding screen. Move with the arrow keys." });
+  const hint = el("p", { class: "hint" }, matchMedia("(pointer: coarse)").matches ? "Hold your finger where you want to go" : "WASD, or hold the mouse where you want to go");
+  main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
+  canvas.focus({ preventScroll: true });
+  const c = canvas.getContext("2d");
+
+  // ---- Pushing ----
+
+  const held = new Set();
+  let aim = null, me = null;
+  function push() {
+    let x = 0, y = 0;
+    for (const code of held) {
+      x += KEYS[code][0];
+      y += KEYS[code][1];
+    }
+    if (!held.size && aim && me) {
+      // Towards the finger, and slower when it is near, so that we come to rest there.
+      const [a, b] = [(aim[0] - left) / scale - me.x, (aim[1] - top) / scale - me.y], far = Math.hypot(a, b);
+      if (far > 0.25) [x, y] = [a, b].map((to) => (to / far) * Math.min(1, far / 2.5));
+    }
+    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
+  }
+  const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
+  listen(window, "keydown", (event) => {
+    if (!(event.code in KEYS) || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    held.add(event.code);
+  });
+  listen(window, "keyup", (event) => held.delete(event.code));
+  // Keys that go up while another window has them are never heard of.
+  listen(window, "blur", () => {
+    held.clear();
+    aim = null;
+  });
+  const point = (event) => (aim = [event.offsetX, event.offsetY]);
+  listen(canvas, "pointerdown", (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    point(event);
+  });
+  listen(canvas, "pointermove", (event) => aim && point(event));
+  for (const type of ["pointerup", "pointercancel"]) listen(canvas, type, () => (aim = null));
+
+  // ---- Drawing ----
+
+  let width = 0, height = 0, scale = 1, left = 0, top = 0, last = 0, frame = 0, isPlaced = false, isResized = true, sheet;
+  const sizes = new ResizeObserver(() => (isResized = true));
+  sizes.observe(main);
+  // Only just before a frame is drawn, because a canvas is empty after it gets a new size.
+  function resize() {
+    isResized = false;
+    [width, height] = [main.clientWidth, main.clientHeight];
+    [canvas.width, canvas.height] = [width, height].map((pixels) => Math.round(pixels * devicePixelRatio));
+    scale = Math.max(Math.min((width - 32) / WIDE, (height - 32) / DEEP), LEAST);
+    sheet = drawSheet(scale * devicePixelRatio);
+    isPlaced = false;
+  }
+
+  /** Where the sheet begins on the screen: in the middle if it fits, and else so that we are in the middle, but not further than its edge. */
+  const place = (size, long, at) => (long * scale + 32 <= size ? (size - long * scale) / 2 : Math.min(16, Math.max(size - long * scale - 16, size / 2 - at * scale)));
+
+  function draw(now) {
+    frame = requestAnimationFrame(draw);
+    if (isResized) resize();
+    const seconds = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    push();
+    const all = room.draw(now);
+    me = all.find((one) => one.id === room.you) ?? null;
+    const to = [place(width, WIDE, me?.x ?? WIDE / 2), place(height, DEEP, me?.y ?? DEEP / 2)];
+    // The camera glides after us, and takes as long on every screen.
+    const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
+    left += (to[0] - left) * part;
+    top += (to[1] - top) * part;
+    isPlaced = Boolean(me);
+    if (me && Math.hypot(me.vx, me.vy) > 3) hint.classList.add("gone");
+
+    const ratio = devicePixelRatio;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.drawImage(sheet.canvas, left * ratio - sheet.room, top * ratio - sheet.room);
+    c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
+    const known = new Map(room.people.map((one) => [one.id, one]));
+    for (const one of all) if (known.has(one.id)) drawDisc(one, known.get(one.id));
+    for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
+  }
+
+  /** A disc of paper: it throws a shadow, and its upper edge catches the light. */
+  function drawDisc({ x, y }, { color, here }) {
+    c.globalAlpha = here ? 1 : 0.35;
+    const disc = (dx, dy, reach, fill) => {
+      c.fillStyle = fill;
+      c.beginPath();
+      c.arc(x + dx, y + dy, reach, 0, 7);
+      c.fill();
+    };
+    disc(0, 0.2, REACH * 1.05, "#0005");
+    disc(0, 0.1, REACH, "#000a");
+    disc(0, 0, REACH, COLORS[color]);
+    c.lineWidth = 0.05;
+    c.strokeStyle = "#ffffff80";
+    c.beginPath();
+    c.arc(x, y, REACH - 0.03, Math.PI * 1.1, Math.PI * 1.9);
+    c.stroke();
+    c.globalAlpha = 1;
+  }
+
+  function drawName({ x, y }, { name, here }) {
+    const size = Math.max(12 / scale, 0.42);
+    c.font = `600 ${size}px "IBM Plex Mono", monospace`;
+    c.textAlign = "center";
+    c.textBaseline = "top";
+    c.globalAlpha = here ? 1 : 0.5;
+    c.lineWidth = size * 0.35;
+    c.lineJoin = "round";
+    c.strokeStyle = "#0b0a0a";
+    c.strokeText(name, x, y + REACH + 0.25);
+    c.fillStyle = "#f2f2f2";
+    c.fillText(name, x, y + REACH + 0.25);
+    c.globalAlpha = 1;
+  }
+
+  frame = requestAnimationFrame(draw);
+  return {
+    stop() {
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      listeners.abort();
+    },
+  };
+}
+
+/** The sheet, once for each size: black paper with a rough edge, on a red one that sticks out a little. */
+function drawSheet(scale) {
+  const canvas = document.createElement("canvas"), c = canvas.getContext("2d"), room = Math.ceil(16 * devicePixelRatio);
+  const [wide, high] = [WIDE * scale, DEEP * scale];
+  [canvas.width, canvas.height] = [Math.ceil(wide) + room * 2, Math.ceil(high) + room * 2];
+  c.translate(room, room);
+  // The same edge every time.
+  let seed = 7;
+  const dice = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 3 * devicePixelRatio;
+  const cut = (out, fill, shadow) => {
+    const step = 22 * devicePixelRatio;
+    c.beginPath();
+    for (let x = -out; x < wide + out; x += step) c.lineTo(x, -out + dice());
+    for (let y = -out; y < high + out; y += step) c.lineTo(wide + out + dice(), y);
+    for (let x = wide + out; x > -out; x -= step) c.lineTo(x, high + out + dice());
+    for (let y = high + out; y > -out; y -= step) c.lineTo(-out + dice(), y);
+    c.closePath();
+    c.fillStyle = fill;
+    c.shadowColor = "#000c";
+    [c.shadowBlur, c.shadowOffsetY] = [shadow, shadow / 2];
+    c.fill();
+    c.shadowColor = "#0000";
+  };
+  const red = c.createLinearGradient(0, 0, wide, high);
+  ["#d9431f", "#dc1f3a", "#7d0f3c", "#2a0616"].forEach((color, i) => red.addColorStop(i / 3, color));
+  cut(6 * devicePixelRatio, red, 10 * devicePixelRatio);
+  const black = c.createRadialGradient(wide * 0.7, 0, 0, wide * 0.7, 0, wide * 0.8);
+  black.addColorStop(0, "#1d1518");
+  black.addColorStop(1, "#0c0b0b");
+  cut(0, black, 6 * devicePixelRatio);
+  return { canvas, room };
+}

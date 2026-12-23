@@ -1,0 +1,65 @@
+# Blood starter
+
+A small, clean start for apps and games that several people are in at the same time, written in
+[Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and go into a holding screen together. There, everyone is a paper
+disc that moves the moment you press a key, also on a slow connection. That is all it does. The rest is yours to add.
+
+## Run it
+
+You need Blood 0.0.19, Clang 19 or newer, and `wasm-ld` (the `lld` package). Clang 18 builds the server but not the page.
+
+```sh
+curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install.sh
+sh install.sh --version 0.0.19
+
+scripts/dev.sh     # http://127.0.0.1:7777
+scripts/test.sh    # every test, also with real browsers
+                   # (first: npm install --prefix tests && npx --prefix tests playwright install chromium)
+```
+
+To have company, open the link in another window. `?name=Ann` in front of the `#` makes you someone else in the same browser, and `?lag=80` gives
+you a slow connection, with 80 ms more each way: `http://127.0.0.1:7777/?name=Ann&lag=80#kestrel`.
+
+## What you get
+
+- **Joining by link.** The six letters after the `#` are the room. A name is asked for once, and nobody signs in.
+- **A lobby.** Anyone can press Start, and that takes everyone along. Who comes later goes right in.
+- **Movement that feels good.** You move at once, bump into others where they really are, and nothing jumps when a guess was wrong.
+- **Coming back.** After a reload or a lost connection you have your place back, for 30 seconds.
+- **One look.** Black cut paper with blood red showing through.
+
+What it doesn't have, on purpose: a database, accounts, and anything that is kept after everyone left. Rooms are only in memory.
+
+## The guides
+
+| | |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | How it fits together: one set of rules in Blood that the server and the page both run |
+| [docs/movement.md](docs/movement.md) | How movement feels immediate with a server that decides, and how to use that for your own game |
+| [docs/blood.md](docs/blood.md) | Working in Blood: the commands, and what cost us time |
+| [docs/look.md](docs/look.md) | The design system: colors, type, paper, and how to add to it |
+| [docs/explored.md](docs/explored.md) | What we built and measured before this, and what we would do again |
+| [docs/hosting.md](docs/hosting.md) | Putting an app online with Arcane and Traefik |
+
+## What is where
+
+| | |
+|---|---|
+| `live/` | The rules. No sockets, clocks or files, so all of it can be tested. |
+| `live/space.blood` | What moves, and how. **The first file to change.** |
+| `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
+| `live/room.blood`, `live/view.blood` | A room on the server, and what one page knows of it |
+| `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
+| `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
+| `page/` | What the page can call, built as WebAssembly |
+| `web/` | The page: `app.js` picks the screen, `lobby.js` and `hold.js` are the screens, `live.js` moves bytes, `style.css` is the look |
+| `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
+| `.claude/skills/blood/` | Blood's own guide to writing Blood, for AI tools. A copy, so change nothing in it. |
+
+## Make it yours
+
+1. Copy this repository, and change the title in `web/index.html` and the name in `compose.yaml`.
+2. Change `live/space.blood`: what someone does, what moves, and how. [docs/movement.md](docs/movement.md) says what to watch out for.
+3. Draw it in `web/hold.js`.
+
+Settings are environment variables: `ADDRESS` (`127.0.0.1:7777`), `WEB` (`build/web`), and `DEV=1` to read the files in `WEB` again at every request.

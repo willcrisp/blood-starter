@@ -1,0 +1,126 @@
+/// Plain HTTP: the page's files, `/health`, and the start of a live connection.
+namespace server
+
+pub struct File {
+    kind: str
+    tag: str
+    body: std.bytes.Bytes
+    /// The same, gzipped, when that is smaller.
+    small: Option<std.bytes.Bytes>
+}
+
+priv fn kind_of(name: str) -> str {
+    if name.ends_with(".html") { return "text/html; charset=utf-8" }
+    if name.ends_with(".js") { return "text/javascript; charset=utf-8" }
+    if name.ends_with(".css") { return "text/css; charset=utf-8" }
+    if name.ends_with(".wasm") { return "application/wasm" }
+    if name.ends_with(".svg") { return "image/svg+xml" }
+    if name.ends_with(".png") { return "image/png" }
+    if name.ends_with(".jpg") { return "image/jpeg" }
+    if name.ends_with(".webp") { return "image/webp" }
+    if name.ends_with(".woff2") { return "font/woff2" }
+    if name.ends_with(".txt") { return "text/plain; charset=utf-8" }
+    if name.ends_with(".json") || name.ends_with(".webmanifest") { return "application/json" }
+    "application/octet-stream"
+}
+
+/// Reads every file in `dir` into memory, but not folders in it. Only names found here can be asked
+/// for, so no path from outside ever reaches the disk.
+pub fn read_files(dir: str) -> Map<str, File> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let files: Map<str, File> = Map.new()
+    for entry in std.sys.Fs.list(dir)? {
+        if entry.hidden || entry.kind is .Dir { continue }
+        let body = std.bytes.Bytes.new()
+        std.sys.Fs.read_into(std.path.join(dir, entry.name), mut body)?
+        let packed = std.bytes.Bytes.from_vec(std.compress.gzip.compress(body))
+        let tag = "\"${std.text.fmt_hex_u64(std.hash.crc32(body).to_u64(), 8)}-${body.len()}\""
+        let small: Option<std.bytes.Bytes> = if packed.len() < body.len() { .Some(move packed) } else { .None }
+        files.insert("/${entry.name}", File { kind: kind_of(entry.name), tag, body: move body, small: move small })
+    }
+    files
+}
+
+/// What a request asks for.
+pub enum Ask {
+    /// The answer is written. Send it and hang up.
+    Answered
+    /// A live connection. `key` is what the handshake needs.
+    Live { key: str }
+}
+
+/// Whether a request comes from another site. Browsers say which site a page is from, and other programs don't.
+priv fn is_strange(rx: [u8], head: http.RequestHead) -> bool {
+    let origin = header(rx, head, "Origin")
+    let host = header(rx, head, "Host")
+    origin != "" && origin != "http://$host" && origin != "https://$host"
+}
+
+pub fn header(rx: [u8], head: http.RequestHead, name: str) -> str {
+    let span = http.header(rx, head, name) ?? return ""
+    std.bytes.to_str(rx[span.off.to_u64()..span.off.to_u64() + span.len.to_u64()]) ?? ""
+}
+
+pub fn answer(mut out: std.bytes.Bytes, status: u16, text: str, date: [u8]) {
+    send_file(mut out, status, "text/plain; charset=utf-8", "", false, text, true, date)
+}
+
+priv fn send_file(mut out: std.bytes.Bytes, status: u16, kind: str, tag: str, gzip: bool, body: [u8], with_body: bool, date: [u8]) {
+    let r = http.begin_response(mut out, status, date)
+    let _ = http.push_header(mut out, r, "Content-Type", kind)
+    let _ = http.push_header(mut out, r, "X-Content-Type-Options", "nosniff")
+    let _ = http.push_header(mut out, r, "Connection", "close")
+    if tag != "" {
+        // Pages always ask if a file changed, so an update shows at the next visit.
+        let _ = http.push_header(mut out, r, "Cache-Control", "no-cache")
+        let _ = http.push_header(mut out, r, "ETag", tag)
+        let _ = http.push_header(mut out, r, "Vary", "Accept-Encoding")
+    }
+    if gzip { let _ = http.push_header(mut out, r, "Content-Encoding", "gzip") }
+    let length = "${body.len}"
+    if status != 304 { let _ = http.push_header(mut out, r, "Content-Length", length) }
+    http.finish_headers(mut out, move r)
+    if with_body { out.push_bytes(body) }
+}
+
+/// Reads a request and answers it, except for a live connection, which is the caller's to accept.
+pub fn ask(rx: [u8], head: http.RequestHead, files: Map<str, File>, mut out: std.bytes.Bytes, date: [u8]) -> Ask {
+    let get = head.method is .Get
+    if !get && !(head.method is .Head) {
+        answer(mut out, 405, "Only GET works here.\n", date)
+        return .Answered
+    }
+    let path = http.path(rx, head)
+    if path == "/health" {
+        answer(mut out, 200, "ok\n", date)
+        return .Answered
+    }
+    if path == "/live" {
+        let key = header(rx, head, "Sec-WebSocket-Key")
+        if !head.upgrade || !header(rx, head, "Upgrade").eq_ignore_ascii_case("websocket") || header(rx, head, "Sec-WebSocket-Version") != "13" {
+            answer(mut out, 426, "This address is for live connections.\n", date)
+            return .Answered
+        }
+        // Another site may not connect as its visitor, which starts to matter once your app has sign-in.
+        if is_strange(rx, head) {
+            answer(mut out, 403, "This page is from another site.\n", date)
+            return .Answered
+        }
+        return .Live { key }
+    }
+    let name = if path == "/" { "/index.html" } else { path }
+    match files.get_view(name) {
+        .None => answer(mut out, 404, "Not found.\n", date)
+        .Some(file) => {
+            if header(rx, head, "If-None-Match") == file.tag {
+                send_file(mut out, 304, file.kind, file.tag, false, "", false, date)
+                return .Answered
+            }
+            let wants = header(rx, head, "Accept-Encoding").contains("gzip")
+            match file.small {
+                .Some(small) if wants => send_file(mut out, 200, file.kind, file.tag, true, small, get, date)
+                _ => send_file(mut out, 200, file.kind, file.tag, false, file.body, get, date)
+            }
+        }
+    }
+    .Answered
+}

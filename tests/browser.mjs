@@ -1,0 +1,292 @@
+// Runs the real server with real browsers: several people in one room, and what can go wrong between them. Needs a build
+// (scripts/build.sh) and Playwright. `node tests/browser.mjs WORDS` only runs the tests with those words in their name.
+
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import http from "node:http";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const ADDRESS = "127.0.0.1:7791", SITE = `http://${ADDRESS}`, only = process.argv[2] ?? "";
+const root = path.join(import.meta.dirname, "..");
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+let server;
+process.on("exit", () => server?.kill("SIGKILL"));
+
+async function start() {
+  server = spawn(path.join(root, "build/server"), { env: { ...process.env, ADDRESS, WEB: path.join(root, "build/web") }, stdio: ["ignore", "ignore", "pipe"] });
+  server.log = "";
+  server.stderr.on("data", (data) => (server.log += data));
+  await until("the server to start", () => server.log.includes("Open http"));
+}
+
+async function stop(signal) {
+  server.kill(signal);
+  const [code] = await once(server, "exit");
+  return code;
+}
+
+async function until(what, check, ms = 15_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await check()) return;
+    await wait(20);
+  }
+  throw new Error(`Waited too long for ${what}\n${server?.log}`);
+}
+
+function get(url, headers = {}, method = "GET") {
+  return new Promise((done, fail) => {
+    const request = http.request(SITE + url, { method, headers, agent: false }, async (response) => {
+      const parts = [];
+      for await (const part of response) parts.push(part);
+      done({ status: response.statusCode, headers: response.headers, body: Buffer.concat(parts) });
+    });
+    request.on("error", fail);
+    request.on("upgrade", (response, socket) => done({ status: 101, socket }));
+    request.end();
+  });
+}
+
+const handshake = { Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==" };
+const browser = await chromium.launch();
+const pages = [];
+
+async function open(url, size = { width: 900, height: 700 }) {
+  const context = await browser.newContext({ viewport: size }), page = await context.newPage();
+  page.problems = [];
+  page.on("pageerror", (error) => page.problems.push(error.message));
+  pages.push(page);
+  await page.goto(SITE + url);
+  return page;
+}
+
+async function person(room, name, more = "") {
+  const page = await open(`/?name=${name}${more}#${room}`);
+  await until(`${name} to connect`, () => page.evaluate(() => window.room?.online));
+  return page;
+}
+
+const names = (page) => page.evaluate(() => room.people.map((one) => one.name + (one.here ? "" : "?")).join());
+const isStarted = (page) => page.evaluate(() => room.isStarted);
+/** Where the page has everyone, by name. */
+const places = (page) => page.evaluate(() => Object.fromEntries(room.draw(performance.now()).map((one) => [room.people.find((who) => who.id === one.id)?.name, one])));
+
+const tests = {
+  async "files and refusals"() {
+    const page = await get("/", { "Accept-Encoding": "gzip" });
+    assert.equal(page.status, 200);
+    assert.equal(page.headers["content-encoding"], "gzip");
+    assert.equal((await get("/", { "If-None-Match": page.headers.etag })).status, 304);
+    assert.equal((await get("/", {}, "HEAD")).body.length, 0);
+    assert.equal((await get("/health")).body.toString(), "ok\n");
+    assert.equal((await get("/../package.lock")).status, 404);
+    assert.equal((await get("/", {}, "POST")).status, 405);
+    assert.equal((await get("/live")).status, 426);
+    assert.equal((await get("/live", { ...handshake, Origin: "https://elsewhere.example" })).status, 403);
+    const live = await get("/live", { ...handshake, Origin: SITE });
+    assert.equal(live.status, 101);
+    // Not a masked message, so not a browser.
+    live.socket.write(Buffer.from([0x82, 0x01, 0x07]));
+    live.socket.resume();
+    await once(live.socket, "close");
+  },
+
+  async "from a name to the lobby to the holding screen, and back"() {
+    const ann = await open("/");
+    await ann.waitForSelector("#name");
+    await ann.keyboard.type("Ann");
+    await ann.keyboard.press("Enter");
+    await ann.waitForSelector(".lobby");
+    // The link in the address bar is enough to come along.
+    const code = new URL(ann.url()).hash.slice(1);
+    assert.match(code, /^[a-z]{6}$/);
+    const bob = await person(code, "Ann");
+    await until("both to see each other", async () => (await names(ann)) === "Ann,Ann 2" && (await names(bob)) === "Ann,Ann 2");
+    await bob.click("text=Change");
+    await bob.fill("#name", "<b>Bob</b>");
+    await bob.keyboard.press("Enter");
+    await until("the new name", async () => (await ann.locator(".lobby li").allTextContents()).join() === "AnnChange,<b>Bob</b>");
+    await ann.click("text=Start");
+    for (const page of [ann, bob]) await until("everyone to be there", () => page.isVisible("main > canvas"));
+    // Who comes later goes right in.
+    const cleo = await person(code, "Cleo");
+    await until("Cleo to be there", async () => (await cleo.isVisible("main > canvas")) && "Cleo" in (await places(ann)));
+    await cleo.click("text=Lobby");
+    for (const page of [ann, bob, cleo]) await until("everyone to be back", () => page.isVisible(".lobby"));
+    // Once more. What was done in the first round doesn't count any more.
+    await bob.click("text=Start");
+    await until("Ann to be there again", () => isStarted(ann));
+    await until("Ann to see herself", async () => "Ann" in (await places(ann)));
+    const from = await places(ann);
+    await ann.keyboard.down("KeyD");
+    await until("Bob to see Ann move", async () => (await places(bob)).Ann?.x > from.Ann.x + 1);
+    // She isn't asked for a name again.
+    await ann.goto(`${SITE}/?again#other`);
+    await until("Ann to be in another room", () => ann.evaluate(() => window.room?.name === "Ann"));
+  },
+
+  async "you move at once on a slow connection, and are where the others see you"() {
+    // 160 ms there and back.
+    const ann = await person("slow", "Ann", "&lag=80"), bob = await person("slow", "Bob");
+    await bob.click("text=Start");
+    await until("Ann to be there", () => isStarted(ann));
+    await wait(2500);
+    // How long it takes from the key to the first movement on her own screen.
+    const delay = await ann.evaluate(() => new Promise((done) => {
+      const spot = () => room.draw(performance.now()).find((one) => one.id === room.you);
+      const { x } = spot(), began = performance.now();
+      dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA" }));
+      const look = () => (Math.abs(spot().x - x) > 0.02 ? done(performance.now() - began) : requestAnimationFrame(look));
+      look();
+    }));
+    assert.ok(delay < 130, `it took ${delay} ms`);
+    const before = await ann.evaluate(() => room.stats());
+    for (const code of ["KeyW", "KeyD", "KeyS", "KeyA", "KeyW"]) {
+      await ann.keyboard.down(code);
+      await wait(500);
+      await ann.keyboard.up(code);
+    }
+    await ann.evaluate(() => dispatchEvent(new KeyboardEvent("keyup", { code: "KeyA" })));
+    await wait(2500);
+    const after = await ann.evaluate(() => room.stats()), checks = after.checks - before.checks, misses = after.misses - before.misses;
+    console.log(`        ${Math.round(delay)} ms from the key to moving, ${Math.round(after.trip)} ms there and back, ${misses} of ${checks} messages corrected her`);
+    assert.ok(after.trip > 150 && checks > 50 && misses <= checks * 0.05, JSON.stringify({ before, after }));
+    const [mine, his] = [(await places(ann)).Ann, (await places(bob)).Ann];
+    assert.ok(Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
+  },
+
+  async "a lost connection, a reload and a copy of the tab"() {
+    const ann = await person("lost", "Ann"), bob = await person("lost", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    await bob.keyboard.down("KeyS");
+    await wait(400);
+    await bob.keyboard.up("KeyS");
+    await wait(2000);
+    const { x, y } = (await places(ann)).Bob;
+    const isSame = async () => {
+      const one = (await places(ann)).Bob;
+      return Math.hypot(one.x - x, one.y - y) < 0.1;
+    };
+    await bob.reload();
+    await until("Bob to be back", () => bob.evaluate(() => window.room?.isStarted));
+    assert.equal(await names(ann), "Ann,Bob");
+    assert.ok(await isSame(), "Bob got another place");
+    // Closed for good: the place stays for a while, and nobody is there.
+    const pass = await bob.evaluate(() => sessionStorage.getItem("pass"));
+    await bob.goto("about:blank");
+    await until("Ann to see that Bob is away", async () => (await names(ann)) === "Ann,Bob?");
+    const again = await open("/health");
+    await again.evaluate((pass) => sessionStorage.setItem("pass", pass), pass);
+    await again.goto(`${SITE}/?name=Bob#lost`);
+    await until("Bob to be back once more", async () => (await names(ann)) === "Ann,Bob");
+    assert.ok(await isSame(), "Bob lost the place");
+    // The same tab twice: the last one wins, and the other one says so and doesn't fight for it.
+    const copy = await open("/health");
+    await copy.evaluate((pass) => sessionStorage.setItem("pass", pass), pass);
+    await copy.goto(`${SITE}/?name=Bob#lost`);
+    await until("the first one to be told", () => again.isVisible("text=open in another tab"));
+    await wait(1000);
+    assert.equal(await copy.evaluate(() => room.online), true);
+    assert.equal(await names(ann), "Ann,Bob");
+  },
+
+  async "a hidden tab doesn't keep pushing"() {
+    const ann = await person("hidden", "Ann"), bob = await person("hidden", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    await bob.keyboard.down("KeyW");
+    await until("Bob to move", async () => (await places(ann)).Bob?.vy < -1);
+    // No more frames, as in a tab that somebody switched away from.
+    await bob.evaluate(() => (window.requestAnimationFrame = () => 0));
+    await wait(3500);
+    assert.ok(Math.abs((await places(ann)).Bob.vy) < 0.05, "Bob is still pushing");
+  },
+
+  async "a full room"() {
+    const all = [];
+    for (let i = 0; i < 16; i++) {
+      const socket = new WebSocket(SITE.replace("http", "ws") + "/live");
+      socket.binaryType = "arraybuffer";
+      await once(socket, "open");
+      const text = (text) => [text.length, ...Buffer.from(text)];
+      const answer = once(socket, "message");
+      socket.send(Uint8Array.from([1, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      // Welcome, with a number.
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [1, 0, i + 1]);
+      all.push(socket);
+    }
+    const late = await open("/?name=Late#full");
+    await until("Late to be told", () => late.isVisible("text=This room is full"));
+    all[0].close();
+    await wait(300);
+    await late.click("text=Try again");
+    await until("Late to get in", () => late.isVisible(".lobby"));
+    for (const socket of all) socket.close();
+  },
+
+  async "a page from another version loads itself again"() {
+    const page = await open("/health");
+    // The first time, the page has a module that says another version than the server.
+    let loads = 0;
+    await page.route("**/live.js", async (route) => {
+      const response = await route.fetch(), body = await response.text();
+      await route.fulfill({ response, body: loads++ ? body : body.replace("socket.send(bytes)", "socket.send((bytes[0]++, bytes))").replace("new Uint8Array(data)]", "new Uint8Array(data).fill(99, 0, 1)]") });
+    });
+    await page.goto(`${SITE}/?name=Old#version`);
+    await until("the page to load again", () => loads === 2);
+    await until("it to connect", () => page.evaluate(() => window.room?.online).catch(() => false));
+  },
+
+  async "a phone: the camera goes along, and a finger steers"() {
+    const page = await open("/?name=Ann#phone", { width: 390, height: 780 });
+    await page.waitForSelector(".lobby");
+    await page.click("text=Start");
+    await until("Ann to be there", () => page.evaluate(() => room.isStarted));
+    await wait(300);
+    const from = (await places(page)).Ann;
+    await page.mouse.move(200, 100);
+    await page.mouse.down();
+    await until("Ann to go up", async () => (await places(page)).Ann.y < from.y - 2);
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  },
+
+  async "the server restarts"() {
+    const ann = await person("again", "Ann"), bob = await person("again", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    await stop("SIGKILL");
+    await until("Ann to notice", () => ann.isVisible("text=Connecting…"));
+    await start();
+    // Rooms are only in memory, so they meet again in the lobby.
+    for (const page of [ann, bob]) await until("everyone to be back", async () => (await page.isVisible(".lobby")) && (await names(page)).split(",").sort().join() === "Ann,Bob");
+    await bob.click("text=Start");
+    await until("Ann to be there again", async () => (await isStarted(ann)) && "Bob" in (await places(ann)));
+    assert.equal(await stop("SIGTERM"), 0);
+    await start();
+  },
+};
+
+let failed = 0;
+await start();
+for (const [name, test] of Object.entries(tests)) {
+  if (!name.includes(only)) continue;
+  const began = Date.now();
+  try {
+    await test();
+    for (const page of pages) assert.deepEqual(page.problems, []);
+    console.log(`ok      ${name} (${Date.now() - began} ms)`);
+  } catch (error) {
+    failed++;
+    console.log(`FAILED  ${name}\n${error.stack}\n${server.log}`);
+  }
+  await Promise.all(pages.splice(0).map((page) => page.context().close()));
+}
+await browser.close();
+await stop("SIGTERM");
+process.exit(failed ? 1 : 0);

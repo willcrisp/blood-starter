@@ -1,0 +1,6 @@
+Package {
+    name: "page"
+    caps: []
+    deps: [Dep { name: "live" }]
+    ffi: Ffi { symbols: ["live_*"] }
+}

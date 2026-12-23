@@ -1,0 +1,7 @@
+.git
+.blood
+build
+data
+node_modules
+tests/node_modules
+.env

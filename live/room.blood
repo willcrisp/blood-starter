@@ -1,0 +1,269 @@
+/// One room on the server: who is in it, whether they are in the lobby or in the holding screen, and where everyone is there.
+///
+/// There are no sockets and no clock in this file. The server says what time it is, so tests can run a whole room by themselves.
+namespace live
+
+/// The most people in a room, and how many colors there are for them.
+pub const PEOPLE: u64 = 16
+pub const COLORS: u64 = 8
+/// How long a place is kept for someone whose connection is gone, in milliseconds.
+pub const AWAY: u64 = 30_000
+/// Someone we hear nothing from for this many moments doesn't push any more, such as in a tab that was hidden. Pages say what they do at
+/// least every 5 moments.
+const QUIET: u64 = 20
+
+/// What only the server knows about someone.
+priv struct Guest {
+    id: u64
+    pass: str
+    /// When their connection went, or 0.
+    gone_at: u64
+    /// The number of the last thing they did in this round, how many moments it came early, with `ON_TIME` for none, and the moment
+    /// in which we heard it.
+    n: u64
+    early: u64
+    heard_at: u64
+}
+
+pub struct Room {
+    pub people: Vec<Person>
+    /// One for each of `people`, in the same order.
+    priv guests: Vec<Guest>
+    pub is_started: bool
+    /// Goes up at every start, so that what was done in an earlier round doesn't count.
+    pub round: u64
+    /// Where everyone is, once it is started.
+    pub bodies: Vec<Body>
+    pub orders: Orders<Push>
+    priv last_id: u64
+    /// Whether everyone has to hear how the room is now.
+    pub is_new: bool
+}
+
+pub fn Room.new() -> Room {
+    Room { people: [], guests: [], is_started: false, round: 0, bodies: [], orders: Orders.new(), last_id: 0, is_new: false }
+}
+
+/// Room codes are part of the address, so they are kept simple: a to z, digits and dashes.
+pub fn is_room(code: str) -> bool {
+    if code.len() == 0 || code.len() > 40 { return false }
+    for i in 0..code.len() {
+        let b = code.byte(i)
+        if !((b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '-') { return false }
+    }
+    true
+}
+
+/// A name that is safe to show: one line of at most 20 characters.
+pub fn tidy_name(name: str) -> str {
+    let out: str = ""
+    let n: u64 = 0
+    for c in name.trim().chars() {
+        if c < 32 || c == 127 { continue }
+        if n == 20 { break }
+        std.text.push_scalar(mut out, c)
+        n += 1
+    }
+    if out.len() == 0 { "Someone" } else { out }
+}
+
+priv fn Room.find(r: Room, id: u64) -> Option<u64> {
+    for i in 0..r.people.len() { if r.people[i].id == id { return .Some(i) } }
+    .None
+}
+
+/// The name, or one like it if someone else here has it: "Ann", and else "Ann 2".
+priv fn Room.free_name(r: Room, name: str, id: u64) -> str {
+    let plain = tidy_name(name)
+    let out = plain.clone()
+    let n: u64 = 2
+    while r.people.any({ p => p.id != id && p.name == out }) {
+        out = "$plain $n"
+        n += 1
+    }
+    out
+}
+
+/// A color that as few people as possible have.
+priv fn Room.free_color(r: Room) -> u8 {
+    let best: u64 = 0
+    let least: u64 = PEOPLE + 1
+    for color in 0..COLORS {
+        let n: u64 = 0
+        for p in r.people { if p.color.to_u64() == color { n += 1 } }
+        if n < least {
+            least = n
+            best = color
+        }
+    }
+    best.to_u8()
+}
+
+/// Lets someone in, or back in if they were here with the same pass. Returns their number, or nothing if the room is full.
+pub fn Room.join(mut r: Room, name: str, pass: str) -> Option<u64> {
+    for i in 0..r.guests.len() {
+        if pass == "" || r.guests[i].pass != pass { continue }
+        // Their page counts from the start again.
+        r.guests[i].gone_at = 0
+        r.guests[i].n = 0
+        r.guests[i].early = ON_TIME
+        r.people[i].is_here = true
+        r.is_new = true
+        return .Some(r.guests[i].id)
+    }
+    if r.people.len() >= PEOPLE { return .None }
+    r.last_id += 1
+    let id = r.last_id
+    r.people.push(Person { id, name: r.free_name(name, id), color: r.free_color(), is_here: true })
+    r.guests.push(Guest { id, pass: pass.clone(), gone_at: 0, n: 0, early: ON_TIME, heard_at: 0 })
+    // Who comes later goes right in.
+    if r.is_started { r.place(id) }
+    r.is_new = true
+    .Some(id)
+}
+
+/// Someone's connection is gone. In the holding screen their place is kept for a while.
+pub fn Room.lose(mut r: Room, id: u64, now: u64) {
+    let i = r.find(id) ?? return
+    if !r.is_started {
+        r.remove(id)
+        return
+    }
+    r.people[i].is_here = false
+    r.guests[i].gone_at = now
+    r.is_new = true
+}
+
+priv fn Room.remove(mut r: Room, id: u64) {
+    r.people.retain { p => p.id != id }
+    r.guests.retain { g => g.id != id }
+    r.bodies.retain { b => b.id != id }
+    r.orders.forget(id)
+    r.is_new = true
+}
+
+/// Removes who was away for too long. Returns whether anyone is left.
+pub fn Room.sweep(mut r: Room, now: u64) -> bool {
+    let over: Vec<u64> = []
+    for g in r.guests { if g.gone_at > 0 && now - g.gone_at > AWAY { over.push(g.id) } }
+    for id in over { r.remove(id) }
+    r.people.len() > 0
+}
+
+pub fn Room.rename(mut r: Room, id: u64, name: str) {
+    let i = r.find(id) ?? return
+    r.people[i].name = r.free_name(name, id)
+    r.is_new = true
+}
+
+/// Everyone goes to the holding screen.
+pub fn Room.start(mut r: Room) {
+    if r.is_started { return }
+    r.is_started = true
+    r.round += 1
+    r.orders = Orders.new()
+    for g in mut r.guests {
+        g.n = 0
+        g.early = ON_TIME
+        g.heard_at = 0
+    }
+    let ids: Vec<u64> = []
+    for p in r.people { ids.push(p.id) }
+    for id in ids { r.place(id) }
+    r.is_new = true
+}
+
+/// Everyone goes back to the lobby.
+pub fn Room.back(mut r: Room) {
+    if !r.is_started { return }
+    r.is_started = false
+    r.bodies.clear()
+    r.people.retain { p => p.is_here }
+    r.guests.retain { g => g.gone_at == 0 }
+    r.is_new = true
+}
+
+/// Puts someone on the emptiest of some places on an oval around the middle.
+priv fn Room.place(mut r: Room, id: u64) {
+    let best: f64 = -1.0
+    let x: f64 = 0.0
+    let y: f64 = 0.0
+    for i in 0..PEOPLE {
+        // Every fifth, so that the first few are far from each other.
+        let angle = (i * 5 % PEOPLE).to_f64() * std.f64.TAU / PEOPLE.to_f64()
+        let to_x = WIDE / 2.0 + angle.cos() * WIDE * 0.3
+        let to_y = DEEP / 2.0 + angle.sin() * DEEP * 0.3
+        let room: f64 = 1000.0
+        for b in r.bodies { room = std.num.min(room, (b.x - to_x) * (b.x - to_x) + (b.y - to_y) * (b.y - to_y)) }
+        if room > best + 0.001 {
+            best = room
+            x = to_x
+            y = to_y
+        }
+    }
+    r.bodies.push(Body { id, x, y, vx: 0.0, vy: 0.0, push: REST })
+}
+
+/// Someone pushes differently from moment `at` on. It waits for that moment, so that it happens in the same one as on their page.
+pub fn Room.push(mut r: Room, id: u64, round: u64, n: u64, at: u64, push: Push) {
+    let i = r.find(id) ?? return
+    if !r.is_started || round != r.round || n <= r.guests[i].n || push.x > MOST || push.y > MOST { return }
+    r.guests[i].n = n
+    r.guests[i].early = r.orders.take(id, at, push)
+    r.guests[i].heard_at = r.orders.at
+}
+
+/// Lets one moment pass.
+pub fn Room.tick(mut r: Room) {
+    if !r.is_started { return }
+    for o in r.orders.due() { for b in mut r.bodies { if b.id == o.who { b.push = o.act } } }
+    for g in r.guests {
+        if r.orders.at - g.heard_at <= QUIET { continue }
+        for b in mut r.bodies { if b.id == g.id { b.push = REST } }
+    }
+    step(mut r.bodies)
+    r.orders.next()
+}
+
+/// How a place and a speed are sent: in steps of 1/1600, as far as 20 from the middle, and of 1/800, up to 40.
+const PLACES: f64 = 1600.0
+const SPEEDS: f64 = 800.0
+/// How many bytes each body takes.
+const BODY: u64 = 12
+
+priv fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
+
+pub fn part(bytes: [u8], at: u64, scale: f64) -> f64 { (two(bytes, at).to_f64() - 32_768.0) / scale }
+
+/// What someone gets to see now: the stamp, and then everyone. `read_bodies` reads it.
+pub fn Room.sight(r: Room, id: u64, mut out: std.bytes.Bytes) -> bool {
+    let i = r.find(id) ?? return false
+    if !r.is_started { return false }
+    let stamp = Stamp { me: id, n: r.guests[i].n, early: r.guests[i].early, at: r.orders.at }
+    stamp.push(mut out)
+    for b in r.bodies {
+        out.push_u16_le(b.id.to_u16())
+        push_part(mut out, b.x - WIDE / 2.0, PLACES)
+        push_part(mut out, b.y - DEEP / 2.0, PLACES)
+        push_part(mut out, b.vx, SPEEDS)
+        push_part(mut out, b.vy, SPEEDS)
+        out.push_byte(b.push.x)
+        out.push_byte(b.push.y)
+    }
+    true
+}
+
+/// Reads everyone after the stamp, or nothing if it makes no sense.
+pub fn read_bodies(bytes: [u8]) -> Option<Vec<Body>> {
+    if bytes.len() < STAMP || (bytes.len() - STAMP) % BODY != 0 { return .None }
+    let out: Vec<Body> = []
+    let i = STAMP
+    while i < bytes.len() {
+        out.push(Body {
+            id: two(bytes, i), x: part(bytes, i + 2, PLACES) + WIDE / 2.0, y: part(bytes, i + 4, PLACES) + DEEP / 2.0
+            vx: part(bytes, i + 6, SPEEDS), vy: part(bytes, i + 8, SPEEDS), push: Push { x: bytes[i + 10], y: bytes[i + 11] }
+        })
+        i += BODY
+    }
+    .Some(move out)
+}

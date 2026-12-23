@@ -1,0 +1,22 @@
+# Runs the published image behind Traefik. docs/hosting.md has the steps for Arcane.
+# STARTER_DOMAIN goes in .env there (see .env.example). When you start a new app, replace "starter" everywhere here.
+services:
+  starter:
+    image: ghcr.io/willcrisp/blood-starter:latest
+    container_name: starter
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-public
+      - traefik.http.routers.starter.entrypoints=websecure
+      - traefik.http.routers.starter.rule=Host(`${STARTER_DOMAIN:?STARTER_DOMAIN must be set}`)
+      - traefik.http.routers.starter.tls=true
+      - traefik.http.routers.starter.tls.certresolver=letsencrypt
+      - traefik.http.services.starter.loadbalancer.server.port=7777
+    networks:
+      - traefik-public
+
+networks:
+  traefik-public:
+    external: true
+    name: traefik-public

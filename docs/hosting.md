@@ -1,0 +1,122 @@
+# Hosting an app with Arcane
+
+[Arcane](https://getarcane.app/docs) is a web page for running Docker containers on your own server, and it can follow a Git repository. With
+[Traefik](https://traefik.io/traefik/) in front, each app gets its own name and HTTPS. This guide works for any app in a container. This repository is the example.
+
+The addresses here are placeholders:
+
+| | Yours |
+|---|---|
+| `arcane.example.com` | Where you open Arcane |
+| `starter.example.com` | The app's own address |
+| `OWNER/REPO` | The repository on GitHub |
+| `starter`, `STARTER_DOMAIN` | The app's name, and the setting with its address |
+
+## How it goes together
+
+```
+push to main ──► GitHub tests, builds the image ──► ghcr.io/OWNER/REPO:latest
+                                                            │ Arcane gets it
+browser ──► starter.example.com ──► Traefik (HTTPS) ──► the container
+```
+
+**The server never builds anything.** A small one runs out of memory or time, and takes Arcane down with it. In our case, a build on a server with one processor core stopped Arcane itself for
+two minutes. GitHub builds, and the server only gets the finished image.
+
+## What the server needs, once
+
+- Docker and Arcane.
+- Traefik in a container of its own, with:
+  - an entrypoint `websecure` for HTTPS, and `web` that sends people on to it
+  - a certificate resolver called `letsencrypt`
+  - the Docker provider, with `exposedByDefault=false`, on an external network called `traefik-public`
+- DNS that points at the server. A wildcard, `*.example.com`, saves doing it again for every app.
+
+If your names are different, change them in `compose.yaml`.
+
+## What the repository needs
+
+This one has all of it.
+
+- **`Dockerfile`**: builds in one stage and runs in a small second one. The app has to listen on `0.0.0.0`, not `127.0.0.1`.
+- **`.github/workflows/check.yml`**: tests, builds, tries the image, and publishes it from `main`. It needs `permissions: packages: write`, and no secret of your own.
+- **`compose.yaml`**: the image and the labels for Traefik.
+- **`.env.example`**: which settings there are. Never commit the real `.env`.
+
+The part of `compose.yaml` that matters:
+
+```yaml
+services:
+  starter:
+    image: ghcr.io/OWNER/REPO:latest      # never "build:"
+    container_name: starter
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik-public
+      - traefik.http.routers.starter.entrypoints=websecure
+      - traefik.http.routers.starter.rule=Host(`${STARTER_DOMAIN:?STARTER_DOMAIN must be set}`)
+      - traefik.http.routers.starter.tls=true
+      - traefik.http.routers.starter.tls.certresolver=letsencrypt
+      - traefik.http.services.starter.loadbalancer.server.port=7777
+    networks:
+      - traefik-public
+
+networks:
+  traefik-public:
+    external: true
+    name: traefik-public
+```
+
+- The name after `routers.` and `services.` has to be another one for each app on the server.
+- The port is the one inside the container. Nothing is published with `ports:`, because Traefik gets there over the network.
+- WebSockets need nothing extra.
+- If your app keeps files, add `volumes: ["./data:/data"]`, and back that folder up. This starter keeps none.
+- Leave `pull_policy` out. With `pull_policy: always`, Compose gets the image by itself, without the login that Arcane has, and fails with `denied`.
+
+## The first time
+
+1. **Push to `main`**, and wait for the green check on GitHub. The image is then under Packages.
+2. **Let Arcane get the image.** Images, Registries, Add Registry: `ghcr.io`, your GitHub name, and a
+   [token (classic)](https://github.com/settings/tokens) with only `read:packages`. Once is enough for all of your apps. A public image needs no login.
+3. **Add the repository.** Git Repositories, Add Repository: its address, HTTP, your GitHub name, and a token that can read it.
+4. **Follow it.** Git Syncs, Add Sync, Pull: branch `main`, path `compose.yaml`. Turn on Auto Sync, Sync Files, and Pull Image After Sync. This makes the project.
+5. **Say what its address is.** Open the project, and in `.env` write `STARTER_DOMAIN=starter.example.com`. Save.
+6. **Press Up**, and wait until it says Running.
+
+Instead of 3 and 4, you can make a project in Arcane and paste `compose.yaml` in. That is quicker, but later changes to that file have to be pasted in as well.
+
+## Is it up?
+
+```sh
+curl -i https://starter.example.com/health      # 200, and "ok"
+```
+
+Then open the address in two windows, and see whether both show up in the lobby. That also tries the WebSocket. The first visit can take a few seconds longer, while the certificate is made.
+
+## Updating
+
+Push to `main`, wait for the green check, and press **Redeploy** in Arcane. Rooms are only in memory, so everyone lands in the lobby again. Their pages come back by themselves, and load themselves
+again if the messages changed.
+
+To go back, put an older image in `compose.yaml`. Each one is also published under the full id of its commit: `ghcr.io/OWNER/REPO:COMMIT`.
+
+## When it doesn't work
+
+| What you see | What it is |
+|---|---|
+| `STARTER_DOMAIN must be set` | `.env` is missing, or wasn't saved |
+| `denied` when getting the image | The registry's login is missing or its token ran out, or there is a `pull_policy` in `compose.yaml` |
+| `manifest unknown` | GitHub hasn't published the image yet, or its name is wrong. It has to be in small letters |
+| 404 from Traefik | The labels: `traefik.enable`, the network, or the address in `.env` |
+| 502 from Traefik | The app isn't running, listens on `127.0.0.1`, or the port in the label is wrong |
+| A warning about the certificate | DNS doesn't point at the server yet, or Let's Encrypt can't reach it on port 80 |
+| The page loads, but says "Connecting…" | Something in between doesn't let WebSockets through |
+| `Canceled: context canceled`, then Arcane is gone for a while | The server tried to build. Use `image:` and not `build:` |
+| The old version is still there | Redeploy, and look whether the check on GitHub was green |
+
+## Keep to yourself
+
+- Tokens go into Arcane's own forms, and never into the repository, a chat or a log. Give each only what it needs, and an end date.
+- Whoever gets into Arcane can do anything on that server. Keep its page off the open internet, such as behind a VPN, and put only the apps out there.
+- Arcane runs on the same Docker that it manages. Don't touch its own container or Traefik's from there while people are using the apps.
