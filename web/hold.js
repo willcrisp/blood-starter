@@ -32,6 +32,9 @@ const MECH = {
   legs: { idle: [0, 1], run: [1, 12], work: [13, 1], down: [14, 1] },
 };
 const load = (src) => Object.assign(new Image(), { src });
+/** The places, by their `kind`, from straight above and without any light in them: `art/places` makes them. So many of their pixels are a unit. `YARD_ARMS` is where the arms of the yard are, and at which angle. */
+const pictures = Object.fromEntries(["gate", "gate-light", "yard", "yard-light", "yard-arm", "yard-arm-light", "station", "wreck", "raider", "rocks"].map((name) => [name, load(`place-${name}.webp`)]));
+const PLACE_SCALE = 16, YARD_ARMS = [[-11, -19.2, 1.2], [12, -19.2, 1.9], [-3, 19.2, -1.9], [17, 19.2, -1.75]];
 /** The sheets, `[legs, body]`, of the colors that were needed so far. */
 const mechs = new Map();
 /** The ship without its roof, from straight above: `art/cruiser.js` makes it. It has 40 pixels for a unit, and the corner of the deck is at this pixel. */
@@ -789,7 +792,7 @@ export function hold(main, room) {
     growFrost(0, 0, width / 40, height / 40, much, 0.8 * much);
   }
 
-  /** The places as large as they are, where they are from our deck, and the Cold behind them. All of it is old gray steel, with one warm light where there is something to get. */
+  /** The places as large as they are, where they are from our deck, and the Cold behind them. There is one warm light where there is something to get. */
   function drawPlaces(ship, heading, now) {
     const space = room.space;
     c.save();
@@ -806,21 +809,13 @@ export function hold(main, room) {
       c.stroke();
       c.setLineDash([]);
     };
-    const plate = (points, x = 0, y = 0, angle = 0) => {
-      c.save();
-      c.translate(x, y);
-      c.rotate(angle);
-      const steel = c.createLinearGradient(0, -14, 0, 14);
-      ["#4d525b", "#2b2e34", "#131418"].forEach((color, i) => steel.addColorStop(i / 2, color));
-      c.fillStyle = steel;
-      c.strokeStyle = "#0b0c0f";
-      c.lineWidth = 0.8;
-      c.beginPath();
-      for (const point of points) c.lineTo(...point);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.restore();
+    // A picture around a place, where 1 of `alpha` is all of it
+    const show = (name, alpha = 1) => {
+      const { naturalWidth: w, naturalHeight: h } = pictures[name];
+      if (!w || alpha <= 0) return;
+      c.globalAlpha = Math.min(1, alpha);
+      c.drawImage(pictures[name], -w / 2 / PLACE_SCALE, -h / 2 / PLACE_SCALE, w / PLACE_SCALE, h / PLACE_SCALE);
+      c.globalAlpha = 1;
     };
     const glow = (x, y, reach, color) => {
       const light = c.createRadialGradient(x, y, 0, x, y, reach);
@@ -828,8 +823,6 @@ export function hold(main, room) {
       c.fillStyle = light;
       c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     };
-    const rock = (x, y, reach, seed) => plate(Array.from({ length: 9 }, (_, i) => [0.75 + (Math.abs(Math.sin(seed + i * 7.7)) % 0.35), (i / 9) * Math.PI * 2]).map(([far, way]) => [Math.cos(way) * reach * far, Math.sin(way) * reach * far]), x, y, seed);
-    const hull = [[-26, -5], [-20, -8], [10, -7], [16, -3], [13, 1], [17, 5], [8, 8], [-22, 7]];
     space.places.forEach(({ x, y, kind, isDone }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
       const isLit = !isDone && x > space.coldX;
@@ -837,39 +830,28 @@ export function hold(main, room) {
       c.translate(x, y);
       if (kind === "gate") {
         const cores = space.places.filter((one) => one.isDone).length, open = space.opened;
-        if (open > 0) glow(0, 0, 30 + open * 90, `rgb(255 ${Math.round(66 + open * 160)} ${Math.round(88 + open * 100)} / ${0.3 + open * 0.7})`);
-        ring(60, 11, "#0b0c0f");
-        ring(60, 9, "#3b3f47", [21, 1.5]);
-        ring(54, 1, open > 0 && now % 300 < 150 + open * 150 ? "#ff6a2c" : "#4a2a2e");
-        // Its three sockets
-        for (let k = 0; k < 3; k++) {
-          const way = -Math.PI / 2 + (k * Math.PI * 2) / 3, [px, py] = [Math.cos(way) * 60, Math.sin(way) * 60], isIn = open > 0 && k < cores;
-          c.fillStyle = "#0b0c0f";
-          c.beginPath();
-          c.arc(px, py, 4.5, 0, 7);
-          c.fill();
-          if (isIn) glow(px, py, 12, "#ff6a2c");
+        if (open > 0) glow(0, 0, 30 + open * 90, `rgb(255 ${Math.round(66 + open * 160)} ${Math.round(88 + open * 100)} / ${0.2 + open * 0.6})`);
+        show("gate");
+        show("gate-light", open * (0.85 + 0.15 * Math.sin(now / 90)));
+        // Each core that came along lights up one of its three sockets
+        if (open > 0) for (let k = 0; k < cores; k++) {
+          const way = -Math.PI / 2 + (k * Math.PI * 2) / 3;
+          glow(Math.cos(way) * 60, Math.sin(way) * 60, 11, "#ff6a2c");
         }
       } else if (kind === "yard") {
-        ring(20, 9, "#0b0c0f");
-        ring(20, 7.4, "#3b3f47", [9, 1]);
-        c.fillStyle = "#7fc0ff";
-        c.fillRect(-5, -1.4, 10, 2.8);
-        c.fillRect(-1.4, -5, 2.8, 10);
-      } else if (kind === "wreck") {
-        plate(hull, -17, 5, 0.25);
-        plate(hull, 24, -6, 2.8);
-        for (const [px, py, r] of [[2, 14, 2], [6, -15, 1.6], [-3, -11, 1.2]]) rock(px, py, r, px);
-      } else if (kind === "station") {
-        ring(24, 6, "#0b0c0f");
-        ring(24, 4.6, "#3b3f47", [12, 1.2]);
-        for (let k = 0; k < 3; k++) plate([[4, -2.5], [22, -2], [22, 2], [4, 2.5]], 0, 0, (k * Math.PI * 2) / 3);
-        plate(Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4) * 8, Math.sin((k * Math.PI) / 4) * 8]));
-      } else if (kind === "raider") {
-        // What they have come together from: crates, tied to each other
-        for (const [px, py, way] of [[-8, -4, 0.3], [6, 5, -0.4], [4, -9, 0.9]]) plate([[-6, -4], [6, -4], [6, 4], [-6, 4]], px, py, way);
-      } else for (const [px, py, r] of [[-20, -8, 9], [14, -14, 7], [18, 10, 11], [-8, 16, 6], [-2, -20, 4], [32, -4, 4]]) rock(px, py, r, px + i);
-      if (isLit && kind !== "yard" && kind !== "gate") glow(0, 0, 13 + Math.sin(now / 400), "#ff6a2c");
+        show("yard");
+        if (x > space.coldX) show("yard-light", 0.85 + 0.15 * Math.sin(now / 500));
+        // The arms swing slowly, each in its own time
+        YARD_ARMS.forEach(([ax, ay, angle], k) => {
+          c.save();
+          c.translate(ax + Math.sin(now / 2900 + k * 2) * 3, ay);
+          c.rotate(angle + Math.sin(now / 1700 + k * 1.3) * 0.4);
+          show("yard-arm");
+          if (x > space.coldX) show("yard-arm-light");
+          c.restore();
+        });
+      } else show(kind);
+      if (isLit && kind !== "yard" && kind !== "gate") glow(0, 0, 10 + Math.sin(now / 400), "#ff6a2c");
       if (kind !== "gate" && (isLit || kind === "yard")) {
         // How near to come, and how much of the core is on board
         ring(NEAR, 0.4, kind === "yard" ? "#7fc0ff60" : "#ff6a2c60", [2, 3]);
