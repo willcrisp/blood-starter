@@ -54,3 +54,7 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 
 A finger that is held down steers. The world is never drawn smaller than one can see, so the camera goes along instead. Buttons are at least 40 pixels high, and boxes to type in have 16 pixel
 letters, or iPhones zoom in.
+
+## Models and pictures
+
+Trees, tiles, ships and such are made of the same paper, in 3D, with one camera and one light for all of them. [art/README.md](../art/README.md) says how.

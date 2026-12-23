@@ -1,0 +1,40 @@
+{
+  "tile": 128,
+  "scale": 2,
+  "pieces": {
+    "ship": {
+      "width": 134,
+      "height": 92,
+      "ax": 52,
+      "ay": 50,
+      "files": [
+        "ship-0.png",
+        "ship-1.png",
+        "ship-2.png",
+        "ship-3.png",
+        "ship-4.png",
+        "ship-5.png",
+        "ship-6.png",
+        "ship-7.png"
+      ]
+    },
+    "tile": {
+      "width": 140,
+      "height": 90,
+      "ax": 70,
+      "ay": 38,
+      "files": [
+        "tile.png"
+      ]
+    },
+    "tree": {
+      "width": 190,
+      "height": 168,
+      "ax": 44,
+      "ay": 102,
+      "files": [
+        "tree.png"
+      ]
+    }
+  }
+}

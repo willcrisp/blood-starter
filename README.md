@@ -4,6 +4,8 @@ A small, clean start for apps and games that several people are in at the same t
 [Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and go into a holding screen together. There, everyone is a paper
 disc that moves the moment you press a key, also on a slow connection. That is all it does. The rest is yours to add.
 
+> **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
+
 ## Run it
 
 You need Blood 0.0.19, Clang 19 or newer, and `wasm-ld` (the `lld` package). Clang 18 builds the server but not the page.
@@ -37,6 +39,8 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | [docs/architecture.md](docs/architecture.md) | How it fits together: one set of rules in Blood that the server and the page both run |
 | [docs/movement.md](docs/movement.md) | How movement feels immediate with a server that decides, and how to use that for your own game |
 | [docs/blood.md](docs/blood.md) | Working in Blood: the commands, and what cost us time |
+| [skills/blood/](skills/blood/SKILL.md) | Blood's own guide to writing Blood |
+| [art/README.md](art/README.md) | Making 3D models and isometric pictures with Baku, a Blender without a window |
 | [docs/look.md](docs/look.md) | The design system: colors, type, paper, and how to add to it |
 | [docs/explored.md](docs/explored.md) | What we built and measured before this, and what we would do again |
 | [docs/hosting.md](docs/hosting.md) | Putting an app online with Arcane and Traefik |
@@ -54,7 +58,8 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `page/` | What the page can call, built as WebAssembly |
 | `web/` | The page: `app.js` picks the screen, `lobby.js` and `hold.js` are the screens, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
-| `.claude/skills/blood/` | Blood's own guide to writing Blood, for AI tools. A copy, so change nothing in it. |
+| `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
+| `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |
 
 ## Make it yours
 

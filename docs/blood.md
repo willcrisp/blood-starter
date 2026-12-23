@@ -1,6 +1,6 @@
 # Working in Blood
 
-[Blood](https://blood-lang.org/) is a young language that calls itself pre-alpha. This project uses 0.0.19. Its own guide is in `.claude/skills/blood/`, and `blood guide` prints
+[Blood](https://blood-lang.org/) is a young language that calls itself pre-alpha. This project uses 0.0.19. Its own guide is [skills/blood/SKILL.md](../skills/blood/SKILL.md): read that first. Also, `blood guide` prints
 documentation that fits your version. Here is what helped, and what cost time.
 
 ## Every day

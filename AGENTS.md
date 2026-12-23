@@ -1,5 +1,10 @@
 # For whoever works on this, people and programs alike
 
+**Before you write or change a `.blood` file, read `skills/blood/SKILL.md`.** Blood is young, and most of what you know about it may be out of date. `docs/blood.md` has what cost
+time here.
+
+**Before you make a picture or a model, read `art/README.md`.** Baku's own guide is `skills/baku/SKILL.md`.
+
 Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` before you touch anything that moves.
 
 - `live/` has no sockets, clock or files. Keep it that way: it is what lets the tests play out whole rooms with slow connections, different for
@@ -18,9 +23,8 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
 - `WIDE`, `DEEP`, `REACH` and `COLORS` are also in `web/hold.js` and `web/lobby.js`, and the order of messages in `a full room` in `tests/browser.mjs`.
 - Only real people: no pretend players to fill a screen.
 - Keep to `docs/look.md` for anything that shows, and to few words on the page.
+- Art is code in `art/pieces`, rendered with `scripts/art.sh`. Never change a file in `art/out` by hand, and look at each picture you make.
+- `skills/` has unchanged copies. What is special here goes into this file or `docs/`.
 
 Checking: `blood check --all-errors` and `blood test` take seconds. `scripts/test.sh` is everything. More random cases: `blood test live --seeds 0:48`. A
 failed one prints a token: `blood test --replay TOKEN`.
-
-Blood is young, and most of what you know about it may be out of date. `docs/blood.md` has what cost time here, and `.claude/skills/blood/` is Blood's
-own guide.

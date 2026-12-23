@@ -5,3 +5,7 @@ data
 node_modules
 tests/node_modules
 .env
+art
+skills
+.claude
+docs

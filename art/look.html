@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Pieces</title>
+<!-- The pieces put together as a game would do it. Only to look at. See README.md -->
+<style>
+  body { margin: 0; background: #090909; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas></canvas>
+<script type="module">
+  const { tile, scale, pieces } = await (await fetch('out/pieces.json')).json();
+  const pictures = {};
+  await Promise.all(Object.entries(pieces).map(async ([name, piece]) => {
+    pictures[name] = await Promise.all(piece.files.map(async (file) => {
+      const image = new Image();
+      image.src = `out/${file}`;
+      await image.decode();
+      return image;
+    }));
+  }));
+
+  const canvas = document.querySelector('canvas');
+  const c = canvas.getContext('2d');
+
+  // A place on the ground in meters, with x to the lower right and y to the lower left, and where that is on the screen
+  const spot = (x, y) => [(x - y) * (tile / 2), (x + y) * (tile / 4)];
+
+  function put(name, x, y, angle = 0) {
+    const { width, height, ax, ay, files } = pieces[name];
+    const turn = ((Math.round((angle / (2 * Math.PI)) * files.length) % files.length) + files.length) % files.length;
+    const [sx, sy] = spot(x, y);
+    c.drawImage(pictures[name][turn], sx - ax, sy - ay, width, height);
+  }
+
+  const SIDE = 7;
+  const trees = [[0, 0], [1, 5], [6, 1], [5, 5], [3, 0]];
+  const still = new URLSearchParams(location.search).get('at');
+
+  function draw(now) {
+    const t = (still === null ? now : Number(still)) / 1000;
+    const dpr = devicePixelRatio;
+    canvas.width = innerWidth * dpr;
+    canvas.height = innerHeight * dpr;
+    const zoom = Math.min(innerWidth / (tile * (SIDE + 0.5)), innerHeight / (tile * (SIDE / 2 + 1.5))) * dpr;
+    c.setTransform(zoom, 0, 0, zoom, canvas.width / 2, canvas.height / 2 - (SIDE - 1) * (tile / 4) * zoom);
+    c.imageSmoothingQuality = 'high';
+
+    for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) put('tile', x, y);
+    const things = trees.map(([x, y]) => ['tree', x, y, 0]);
+    for (let i = 0; i < 3; i++) {
+      const a = t * 0.8 + (i * 2 * Math.PI) / 3;
+      things.push(['ship', 3 + 1.9 * Math.cos(a), 3 + 1.9 * Math.sin(a), a + Math.PI / 2]);
+    }
+    // What is further to the front comes last.
+    things.sort((a, b) => a[1] + a[2] - (b[1] + b[2]));
+    for (const thing of things) put(...thing);
+    if (still === null) requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+</script>
