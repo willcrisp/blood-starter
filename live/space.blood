@@ -25,8 +25,9 @@ pub struct Spot { pub x: f64, pub y: f64 }
 pub struct Wall { pub x: f64, pub y: f64, pub wide: f64, pub deep: f64 }
 
 /// The walls between the rooms. A hall goes along the middle. Aft of it is the air pump, and the helm is in the bow. On both sides are the guns, and two rooms that
-/// lead nowhere: the supplies above, and the star map below. Doors are the gaps. The last two are boxes among the supplies.
-pub const WALLS: [Wall; 28] = [
+/// lead nowhere: the supplies above, and the star map below. Doors are the gaps. The last 14 are boxes and machines that stand along the walls,
+/// none deeper than 1.3, so that a hole below them can still be patched. They are `piles` in `art/cinder/layout.json`.
+pub const WALLS: [Wall; 40] = [
     Wall { x: 24.0, y: 0.0, wide: 1.0, deep: 8.0 }, Wall { x: 24.0, y: 14.0, wide: 1.0, deep: 8.0 }, Wall { x: 118.0, y: 0.0, wide: 1.0, deep: 8.0 }
     Wall { x: 118.0, y: 14.0, wide: 1.0, deep: 8.0 }, Wall { x: 25.0, y: 6.5, wide: 4.0, deep: 1.0 }, Wall { x: 34.0, y: 6.5, wide: 12.0, deep: 1.0 }
     Wall { x: 51.0, y: 6.5, wide: 9.0, deep: 1.0 }, Wall { x: 65.0, y: 6.5, wide: 12.0, deep: 1.0 }, Wall { x: 82.0, y: 6.5, wide: 6.0, deep: 1.0 }
@@ -36,7 +37,11 @@ pub const WALLS: [Wall; 28] = [
     Wall { x: 107.0, y: 14.5, wide: 4.0, deep: 1.0 }, Wall { x: 116.0, y: 14.5, wide: 2.0, deep: 1.0 }, Wall { x: 55.0, y: 0.0, wide: 1.0, deep: 6.5 }
     Wall { x: 84.0, y: 0.0, wide: 1.0, deep: 6.5 }, Wall { x: 96.0, y: 0.0, wide: 1.0, deep: 6.5 }, Wall { x: 55.0, y: 15.5, wide: 1.0, deep: 6.5 }
     Wall { x: 79.0, y: 15.5, wide: 1.0, deep: 6.5 }, Wall { x: 100.0, y: 15.5, wide: 1.0, deep: 6.5 }
-    Wall { x: 94.3, y: 4.6, wide: 1.7, deep: 1.7 }, Wall { x: 85.0, y: 4.9, wide: 1.2, deep: 1.4 }
+    Wall { x: 85.0, y: 1.5, wide: 1.3, deep: 5.0 }, Wall { x: 94.7, y: 1.5, wide: 1.3, deep: 5.0 }, Wall { x: 20.0, y: 0.0, wide: 4.0, deep: 1.3 }
+    Wall { x: 20.0, y: 20.7, wide: 4.0, deep: 1.3 }, Wall { x: 25.0, y: 0.0, wide: 4.0, deep: 1.2 }, Wall { x: 51.5, y: 0.0, wide: 3.5, deep: 1.2 }
+    Wall { x: 80.5, y: 0.0, wide: 3.5, deep: 1.2 }, Wall { x: 115.2, y: 0.0, wide: 2.8, deep: 1.2 }, Wall { x: 25.0, y: 20.8, wide: 4.0, deep: 1.2 }
+    Wall { x: 51.5, y: 20.8, wide: 3.5, deep: 1.2 }, Wall { x: 76.6, y: 20.8, wide: 2.4, deep: 1.2 }, Wall { x: 119.0, y: 0.0, wide: 1.3, deep: 5.0 }
+    Wall { x: 119.0, y: 18.8, wide: 1.2, deep: 3.2 }, Wall { x: 80.0, y: 17.5, wide: 1.2, deep: 4.5 }
 ]
 
 /// The rooms, up to the middle of their walls, in the order of `Space.air`. The hall is the first, and all the others have their doors to it.

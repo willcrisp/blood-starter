@@ -109,6 +109,9 @@ These are seen from straight above, so they don't go through `iso.js` or `script
 
 - `cinder/cinder.js` makes the ship around the deck in `cinder/layout.json`, which is exactly the one in `live/space.blood`: with its roof off (`open: true`), or closed. `cinder/pack-ship.py` cuts it for the page: the whole
   ship as `web/ship.webp`, with 13 pixels for a unit, and the deck as `web/deck-0.webp` to `deck-2.webp`, with 40. `cinder/extinguisher.js` makes the one that people carry. **If a wall, a socket or a place to stand moves, render it again.**
+  `scripts/ship.sh` does all of it, also without a graphics card.
+- `cinder/wear.py` paints the floors: scratches along the ways that people run, dirt, oil, and old paint. `cinder/clutter.js` puts boxes, cables, shells and papers into the rooms. All of that is only decoration. What is tall
+  stands in the `piles` of `cinder/layout.json`, which are solid in `live/space.blood` too, and the rest is low, because people walk over it. Nothing there may look like something to pick up: no cells, no loose extinguishers, and no warm light.
 - `gun/gun.js` makes the Gatling cannon in the materials of the ship, and `gun/pack.py` turns it into the turret, 8 pictures of the barrels, and 8 of how they glow (`web/gun-*.webp`).
 - `mech/mech.js` makes the crew's mech and all its moves, and `mech/sheets.py` paints them in each of the `COLORS` and puts them into sheets: `web/mech-body-N.webp` and `web/mech-legs-N.webp`. `glb.py` makes a rigged `.glb` with the same moves.
 - The mech is our own design. The numbers that the page needs are in `PICTURES`, `GUN` and `MECH` in `web/hold.js`.

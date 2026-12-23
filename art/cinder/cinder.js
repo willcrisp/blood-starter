@@ -1,11 +1,14 @@
 // The Cinder: the battlecruiser, long and narrow, around the deck of layout.json. With the roof off (`open`) for the game, or on.
+// What the floors look like is in the picture from wear.py (`wear`), and what lies around in clutter.js.
 // x and y of the layout are units of the game; G turns them into places here, X does it for x alone. The bow points along x.
-const { out, layout, width = 1920, height = 1080, samples = 48, engine = 'CYCLES', open = true, shots = [], save = '' } = params;
+import { furnish } from './clutter.js';
+const { out, layout, wear = '', width = 1920, height = 1080, samples = 48, engine = 'CYCLES', open = true, shots = [], save = '' } = params;
 await ba.session.reset({ width, height, fps: 24 });
 await ba.session.reset({ width, height, fps: 24 });
 for (const ob of Array.from(D.objects)) D.objects.remove(ob);
 const scene = C.scene;
 const { PI, cos, sin, max, min, hypot, floor, round, abs } = Math;
+const U = 0.42, { wide: WIDE, deep: DEEP, bow: BOW, hullWall: THICK } = layout.deck;
 let seed = 21;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 const between = (a, b) => a + (b - a) * rnd();
@@ -55,6 +58,21 @@ function armor(key, hex, { chip = 0.0, under = '#8b8f98', rough = 0.5, metal = 0
   J(M('ADD', seam, M('MULTIPLY', fine, 0.12)), bump.inputs.get('Height')); J(bump.outputs[0], skin.inputs.get('Normal'));
   reg(key, mat);
 }
+/** A floor: dark steel that has been walked on. `wear` says where it is scratched down to the metal, dirty, or painted. */
+function floors(key, hex, { bare = '#8d929c', dirt = '#0b0a0a', vary = 0.16, much = 1 } = {}) {
+  armor(key, hex, { rough: 0.6, metal: 0.2, seams: 0, vary });
+  if (!wear) return;
+  const mat = slots.at(-1), { nodes, links } = mat.node_tree, skin = nodes.get('Principled BSDF');
+  const N = (t, set = {}) => { const n = nodes.new(t); for (const [k, v] of Object.entries(set)) n[k] = v; return n; };
+  const geo = N('ShaderNodeNewGeometry'), map = N('ShaderNodeMapping'), im = N('ShaderNodeTexImage'), rgb = N('ShaderNodeSeparateColor');
+  map.inputs.get('Location').default_value = [0.5, 0.5, 0]; map.inputs.get('Scale').default_value = [1 / (WIDE * U), 1 / (DEEP * U), 1];
+  im.image = D.images.load(wear, { check_existing: true }); im.image.colorspace_settings.name = 'Non-Color'; im.extension = 'EXTEND';
+  links.new(geo.outputs.get('Position'), map.inputs[0]); links.new(map.outputs[0], im.inputs[0]); links.new(im.outputs[0], rgb.inputs[0]);
+  let color = skin.inputs.get('Base Color').links[0].from_socket;
+  const over = (channel, to2, share) => { const k = N('ShaderNodeMath', { operation: 'MULTIPLY' }), m = N('ShaderNodeMix', { data_type: 'RGBA' }); links.new(rgb.outputs[channel], k.inputs[0]); k.inputs[1].default_value = share; links.new(k.outputs[0], m.inputs[0]); links.new(color, m.inputs[6]); m.inputs[7].default_value = [...linear(to2), 1]; color = m.outputs[2]; };
+  over(2, '#a39a8a', 0.62); over(0, bare, 0.62 * much); over(1, dirt, 0.8);
+  links.new(color, skin.inputs.get('Base Color'));
+}
 function light(key, hex, power) {
   const mat = D.materials.new(key); mat.use_nodes = true;
   const s = mat.node_tree.nodes.get('Principled BSDF');
@@ -65,11 +83,17 @@ armor('hull', '#4b4f5b', { rough: 0.5 }); armor('dark', '#2e3038', { rough: 0.55
 armor('red', '#6f1a20', { chip: 0.3, under: '#5b5e66', rough: 0.44, metal: 0.15, vary: 0.16 }); armor('bone', '#d8d0c2', { chip: 0.5, under: '#5b5e66', rough: 0.5, metal: 0.05, vary: 0.1 });
 armor('edge', '#7d828e', { seams: 0, rough: 0.36, metal: 0.65, vary: 0.05 }); armor('rededge', '#94393e', { chip: 0.8, under: '#8b8f98', seams: 0, rough: 0.4, vary: 0.05 });
 armor('pit', '#131419', { rough: 0.7, metal: 0.2 }); armor('gun', '#5e6068', { rough: 0.38, metal: 0.7 });
-armor('deck', '#262930', { rough: 0.62, metal: 0.2, seams: 0, vary: 0.1 }); armor('deck2', '#1f2127', { rough: 0.62, metal: 0.2, seams: 0, vary: 0.1 }); armor('deck3', '#2c2f36', { rough: 0.6, metal: 0.2, seams: 0, vary: 0.1 }); armor('wall', '#7a7e88', { rough: 0.45, metal: 0.4, seams: 0, vary: 0.05 });
+
+floors('deck', '#262930'); floors('deck2', '#1f2127'); floors('deck3', '#2c2f36');
+// A color for each kind of room, all of them dark: air is green like old copper, guns are brown, supplies are dusty, the star map and the helm are blue
+floors('air1', '#252f2f'); floors('air2', '#1d2626'); floors('gun1', '#312a28'); floors('gun2', '#282221'); floors('dust1', '#37332b'); floors('dust2', '#2d2a24'); floors('nav1', '#222a38'); floors('nav2', '#1b2230'); floors('helm1', '#272d38'); floors('helm2', '#1f242e'); floors('floorbar', '#3b3f48');
+armor('wall', '#7a7e88', { rough: 0.45, metal: 0.4, seams: 0, vary: 0.05 });
 armor('bonedim', '#8d867a', { chip: 0.6, under: '#34373f', seams: 0, rough: 0.6 }); armor('well', '#07080a', { seams: 0 }); armor('air', '#56666e', { seams: 0, rough: 0.4 }); armor('fire', '#a3141c', { chip: 0.1, seams: 0, rough: 0.35, metal: 0.1 }); armor('cable', '#8e2a24', { seams: 0, rough: 0.5 });
+armor('crate', '#6b5c47', { chip: 0.25, under: '#3a332b', seams: 0, rough: 0.75, metal: 0 }); armor('crate2', '#47505a', { chip: 0.5, under: '#7b7f88', seams: 0, rough: 0.55 }); armor('canvas', '#544d3f', { seams: 0, rough: 0.9, metal: 0 }); armor('canvas2', '#3f4642', { seams: 0, rough: 0.9, metal: 0 }); armor('rope', '#7a6c52', { seams: 0, rough: 0.9, metal: 0 });
+armor('rubber', '#17181c', { seams: 0, rough: 0.5, metal: 0 }); armor('hose', '#5b3a2c', { seams: 0, rough: 0.6, metal: 0 }); armor('brass', '#6e5b36', { seams: 0, rough: 0.45, metal: 0.5 }); armor('paper', '#a89f8e', { seams: 0, rough: 0.9, metal: 0 }); armor('cushion', '#4a2420', { seams: 0, rough: 0.8, metal: 0 }); armor('blanket', '#4f2a26', { seams: 0, rough: 0.95, metal: 0 }); armor('rug', '#3d2226', { seams: 0, rough: 0.95, metal: 0 }); armor('rug2', '#2a2f3c', { seams: 0, rough: 0.95, metal: 0 }); armor('screen2dim', '#35506a', { seams: 0, rough: 0.5, metal: 0 });
 light('glowline', '#ff4a26', 0.6); light('screen', '#7fc0ff', 1.1); light('screen2', '#7fc0ff', 0.22);
 light('window', '#ffd9a0', 5); light('white', '#bfe9ff', 5); light('drive', '#ff6a30', 3); light('core', '#ff4a26', 4); light('signal', '#ff3b30', 8);
-const edgeOf = { red: 'rededge', pit: 'pit', window: 'window', white: 'white', drive: 'drive', core: 'core', signal: 'signal', glowline: 'glowline', screen: 'screen', screen2: 'screen2', well: 'well', deck: 'deck3', deck2: 'deck', bonedim: 'bonedim' };
+const edgeOf = { red: 'rededge', pit: 'pit', window: 'window', white: 'white', drive: 'drive', core: 'core', signal: 'signal', glowline: 'glowline', screen: 'screen', screen2: 'screen2', well: 'well', deck: 'deck3', deck2: 'deck', bonedim: 'bonedim', crate: 'crate', canvas: 'canvas', canvas2: 'canvas2', rope: 'rope', rubber: 'rubber', hose: 'hose', paper: 'paper', cushion: 'cushion', blanket: 'blanket', rug: 'rug', rug2: 'rug2', brass: 'brass', screen2dim: 'screen2dim', floorbar: 'floorbar', air1: 'floorbar', air2: 'air1', gun1: 'floorbar', gun2: 'gun1', dust1: 'floorbar', dust2: 'dust1', nav1: 'floorbar', nav2: 'nav1', helm1: 'floorbar', helm2: 'helm1' };
 
 // ---------- one big mesh
 const V = [], F = [], K = [], LID = new Set();
@@ -154,8 +178,8 @@ const flipY = (p) => p.map(([y, z]) => [-y, z]);
 function both(fn) { const s = seed; fn(1); seed = s; fn(-1); }
 
 // ---------- places
-const { deck: { wide: WIDE, deep: DEEP, bow: BOW, hullWall: THICK }, walls: WALLS, guns: GUNS, sockets, posts, extinguishers } = layout;
-const U = 0.42, FLOOR = 0.03, HIGH = 0.95, INNER = 0.8, top0 = 0.034;
+const { walls: WALLS, guns: GUNS, sockets, posts, extinguishers } = layout;
+const FLOOR = 0.03, HIGH = 0.95, INNER = 0.8, top0 = 0.034;
 const X = (x) => (x - WIDE / 2) * U, G = ([x, y]) => [X(x), (DEEP / 2 - y) * U];
 const DECK = [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]];
 const tones = ['hull', 'hull', 'hull', 'dark', 'bare'];
@@ -308,9 +332,9 @@ if (open) {
   block(at(-0.1), grow(DECK, 0.7).map(G), 0.1 + FLOOR - 0.012, 'pit', 0);
   const room = ([x0, y0, x1, y1], keys, w = 2, d = 2) => { const nx = round((x1 - x0) / w), ny = max(1, round((y1 - y0) / d)); tiles(x0, y0, x1, y1, (x1 - x0) / nx, (y1 - y0) / ny, keys, DECK); };
   const { rooms } = layout;
-  room(rooms.air, ['deck2', 'deck2', 'deck']); room([24, 8, 25, 14], ['deck3'], 1, 6); room([118, 8, 119, 14], ['deck3'], 1, 6); room(rooms.hall, ['deck3', 'deck3', 'deck'], 3, 1.75); room(rooms.helm, ['deck', 'deck2', 'deck3']);
-  for (const r of [...rooms['gun bays, upper'], ...rooms['gun bays, lower']]) room(r, ['deck', 'deck', 'deck2'], 2.15, 2.15);
-  room(rooms.navigation, ['deck2', 'deck3'], 2.2, 2.15); room(rooms.supplies, ['deck3', 'deck'], 1.8, 2.15);
+  room(rooms.air, ['air2', 'air2', 'air1']); room([24, 8, 25, 14], ['deck3'], 1, 6); room([118, 8, 119, 14], ['deck3'], 1, 6); room(rooms.hall, ['deck3', 'deck3', 'deck'], 3, 1.75); room(rooms.helm, ['helm1', 'helm2', 'helm2']);
+  for (const r of [...rooms['gun bays, upper'], ...rooms['gun bays, lower']]) room(r, ['gun1', 'gun1', 'gun2'], 2.15, 2.15);
+  room(rooms.navigation, ['nav1', 'nav2'], 2.2, 2.15); room(rooms.supplies, ['dust1', 'dust2'], 1.8, 2.15);
 
   // Walls between the rooms: just as wide as in the game, with worn plates along the top
   for (const [x, y, w, d] of WALLS) {
@@ -347,11 +371,10 @@ if (open) {
   for (const y of [5, 17]) { const p = [15.5, y], r = 3; disc(p, r + 0.5, top0, 0.012, 'dark'); disc(p, r, top0 + 0.012, 0.003, 'well', 0); for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI, [cx, cy] = G(p), P = (t, q) => [cx + cos(t) * q * U, cy + sin(t) * q * U]; block(at(top0 + 0.016), [P(a, 0.5), P(a + 0.12, r * 0.95), P(a + 0.5, r * 0.9), P(a + 0.9, 0.5)], 0.01, 'dark', 0.002); } ring(p, r, r + 0.22, top0 + 0.012, 0.03, 'gun'); disc(p, 0.65, top0 + 0.02, 0.03, 'dark', 0.01); ring(p, r * 0.64, r * 0.64 + 0.1, top0 + 0.03, 0.01, 'gun'); }
   for (let i = 0; i < 8; i++) { const y = 0.6 + i * 2.65; if (abs(y + 1.1 - 11) < 0.6) continue; tube([...G([0.45, y]), 0.24], [...G([0.45, y + 2.2]), 0.24], [[0, 0.08], [0.1, 0.18], [0.9, 0.18], [1, 0.08]], i % 3 ? 'air' : 'bare', 12); }
   cable([[7.5, 11], [15.5, 11], [15.5, 8.5]]); cable([[15.5, 11], [15.5, 13.5]]);
-  for (const y of [0, 21.4]) for (const x of [6, 9, 20]) put(x, y, 2.4, 0.6, 0, 0.4, x === 9 ? 'bare' : 'dark', 0.04);
+  for (const y of [0, 21.4]) for (const x of [6, 9]) put(x, y, 2.4, 0.6, 0, 0.4, x === 9 ? 'bare' : 'dark', 0.04);
 
-  // Supplies: extinguishers in a rack, and boxes in the corners
+  // Supplies: extinguishers in a rack. The boxes are in clutter.js
   { const [x, y, w, d] = extinguishers; put(x, y, w, d, 0, 0.12, 'dark', 0.03); put(x, y, w, 0.2, 0, 0.62, 'gun', 0.03); const n = 6, l = w / n; for (let i = 0; i <= n; i++) put(x + i * l - (i ? (i === n ? 0.12 : 0.06) : 0), y + 0.1, 0.12, d - 0.15, 0.1, 0.3, 'gun', 0.02); for (let i = 0; i < n; i++) { const [a, b] = G([x + (i + 0.5) * l, y + 0.28]); extinguisher([a, b, 0.34], [a, b - 0.86 * U, 0.34], U); } }
-  put(94.3, 4.6, 1.7, 1.7, 0, 0.42, 'bare', 0.05); put(94.55, 4.85, 1.2, 1.2, 0.42, 0.03, 'red', 0.015); put(85, 4.9, 1.2, 1.4, 0, 0.32, 'dark', 0.04);
 
   // Navigation: a console with the map on it, in pale light
   { const { stand, console: [x, y, w, d] } = posts.navigator; put(x, y, w, d, 0, 0.46, 'dark', 0.05); put(x + 0.25, y + 0.55, w - 0.5, d - 0.75, 0.46, 0.012, 'well', 0); put(x + w / 2 - 1.3, y + 0.62, 2.6, d - 0.89, 0.472, 0.01, 'screen', 0); for (const q of [0.5, w - 1.9]) put(x + q, y + 0.7, 1.4, d - 1.05, 0.472, 0.01, 'screen2', 0); for (let i = 0; i < 9; i++) put(x + 0.5 + i * 0.68, y + 0.16, 0.42, 0.2, 0.46, 0.02, i % 4 === 1 ? 'bone' : 'gun', 0.006); disc(stand, 1.5, top0, 0.012, 'dark'); ring(stand, 1.28, 1.42, top0 + 0.012, 0.008, 'bonedim'); }
@@ -362,7 +385,9 @@ if (open) {
   for (const s of [-1, 1]) { const Y = (y) => (s < 0 ? y : DEEP - y), q = (t, w) => [WIDE - BOW + BOW * t - w * 0.707, Y(BOW * t + w * 0.707)]; block(at(0), [q(0.08, 0), q(0.92, 0), q(0.92, 0.7), q(0.08, 0.7)].map(G), 0.46, 'dark', 0.05); for (let i = 0; i < 6; i++) { const t = 0.12 + i * 0.13; block(at(0.46), [q(t, 0.15), q(t + 0.1, 0.15), q(t + 0.1, 0.5), q(t, 0.5)].map(G), 0.012, i % 3 === 1 ? 'screen' : i % 3 ? 'screen2' : 'well', 0); } }
   { const { stand } = posts.helmsman; disc(stand, 3.6, top0, 0.01, 'dark'); ring(stand, 3.3, 3.45, top0 + 0.01, 0.008, 'bonedim'); }
   cable([[125.5, 17], [136, 17], [136, 11], [139.4, 11]]);
-  for (const y of [0, 21.4]) for (const [x, w] of [[121, 4], [127, 3], [133, 5]]) { put(x, y, w, 0.6, 0, 0.44, 'dark', 0.04); put(x + 0.25, y + 0.14, w - 0.5, 0.3, 0.44, 0.012, x === 127 ? 'well' : 'screen2', 0); }
+  for (const y of [0, 21.4]) for (const [x, w] of [[121.4, 3.6], [127, 3], [133, 5]]) { put(x, y, w, 0.6, 0, 0.44, 'dark', 0.04); put(x + 0.25, y + 0.14, w - 0.5, 0.3, 0.44, 0.012, x === 127 ? 'well' : 'screen2', 0); }
+
+  furnish({ block, tube, world, shift, rect, disk, G, U, FLOOR }, layout);
 
   const lamp = (x, y, hex, energy, z = 0.95) => { const l = D.lights.new('lamp', 'POINT'); l.energy = energy * 2.6; l.color = linear(hex); l.shadow_soft_size = 0.3; const ob = D.objects.new('lamp', l); ob.location = [...G([x, y]), z]; ob.visible_camera = false; scene.collection.objects.link(ob); };
   for (const [x, y] of [[5, 4], [5, 18], [15.5, 11]]) lamp(x, y, '#cfe6ff', 11);

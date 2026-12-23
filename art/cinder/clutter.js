@@ -1,0 +1,142 @@
+// What lies around in the Cinder's rooms. Nothing here does anything in the game, and it is all below people's feet or along the walls.
+// Tall things are only in the `piles` of layout.json, because those are solid. x, y, sizes and radii are units of the game, `z` and `h` are Blender's (a unit is 0.42).
+
+/** `kit` has the helpers of cinder.js. */
+export function furnish(kit, layout) {
+  const { block, tube, world, shift, rect, disk, G, U, FLOOR } = kit;
+  const { PI, cos, sin, max, min, hypot, floor, round, abs } = Math;
+  let seed = 77;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const between = (a, b) => a + (b - a) * rnd(), pick = (l) => l[floor(rnd() * l.length)];
+  const DEEP = layout.deck.deep, Z = FLOOR + 0.004;
+  /** A frame that stands at x, y and is turned by `turn`, clockwise on the screen. */
+  const place = (x, y, z = Z, turn = 0) => { const [a, b] = G([x, y]); return world(a, b, z, -turn); };
+  /** A box on a frame, with its middle at a, b. */
+  const box = (f, a, b, w, d, z, h, key, inset = 0.012, cut = 0) => block(shift(f, a * U, b * U, z), rect(w * U, d * U, cut * U), h, key, inset);
+  const round_ = (f, a, b, r, z, h, key, inset = 0.012, n = 18) => block(shift(f, a * U, b * U, z), disk(r * U, n), h, key, inset);
+  const smooth = (pts, n = 7) => { const out = []; for (let i = 0; i < pts.length - 1; i++) { const p = [pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(pts.length - 1, i + 2)]]; for (let k = 0; k < n; k++) { const t = k / n; out.push([0, 1].map((c) => 0.5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * t + (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c]) * t * t + (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * t ** 3))); } } out.push(pts.at(-1)); return out; };
+  /** A hose or cable that lies on the floor through these places. */
+  const hose = (pts, r = 0.07, key = 'rubber', z = Z, soft = true) => { const line = soft ? smooth(pts) : pts; for (let i = 0; i < line.length - 1; i++) { const a = G(line[i]), b = G(line[i + 1]); if (hypot(a[0] - b[0], a[1] - b[1]) > 1e-4) tube([...a, z + r * U], [...b, z + r * U], [[0, r * U], [1, r * U]], key, 6); } };
+  /** Several cables beside each other, held together by clips. */
+  const loom = (pts, keys, r = 0.055) => { keys.forEach((key, i) => { const o = (i - (keys.length - 1) / 2) * r * 2.5; hose(pts.map(([x, y], k) => { const q = pts[min(k + 1, pts.length - 1)], p = pts[max(k - 1, 0)], l = hypot(q[0] - p[0], q[1] - p[1]) || 1; return [x - ((q[1] - p[1]) / l) * o, y + ((q[0] - p[0]) / l) * o]; }), r, key); }); };
+  const coil = (x, y, r, key, turns = 3) => { const pts = []; for (let i = 0; i <= turns * 14; i++) { const a = (i / 14) * 2 * PI, q = r * (1 - (i / (turns * 14)) * 0.5); pts.push([x + cos(a) * q, y + sin(a) * q]); } pts.unshift([x + r * 1.5, y - r * 0.7]); hose(pts, 0.06, key, Z, false); };
+
+  // ---------- things
+  /** A crate: corners of steel, and a lid with planks, a cross, a stripe or a handle. */
+  function crate(f, w, d, z, h, key, kind = floor(rnd() * 5)) {
+    box(f, 0, 0, w, d, z, h, key, 0.014, 0.04);
+    const t = z + h - 0.002, e = 0.13, rim = key === 'dark' ? 'gun' : rnd() < 0.45 ? 'dark' : key;
+    for (const s of [-1, 1]) { box(f, s * (w / 2 - e / 2), 0, e, d, z, h + 0.022, rim, 0.008); box(f, 0, s * (d / 2 - e / 2), w - 2 * e, e, z, h + 0.016, rim, 0.008); }
+    if (kind === 0) { const n = max(2, round(w / 0.3)); for (let i = 0; i < n; i++) box(f, (i - (n - 1) / 2) * ((w - 0.3) / n), 0, (w - 0.3) / n - 0.035, d - 0.3, t, 0.012, key, 0.005); }
+    if (kind === 1) box(f, 0, 0, w * 0.55, d * 0.5, t, 0.018, 'red', 0.007, 0.05);
+    if (kind === 2) for (const s of [-1, 1]) box(f, s * w * 0.2, 0, 0.1, d - 0.26, t, 0.014, 'bonedim', 0.004);
+    if (kind === 3) { box(f, 0, 0, w - 0.36, d - 0.36, t, 0.012, 'pit', 0.004); box(f, 0, 0, w * 0.32, 0.1, t + 0.01, 0.025, 'edge', 0.008); }
+    if (kind === 4) { box(f, -w * 0.18, 0, w * 0.26, d * 0.34, t, 0.01, 'bonedim', 0.003); box(f, w * 0.24, d * 0.2, 0.12, 0.12, t, 0.02, 'gun', 0.005); }
+  }
+  /** A drum that stands. */
+  function drum(x, y, r, h, key, z = Z) { const f = place(x, y, z, rnd() * 6); round_(f, 0, 0, r, 0, h, key, 0.02, 22); round_(f, 0, 0, r * 0.86, h - 0.002, 0.012, 'dark', 0.004, 22); round_(f, 0, 0, r * 0.78, h + 0.008, 0.008, key, 0.004, 22); round_(f, r * 0.45, 0, r * 0.17, h + 0.012, 0.022, 'edge', 0.005, 8); }
+  /** A gas bottle or a shell that lies on its side. */
+  function bottle(x, y, l, r, turn, key, tip = 'gun', z = Z) { const f = place(x, y, z + r * U, turn), a = shift(f, (-l / 2) * U, 0).o, b = shift(f, (l / 2) * U, 0).o; tube(a, b, [[0, r * U * 0.7], [0.06, r * U], [0.74, r * U], [0.86, r * U * 0.5], [1, r * U * 0.4]], key, 12, tip); }
+  /** Empty cases, thrown out by the guns. */
+  function casings(x, y, wide, deep, n) { for (let i = 0; i < n; i++) { const t = rnd() * 2 * PI, q = Math.sqrt(-2 * Math.log(1 - 0.98 * rnd())) * 0.42, f = place(x + cos(t) * q * wide, y + sin(t) * q * deep, Z + 0.024, rnd() * PI); tube(shift(f, -0.15 * U, 0).o, shift(f, 0.15 * U, 0).o, [[0, 0.055 * U], [0.12, 0.068 * U], [1, 0.062 * U]], 'brass', 8, 'pit'); } }
+  /** Steel bars over a dark channel in the floor. */
+  function grate(x, y, w, d) {
+    const f = place(x + w / 2, y + d / 2, Z), long = w > d, l = long ? w : d, s = long ? d : w, n = round(l / 0.24);
+    box(f, 0, 0, w, d, 0, 0.004, 'well', 0);
+    for (let i = 0; i < n; i++) { const o = (i + 0.5 - n / 2) * (l / n); long ? box(f, o, 0, 0.09, s, 0, 0.012, 'floorbar', 0.003) : box(f, 0, o, s, 0.09, 0, 0.012, 'floorbar', 0.003); }
+    for (const q of [-1, 1]) { long ? box(f, 0, q * s / 2, l + 0.1, 0.1, 0, 0.016, 'dark', 0.004) : box(f, q * s / 2, 0, 0.1, l + 0.1, 0, 0.016, 'dark', 0.004); }
+  }
+  /** A lid in the floor, with bolts and a handle. */
+  function hatch(x, y, w = 1.5, d = 1.5) { const f = place(x, y, Z); box(f, 0, 0, w, d, 0, 0.007, 'pit', 0.002, 0.2); box(f, 0, 0, w - 0.12, d - 0.12, 0, 0.012, 'floorbar', 0.004, 0.18); for (const a of [-1, 1]) for (const b of [-1, 1]) round_(f, a * (w / 2 - 0.27), b * (d / 2 - 0.27), 0.055, 0.011, 0.006, 'edge', 0.002, 6); box(f, 0, 0.1, w * 0.3, 0.16, 0.011, 0.002, 'pit', 0); box(f, 0, 0.1, w * 0.26, 0.05, 0.012, 0.01, 'gun', 0.003); }
+  /** A plate that someone has bolted or welded over an old hole. */
+  function patch(x, y, w, d, turn, key = 'dark') { const f = place(x, y, Z, turn); box(f, 0, 0, w, d, 0, 0.008, key, 0.003, 0.12); for (const a of [-1, 1]) for (const b of [-1, 0, 1]) round_(f, a * (w / 2 - 0.12), b * (d / 2 - 0.14), 0.04, 0.007, 0.006, 'edge', 0.002, 6); }
+  /** A pipe along a wall from x0 to x1, with flanges, and a wheel to turn it off. */
+  function pipe(x0, x1, y, r, key, z = 0.16, wheel = 0) {
+    tube([...G([x0, y]), z], [...G([x1, y]), z], [[0, r * U], [1, r * U]], key, 12);
+    for (let x = x0 + 0.2; x < x1; x += 2.6) tube([...G([x, y]), z], [...G([x + 0.16, y]), z], [[0, r * U * 1.32], [1, r * U * 1.32]], 'gun', 12);
+    if (wheel) { const f = place(wheel, y, z + r * U); round_(f, 0, 0, 0.09, 0, 0.09, 'gun', 0.005, 8); for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * PI, b = ((i + 1.1) / 14) * 2 * PI, P = (t) => shift(f, cos(t) * 0.36 * U, sin(t) * 0.36 * U, 0.09).o; tube(P(a), P(b), [[0, 0.018], [1, 0.018]], 'red', 6); } for (const a of [0.3, 1.87]) box({ ...f, ...(() => { const c = cos(a), s = sin(a); return { u: [c, s, 0], v: [-s, c, 0] }; })() }, 0, 0, 0.7, 0.07, 0.08, 0.016, 'red', 0.004); }
+  }
+  /** Tools, and what people leave behind. */
+  function wrench(x, y, turn, l = 0.7) { const f = place(x, y, Z, turn); box(f, 0, 0, l, 0.09, 0, 0.018, 'edge', 0.005); round_(f, l / 2, 0, 0.12, 0, 0.022, 'edge', 0.005, 8); box(f, l / 2 + 0.07, 0, 0.12, 0.08, 0.02, 0.004, 'pit', 0); round_(f, -l / 2, 0, 0.085, 0, 0.02, 'edge', 0.005, 6); }
+  function toolbox(x, y, turn, key = 'red') { const f = place(x, y, Z, turn); box(f, 0, 0, 1.0, 0.48, 0, 0.13, key, 0.02); box(f, 0, 0, 0.94, 0.05, 0.128, 0.004, 'pit', 0); box(f, 0, 0, 0.5, 0.07, 0.13, 0.05, 'gun', 0.01); for (const s of [-1, 1]) box(f, s * 0.33, -0.2, 0.1, 0.1, 0.12, 0.016, 'edge', 0.003); }
+  function mug(x, y, key = 'bone', z = Z) { const f = place(x, y, z, rnd() * 6); round_(f, 0, 0, 0.13, 0, 0.08, key, 0.008, 14); round_(f, 0, 0, 0.095, 0.079, 0.003, 'pit', 0, 14); box(f, 0.17, 0, 0.1, 0.05, 0.02, 0.04, key, 0.008); }
+  function sheet(x, y, w, d, turn, z = Z) { const f = place(x, y, z, turn); box(f, 0, 0, w, d, 0, 0.004, 'paper', 0.001); for (let i = 0; i < 4; i++) box(f, between(-0.05, 0.05) * w, (i - 1.5) * d * 0.2, w * between(0.4, 0.75), 0.022, 0.0035, 0.002, 'gun', 0); }
+  function bucket(x, y) { const f = place(x, y); round_(f, 0, 0, 0.32, 0, 0.17, 'bare', 0.012, 18); round_(f, 0, 0, 0.27, 0.169, 0.003, 'well', 0, 18); }
+  function sack(x, y, w, d, turn, z = Z, key = 'canvas') { const f = place(x, y, z, turn); box(f, 0, 0, w, d, 0, 0.11, key, 0.045, 0.12); box(f, 0, 0, w * 0.75, d * 0.7, 0.09, 0.05, key, 0.03, 0.1); box(f, w * 0.44, 0, 0.12, d * 0.34, 0.06, 0.05, 'rope', 0.02); }
+  /** A stool that is bolted to the floor. */
+  function stool(x, y, key = 'cushion') { const f = place(x, y, Z, rnd()); round_(f, 0, 0, 0.42, 0, 0.012, 'gun', 0.004, 14); round_(f, 0, 0, 0.36, 0.02, 0.15, key, 0.03, 18); round_(f, 0, 0, 0.06, 0.168, 0.006, 'edge', 0.002, 8); }
+  /** A cabinet full of electronics, seen from above: vents, a cable, and a few tiny lights. */
+  function cabinet(f, w, d, h) { box(f, 0, 0, w, d, 0, h, 'dark', 0.022, 0.05); const n = max(2, floor((w - 0.4) / 0.16)); for (let i = 0; i < n * 0.6; i++) box(f, -w / 2 + 0.25 + i * 0.16, d * 0.1, 0.08, d * 0.5, h - 0.001, 0.003, 'pit', 0); box(f, w * 0.27, d * 0.08, w * 0.28, d * 0.5, h, 0.02, 'hull', 0.008); for (let i = 0; i < 4; i++) if (rnd() < 0.75) box(f, w * 0.27 + (i - 1.5) * 0.12, d * 0.08, 0.055, 0.055, h + 0.019, 0.004, i % 3 ? 'screen2' : 'screen', 0); }
+
+  // ---------- the piles: what is tall, and solid
+  const skins = ['hull', 'crate', 'crate', 'dark', 'bare', 'crate2'];
+  /** Crates in a row, close together and each a little askew, and more on top of them. Never past the edge. */
+  function stack([x, y, w, d], { high = 0.34, second = 0.7, third = 0.25, keys = skins, sizes = [1.05, 1.7] } = {}) {
+    const wide = w > d, long = wide ? w : d, thick = wide ? d : w;
+    const spots = (long1, z, h, much) => { let at = 0; while (at < long - 0.45) { let l = min(between(...long1), long - at); if (long - at - l < 0.5) l = long - at; const t = min(thick, max(thick * between(0.78, 1), l * 0.55)), tall = h * between(0.82, 1.12), a = at + l / 2, b = thick / 2 + (rnd() - 0.5) * (thick - t); if (rnd() < much) crate(place(wide ? x + a : x + b, wide ? y + b : y + a, z, (rnd() - 0.5) * (z > 0.1 ? 0.24 : 0.03)), (wide ? l : t) - 0.09, (wide ? t : l) - 0.09, 0, tall, pick(keys)); at += l; } };
+    spots(sizes, Z, high, 1); spots([0.75, 1.15], Z + high * 1.1, high * 0.72, second); if (third) spots([0.6, 0.85], Z + high * 1.85, high * 0.5, third);
+  }
+  /** Drums, two or three deep, as many as there is room for. */
+  function drums([x, y, w, d], keys = ['red', 'dark', 'bare', 'hull']) { const r = min(w, d) / 2 - 0.05, n = floor(max(w, d) / (2 * r + 0.06)), l = max(w, d) / n; for (let i = 0; i < n; i++) w > d ? drum(x + (i + 0.5) * l, y + d / 2, r, between(0.36, 0.44), pick(keys)) : drum(x + w / 2, y + (i + 0.5) * l, r, between(0.36, 0.44), pick(keys)); }
+  const cabinets = ([x, y, w, d], n) => { const wide = w > d; for (let i = 0; i < n; i++) wide ? cabinet(place(x + ((i + 0.5) * w) / n, y + d / 2), w / n - 0.06, d - 0.04, between(0.46, 0.6)) : cabinet(place(x + w / 2, y + ((i + 0.5) * d) / n, Z, PI / 2), d / n - 0.06, w - 0.04, between(0.46, 0.6)); };
+  /** Shells for the guns that lie on top of each other in a frame. */
+  function shells([x, y, w, d]) { box(place(x + w / 2, y + d / 2), 0, 0, w, d, 0, 0.1, 'dark', 0.02, 0.06); const n = floor((w - 0.3) / 0.3); for (let i = 0; i < n; i++) bottle(x + 0.3 + i * 0.3, y + d / 2, d - 0.24, 0.135, y < 11 ? PI / 2 : -PI / 2, i % 5 === 2 ? 'red' : 'bonedim', 'bare', Z + 0.09); for (const s of [0.24, 0.76]) box(place(x + w / 2, y + d * s), 0, 0, w, 0.09, 0.08, 0.13, 'gun', 0.01); }
+  /** A mattress with a blanket and a pillow: somebody sleeps next to the gun. */
+  function bunk([x, y, w, d], key) { const f = place(x + w / 2, y + d / 2); box(f, 0, 0, w, d, 0, 0.16, 'gun', 0.02, 0.05); box(f, 0, 0, w - 0.14, d - 0.14, 0.15, 0.08, 'canvas', 0.035, 0.08); box(f, w * 0.14, 0, w * 0.62, d - 0.08, 0.2, 0.05, key, 0.03, 0.1); box(f, -w * 0.15, 0, 0.3, d - 0.1, 0.22, 0.045, 'paper', 0.02, 0.05); box(f, -w * 0.37, 0.02, w * 0.16, d * 0.62, 0.22, 0.06, 'paper', 0.035, 0.08); }
+  const [supLeft, supRight, airUp, airLow, bunkUp, up2, up3, up4, low1, low2, low3, helmUp, helmLow, nav] = layout.piles;
+  const goods = ['crate', 'crate', 'crate2', 'bare', 'crate', 'hull'];
+  stack(supLeft, { high: 0.36, second: 1, third: 0.75, keys: goods, sizes: [1.25, 1.9] }); stack(supRight, { high: 0.36, second: 0.95, third: 0.75, keys: goods, sizes: [1.25, 1.9] });
+  cabinets(airUp, 3); drums(airLow, ['air', 'bare', 'air']);
+  bunk(bunkUp, 'blanket'); stack(up2, { second: 0.75 }); shells(up3); drums(up4); stack(low1, { second: 0.8 }); shells(low2); stack(low3, { second: 0.5 });
+  cabinets(helmUp, 3); stack(helmLow, { second: 0.6 }); cabinets(nav, 3);
+
+  // ---------- the hall: a way for people, with drains beside it and cables under the pipes
+  for (const [x, w] of [[27, 3.4], [44, 3.4], [68, 3.4], [80, 2.6], [96, 3.4], [110, 3]]) { grate(x, 8.35, w, 0.45); grate(x + 2, 13.25, w, 0.45); }
+  hatch(52, 11); hatch(92.5, 11.2); patch(33, 12, 1.7, 1.1, 0.06); patch(74.5, 9.8, 1.2, 1.5, -0.04, 'deck'); patch(107, 12.1, 2, 1.1, 0.03);
+  for (const [x0, x1, y] of [[35, 45, 7.95], [66, 76, 7.95], [93.4, 98.4, 7.95], [35, 45.4, 14.02], [79, 86.4, 14.02], [92.6, 101.4, 14.02]]) { const s = y < 11 ? 1 : -1; loom([[x0, y], [x0 + 2, y + 0.1 * s], [(x0 + x1) / 2, y - 0.02 * s], [x1 - 1.6, y + 0.12 * s], [x1, y]], ['rubber', 'gun', 'rubber'], 0.05); for (let x = x0 + 1; x < x1; x += 2.3) box(place(x, y + 0.04 * s), 0, 0, 0.14, 0.62, 0, 0.05, 'dark', 0.01); }
+  for (const [x, y] of [[53.4, 7.9], [58, 14.05], [70, 14.05], [106.6, 7.9], [84.6, 7.9]]) { const f = place(x, y); box(f, 0, 0, 1.3, 0.62, 0, 0.2, 'hull', 0.02, 0.06); box(f, -0.25, 0, 0.55, 0.38, 0.2, 0.01, 'red', 0.004); box(f, 0.35, 0, 0.22, 0.22, 0.2, 0.02, 'gun', 0.006); }
+  wrench(56.7, 8.2, 0.5); sheet(38.6, 13.6, 0.42, 0.56, 0.7); mug(71.2, 13.75);
+
+  // ---------- the guns: shells, empty cases, cables to each gun, and what one needs to keep them running
+  for (const { pivot: [gx], stand: [, sy] } of layout.guns) {
+    const s = sy < DEEP / 2 ? 1 : -1, Y = (y) => (s > 0 ? y : DEEP - y);
+    casings(gx + 2.3, Y(1.6), 1.5, 0.75, 34); casings(gx - 2.4, Y(1.3), 0.9, 0.5, 14); casings(gx + 0.2, Y(4.9), 2.6, 0.5, 9);
+    hose([[gx - 1.2, Y(0.3)], [gx - 1.9, Y(0.95)], [gx - 3, Y(0.98)], [gx - 7.4, Y(0.9)], [gx - 8.2, Y(0.45)]], 0.09, 'rubber'); hose([[gx + 1.2, Y(0.3)], [gx + 1.8, Y(1.0)], [gx + 3.2, Y(1.02)], [gx + 7, Y(0.95)], [gx + 7.5, Y(0.3)]], 0.07, 'gun');
+  }
+  // Belts of shells from the racks to the guns
+  for (const [gx, y0] of [[40, 0], [107, 0], [69, 22]]) { const s = y0 ? -1 : 1, line = smooth([[gx - 3.4, y0 + s * 0.8], [gx - 2.7, y0 + s * 1.45], [gx - 1.7, y0 + s * 1.3], [gx - 1.0, y0 + s * 0.55]], 9); line.forEach((p, i) => { const q = line[min(i + 1, line.length - 1)], b = line[max(i - 1, 0)]; bottle(p[0], p[1], 0.46, 0.055, Math.atan2(q[1] - b[1], q[0] - b[0]) + PI / 2, 'brass', 'bone'); }); }
+  toolbox(47.9, 0.5, 0.05); wrench(47.1, 1.3, 0.9); bucket(61.6, 0.5); drum(62.4, 0.5, 0.36, 0.2, 'dark'); toolbox(62.2, 21.5, -0.06, 'hull'); wrench(61.2, 21.2, 2.2);
+  coil(31.4, 0.75, 0.5, 'rubber'); coil(49.2, 21.2, 0.52, 'gun'); coil(98.4, 0.75, 0.5, 'rubber'); sack(99.1, 21.4, 0.9, 0.7, 0.2);
+  mug(29.5, 0.5); sheet(29.6, 1.3, 0.4, 0.55, -0.4); patch(36.4, 4.6, 1.5, 1.2, 0.05); patch(75.6, 17.6, 1.9, 1.2, -0.03); patch(103, 4.8, 1.3, 1.3, 0.04); hatch(52.4, 4.4, 1.6, 1.6); hatch(114, 18.3, 1.6, 1.6); hatch(29.7, 18.4, 1.6, 1.6); hatch(82, 4.2, 1.4, 1.4);
+  // Low boxes with shells, against the inner walls
+  for (const [x, y] of [[36.6, 6.05], [43.6, 6.05], [71, 6.05], [106.6, 6.05], [38, 15.95], [44.4, 15.95], [67.4, 15.95], [109, 15.95], [57, 6.05], [53, 15.95]]) { const f = place(x, y, Z, (rnd() - 0.5) * 0.08), w = between(1.2, 1.7); crate(f, w, 0.72, 0, between(0.12, 0.19), pick(skins)); if (rnd() < 0.6) { const g = place(x + w / 2 + 0.55, y + 0.02, Z, (rnd() - 0.5) * 0.2); crate(g, 0.75, 0.68, 0, 0.12, pick(skins)); } }
+
+  // Barrels to put in when the old ones are worn out, side by side on two beams
+  for (const [x, y] of [[27, 5.75], [27.1, 16.25]]) { for (const s of [-1, 1]) box(place(x + s, y), 0, 0, 0.16, 1.1, 0, 0.05, 'dark', 0.01); for (let i = 0; i < 3; i++) bottle(x + (i % 2) * 0.14, y + (i - 1) * 0.34, 3.3, 0.13, i === 2 ? 0.03 : 0, i === 1 ? 'gun' : 'bare', 'pit', Z + 0.045); }
+  hose([[30.5, 5.9], [31.6, 4.9], [33.4, 5.3], [34.6, 6.0]], 0.07, 'rubber'); coil(76, 5.7, 0.45, 'gun'); sack(82.8, 5.9, 1.1, 0.75, 0.1); sack(78.2, 16.2, 0.9, 0.7, 1.2, Z, 'canvas2'); toolbox(98.4, 5.9, 0.05); drum(117.2, 6.0, 0.38, 0.2, 'red'); bucket(116.6, 16.2); mug(48.9, 15.8);
+
+  // ---------- the air: thick pipes along the hull and into the fans, and bottles
+  for (const y of [0.36, 21.64]) { pipe(1.2, 5.7, y, 0.3, 'air', 0.16, 3.2); pipe(11.7, 19.9, y, 0.3, 'air', 0.16, 13.6); }
+  for (const s of [-1, 1]) { const Y = (y) => 11 + s * y; hose([[14.2, Y(10.3)], [14.2, Y(9.7)]], 0.26, 'air', Z, false); hose([[16.9, Y(10.3)], [16.9, Y(9.7)]], 0.26, 'air', Z, false); hose([[1.0, Y(3.2)], [2.4, Y(3.4)], [4.6, Y(5.4)], [8.6, Y(5.2)], [11.9, Y(6)]], 0.13, 'hose'); hose([[1.0, Y(8)], [2.6, Y(7.7)], [6, Y(8.6)], [9.6, Y(8)], [12.2, Y(7.6)]], 0.1, 'rubber'); }
+  grate(20.4, 5.2, 0.9, 3.4); grate(20.4, 13.4, 0.9, 3.4); grate(8.4, 1.6, 2.8, 0.7); grate(8.4, 19.7, 2.8, 0.7); hatch(10.6, 13.2); patch(4, 6.2, 1.6, 1.3, 0.05);
+  for (let i = 0; i < 3; i++) bottle(23.45 - i * 0.42, 5.6 + (i % 2) * 0.15, 1.5, 0.19, PI / 2, i === 1 ? 'red' : 'air'); bottle(22.6, 17.6, 1.5, 0.19, 1.2, 'air'); toolbox(23.4, 15.4, PI / 2 + 0.05); wrench(9.2, 9.4, 2.5); bucket(1.3, 13.0);
+
+  // ---------- supplies: more boxes than room for them
+  crate(place(86.95, 6.0, Z + 0.17, -0.2), 0.62, 0.55, 0, 0.1, 'bare', 1); crate(place(86.85, 2.35, Z, 0.12), 0.8, 0.95, 0, 0.16, 'crate2', 3); crate(place(94.15, 5.05, Z, 0.07), 0.8, 0.7, 0, 0.15, 'crate', 4); crate(place(93.7, 6.0, Z + 0.2, 0.25), 0.6, 0.5, 0, 0.09, 'crate', 2);
+  crate(place(87.25, 5.95, Z, 0.09), 1.0, 0.86, 0, 0.17, 'crate', 2); crate(place(93.75, 5.9, Z, -0.12), 1.05, 0.9, 0, 0.2, 'crate2', 0); sack(86.9, 4.9, 0.95, 0.7, 1.45); sack(94.05, 4.2, 0.85, 0.65, 1.8, Z, 'canvas2'); coil(87.1, 3.6, 0.42, 'rope'); bucket(94.2, 2.9); sheet(91.9, 4.6, 0.4, 0.55, 0.5); sheet(92.3, 4.95, 0.4, 0.55, -0.3); wrench(88.5, 3.3, 0.3);
+
+  // ---------- the star map: somebody has lived here for a long time
+  { const f = place(87, 18.55, Z - 0.002); box(f, 0, 0, 5.6, 3.1, 0, 0.007, 'rug', 0.002, 0.1); for (const s of [-1, 1]) { box(f, s * 2.55, 0, 0.14, 3.1, 0.005, 0.005, 'bonedim', 0); box(f, s * 2.2, 0, 0.3, 3.1, 0.005, 0.004, 'rug2', 0); } }
+  stool(90.4, 19.1); for (const [x, y, t] of [[92.4, 21.35, 0.2], [93, 21.0, -0.4], [92.8, 21.6, 1.2], [82.4, 16.6, 0.5], [83.1, 16.25, 0.1]]) sheet(x, y, 0.5, 0.7, t); sheet(94.7, 21.3, 1.1, 0.75, 0.08);
+  for (let i = 0; i < 5; i++) bottle(98.9 + (i % 2) * 0.1, 21.65 - i * 0.24, 1.3, 0.1, 0.06 - i * 0.05, i % 2 ? 'paper' : 'bonedim', 'pit');
+  mug(91.4, 21.6); mug(89.9, 17.6, 'red'); crate(place(98.9, 16.0, Z, 0.03), 1.6, 0.8, 0, 0.2, 'crate', 2); crate(place(82.4, 21.5, Z), 1.0, 0.8, 0, 0.15, 'crate2', 4);
+  loom([[81.2, 18.6], [82, 18.9], [82.6, 20], [83.3, 20.9]], ['rubber', 'screen2dim', 'rubber'], 0.06); hose([[81.2, 20.6], [82.2, 20.4], [83.4, 21.2]], 0.07, 'gun'); grate(94.4, 16.2, 2.8, 0.5);
+
+  // ---------- the helm: once for twenty officers. Their seats are gone, the cables are still there
+  const mount = (x, y) => { const f = place(x, y, Z); box(f, 0, 0, 1.15, 1.15, 0, 0.009, 'floorbar', 0.003, 0.25); round_(f, 0, 0, 0.3, 0.008, 0.02, 'gun', 0.006, 12); round_(f, 0, 0, 0.17, 0.027, 0.002, 'pit', 0, 12); for (const a of [-1, 1]) for (const b of [-1, 1]) round_(f, a * 0.42, b * 0.42, 0.045, 0.008, 0.006, 'edge', 0.002, 6); };
+  for (const x of [123, 128.5, 135.4]) { mount(x, 2.2); if (x !== 123) mount(x, 19.8); } mount(138, 6.8);
+  stool(140.2, 3.4); stool(144.4, 17.6);
+  for (const s of [-1, 1]) { const Y = (y) => 11 + s * y; loom([[141.8, Y(9.9)], [140, Y(9.4)], [138.4, Y(9.9)], [136.6, Y(10.2)]], ['rubber', 'gun', 'rubber', 'rubber'], 0.06); loom([[148.8, Y(2.2)], [147.9, Y(2.9)], [147.6, Y(3.9)]], ['rubber', 'gun', 'rubber'], 0.06); hose([[125, Y(10.6)], [126, Y(10.1)], [127, Y(10.6)]], 0.08, 'rubber'); hose([[130, Y(10.6)], [131.4, Y(9.9)], [133, Y(10.6)]], 0.08, 'gun'); grate(126.6, s < 0 ? 4 : 17.4, 4.4, 0.6); }
+  loom([[120.4, 3.6], [122, 4.3], [122.4, 6], [120.9, 7.4], [119.5, 7.6]], ['rubber', 'gun', 'rubber'], 0.06); hatch(138.2, 15.4); patch(134.5, 5.6, 1.9, 1.2, -0.05); patch(122.2, 13.2, 1.4, 1.1, 0.06);
+  mug(139.6, 21.1); mug(147.4, 6.7, 'red'); sheet(136.9, 1.2, 0.45, 0.6, 0.3); sheet(139.1, 1.0, 0.45, 0.6, -0.5); sheet(140.4, 20.4, 0.45, 0.6, 0.9); toolbox(130.9, 21.45, 0.04, 'hull'); wrench(130.1, 20.9, 0.4); sack(121.2, 21.45, 0.9, 0.7, 0.1, Z, 'canvas2');
+}

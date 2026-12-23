@@ -1,0 +1,31 @@
+#!/bin/sh
+# Renders the ship and its rooms from art/cinder, and packs the pictures for the game into build/ship/game. Needs Baku (scripts/get-baku.sh) and Python with Pillow, NumPy and SciPy, but no graphics card.
+#   scripts/ship.sh                   all of it, in about 10 minutes on 4 cores
+#   scripts/ship.sh deck whole-open   only what changes with the rooms: then copy deck-N.webp to web/, and ship-open.webp to web/ship.webp
+#   SAMPLES=6 LOOK=80,-1,118,23 scripts/ship.sh look    a rough picture of one place, build/ship/look.png
+set -eu
+cd "$(dirname "$0")/.."
+PATH="$HOME/.local/bin:$PATH"
+command -v ba > /dev/null || { echo "Baku isn't installed. Run scripts/get-baku.sh" >&2; exit 1; }
+out="$PWD/build/ship"
+mkdir -p "$out/game"
+python3 art/cinder/wear.py art/cinder/layout.json "$out/wear.png"
+session="ship-$$"
+trap 'ba --session "$session" session.shutdown > /dev/null 2>&1 || true' EXIT
+[ $# -gt 0 ] || set -- deck whole-open whole-closed extinguisher
+for shot in "$@"; do
+  open=true
+  whole="{\"name\":\"$shot\",\"box\":[-52,-20,212,42],\"scale\":13}"
+  case "$shot" in
+    deck) shots='{"name":"deck-0","box":[-5,-8,50,30],"scale":40},{"name":"deck-1","box":[48,-8,103,30],"scale":40},{"name":"deck-2","box":[101,-8,155,30],"scale":40}' ;;
+    whole-open) shots=$whole ;;
+    whole-closed) shots=$whole open=false ;;
+    look) shots="{\"name\":\"look\",\"box\":[${LOOK:-80,-1,118,23}],\"scale\":40}" ;;
+    extinguisher) continue ;; # Made by extinguisher.js, and doesn't change with the ship
+    *) echo "There is no $shot" >&2; exit 1 ;;
+  esac
+  echo "$shot"
+  ba --session "$session" script art/cinder/cinder.js --root "$PWD" --module_paths "$PWD/art/cinder" --timeout_ms 3000000 \
+    --params "{\"out\":\"$out\",\"wear\":\"$out/wear.png\",\"layout\":$(cat art/cinder/layout.json),\"open\":$open,\"shots\":[$shots],\"samples\":${SAMPLES:-32}}" > "$out/$shot.log" || { head -c 1500 "$out/$shot.log" >&2; exit 1; }
+done
+[ "$1" = look ] || python3 art/cinder/pack-ship.py "$out" "$out/game"
