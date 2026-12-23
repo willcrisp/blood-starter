@@ -98,7 +98,7 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0);
   }
 
-  /** The fight as `draw` last had it: `{ aim, load, hull, foeHull, over, air: [gun, pump, helm, hall], holes: [{ x, y, left }], shells: [{ id, x, y,
+  /** The fight as `draw` last had it: `{ aim, heat, isJammed, hull, foeHull, over, air: [gun, pump, helm, hall], holes: [{ x, y, left }], shells: [{ id, x, y,
    * vx, vy, left, ours }] }` (see `Space` in `live/battle.blood`). */
   space = null;
 
@@ -109,10 +109,10 @@ class Room {
     this.#post();
     if (!n.length) return all;
     // The same order as in `View.draw`
-    const [aim, load, hull, foeHull, over, a, b, c, d, holes, shells] = n;
-    let i = 11;
+    const [aim, heat, isJammed, hull, foeHull, over, a, b, c, d, holes, shells] = n;
+    let i = 12;
     const next = (count, names) => Array.from({ length: count }, () => Object.fromEntries(names.map((name) => [name, n[i++]])));
-    this.space = { aim, load, hull, foeHull, over, air: [a, b, c, d] };
+    this.space = { aim, heat, isJammed: isJammed === 1, hull, foeHull, over, air: [a, b, c, d] };
     this.space.holes = next(holes, ["x", "y", "left"]);
     this.space.shells = next(shells, ["id", "x", "y", "vx", "vy", "left", "ours"]);
     for (; i < n.length; i += 10) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1, work: n[i + 8] === 1, breath: n[i + 9] });

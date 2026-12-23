@@ -4,7 +4,8 @@ A small, clean start for apps and games that several people are in at the same t
 [Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
 runs around on foot, the moment you press a key, also on a slow connection. The gun, the air pump and the helm need power, and there are only two
 power cells to drag between them, with the left mouse button held down, or with E to grab and
-E to let go. At the wheel, Space steers the ship, and at the gun, it shoots. Another ship, with NPC written on it, shoots back. Its shells make holes that let the air out, until someone patches them.
+E to let go. At the wheel, Space steers the ship, and at the gun, a Gatling cannon, it aims, and the left button shoots until the
+barrels are too hot. Another ship, with NPC written on it, shoots back. Its shells make holes that let the air out, until someone patches them.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
 

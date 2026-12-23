@@ -3,7 +3,7 @@
 import { el } from "./kit.js";
 
 /** One for each `color` that a person can have (`COLORS` in `live/room.blood`). */
-export const COLORS = ["#ff4258", "#e8b04a", "#c98bff", "#eadccb", "#f0803c", "#ff93ae", "#8fb7a5", "#ffe6a3"];
+export const COLORS = ["#ff4258", "#e8b04a", "#c98bff", "#eadccb", "#f0803c", "#ff93ae", "#8fb7a5", "#74b4ff"];
 
 /** The name of the game, above the first two screens. The picture is made by `art/title.js`. */
 const title = () => el("h1", { class: "title" }, el("img", { src: "title.webp", alt: "WFTL", width: 1600, height: 460 }), "Way Faster Than Light");

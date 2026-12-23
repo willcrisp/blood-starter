@@ -4,30 +4,42 @@
 /// server and on every page. So the other ship is no surprise either: what it does follows from the number of the moment and of its shots.
 namespace live
 
-/// Hits that our ship and the other one take.
+/// Shells that our ship takes, and rounds from our gun that the other one takes. Both are sent as one byte.
 pub const HULL: u64 = 20
-pub const FOE_HULL: u64 = 25
+pub const FOE_HULL: u64 = 250
 /// The other ship has this number, and is hit this near to its middle.
 pub const FOE: u64 = 64_001
 const FOE_REACH: f64 = 4.2
 /// How hard it can push itself: a little more than we can, so it is never lost.
 const FOE_THRUST: f64 = 10.0
 
-/// Where to stand to work the gun, and where shells leave it. It is on top of the hull, so they go over the deck.
+/// Where to stand to work the gun, and what it turns around. It is on the upper side of the hull, and the other ship flies alongside there.
 pub const GUNNER: Spot = Spot { x: 18.5, y: 2.5 }
 pub const MUZZLE: Spot = Spot { x: 19.5, y: -0.8 }
 /// Moments at the start in which the other ship doesn't shoot, so that everyone can get to a place. It is sent as one byte.
 const PEACE: u64 = 250
-/// How fast our gun turns in a second, how far up and down, how many moments it takes to load, and how fast shells are.
-const TURN: f64 = 0.7
-const UP: f64 = 0.6
-const DOWN: f64 = 0.9
-pub const LOAD: u64 = 45
-const SHELL: f64 = 24.0
-const FOE_SHELL: f64 = 28.0
+/// Straight out of the side, in radians. How fast our gun turns in a second and how far to each side.
+const OUTWARD: f64 = -1.570_796_326_794_896_6
+const TURN: f64 = 1.2
+const ASIDE: f64 = 0.8
+/// It is a Gatling cannon: whoever works it shoots while they also grab. The barrels take `SPIN` moments to get going, and then a round leaves every `LOAD` moments, from `BARREL` ahead.
+const SPIN: u64 = 8
+const LOAD: u64 = 2
+const BARREL: f64 = 4.0
+const SHELL: f64 = 50.0
+/// How far apart the rounds go, in radians, and after how many moments they are gone.
+const SPREAD: f64 = 0.02
+const RANGE: u64 = 18
+/// Each round makes it hotter by `HEAT`. At `HOT` it is jammed until it is all cold again, which takes longer than when one stops before. It is sent as one byte.
+pub const HOT: u64 = 200
+const HEAT: u64 = 5
+const COOL: u64 = 3
+const COOL_JAMMED: u64 = 2
+const FOE_SHELL: f64 = 20.0
 /// How much slower the ship gets when it shoots, and how much of its speed a shell that hits gives to it.
-const KICK: f64 = 0.3
+const KICK: f64 = 0.02
 const HIT: f64 = 0.08
+const ROUND_HIT: f64 = 0.004
 /// How far from a hit it throws people and cells, and how fast at most.
 const BLAST: f64 = 5.0
 const THROW: f64 = 13.0
@@ -68,8 +80,11 @@ pub struct Space {
     pub holes: Vec<Hole>
     /// In the gun room, at the air pump, at the helm and in the hall: 1 is as much as there should be.
     pub air: Vec<f64>
-    /// Which way our gun points, in radians: 0 is ahead, and more is further down.
+    /// Which way our gun points, in radians: 0 is ahead, `OUTWARD` is up, and more is further to the right.
     pub aim: f64
+    /// How hot our gun is, up to `HOT`, and whether it has to cool down first.
+    pub heat: u64
+    pub is_jammed: bool
     /// Moments until our gun and theirs can shoot.
     pub load: u64
     pub foe_load: u64
@@ -92,7 +107,7 @@ pub fn Space.new() -> Space {
     let start = station(0)
     Space {
         bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, GUN.x, GUN.y), resting(SHIP, 0.0, 0.0), resting(FOE, start.x, start.y)], shells: [], holes: []
-        air: [1.0, 1.0, 1.0, 1.0], aim: 0.2, load: LOAD, foe_load: PEACE, volley: false, hull: HULL, foe_hull: FOE_HULL, over: 0, time: 0, shots: 0
+        air: [1.0, 1.0, 1.0, 1.0], aim: OUTWARD - 0.2, heat: 0, is_jammed: false, load: SPIN, foe_load: PEACE, volley: false, hull: HULL, foe_hull: FOE_HULL, over: 0, time: 0, shots: 0
     }
 }
 
@@ -107,10 +122,10 @@ pub fn room_at(x: f64, y: f64) -> u64 { if x > 21.75 { 2 } else if y < 6.25 { 0 
 /// Whether a place, counted from our ship's corner, is on board.
 priv fn is_aboard(x: f64, y: f64) -> bool { x > 0.0 && x < WIDE && y > 0.0 && y < DEEP && x - y < WIDE - BOW && x + y < WIDE - BOW + DEEP }
 
-/// Where the other ship wants to be, counted from our corner. It sways, so one has to aim.
+/// Where the other ship wants to be, counted from our corner: alongside, as our ship is far longer than its deck. It sways, so one has to aim.
 priv fn station(time: u64) -> Spot {
     let t = time.to_f64() * MOMENT
-    Spot { x: WIDE + 16.0 + 4.0 * (t * 0.23).sin(), y: DEEP / 2.0 + 7.0 * (t * 0.41).sin() }
+    Spot { x: WIDE / 2.0 + 9.0 * (t * 0.41).sin(), y: -25.0 + 3.0 * (t * 0.23).sin() }
 }
 
 /// Our ship gets this much faster at once, and what is on board stays behind.
@@ -135,18 +150,30 @@ priv fn Space.move_foe(mut s: Space, ship: Body) {
     }
 }
 
-/// Our gun loads while it has power, and shoots by itself as soon as it is loaded and someone holds it.
+/// Whoever works our gun turns it, and shoots while they also grab, until it is too hot. Whenever nobody shoots, it cools down.
 priv fn Space.work_gun(mut s: Space, ship: Body) {
-    if !has_power(s.bodies, GUN) { return }
-    if s.load > 0 { s.load -= 1 }
-    let .Some(i) = gunner(s.bodies) else { return }
-    s.aim = std.num.clamp(s.aim + wanted(s.bodies[i].push).y * TURN * MOMENT, -UP, DOWN)
+    let is_shooting = false
+    if gunner(s.bodies) is .Some(i) {
+        s.aim = std.num.clamp(s.aim + wanted(s.bodies[i].push).x * TURN * MOMENT, OUTWARD - ASIDE, OUTWARD + ASIDE)
+        is_shooting = s.bodies[i].push.grab && !s.is_jammed
+    }
+    if !is_shooting {
+        s.load = SPIN
+        s.heat -= std.num.min(s.heat, if s.is_jammed { COOL_JAMMED } else { COOL })
+        if s.heat == 0 { s.is_jammed = false }
+        return
+    }
+    s.load -= std.num.min(s.load, 1)
     if s.load > 0 { return }
     s.load = LOAD
+    s.heat = std.num.min(s.heat + HEAT, HOT)
+    if s.heat == HOT { s.is_jammed = true }
     s.shots += 1
-    let x = s.aim.cos()
-    let y = s.aim.sin()
-    s.shells.push(Shell { id: s.shots, x: ship.x + MUZZLE.x + x * 2.0, y: ship.y + MUZZLE.y + y * 2.0, vx: ship.vx + x * SHELL, vy: ship.vy + y * SHELL, left: 100, is_ours: true })
+    // Always another way, but the same on both sides.
+    let way = s.aim + ((s.shots * 7 % 11).to_f64() - 5.0) / 5.0 * SPREAD
+    let x = way.cos()
+    let y = way.sin()
+    s.shells.push(Shell { id: s.shots, x: ship.x + MUZZLE.x + x * BARREL, y: ship.y + MUZZLE.y + y * BARREL, vx: ship.vx + x * SHELL, vy: ship.vy + y * SHELL, left: RANGE, is_ours: true })
     s.shove(-x * KICK, -y * KICK)
 }
 
@@ -162,7 +189,7 @@ priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     s.foe_load = if s.volley { 10 } else { 190 - std.num.min(crew, 5) * 15 }
     s.shots += 1
     let to = TARGETS[s.shots * 7 % TARGETS.len()]
-    let from = Spot { x: foe.x - 4.5, y: foe.y }
+    let from = Spot { x: foe.x, y: foe.y + 4.5 }
     let x = ship.x + to.x - from.x
     let y = ship.y + to.y - from.y
     let left = ((x * x + y * y).sqrt() / FOE_SHELL / MOMENT).round().to_u64() + 1
@@ -185,8 +212,8 @@ priv fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
             s.foe_hull -= 1
             for b in mut s.bodies {
                 if b.id != FOE { continue }
-                b.vx += (one.vx - foe.vx) * HIT
-                b.vy += (one.vy - foe.vy) * HIT
+                b.vx += (one.vx - foe.vx) * ROUND_HIT
+                b.vy += (one.vy - foe.vy) * ROUND_HIT
             }
         } else if one.left == 0 {
             s.burst(one.x - ship.x - ship.vx * MOMENT, one.y - ship.y - ship.vy * MOMENT, one.vx - ship.vx, one.vy - ship.vy)
