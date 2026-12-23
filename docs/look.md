@@ -48,6 +48,7 @@ Each family has a color of its own, and a shape that can be told from the others
 - **Seen from straight above.** Look at each picture as small as it is in the game, and in gray. If one can't say what it is, the outline is wrong, and more detail won't help.
 - **Each room has a floor of its own,** always dark: greenish for the air, brown for the guns, dusty for the supplies, blue for the star map and the helm. They are worn where people run, and dirty where they don't.
 - **Clutter is along the walls,** low and dull, and tells who lives there. The middle of a room stays free.
+- **The helm is a bridge** for twenty officers, who are gone. Its screens show curves, circles and lines in pale light, never words or anything that one could use, and they stand still.
 - **Floors are darker than walls,** and walls darker than people. People, cells and holes have to stand out.
 
 ## Danger

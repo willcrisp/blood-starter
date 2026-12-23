@@ -43,7 +43,7 @@ gaps = lambda y: [((a[0] + a[2] + b[0]) / 2) for row in [sorted(w for w in layou
 up, down = gaps(6.5), gaps(14.5)
 
 # The ways that people run: along the hall, through each door, and to what is behind it
-ways = [([(16, 11), (26, 11), (75, 10.8), (120, 11), (134, 11), (141, 11)], 1.0), ([(26, 10), (70, 10), (118, 10.4)], 0.6), ([(26, 12), (75, 12.2), (118, 11.8)], 0.6), ([(7, 11), (22, 11)], 0.8), ([(125, 16), (128, 12.5), (134, 11)], 0.6), ([(120, 10), (126, 5), (140, 3.4)], 0.5), ([(134, 13), (140, 18), (143, 18)], 0.5), ([(7, 10), (11, 5.4), (11, 2)], 0.5), ([(7, 12), (11, 16.6), (11, 20)], 0.5), ([(22, 10), (20, 3)], 0.5)]
+ways = [([(16, 11), (26, 11), (75, 10.8), (120, 11), (134, 11), (141, 11)], 1.0), ([(26, 10), (70, 10), (118, 10.4)], 0.6), ([(26, 12), (75, 12.2), (118, 11.8)], 0.6), ([(7, 11), (22, 11)], 0.8), ([(125, 16), (128, 12.5), (134, 11)], 0.6), ([(120, 9.6), (122.6, 4), (128, 1.9), (141, 2)], 0.6), ([(129.2, 11), (129.2, 3)], 0.6), ([(135.2, 12), (135.2, 19.6), (142, 19.4)], 0.6), ([(7, 10), (11, 5.4), (11, 2)], 0.5), ([(7, 12), (11, 16.6), (11, 20)], 0.5), ([(22, 10), (20, 3)], 0.5)]
 spots = [(g['stand'][0], g['stand'][1]) for g in layout['guns']] + [tuple(sockets['upper guns']), tuple(sockets['lower guns']), (90.5, 2.4), (87, 18.6), tuple(sockets['navigation'])]
 for x, y in spots:
     doors = up if y < 11 else down
@@ -112,7 +112,7 @@ bare += tread.array(0.012) * (0.12 + 0.16 * walked)
 
 # Dirt: along the walls, where nobody walks, and what leaked
 walls = np.zeros((size[1], size[0]), bool)
-for x, y, w, d in layout['walls'] + layout['piles']: walls[int(y * S):int((y + d) * S), int(x * S):int((x + w) * S)] = True
+for x, y, w, d in layout['walls'] + layout['piles'] + layout['consoles']: walls[int(y * S):int((y + d) * S), int(x * S):int((x + w) * S)] = True
 walls[0], walls[-1], walls[:, 0], walls[:, -1] = True, True, True, True
 near = np.exp(-zoom(distance_transform_edt(~walls[::4, ::4]), 4, order=1) * 4 / S / 0.7)
 clouds = noise(2.2, 1.5)

@@ -88,7 +88,7 @@ export function furnish(kit, layout) {
   stack(supLeft, { high: 0.36, second: 1, third: 0.75, keys: goods, sizes: [1.25, 1.9] }); stack(supRight, { high: 0.36, second: 0.95, third: 0.75, keys: goods, sizes: [1.25, 1.9] });
   cabinets(airUp, 3); drums(airLow, ['air', 'bare', 'air']);
   bunk(bunkUp, 'blanket'); stack(up2, { second: 0.75 }); shells(up3); drums(up4); stack(low1, { second: 0.8 }); shells(low2); stack(low3, { second: 0.5 });
-  cabinets(helmUp, 3); stack(helmLow, { second: 0.6 }); cabinets(nav, 3);
+  cabinets(helmUp, 3); cabinets(helmLow, 2); cabinets(nav, 3);
 
   // ---------- the hall: a way for people, with drains beside it and cables under the pipes
   for (const [x, w] of [[27, 3.4], [44, 3.4], [68, 3.4], [80, 2.6], [96, 3.4], [110, 3]]) { grate(x, 8.35, w, 0.45); grate(x + 2, 13.25, w, 0.45); }
@@ -132,11 +132,47 @@ export function furnish(kit, layout) {
   mug(91.4, 21.6); mug(89.9, 17.6, 'red'); crate(place(98.9, 16.0, Z, 0.03), 1.6, 0.8, 0, 0.2, 'crate', 2); crate(place(82.4, 21.5, Z), 1.0, 0.8, 0, 0.15, 'crate2', 4);
   loom([[81.2, 18.6], [82, 18.9], [82.6, 20], [83.3, 20.9]], ['rubber', 'screen2dim', 'rubber'], 0.06); hose([[81.2, 20.6], [82.2, 20.4], [83.4, 21.2]], 0.07, 'gun'); grate(94.4, 16.2, 2.8, 0.5);
 
-  // ---------- the helm: once for twenty officers. Their seats are gone, the cables are still there
-  const mount = (x, y) => { const f = place(x, y, Z); box(f, 0, 0, 1.15, 1.15, 0, 0.009, 'floorbar', 0.003, 0.25); round_(f, 0, 0, 0.3, 0.008, 0.02, 'gun', 0.006, 12); round_(f, 0, 0, 0.17, 0.027, 0.002, 'pit', 0, 12); for (const a of [-1, 1]) for (const b of [-1, 1]) round_(f, a * 0.42, b * 0.42, 0.045, 0.008, 0.006, 'edge', 0.002, 6); };
-  for (const x of [123, 128.5, 135.4]) { mount(x, 2.2); if (x !== 123) mount(x, 19.8); } mount(138, 6.8);
-  stool(140.2, 3.4); stool(144.4, 17.6);
-  for (const s of [-1, 1]) { const Y = (y) => 11 + s * y; loom([[141.8, Y(9.9)], [140, Y(9.4)], [138.4, Y(9.9)], [136.6, Y(10.2)]], ['rubber', 'gun', 'rubber', 'rubber'], 0.06); loom([[148.8, Y(2.2)], [147.9, Y(2.9)], [147.6, Y(3.9)]], ['rubber', 'gun', 'rubber'], 0.06); hose([[125, Y(10.6)], [126, Y(10.1)], [127, Y(10.6)]], 0.08, 'rubber'); hose([[130, Y(10.6)], [131.4, Y(9.9)], [133, Y(10.6)]], 0.08, 'gun'); grate(126.6, s < 0 ? 4 : 17.4, 4.4, 0.6); }
-  loom([[120.4, 3.6], [122, 4.3], [122.4, 6], [120.9, 7.4], [119.5, 7.6]], ['rubber', 'gun', 'rubber'], 0.06); hatch(138.2, 15.4); patch(134.5, 5.6, 1.9, 1.2, -0.05); patch(122.2, 13.2, 1.4, 1.1, 0.06);
-  mug(139.6, 21.1); mug(147.4, 6.7, 'red'); sheet(136.9, 1.2, 0.45, 0.6, 0.3); sheet(139.1, 1.0, 0.45, 0.6, -0.5); sheet(140.4, 20.4, 0.45, 0.6, 0.9); toolbox(130.9, 21.45, 0.04, 'hull'); wrench(130.1, 20.9, 0.4); sack(121.2, 21.45, 0.9, 0.7, 0.1, Z, 'canvas2');
+  // ---------- the helm: a bridge for twenty officers. Nobody is left to sit there, but the screens still show what they were made to
+  /** What is on a screen of w by d. All of it stands still: what blinks is urgent. */
+  function screen(f, a, b, w, d, z, kind = floor(rnd() * 7)) {
+    box(f, a, b, w + 0.08, d + 0.08, z, 0.014, 'pit', 0.003, 0.04);
+    const g = shift(f, a * U, b * U, z + 0.0125), on = (x, y, l, h, key = 'screen', up = 0.0025) => box(g, x * w, y * d, l, h, 0, up, key, 0);
+    if (kind === 6) { on(0, 0, w, d, 'well', 0.002); return; }
+    on(0, 0, w, d, kind === 5 ? 'screen2' : 'screen3', 0.002);
+    if (kind === 0) { const n = max(4, floor(w / 0.1)); for (let i = 0; i < n; i++) { const h = d * (0.15 + 0.6 * abs(sin(i * 0.9 + a * 3))); box(g, ((i + 0.5) / n - 0.5) * w * 0.88, d * 0.42 - h / 2, 0.055, h, 0, 0.003, i % 5 === 2 ? 'screen' : 'screen2', 0); } }
+    if (kind === 1) { const q = min(w, d) * 0.42; for (const r of q > 0.25 ? [1, 0.5] : [1]) for (let i = 0, n = round(q * r * 60); i < n; i++) { const m = (i / n) * 2 * PI, x = cos(m) * q * r, y = sin(m) * q * r; box(g, x, y, 0.035, 0.035, 0, 0.003, r === 1 ? 'screen' : 'screen2', 0); } on(0, 0, q * 2, 0.018, 'screen2', 0.003); on(0, 0, 0.018, q * 2, 'screen2', 0.003); for (let i = 0; i < 3; i++) box(g, between(-0.6, 0.6) * q, between(-0.6, 0.6) * q, 0.08, 0.08, 0, 0.004, 'screen', 0); }
+    if (kind === 2) { const n = max(3, floor(d / 0.1)); for (let i = 0; i < n; i++) { const l = w * between(0.3, 0.85); box(g, l / 2 - w * 0.44, ((i + 0.5) / n - 0.5) * d * 0.86, l, 0.035, 0, 0.003, i % 4 ? 'screen2' : 'screen', 0); } }
+    if (kind === 3) { for (let i = 0; i < 30; i++) { const x = (i / 29 - 0.5) * w * 0.92; box(g, x, sin(i * 0.55 + b) * d * 0.28, w / 28, 0.04, 0, 0.003, 'screen', 0); } for (const y of [-0.3, 0, 0.3]) on(0, y, w * 0.92, 0.014, 'screen2', 0.0025); }
+    if (kind === 4) { for (const x of [-0.33, 0, 0.33]) on(x, 0, 0.014, d * 0.9, 'screen2'); for (const y of [-0.3, 0, 0.3]) on(0, y, w * 0.94, 0.014, 'screen2'); for (let i = 0; i < 5; i++) on(between(-0.42, 0.42), between(-0.4, 0.4), 0.06, 0.06, 'screen', 0.004); }
+    if (kind === 5) { on(-0.2, 0, w * 0.4, d * 0.66, 'screen3', 0.003); on(0.27, -0.2, w * 0.3, 0.05, 'screen', 0.003); on(0.27, 0.15, w * 0.3, 0.05, 'screen', 0.003); }
+  }
+  /** Keys in rows, some levers, and a few in color. */
+  function keys(f, a, b, w, d, z) { box(f, a, b, w, d, z, 0.008, 'pit', 0.002); const n = floor(w / 0.12), m = max(1, floor(d / 0.12)); for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) if (rnd() < 0.88) box(f, a + ((i + 0.5) / n - 0.5) * w * 0.94, b + ((k + 0.5) / m - 0.5) * d * 0.9, 0.075, 0.075, z + 0.006, 0.012, rnd() < 0.06 ? 'red' : rnd() < 0.12 ? 'bonedim' : rnd() < 0.08 ? 'screen2' : 'gun', 0.003); }
+  function levers(f, a, b, n, z) { box(f, a, b, n * 0.17 + 0.06, 0.42, z, 0.012, 'hull', 0.004); for (let i = 0; i < n; i++) { const x = a + (i - (n - 1) / 2) * 0.17; box(f, x, b, 0.035, 0.34, z + 0.011, 0.002, 'pit', 0); box(f, x, b + between(-0.12, 0.12), 0.1, 0.07, z + 0.01, 0.045, i % 3 === 1 ? 'red' : 'bonedim', 0.01); } }
+  /** A console along the x of a frame, `l` long and `d` deep, with its people on the side of +y: screens at the back, and keys in front. */
+  function console_(f, l, d, h, seats = []) {
+    box(f, 0, 0, l, d, 0, h, 'dark', 0.03, 0.08); box(f, 0, -d * 0.28, l - 0.12, d * 0.4, h - 0.004, 0.07, 'hull', 0.02, 0.04);
+    let x = -l / 2 + 0.16; while (x < l / 2 - 0.45) { let w = min(pick([0.62, 0.8, 1.05, 1.35]), l / 2 - 0.16 - x); if (l / 2 - 0.16 - x - w < 0.45) w = l / 2 - 0.16 - x; screen(f, x + w / 2, -d * 0.28, w - 0.14, d * 0.31, h + 0.064); x += w; }
+    x = -l / 2 + 0.16; while (x < l / 2 - 0.5) { const w = min(pick([0.55, 0.85, 1.1]), l / 2 - 0.16 - x), what = rnd(); if (what < 0.62) keys(f, x + w / 2, d * 0.2, w - 0.1, d * 0.3, h - 0.002); else if (what < 0.8) levers(f, x + w / 2, d * 0.2, max(2, floor((w - 0.14) / 0.17)), h - 0.002); else screen(f, x + w / 2, d * 0.2, w - 0.14, d * 0.26, h - 0.002); x += w; }
+    for (const s of seats) chair(shift(f, s * U, (d / 2 + 0.52) * U), 0);
+  }
+  /** An officer's seat, that looks to -y: worn, and bolted to a rail. */
+  function chair(f) { round_(f, 0, 0, 0.3, 0, 0.02, 'gun', 0.005, 12); box(f, 0, -0.02, 0.76, 0.72, 0.05, 0.13, 'cushion', 0.03, 0.12); box(f, 0, 0.36, 0.84, 0.2, 0.05, 0.36, 'dark', 0.03, 0.06); box(f, 0, 0.31, 0.6, 0.1, 0.3, 0.075, 'red', 0.015, 0.02); for (const s of [-1, 1]) box(f, s * 0.45, 0.02, 0.13, 0.56, 0.05, 0.2, 'gun', 0.015, 0.02); }
+  const looking = (x, y, angle) => { const f = place(x, y); const c = cos(angle), s = sin(angle), u = [c, s, 0]; return { ...f, u, v: [s, -c, 0] }; }; // -v points to where its people look
+  // Three rows on the upper side and two on the lower one, with a way to the helm between them. Their people looked to the bow
+  for (const [x, y, w, d] of layout.consoles) { const f = looking(x + 1.62, y + d / 2, -PI / 2); console_(f, d, 1.32, 0.5, [-1.3, 0, 1.3]); for (const s of [-1, 1]) box(f, s * (d / 2 - 0.05), 0.42, 0.1, w - 0.1, 0, 0.3, 'red', 0.02); }
+  // Along both sides of the hull, and around the bow
+  for (const s of [-1, 1]) {
+    const Y = (y) => (s < 0 ? y : DEEP - y);
+    for (const [x0, x1] of [[120.6, 125.4], [125.5, 131.1], [131.2, 136.4], [136.5, 141.8]]) console_(looking((x0 + x1) / 2, Y(0.44), s < 0 ? 0 : PI), x1 - x0, 0.86, 0.46);
+    const at = (t, off) => [142 + 8 * t - off * 0.7071, Y(8 * t + off * 0.7071)];
+    for (const [t0, t1] of [[0.06, 0.49], [0.5, 0.93]]) console_(looking(...at((t0 + t1) / 2, 0.46), s < 0 ? -PI / 4 : PI + PI / 4), (t1 - t0) * 11.31, 0.9, 0.48);
+  }
+  console_(looking(149.52, 11, -PI / 2), 5.4, 0.94, 0.52);
+  loom([[120.4, 3.6], [121.6, 4.6], [122, 6], [120.9, 7.4], [119.5, 7.6]], ['rubber', 'gun', 'rubber'], 0.06);
+  // Cables from one row to the next, below plates that got lost
+  for (const [a, b, y] of [[127.4, 131.2, 4.2], [133.7, 136.7, 5.6], [133.7, 136.7, 16.6]]) loom([[a, y], [a + (b - a) * 0.3, y + 0.35], [a + (b - a) * 0.7, y - 0.3], [b, y]], ['rubber', 'gun', 'rubber'], 0.05);
+  loom([[139.2, 16.4], [141, 16.8], [143.2, 18.2], [144.2, 19.0]], ['rubber', 'rubber', 'gun'], 0.06); loom([[139.2, 5.4], [141, 5.0], [143, 3.7], [144.2, 3.0]], ['rubber', 'gun', 'rubber'], 0.06);
+  grate(136.4, 7.6, 3, 0.5); grate(136.4, 13.9, 3, 0.5); hatch(141.3, 17.9, 1.3, 1.3); patch(122.2, 13.2, 1.4, 1.1, 0.06); patch(129.3, 5.6, 1.4, 1.2, -0.05);
+  mug(134.6, 18.4); mug(128.2, 6.5, 'red'); sheet(129.6, 2.6, 0.45, 0.6, 0.3); sheet(135.3, 3.4, 0.45, 0.6, -0.5); sheet(140.2, 19.6, 0.45, 0.6, 0.9); toolbox(126.6, 20.3, 0.1, 'hull'); wrench(128, 20.2, 0.4);
 }
