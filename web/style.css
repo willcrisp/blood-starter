@@ -41,7 +41,7 @@ input::placeholder { color: #8f7d80; }
 :focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
 canvas:focus-visible { outline: none; }
 
-main { position: relative; display: grid; place-items: center; height: 100dvh; overflow: hidden; background: radial-gradient(900px 520px at 70% 0, #7d0f3c45, #0000), var(--grain), var(--black); }
+main { position: relative; display: grid; place-items: center; height: 100dvh; overflow: hidden; background: radial-gradient(900px 520px at 70% 0, #7d0f3c18, #0000), var(--black); }
 main:has(.card) { align-content: safe center; gap: clamp(20px, 4vh, 40px); overflow: auto; padding: 20px; background: url(hills.svg) 50% calc(64dvh - max(33vw, 230px)) / max(100%, 700px) auto no-repeat, radial-gradient(900px 520px at 70% 0, #7d0f3c45, #0000), var(--grain), var(--black); }
 #state { position: fixed; top: 20px; left: 50%; translate: -50%; padding: 5px 14px; border-radius: 3px; background: #0a0808e0; font-size: 14px; font-weight: 600; }
 #state:empty { display: none; }
