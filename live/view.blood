@@ -198,7 +198,7 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
 }
 
 /// Plays on to `now`, which is when the frame shows, and writes everything as numbers for drawing. `Room.draw` in `web/live.js` reads them.
-/// Places out in space count from our ship as it is drawn, but its own is the one in space.
+/// Places out in space count from our deck as it is drawn, but the ship's own is the one in space.
 pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     while v.is_started && v.beat.is_due(now) {
         let act = v.beat.act
@@ -216,24 +216,30 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         ship = v.space.bodies[i]
         ship_shown = where_shown(ship, v.shown[i], passed)
     }
+    // How long it is until the moment ends that is drawn now. The ship points where it did then, and shells are where they were.
+    let early = (1.0 - passed) * MOMENT
+    ship.angle -= ship.spin * early
     let s = v.space
-    for x in [s.aim, s.heat.to_f64() / HOT.to_f64(), if s.is_jammed { 1.0 } else { 0.0 }, s.hull.to_f64(), s.foe_hull.to_f64(), s.over.to_f64(), s.air[0], s.air[1], s.air[2], s.air[3], s.holes.len().to_f64(), s.shells.len().to_f64()] {
+    for x in [s.aim, s.heat.to_f64() / HOT.to_f64(), if s.is_jammed { 1.0 } else { 0.0 }, s.hull.to_f64(), s.foe_hull.to_f64(), s.lair.to_f64(), s.over.to_f64(), ship.angle, s.air[0], s.air[1], s.air[2], s.air[3], s.holes.len().to_f64(), s.shells.len().to_f64()] {
         put(mut out, x)
     }
     for hole in s.holes { for x in [hole.x, hole.y, hole.left.to_f64()] { put(mut out, x) } }
-    // How long it is until the moment ends that is drawn now, as shells are where they are then.
-    let early = (1.0 - passed) * MOMENT
     for one in s.shells {
         let vx = one.vx - ship.vx
         let vy = one.vy - ship.vy
-        for x in [one.id.to_f64(), one.x - ship.x - vx * early, one.y - ship.y - vy * early, vx, vy, one.left.to_f64() * MOMENT + early, if one.is_ours { 1.0 } else { 0.0 }] {
+        let at = to_deck(ship, one.x - vx * early, one.y - vy * early)
+        let to = turned(vx, vy, -ship.angle)
+        for x in [one.id.to_f64(), at.x, at.y, to.x, to.y, one.left.to_f64() * MOMENT + early, if one.is_ours { 1.0 } else { 0.0 }] {
             put(mut out, x)
         }
     }
     for i in 0..s.bodies.len() {
         let b = s.bodies[i]
         let at = where_shown(b, v.shown[i], passed)
-        if b.id == FOE { at = at.minus(ship_shown) }
+        if b.id == FOE {
+            let from = to_deck(ship, at.x - ship_shown.x + ship.x, at.y - ship_shown.y + ship.y)
+            at = v3(from.x, from.y, 0.0)
+        }
         let x = (b.push.x.to_f64() - 15.0) / 15.0
         let y = (b.push.y.to_f64() - 15.0) / 15.0
         for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath] { put(mut out, x) }

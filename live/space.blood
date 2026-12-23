@@ -1,7 +1,8 @@
 /// What moves, and how: the crew of a ship, who run around in its rooms, heavy power cells that they
 /// drag, throw and fight over, and the ship itself, which one of them can steer.
 ///
-/// Places on board count from the ship's upper left corner, so they go along with it. The ship is a body too, and its place is the one in space.
+/// Places on board count from the ship's upper left corner, so they go along with it, and turn with it. The ship is a body too: its place is where the middle
+/// of the deck is in space, and `angle` is where the bow points. `to_deck` and `to_space` go from one to the other.
 ///
 /// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here. Keep the
 /// shape of it: what someone does (`Push`), what moves (`Body`), and `run` for one moment. `battle.blood` has the
@@ -47,6 +48,13 @@ const SOCKET_GRIP: f64 = 14.0
 pub const SEAT: Spot = Spot { x: 28.5, y: 9.0 }
 pub const SEAT_REACH: f64 = 2.6
 const THRUST: f64 = 7.0
+/// How fast it flies at most, ahead and back. It goes where the bow points: small engines take away what is left of another way, by this much in a second.
+pub const CRUISE: f64 = 16.0
+const ASTERN: f64 = 4.0
+const SIDEWAYS: f64 = 5.0
+/// How fast it turns at most, in radians a second, and how much that changes in a second.
+const TURNING: f64 = 0.35
+const SWING: f64 = 0.45
 /// Our ship has this number, which nobody gets, and neither any above.
 pub const SHIP: u64 = 64_000
 
@@ -94,6 +102,24 @@ pub struct Body {
     pub push: Push
     /// For people: from 1 down to 0 without air, and below that while they are passed out.
     pub breath: f64
+    /// For our ship: where the bow points, in radians, with 0 to the right and more clockwise, and how fast that changes.
+    pub angle: f64
+    pub spin: f64
+}
+
+/// The same arrow after a turn by `angle`.
+pub fn turned(x: f64, y: f64, angle: f64) -> Spot { Spot { x: x * angle.cos() - y * angle.sin(), y: x * angle.sin() + y * angle.cos() } }
+
+/// Where a place in space is on our deck, or would be if that went on.
+pub fn to_deck(ship: Body, x: f64, y: f64) -> Spot {
+    let at = turned(x - ship.x, y - ship.y, -ship.angle)
+    Spot { x: at.x + WIDE / 2.0, y: at.y + DEEP / 2.0 }
+}
+
+/// And where a place on our deck is in space.
+pub fn to_space(ship: Body, x: f64, y: f64) -> Spot {
+    let at = turned(x - WIDE / 2.0, y - DEEP / 2.0, ship.angle)
+    Spot { x: at.x + ship.x, y: at.y + ship.y }
 }
 
 /// Our ship and the other one.
@@ -247,26 +273,38 @@ priv fn gunner(all: Vec<Body>) -> Option<u64> {
     .None
 }
 
-/// Speeds the ship up for `seconds`. There is nothing in space to brake it. Whatever is on board stays behind, until feet, the floor or a
-/// socket take it along.
+/// Flies the ship for `seconds`. Who steers turns it with the push to the side, and makes it faster or slower with the one up or down. It keeps its speed, as there is
+/// nothing in space to brake it. Whatever is on board stays behind, until feet, the floor or a socket take it along. That is also so when it starts or stops turning.
+/// What a steady turn does is too little to matter.
 priv fn fly(mut all: Vec<Body>, seconds: f64) {
     let push = REST
     let at_helm = pilot(all)
     let at_gun = gunner(all)
     if at_helm is .Some(i) { push = all[i].push }
     let to = wanted(push)
+    // How much the ship's own speed and turn change, as seen on board.
+    let gain = Spot { x: 0.0, y: 0.0 }
+    let swing = 0.0
+    for b in mut all {
+        if b.id != SHIP { continue }
+        b.push = push
+        swing = std.num.clamp(to.x * TURNING - b.spin, -SWING * seconds, SWING * seconds)
+        b.spin += swing
+        b.angle += b.spin * seconds
+        let v = turned(b.vx, b.vy, -b.angle)
+        let ahead = std.num.clamp(v.x - to.y * THRUST * seconds, -ASTERN, CRUISE)
+        let aside = v.y - std.num.clamp(v.y, -SIDEWAYS * seconds, SIDEWAYS * seconds)
+        gain = Spot { x: ahead - v.x, y: aside - v.y }
+        let new = turned(ahead, aside, b.angle)
+        b.vx = new.x
+        b.vy = new.y
+    }
     for i in 0..all.len() {
-        if all[i].id == FOE { continue }
-        if all[i].id == SHIP {
-            all[i].push = push
-            all[i].vx += to.x * THRUST * seconds
-            all[i].vy += to.y * THRUST * seconds
-        } else {
-            all[i].vx -= to.x * THRUST * seconds
-            all[i].vy -= to.y * THRUST * seconds
-            let is_held = is_cell(all[i].id) && all.any({ b => grabs(b) && far_apart(b, all[i]) <= REACH + CELL_REACH + ARM })
-            go(mut all[i], at_helm == .Some(i) || at_gun == .Some(i), is_held, seconds)
-        }
+        if is_ship(all[i].id) { continue }
+        all[i].vx += (all[i].y - DEEP / 2.0) * swing - gain.x
+        all[i].vy -= (all[i].x - WIDE / 2.0) * swing + gain.y
+        let is_held = is_cell(all[i].id) && all.any({ b => grabs(b) && far_apart(b, all[i]) <= REACH + CELL_REACH + ARM })
+        go(mut all[i], at_helm == .Some(i) || at_gun == .Some(i), is_held, seconds)
     }
     for i in 0..all.len() {
         if !is_cell(all[i].id) { continue }
