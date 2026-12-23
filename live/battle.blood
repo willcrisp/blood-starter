@@ -341,7 +341,8 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
 priv fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
     if !is_aboard(x, y) || s.hull == 0 { return }
     s.hull -= 1
-    if s.hull % 3 == 0 { s.kindle(x, y) } else if s.holes.len() < HOLES { s.holes.push(Hole { x, y, left: PATCH }) }
+    let at = beside_reactor(x, y)
+    if s.hull % 3 == 0 { s.kindle(at.x, at.y) } else if s.holes.len() < HOLES { s.holes.push(Hole { x: at.x, y: at.y, left: PATCH }) }
     s.shove(vx * HIT, vy * HIT)
     for b in mut s.bodies {
         if is_ship(b.id) { continue }

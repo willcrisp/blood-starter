@@ -22,7 +22,9 @@ const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 const PLACES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"] };
 const MAP = { left: -360, right: 3480, top: -660, bottom: 660 }, NEAR = 45, GATE_REACH = 90, FROST = "#bfe9ff", NOWHERE = 255;
 const SEAT = { x: 143, y: 11 }, WHEEL = { x: 145.5, y: 11 }, SEAT_REACH = 2.6, SEATED = 0.4;
-const SOCKETS = [{ x: 59, y: 2.5, name: "Guns", at: [63.6, 2.5] }, { x: 59, y: 19.5, name: "Guns", at: [63.6, 19.5] }, { x: 6, y: 11, name: "Air", at: [10.4, 11] }, { x: 124, y: 17, name: "Helm", at: [128.8, 17] }, { x: 97, y: 19.5, name: "Map", at: [93.2, 19.5] }];
+/** The reactor in the engine room, `REACTOR` in live/space.blood, and how far its light goes. The rest of it is in the picture. */
+const REACTOR = { x: 5.8, y: 11, core: 1.8, light: 7 };
+const SOCKETS = [{ x: 59, y: 2.5, name: "Guns", at: [63.6, 2.5] }, { x: 59, y: 19.5, name: "Guns", at: [63.6, 19.5] }, { x: 16.2, y: 11, name: "Air", at: [20.6, 11] }, { x: 124, y: 17, name: "Helm", at: [128.8, 17] }, { x: 97, y: 19.5, name: "Map", at: [93.2, 19.5] }];
 /** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
  * steers or shoots sees everything that is theirs to see. */
 const LEAST = 14;
@@ -283,6 +285,7 @@ export function hold(main, room) {
     for (const id of gaits.keys()) if (!known.has(id)) gaits.delete(id);
     ROOMS.forEach((one, i) => drawThin(one, space.air[i]));
     drawDim(powered);
+    drawReactor(ship, now, seconds);
     for (const hole of space.holes) drawHole(hole);
     SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i]));
     drawWheel(powered[3], ship);
@@ -332,6 +335,29 @@ export function hold(main, room) {
       c.stroke();
     }
   }
+
+  /** The reactor glows in every room's dark, and more while the engines push. It breathes slowly: what blinks is urgent. */
+  function drawReactor({ px, py, vx, vy }, now, seconds) {
+    const { x, y, core, light } = REACTOR, isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const wanted = Math.min(1, 0.35 + 0.02 * Math.hypot(vx, vy) + 0.35 * Math.max(Math.abs(px ?? 0), Math.abs(py ?? 0)));
+    heat += (wanted - heat) * (1 - Math.exp(-2 * seconds));
+    const glow = heat * (isStill ? 1 : 1 + 0.12 * Math.sin(now / 900));
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, 11, DEEP);
+    c.clip();
+    c.globalCompositeOperation = "lighter";
+    for (const [reach, inner, outer, part] of [[light, "#ff4a26", "#ff4a2600", 0.3], [core, "#ff8a4a", "#ff4a2600", 0.55]]) {
+      const shine = c.createRadialGradient(x, y, 0, x, y, reach);
+      shine.addColorStop(0, inner);
+      shine.addColorStop(1, outer);
+      c.globalAlpha = Math.min(1, part * glow);
+      c.fillStyle = shine;
+      c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+    }
+    c.restore();
+  }
+  let heat = 0.35;
 
   /** The engines blow the other way than the ship is pushed. */
   function drawFlames({ px, py, vx, vy }, now, ratio) {

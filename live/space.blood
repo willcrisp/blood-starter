@@ -24,10 +24,11 @@ pub struct Spot { pub x: f64, pub y: f64 }
 @derive(Copy)
 pub struct Wall { pub x: f64, pub y: f64, pub wide: f64, pub deep: f64 }
 
-/// The walls between the rooms. A hall goes along the middle. Aft of it is the air pump, and the helm is in the bow. On both sides are the guns, and two rooms that
+/// The walls between the rooms. A hall goes along the middle. Aft of it are the fans of the air pump, with the engine room behind them, and the helm is in the bow. On both sides are the guns, and two rooms that
 /// lead nowhere: the supplies above, and the star map below. Doors are the gaps. Then come 14 boxes and machines that stand along the walls,
 /// none deeper than 1.3, and 5 rows of consoles on the bridge, which have room on both sides, so that a hole below them can still be patched. They are `piles` and `consoles` in `art/cinder/layout.json`.
-pub const WALLS: [Wall; 45] = [
+/// The last five are the way into the engine room, aft of the fans, and in there the two engines and the pipes between them (`engines`).
+pub const WALLS: [Wall; 50] = [
     Wall { x: 24.0, y: 0.0, wide: 1.0, deep: 8.0 }, Wall { x: 24.0, y: 14.0, wide: 1.0, deep: 8.0 }, Wall { x: 118.0, y: 0.0, wide: 1.0, deep: 8.0 }
     Wall { x: 118.0, y: 14.0, wide: 1.0, deep: 8.0 }, Wall { x: 25.0, y: 6.5, wide: 4.0, deep: 1.0 }, Wall { x: 34.0, y: 6.5, wide: 12.0, deep: 1.0 }
     Wall { x: 51.0, y: 6.5, wide: 9.0, deep: 1.0 }, Wall { x: 65.0, y: 6.5, wide: 12.0, deep: 1.0 }, Wall { x: 82.0, y: 6.5, wide: 6.0, deep: 1.0 }
@@ -44,7 +45,13 @@ pub const WALLS: [Wall; 45] = [
     Wall { x: 119.0, y: 18.8, wide: 1.2, deep: 3.2 }, Wall { x: 80.0, y: 17.5, wide: 1.2, deep: 4.5 }
     Wall { x: 125.0, y: 3.0, wide: 2.3, deep: 4.0 }, Wall { x: 131.3, y: 3.0, wide: 2.3, deep: 4.0 }, Wall { x: 136.8, y: 3.0, wide: 2.3, deep: 4.0 }
     Wall { x: 131.3, y: 15.0, wide: 2.3, deep: 4.0 }, Wall { x: 136.8, y: 15.0, wide: 2.3, deep: 4.0 }
+    Wall { x: 11.0, y: 0.0, wide: 1.0, deep: 7.5 }, Wall { x: 11.0, y: 14.5, wide: 1.0, deep: 7.5 }
+    Wall { x: 0.0, y: 3.4, wide: 7.5, deep: 2.5 }, Wall { x: 0.0, y: 16.1, wide: 7.5, deep: 2.5 }, Wall { x: 0.0, y: 10.0, wide: 3.6, deep: 2.0 }
 ]
+
+/// The reactor stands in the engine room, and is round: its middle, and how far it reaches. It is only there to be seen, and to be in the way.
+pub const REACTOR: Spot = Spot { x: 5.8, y: 11.0 }
+pub const REACTOR_REACH: f64 = 2.6
 
 /// The rooms, up to the middle of their walls, in the order of `Space.air`. The hall is the first, and all the others have their doors to it.
 pub const ROOMS: [Wall; 11] = [
@@ -56,7 +63,7 @@ pub const ROOMS: [Wall; 11] = [
 /// Where a cell gives power: to the guns on the upper side, those on the lower side, the air pump, the helm and the star map. There are fewer cells than sockets, on purpose.
 pub const UPPER: Spot = Spot { x: 59.0, y: 2.5 }
 pub const LOWER: Spot = Spot { x: 59.0, y: 19.5 }
-pub const AIR: Spot = Spot { x: 6.0, y: 11.0 }
+pub const AIR: Spot = Spot { x: 16.2, y: 11.0 }
 pub const HELM: Spot = Spot { x: 124.0, y: 17.0 }
 pub const CHART: Spot = Spot { x: 97.0, y: 19.5 }
 pub const SOCKETS: [Spot; 5] = [UPPER, LOWER, AIR, HELM, CHART]
@@ -253,6 +260,11 @@ priv fn stay(mut b: Body) {
             block(mut b, side, 0.0, reach)
         }
     }
+    // The reactor
+    let x = b.x - REACTOR.x
+    let y = b.y - REACTOR.y
+    let far = (x * x + y * y).sqrt()
+    if far > 0.000_001 { block(mut b, x / far, y / far, REACTOR_REACH + reach - far) }
     // The two slanted sides of the bow, and then the hull.
     block(mut b, -SLANT, SLANT, (b.x - b.y - (WIDE - BOW)) * SLANT + reach)
     block(mut b, -SLANT, -SLANT, (b.x + b.y - (WIDE - BOW + DEEP)) * SLANT + reach)
@@ -260,6 +272,16 @@ priv fn stay(mut b: Body) {
     block(mut b, -1.0, 0.0, b.x + reach - WIDE)
     block(mut b, 0.0, 1.0, reach - b.y)
     block(mut b, 0.0, -1.0, b.y + reach - DEEP)
+}
+
+/// The same place, or when it is in the reactor, the nearest one next to it, where hands can reach.
+pub fn beside_reactor(x: f64, y: f64) -> Spot {
+    let dx = x - REACTOR.x
+    let dy = y - REACTOR.y
+    let far = (dx * dx + dy * dy).sqrt()
+    if far >= REACTOR_REACH { return Spot { x, y } }
+    if far < 0.000_001 { return Spot { x: REACTOR.x + REACTOR_REACH, y: REACTOR.y } }
+    Spot { x: REACTOR.x + dx / far * REACTOR_REACH, y: REACTOR.y + dy / far * REACTOR_REACH }
 }
 
 /// Two bodies that touch. The lighter one gives way more, and what one gives, the other gets.
