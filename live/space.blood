@@ -4,7 +4,8 @@
 /// Places on board count from the ship's upper left corner, so they go along with it. The ship is a body too, and its place is the one in space.
 ///
 /// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here. Keep the
-/// shape of it: what someone does (`Push`), what moves (`Body`), and `step` for one moment.
+/// shape of it: what someone does (`Push`), what moves (`Body`), and `run` for one moment. `battle.blood` has the
+/// rest of the game around it, and `step` for all of it.
 namespace live
 
 /// The size of the ship, and half of the width of a person. That makes a unit about 28 cm, and the ship 9 by 5 meters.
@@ -46,7 +47,7 @@ const SOCKET_GRIP: f64 = 14.0
 pub const SEAT: Spot = Spot { x: 28.5, y: 9.0 }
 pub const SEAT_REACH: f64 = 2.6
 const THRUST: f64 = 7.0
-/// The ship has this number, which nobody gets, and neither any above.
+/// Our ship has this number, which nobody gets, and neither any above.
 pub const SHIP: u64 = 64_000
 
 /// How fast someone runs with a full push, in units a second: 3 meters.
@@ -90,8 +91,14 @@ pub struct Body {
     pub vx: f64
     pub vy: f64
     pub push: Push
+    /// For people: from 1 down to 0 without air, and below that while they are passed out.
+    pub breath: f64
 }
 
+/// Our ship and the other one.
+pub fn is_ship(id: u64) -> bool { id >= SHIP && id < CELL }
+/// Whether someone holds on to something. Who is passed out doesn't.
+priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 }
 pub fn is_cell(id: u64) -> bool { id >= CELL }
 priv fn far_from(b: Body, s: Spot) -> f64 { ((b.x - s.x) * (b.x - s.x) + (b.y - s.y) * (b.y - s.y)).sqrt() }
 priv fn far_apart(a: Body, b: Body) -> f64 { far_from(a, Spot { x: b.x, y: b.y }) }
@@ -106,13 +113,13 @@ priv fn wanted(push: Push) -> Spot {
     Spot { x: x / long, y: y / long }
 }
 
-/// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold. Who steers stands still. A cell only slides
+/// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold. Who steers or shoots stands still. A cell only slides
 /// to a stop, or into the middle of a socket.
-priv fn go(mut b: Body, is_pilot: bool, is_held: bool, seconds: f64) {
-    let to = wanted(if is_pilot { REST } else { b.push })
+priv fn go(mut b: Body, is_busy: bool, is_held: bool, seconds: f64) {
+    let to = wanted(if is_busy || b.breath < 0.0 { REST } else { b.push })
     let x = to.x * SPEED
     let y = to.y * SPEED
-    let most = GRIP
+    let most = if b.breath < 0.0 { SLIDE } else { GRIP }
     if is_cell(b.id) {
         most = SLIDE
         for s in SOCKETS {
@@ -227,7 +234,14 @@ pub fn has_power(all: Vec<Body>, socket: Spot) -> bool {
 /// Who steers: the first one who holds on at the helm, while that has power.
 priv fn pilot(all: Vec<Body>) -> Option<u64> {
     if !has_power(all, HELM) { return .None }
-    for i in 0..all.len() { if all[i].id < SHIP && all[i].push.grab && far_from(all[i], SEAT) < SEAT_REACH { return .Some(i) } }
+    for i in 0..all.len() { if grabs(all[i]) && far_from(all[i], SEAT) < SEAT_REACH { return .Some(i) } }
+    .None
+}
+
+/// Who works the gun, in the same way.
+priv fn gunner(all: Vec<Body>) -> Option<u64> {
+    if !has_power(all, GUN) { return .None }
+    for i in 0..all.len() { if grabs(all[i]) && far_from(all[i], GUNNER) < SEAT_REACH { return .Some(i) } }
     .None
 }
 
@@ -235,13 +249,12 @@ priv fn pilot(all: Vec<Body>) -> Option<u64> {
 /// socket take it along.
 priv fn fly(mut all: Vec<Body>, seconds: f64) {
     let push = REST
-    let hands: u64 = all.len()
-    if pilot(all) is .Some(i) {
-        push = all[i].push
-        hands = i
-    }
+    let at_helm = pilot(all)
+    let at_gun = gunner(all)
+    if at_helm is .Some(i) { push = all[i].push }
     let to = wanted(push)
     for i in 0..all.len() {
+        if all[i].id == FOE { continue }
         if all[i].id == SHIP {
             all[i].push = push
             all[i].vx += to.x * THRUST * seconds
@@ -249,18 +262,18 @@ priv fn fly(mut all: Vec<Body>, seconds: f64) {
         } else {
             all[i].vx -= to.x * THRUST * seconds
             all[i].vy -= to.y * THRUST * seconds
-            let is_held = is_cell(all[i].id) && all.any({ b => b.id < SHIP && b.push.grab && far_apart(b, all[i]) <= REACH + CELL_REACH + ARM })
-            go(mut all[i], i == hands, is_held, seconds)
+            let is_held = is_cell(all[i].id) && all.any({ b => grabs(b) && far_apart(b, all[i]) <= REACH + CELL_REACH + ARM })
+            go(mut all[i], at_helm == .Some(i) || at_gun == .Some(i), is_held, seconds)
         }
     }
     for i in 0..all.len() {
         if !is_cell(all[i].id) { continue }
-        for k in 0..all.len() { if k != hands && all[k].id < SHIP && all[k].push.grab { hold(mut all, k, i, seconds) } }
+        for k in 0..all.len() { if at_helm != .Some(k) && at_gun != .Some(k) && grabs(all[k]) { hold(mut all, k, i, seconds) } }
     }
 }
 
-/// Moves everything on by one moment.
-pub fn step(mut all: Vec<Body>) {
+/// Moves the crew, the cells and the ships on by one moment.
+pub fn run(mut all: Vec<Body>) {
     let part = MOMENT / PARTS.to_f64()
     for _p in 0..PARTS {
         fly(mut all, part)
@@ -269,7 +282,7 @@ pub fn step(mut all: Vec<Body>) {
             b.y += b.vy * part
         }
         // Every pair once. That is fine for a room. For hundreds, look only at those in the squares around (see docs/movement.md).
-        for i in 0..all.len() { for k in i + 1..all.len() { if all[i].id != SHIP && all[k].id != SHIP { meet(mut all, i, k) } } }
-        for b in mut all { if b.id != SHIP { stay(mut b) } }
+        for i in 0..all.len() { for k in i + 1..all.len() { if !is_ship(all[i].id) && !is_ship(all[k].id) { meet(mut all, i, k) } } }
+        for b in mut all { if !is_ship(b.id) { stay(mut b) } }
     }
 }

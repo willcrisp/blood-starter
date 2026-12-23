@@ -3,7 +3,8 @@
 A small, clean start for apps and games that several people are in at the same time, written in
 [Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
 runs around on foot, the moment you press a key, also on a slow connection. The gun, the air pump and the helm need power, and there are only two
-power cells to drag between them, with Space. At the wheel, Space steers the ship. The gun and the air pump don't do anything yet.
+power cells to drag between them, with Space. At the wheel, Space steers the ship, and at the gun, it
+shoots. Another ship, with NPC written on it, shoots back. Its shells make holes that let the air out, until someone patches them.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
 
@@ -52,6 +53,8 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 |---|---|
 | `live/` | The rules. No sockets, clocks or files, so all of it can be tested. |
 | `live/space.blood` | What moves, and how. **The first file to change.** |
+| `live/battle.blood` | The fight: the gun, the other ship, shells, holes and air. How hard it is, is in the numbers at its top. |
+| `live/sight.blood` | How all of that is packed, 20 times a second |
 | `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
 | `live/room.blood`, `live/view.blood` | A room on the server, and what one page knows of it |
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |

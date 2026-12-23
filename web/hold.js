@@ -1,15 +1,21 @@
-// The ship, and everyone in it. What moves and how is in `live/space.blood`. This file reads the keys and draws.
+// The ship, everyone in it, and the fight. What moves and how is in `live/space.blood`, and the fight in `live/battle.blood`. This file reads the keys and draws.
 
 import { el } from "./kit.js";
 import { COLORS } from "./lobby.js";
 
-// The same as in live/space.blood.
-const WIDE = 32, DEEP = 18, REACH = 0.9, BOW = 6, CELL = 65_000, CELL_REACH = 0.7, ARM = 0.5, SHIP = 64_000;
+// The same as in live/space.blood and live/battle.blood.
+const WIDE = 32, DEEP = 18, REACH = 0.9, BOW = 6, CELL = 65_000, CELL_REACH = 0.7, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
+const HULL = 20, FOE_HULL = 25, LOAD = 45, PATCH = 50, PATCH_REACH = 2.2, THIN = 0.25, GUNNER = { x: 18.5, y: 2.5 }, MUZZLE = { x: 19.5, y: -0.8 };
+/** The rooms, in the order of `air`: from where to where. */
+const ROOMS = [[0, 0, 21.75, 6.25], [0, 11.75, 21.75, 18], [21.75, 0, 32, 18], [0, 6.25, 21.75, 11.75]];
+/** What the screen shows if it is large enough: both ships, and some space around them. */
+const VIEW = { left: -3, right: 60, top: -4, bottom: 22 };
 const WALLS = [[0, 6, 9, 0.5], [13, 6, 9, 0.5], [0, 11.5, 9, 0.5], [13, 11.5, 9, 0.5], [21.5, 0, 0.5, 7], [21.5, 11, 0.5, 7]];
 const SEAT = { x: 28.5, y: 9 }, SEAT_REACH = 2.6, SEATED = 0.4;
-const SOCKETS = [{ x: 3.5, y: 3, name: "Gun", at: [17, 3] }, { x: 3.5, y: 15, name: "Air", at: [17, 15] }, { x: 25, y: 13.5, name: "Helm", at: [25.4, 4.6] }];
-/** At least so many pixels for one unit. On a phone the sheet is larger than the screen then, and the camera goes along. */
-const LEAST = 26;
+const SOCKETS = [{ x: 3.5, y: 3, name: "Gun", at: [11, 3] }, { x: 3.5, y: 15, name: "Air", at: [17, 15] }, { x: 25, y: 13.5, name: "Helm", at: [25.4, 4.6] }];
+/** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
+ * steers or shoots sees all of it. */
+const LEAST = 14;
 /** How thick the walls are, and how far someone gets with two steps, in units. */
 const WALL = 0.5, STRIDE = 3.4;
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
@@ -19,7 +25,7 @@ export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with the arrow keys." });
   // One at a time, until each was done once.
   const isTouch = matchMedia("(pointer: coarse)").matches;
-  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer"] : ["WASD, or hold the mouse where you want to go", "Hold Space to grab a power cell", "Hold Space at the wheel to steer"];
+  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the gun to shoot", "Hold a second finger at a hole to patch it"] : ["WASD, or hold the mouse where you want to go", "Hold Space to grab a power cell", "Hold Space at the wheel to steer", "Hold Space at the gun to shoot, W and S to aim", "Hold Space at a hole to patch it"];
   const toDo = new Set(hints);
   const hint = el("p", { class: "hint" }, hints[0]);
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -78,7 +84,7 @@ export function hold(main, room) {
 
   /** For each person, which way they face and how far they ran, so that their feet go with the floor. */
   const gaits = new Map();
-  let width = 0, height = 0, scale = 1, left = 0, top = 0, last = 0, frame = 0, isPlaced = false, isResized = true, sheet;
+  let fit = 1, width = 0, height = 0, base = 1, scale = 1, left = 0, top = 0, last = 0, frame = 0, isPlaced = false, isResized = true, sheet;
   const sizes = new ResizeObserver(() => (isResized = true));
   sizes.observe(main);
   // Only just before a frame is drawn, because a canvas is empty after it gets a new size.
@@ -86,13 +92,30 @@ export function hold(main, room) {
     isResized = false;
     [width, height] = [main.clientWidth, main.clientHeight];
     [canvas.width, canvas.height] = [width, height].map((pixels) => Math.round(pixels * devicePixelRatio));
-    scale = Math.max(Math.min((width - 90) / (WIDE + WALL * 2), (height - 90) / (DEEP + WALL * 2)), LEAST);
+    fit = Math.min(width / (VIEW.right - VIEW.left), height / (VIEW.bottom - VIEW.top));
+    base = scale = Math.max(fit, LEAST);
     sheet = drawSheet(scale * devicePixelRatio);
     isPlaced = false;
   }
 
-  /** Where the floor begins on the screen: in the middle if it fits, and else so that we are in the middle, but not further than its edge. */
-  const place = (size, long, at) => ((long + WALL * 2) * scale + 32 <= size ? (size - long * scale) / 2 : Math.min(16 + WALL * scale, Math.max(size - (long + WALL) * scale - 16, size / 2 - at * scale)));
+  /** Where our ship's corner is on the screen: so that everything fits, and else so that we are in the middle, but not further than the edge. */
+  const place = (size, from, to, at) => ((to - from) * scale <= size + 1 ? (size - (to - from) * scale) / 2 - from * scale : Math.min(-from * scale, Math.max(size - to * scale, size / 2 - at * scale)));
+
+  /** Flashes where something was hit: `{ x, y, at, size }`, and what we saw last, to know when that is. */
+  let flashes = [], seen = null, shake = 0;
+  function notice(space, foe, now) {
+    if (seen && space.hull < seen.hull) {
+      const hole = space.holes.at(-1);
+      if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
+      shake = 1;
+    }
+    if (seen && foe && space.foeHull < seen.foeHull) flashes.push({ x: foe.x - 3, y: foe.y, at: now, size: 3.5 });
+    // The one that is lost goes up in flames.
+    const lost = space.over > 0 && (space.hull === 0 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : { x: foe.x, y: foe.y, wide: 10, deep: 8 });
+    if (lost && space.over < 80 && flashes.length < 9) flashes.push({ x: lost.x + (Math.random() - 0.5) * lost.wide, y: lost.y + (Math.random() - 0.5) * lost.deep, at: now + Math.random() * 200, size: 4 });
+    flashes = flashes.filter((one) => now - one.at < 500);
+    seen = space;
+  }
 
   function draw(now) {
     frame = requestAnimationFrame(draw);
@@ -102,22 +125,28 @@ export function hold(main, room) {
     push();
     const all = room.draw(now), near = (one, to, far) => Math.hypot(one.x - to.x, one.y - to.y) < far;
     me = all.find((one) => one.id === room.you) ?? null;
-    const to = [place(width, WIDE, me?.x ?? WIDE / 2), place(height, DEEP, me?.y ?? DEEP / 2)];
+    const cells = all.filter((one) => one.id >= CELL), ship = all.find((one) => one.id === SHIP), foe = all.find((one) => one.id === FOE), space = room.space;
+    const powered = SOCKETS.map((socket) => cells.some((cell) => near(cell, socket, SEATED)));
+    // As in `pilot` in space.blood.
+    const pilot = powered[2] ? all.find((one) => one.id < SHIP && one.grab && one.breath >= 0 && near(one, SEAT, SEAT_REACH)) : null;
+    const gunner = powered[0] ? all.find((one) => one.id < SHIP && one.grab && one.breath >= 0 && near(one, GUNNER, SEAT_REACH)) : null;
+    const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && one !== gunner ? cells.filter((cell) => near(one, cell, REACH + CELL_REACH + ARM)) : []);
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
+    scale += ((me && (me === pilot || me === gunner) ? fit : Math.max(fit, LEAST)) - scale) * part;
+    const to = [place(width, VIEW.left, VIEW.right, me?.x ?? WIDE / 2), place(height, VIEW.top, VIEW.bottom, me?.y ?? DEEP / 2)];
     left += (to[0] - left) * part;
     top += (to[1] - top) * part;
     isPlaced = Boolean(me);
-    const cells = all.filter((one) => one.id >= CELL), ship = all.find((one) => one.id === SHIP);
-    const powered = SOCKETS.map((socket) => cells.some((cell) => near(cell, socket, SEATED)));
-    // As in `pilot` in space.blood.
-    const pilot = powered[2] ? all.find((one) => one.id < SHIP && one.grab && near(one, SEAT, SEAT_REACH)) : null;
-    const heldBy = (one) => (one.grab && one !== pilot ? cells.filter((cell) => near(one, cell, REACH + CELL_REACH + ARM)) : []);
+    if (space && foe) notice(space, foe, now);
     if (me) {
       if (Math.hypot(me.vx, me.vy) > 3) toDo.delete(hints[0]);
       if (heldBy(me).length) toDo.delete(hints[1]);
       if (me === pilot) toDo.delete(hints[2]);
-      const [next] = toDo;
+      if (me === gunner) toDo.delete(hints[3]);
+      if (me.grab && space.holes.some((hole) => near(me, hole, PATCH_REACH) && hole.left < PATCH)) toDo.delete(hints[4]);
+      // A hole is more urgent than anything else, and there is nothing to say about it before.
+      const next = space.holes.length && toDo.has(hints[4]) ? hints[4] : [...toDo].find((one) => one !== hints[4]);
       if (next && next !== hint.textContent) hint.textContent = next;
       hint.classList.toggle("gone", !next);
     }
@@ -125,20 +154,42 @@ export function hold(main, room) {
     const ratio = devicePixelRatio;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
-    if (ship) drawSky(ship);
-    if (ship) drawFlames(ship, now, ratio);
+    if (!ship || !foe) return;
+    drawSky(ship);
+    shake *= Math.exp(-6 * seconds);
+    const [homeLeft, homeTop] = [left, top];
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      left += Math.sin(now / 17) * shake * 5;
+      top += Math.cos(now / 13) * shake * 5;
+    }
+    drawFlames(ship, now, ratio);
+    if (space.foeHull > 0 || space.over < 30) drawFoe(foe, space.foeHull);
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(sheet.canvas, left * ratio - sheet.room, top * ratio - sheet.room);
+    const zoom = scale / base;
+    c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
+    c.drawImage(sheet.canvas, left * ratio - sheet.room * zoom, top * ratio - sheet.room * zoom, sheet.canvas.width * zoom, sheet.canvas.height * zoom);
+    c.globalAlpha = 1;
     c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
     const known = new Map(room.people.map((one) => [one.id, one]));
     for (const id of gaits.keys()) if (!known.has(id)) gaits.delete(id);
+    ROOMS.forEach((one, i) => drawThin(one, space.air[i]));
+    drawHull(0, DEEP + 1.1, WIDE - BOW, space.hull, HULL);
+    for (const hole of space.holes) drawHole(hole);
     SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i]));
-    drawWheel(powered[2], ship, Boolean(pilot));
+    drawWheel(powered[2], ship);
+    if (powered[2] && !pilot) drawSeat(SEAT);
+    if (powered[0] && !gunner) drawSeat(GUNNER);
     for (const cell of cells) drawCell(cell);
     for (const one of all) if (known.has(one.id)) for (const cell of heldBy(one)) drawArms(one, cell, known.get(one.id));
     if (pilot && known.has(pilot.id)) drawArms(pilot, { x: SEAT.x + 1.5, y: SEAT.y }, known.get(pilot.id));
+    if (gunner && known.has(gunner.id)) drawArms(gunner, { x: GUNNER.x + 0.6, y: 0.2 }, known.get(gunner.id));
     for (const one of all) if (known.has(one.id)) drawRunner(one, known.get(one.id), seconds);
+    drawGun(space, powered[0], Boolean(gunner));
+    for (const shell of space.shells) drawShell(shell);
+    for (const flash of flashes) drawFlash(flash, now);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
+    [left, top] = [homeLeft, homeTop];
+    if (space.over > 10) drawEnd(space.hull > 0);
   }
 
   /** Stars go by as the ship flies, the near ones faster. */
@@ -199,25 +250,170 @@ export function hold(main, room) {
   }
 
   /** The wheel in the bow, which leans where the ship is pushed. */
-  function drawWheel(isOn, ship, isHeld) {
+  function drawWheel(isOn, ship) {
     const x = SEAT.x + 1.7 + (ship?.px ?? 0) * 0.2, y = SEAT.y + (ship?.py ?? 0) * 0.35;
     c.lineWidth = 0.28;
     c.strokeStyle = isOn ? "#eadccb" : "#5a4a4c";
     c.beginPath();
     c.arc(x, y, 0.75, 0, 7);
     c.stroke();
-    if (!isOn || isHeld) return;
-    // Where to stand
+  }
+
+  /** Where to stand. */
+  function drawSeat({ x, y }) {
     c.lineWidth = 0.08;
-    c.strokeStyle = "#ff425880";
+    c.strokeStyle = "#ff425890";
     c.beginPath();
-    c.arc(SEAT.x, SEAT.y, REACH, 0, 7);
+    c.arc(x, y, REACH, 0, 7);
     c.stroke();
   }
 
+  /** Our gun, on top of the hull. Its tip glows when it is loaded, and a line shows where it points while someone works it. */
+  function drawGun({ aim, load }, isOn, isHeld) {
+    c.save();
+    c.translate(MUZZLE.x, MUZZLE.y);
+    c.rotate(aim);
+    if (isHeld) {
+      c.strokeStyle = "#eadccb50";
+      c.lineWidth = 0.1;
+      c.setLineDash([0.5, 0.9]);
+      c.beginPath();
+      c.moveTo(3, 0);
+      c.lineTo(44, 0);
+      c.stroke();
+      c.setLineDash([]);
+    }
+    const back = isOn ? (load / LOAD) ** 3 * 0.7 : 0;
+    c.fillStyle = "#2a0616";
+    c.fillRect(-0.4 - back, -0.45, 3.2, 0.9);
+    c.fillStyle = isOn && load === 0 ? "#eadccb" : isOn ? "#d9431f" : "#5a4a4c";
+    c.fillRect(2.2 - back, -0.45, 0.6, 0.9);
+    c.fillStyle = "#dc1f3a";
+    c.beginPath();
+    c.arc(0, 0, 1, 0, 7);
+    c.fill();
+    c.restore();
+  }
+
+  /** The other ship. It says that nobody real is in it. */
+  function drawFoe({ x, y }, hull) {
+    c.save();
+    c.translate(x, y);
+    const body = c.createLinearGradient(-5, -4, 5, 4);
+    ["#5a4a4c", "#241a1c", "#0c0b0b"].forEach((color, i) => body.addColorStop(i / 2, color));
+    c.fillStyle = body;
+    c.strokeStyle = "#7d0f3c";
+    c.lineWidth = 0.35;
+    c.lineJoin = "round";
+    c.beginPath();
+    for (const [px, py] of [[-5, 0], [-1.5, -2.2], [1, -4.2], [5, -4.2], [3.6, 0], [5, 4.2], [1, 4.2], [-1.5, 2.2]]) c.lineTo(px, py);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#dc1f3a";
+    c.beginPath();
+    c.arc(-2.2, 0, 0.6, 0, 7);
+    c.fill();
+    c.font = "1.5px Anton, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#a2a2a2";
+    c.fillText("NPC", 1.2, 0.1);
+    c.restore();
+    drawHull(x - 5, y + 5.4, 10, hull, FOE_HULL);
+  }
+
+  /** One mark for each hit that a ship still takes. */
+  function drawHull(x, y, wide, left, all) {
+    const step = wide / all;
+    for (let i = 0; i < all; i++) {
+      c.fillStyle = i < left ? "#dc1f3a" : "#3a2c2f";
+      c.fillRect(x + i * step, y, step * 0.7, 0.35);
+    }
+  }
+
+  /** A shell and its trail. Where one of theirs goes off, a ring closes in, so that one can get away. */
+  function drawShell({ x, y, vx, vy, left, ours }) {
+    const trail = c.createLinearGradient(x, y, x - vx * 0.12, y - vy * 0.12);
+    trail.addColorStop(0, ours ? "#eadccb" : "#ff4258");
+    trail.addColorStop(1, "#ff425800");
+    c.strokeStyle = trail;
+    c.lineWidth = 0.5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x - vx * 0.12, y - vy * 0.12);
+    c.stroke();
+    if (ours) return;
+    c.strokeStyle = "#ff4258";
+    c.lineWidth = 0.12;
+    for (const reach of [0.5, 0.5 + left * 2]) {
+      c.beginPath();
+      c.arc(x + vx * left, y + vy * left, reach, 0, 7);
+      c.stroke();
+    }
+  }
+
+  function drawFlash({ x, y, at, size }, now) {
+    const part = (now - at) / 500;
+    if (part < 0) return;
+    const reach = size * (0.3 + 0.7 * Math.sqrt(part)), fire = c.createRadialGradient(x, y, 0, x, y, reach);
+    ["#fff", "#eadccb", "#d9431f", "#dc1f3a00"].forEach((color, i) => fire.addColorStop(i / 3, color));
+    c.globalAlpha = 1 - part;
+    c.fillStyle = fire;
+    c.beginPath();
+    c.arc(x, y, reach, 0, 7);
+    c.fill();
+    c.globalAlpha = 1;
+  }
+
+  /** A hole that one sees space through. The ring around it closes as it gets patched. */
+  function drawHole({ x, y, left }) {
+    const jagged = (reach, fill) => {
+      c.fillStyle = fill;
+      c.beginPath();
+      for (let i = 0; i < 14; i++) c.lineTo(x + Math.cos((i / 7) * Math.PI) * reach * (i % 2 ? 0.62 : 1), y + Math.sin((i / 7) * Math.PI) * reach * (i % 2 ? 0.62 : 1));
+      c.fill();
+    };
+    jagged(1.15, "#d9431f");
+    jagged(0.9, "#000");
+    if (left >= PATCH) return;
+    c.strokeStyle = "#eadccb";
+    c.lineWidth = 0.22;
+    c.beginPath();
+    c.arc(x, y, 1.4, -Math.PI / 2, -Math.PI / 2 + (1 - left / PATCH) * Math.PI * 2);
+    c.stroke();
+  }
+
+  /** The less air there is in a room, the redder it gets, and it blinks when one can't breathe in there. */
+  function drawThin([x0, y0, x1, y1], air) {
+    if (air > 0.98) return;
+    c.save();
+    c.beginPath();
+    for (const [x, y] of [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]]) c.lineTo(x, y);
+    c.clip();
+    c.globalAlpha = (1 - air) * 0.45 + (air < THIN ? 0.12 * Math.sin(last / 160) : 0);
+    c.fillStyle = "#7d0f3c";
+    c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    c.restore();
+  }
+
+  function drawEnd(isWon) {
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    c.font = `${Math.min(width / 7, 110)}px Anton, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineWidth = 14;
+    c.lineJoin = "round";
+    c.strokeStyle = "#090909";
+    c.strokeText(isWon ? "THEY'RE GONE" : "SHIP LOST", width / 2, height / 2);
+    c.fillStyle = isWon ? "#eadccb" : "#dc1f3a";
+    c.fillText(isWon ? "THEY'RE GONE" : "SHIP LOST", width / 2, height / 2);
+  }
+
   /** Someone from above: two feet that step as fast as the floor goes by, and a disc of paper over them that catches the light. */
-  function drawRunner({ id, x, y, vx, vy }, { color, here }, seconds) {
-    c.globalAlpha = here ? 1 : 0.35;
+  function drawRunner({ id, x, y, vx, vy, breath }, { color, here }, seconds) {
+    c.globalAlpha = here && breath >= 0 ? 1 : 0.35;
     const speed = Math.hypot(vx, vy), gait = gaits.get(id) ?? { angle: Math.PI / 2, far: 0 };
     gaits.set(id, gait);
     gait.far += speed * seconds;
@@ -252,6 +448,13 @@ export function hold(main, room) {
     c.arc(x, y, REACH - 0.03, Math.PI * 1.1, Math.PI * 1.9);
     c.stroke();
     c.globalAlpha = 1;
+    if (breath >= 0.99) return;
+    // What is left of their breath, or how soon they come to
+    c.lineWidth = 0.2;
+    c.strokeStyle = breath < 0 ? "#ff4258" : "#f2f2f2";
+    c.beginPath();
+    c.arc(x, y, REACH + 0.25, -Math.PI / 2, -Math.PI / 2 + (breath < 0 ? 1 + breath : breath) * Math.PI * 2);
+    c.stroke();
   }
 
   /** The power cell: a heavy black can that glows from inside. */

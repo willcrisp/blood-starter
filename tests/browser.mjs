@@ -75,11 +75,16 @@ const isStarted = (page) => page.evaluate(() => room.isStarted);
 /** Where the page has everyone, by name. */
 const places = (page) => page.evaluate(() => Object.fromEntries(room.draw(performance.now()).map((one) => [room.people.find((who) => who.id === one.id)?.name, one])));
 
+/** Someone or something on board or in space, by its number. */
+const thing = (page, id) => page.evaluate((id) => room.draw(performance.now()).find((one) => one.id === id), id);
+
 /** Walks to a place with the keys, as a person would. */
 async function go(page, x, y) {
   const held = new Set();
   await until(`someone to get to ${x}, ${y}`, async () => {
-    const me = await page.evaluate(() => room.draw(performance.now()).find((one) => one.id === room.you)), dx = x - me.x, dy = y - me.y;
+    const me = await page.evaluate(() => room.draw(performance.now()).find((one) => one.id === room.you) ?? null);
+    if (!me) return false;
+    const dx = x - me.x, dy = y - me.y;
     const want = { KeyD: dx > 0.4, KeyA: dx < -0.4, KeyS: dy > 0.4, KeyW: dy < -0.4 };
     for (const [code, is] of Object.entries(want)) {
       if (is === held.has(code)) continue;
@@ -194,12 +199,11 @@ const tests = {
     assert.ok(Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
   },
 
-  async "carrying a power cell, and steering the ship"() {
-    const ann = await person("ship", "Ann", "&lag=40"), bob = await person("ship", "Bob");
+  async "carrying a power cell"() {
+    const ann = await person("cell", "Ann", "&lag=40"), bob = await person("cell", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
-    await wait(1000);
-    const thing = (page, id) => page.evaluate((id) => room.draw(performance.now()).find((one) => one.id === id), id);
+    await wait(500);
     // The cell in the gun's socket, from its right side to the door.
     await go(ann, 11, 8);
     await go(ann, 11, 3);
@@ -207,9 +211,15 @@ const tests = {
     await ann.keyboard.down("Space");
     await go(ann, 11, 3);
     await ann.keyboard.up("Space");
-    await wait(2000);
+    await wait(1500);
     const [mine, his] = [await thing(ann, 65_001), await thing(bob, 65_001)];
     assert.ok(his.x > 6 && Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
+  },
+
+  async "steering the ship"() {
+    const ann = await person("helm", "Ann", "&lag=40"), bob = await person("helm", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
     // The helm has power from the start.
     await go(bob, 18, 9);
     await go(bob, 28.5, 9);
@@ -224,6 +234,31 @@ const tests = {
     // It goes on by itself.
     await wait(500);
     assert.ok((await thing(ann, 64_000)).x > from.x + 1);
+  },
+
+  async "the fight: a gun that hits, and shells that make holes"() {
+    const ann = await person("fight", "Ann", "&lag=40"), bob = await person("fight", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    await go(ann, 11, 8);
+    await go(ann, 11, 3);
+    await go(ann, 18.5, 2.5);
+    await ann.keyboard.down("Space");
+    // She keeps the gun on the other ship, until they hit it and it hits them.
+    const space = (page) => page.evaluate(() => (room.draw(performance.now()), room.space));
+    const held = new Set();
+    await until("a hit on both sides", async () => {
+      const foe = await thing(ann, 64_001), { aim, hull, foeHull, holes } = await space(ann), off = Math.atan2(foe.y + 0.8, foe.x - 19.5) - aim;
+      for (const [code, is] of [["KeyS", off > 0.03], ["KeyW", off < -0.03]]) {
+        if (is === held.has(code)) continue;
+        await ann.keyboard[is ? "down" : "up"](code);
+        held[is ? "add" : "delete"](code);
+      }
+      return foeHull < 25 && hull < 20 && holes.length > 0;
+    }, 30_000);
+    await wait(300);
+    const [hers, his] = [await space(ann), await space(bob)];
+    assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 1 && his.holes.length > 0, JSON.stringify({ hers, his }));
   },
 
   async "a lost connection, a reload and a copy of the tab"() {
@@ -282,9 +317,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([4, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([5, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [4, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [5, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

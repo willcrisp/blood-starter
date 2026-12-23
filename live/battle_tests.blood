@@ -1,0 +1,133 @@
+namespace live
+
+/// A new round with one person at a place, who holds on.
+priv fn alone(x: f64, y: f64) -> Space {
+    let s = Space.new()
+    let one = resting(1, x, y)
+    one.push.grab = true
+    s.bodies.push(one)
+    s
+}
+
+test "the gun: it loads, shoots, kicks and hits, and without power it does nothing" {
+    let s = alone(GUNNER.x, GUNNER.y)
+    let hits = false
+    let shots: u64 = 0
+    let was: u64 = 0
+    for _i in 0..600u64 {
+        // A gunner who aims at where the other ship is.
+        let foe = s.find(FOE)
+        let ship = s.find(SHIP)
+        let x = foe.x - ship.x - MUZZLE.x
+        let y = foe.y - ship.y - MUZZLE.y
+        let off = y / x - s.aim.sin() / s.aim.cos()
+        for b in mut s.bodies { if b.id == 1 { b.push.y = if off > 0.03 { 30 } else if off < -0.03 { 0 } else { 15 } } }
+        step(mut s)
+        let ours: u64 = 0
+        for one in s.shells { if one.is_ours { ours += 1 } }
+        if ours > was { shots += 1 }
+        was = ours
+        if s.foe_hull < FOE_HULL { hits = true }
+    }
+    assert hits && shots >= 5
+    let dark = alone(GUNNER.x, GUNNER.y)
+    for b in mut dark.bodies { if b.id == CELL + 1 { b.x = 11.0 } }
+    dark.foe_load = 200
+    for _i in 0..150u64 { step(mut dark) }
+    assert dark.shells.len() == 0 && dark.load == LOAD
+}
+
+test "their shells hit a ship that goes on as it does, and miss one that turns away" {
+    let still = Space.new()
+    let away = Space.new()
+    for b in mut still.bodies { if b.id == SHIP { b.vx = 30.0 } }
+    for b in mut still.bodies { if b.id == FOE { b.vx = 30.0 } }
+    still.foe_load = 1
+    away.foe_load = 1
+    for i in 0..60u64 {
+        step(mut still)
+        for b in mut away.bodies { if b.id == SHIP && i > 0 { b.vy += 80.0 * MOMENT } }
+        step(mut away)
+    }
+    assert still.hull == HULL - 2 && still.holes.len() == 2 && still.shells.len() == 0
+    assert away.hull == HULL && away.holes.len() == 0
+}
+
+test "a hole empties its room, and the others through the doors, until someone patches it" {
+    let s = alone(11.0, 9.0)
+    s.foe_load = 250
+    s.holes.push(Hole { x: 7.0, y: 3.5, left: PATCH })
+    for _i in 0..160u64 { step(mut s) }
+    assert s.air[0] < 0.7 && s.air[3] < 1.0 && s.air[2] > s.air[0]
+    for b in mut s.bodies { if b.id == 1 {
+        b.x = 7.0
+        b.y = 2.5
+    } }
+    for _i in 0..60u64 { step(mut s) }
+    assert s.holes.len() == 0
+    // The pump fills them again.
+    for b in mut s.bodies { if b.id == CELL {
+        b.x = AIR.x
+        b.y = AIR.y
+        b.vx = 0.0
+        b.vy = 0.0
+    } }
+    let low = s.air[0]
+    s.foe_load = 250
+    for _i in 0..200u64 { step(mut s) }
+    assert s.air[0] > low + 0.2
+}
+
+test "without air one passes out, and comes to in the middle of the ship" {
+    let s = alone(6.0, 15.0)
+    let is_out = false
+    let is_back = false
+    for i in 0..360u64 {
+        s.foe_load = 250
+        if i < 230 { for k in 0..4u64 { s.air[k] = 0.0 } } else { for k in 0..4u64 { s.air[k] = 1.0 } }
+        step(mut s)
+        let me = s.find(1)
+        if me.breath < 0.0 { is_out = true }
+        if is_out && me.breath > 0.0 && (me.x - 11.0).abs() < 1.0 { is_back = true }
+    }
+    assert is_out && is_back
+}
+
+test "the end: when a ship is gone, nobody shoots, and then everyone is in the lobby again" {
+    let r = Room.new()
+    let _ = r.join("Ann", "a")
+    r.start()
+    r.space.foe_hull = 0
+    for _i in 0..100u64 { r.tick() }
+    assert r.is_started && r.space.shells.len() == 0 && r.space.over == 100
+    for _i in 0..20u64 { r.tick() }
+    assert !r.is_started
+    // And once more from the beginning.
+    r.start()
+    assert r.space.foe_hull == FOE_HULL && r.space.over == 0
+}
+
+test "a whole fight looks the same after it was packed" (random: u64) {
+    let dice = std.rand.seeded(random % 1_000_000)
+    let r = Room.new()
+    for i in 0..5u64 { assert r.join("p", "$i") is .Some(_) }
+    r.start()
+    let ends: u64 = 0
+    for i in 0..4000u64 {
+        for b in mut r.space.bodies { if b.id < SHIP && dice.below(15) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(3) > 0 } } }
+        step(mut r.space)
+        if r.space.over == 1 { ends = i }
+        if i % 10 != 0 { continue }
+        let out = std.bytes.Bytes.new()
+        push_space(mut out, r.space)
+        let .Some(s) = read_space(out.view_of(), 0) else { assert false }
+        assert s.bodies.len() == r.space.bodies.len() && s.shells.len() == r.space.shells.len() && s.holes.len() == r.space.holes.len()
+        assert s.hull == r.space.hull && s.time == r.space.time && s.aim == r.space.aim && s.shots == r.space.shots && s.volley == r.space.volley
+        for b in r.space.bodies {
+            let same = s.find(b.id)
+            assert (same.x - b.x).abs() < 0.01 && (same.y - b.y).abs() < 0.01 && (same.breath - b.breath).abs() < 0.01
+        }
+    }
+    // Without anyone who knows what to do, the ship is lost in the end.
+    assert ends > 0
+}

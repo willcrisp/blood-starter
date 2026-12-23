@@ -11,8 +11,8 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
   each seed.
 - The page and the server run the same `live/` code. Raise `VERSION` in `live/wire.blood` when a message changes. Open pages then
   reload themselves.
-- `step` in `live/space.blood` must give the same on both sides: no dice and no clock in it. What it goes by has to be in `Body`, and `Body` in
-  `Room.sight` and `read_bodies`. Change those together.
+- `step` in `live/battle.blood`, and all it calls, must give the same on both sides: no dice and no clock in it. What it goes by has to be in `Space` and `Body`, and those in
+  `push_space` and `read_space` in `live/sight.blood`. Change them together.
 - `live/beat.blood` is the only clock, replay and smoothing there is. Don't write another one. If something is missing, add it there, and keep
   it free of what your game is about.
 - Never apply what someone did when the message comes. `Orders.take` it, so that it happens in the same moment as on their page.
@@ -20,7 +20,7 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
 - Little and slow things go in `ToPage.Room`, all of it whenever some of it changes (set `is_new`). Many and fast things go in `Room.sight`.
 - Nothing in the server's loop may wait. It is one thread for everyone.
 - In `web/live.js`, take an answer (`#take`) before calling the module again. All answers share one buffer.
-- The sizes, places and numbers in `live/space.blood` (`WALLS`, `SOCKETS`, `SEAT` and so on) and `COLORS` are also in `web/hold.js` and `web/lobby.js`, and the order of messages in `a full room` in `tests/browser.mjs`.
+- The sizes, places and numbers in `live/space.blood` and `live/battle.blood` (`WALLS`, `SOCKETS`, `SEAT` and so on) and `COLORS` are also in `web/hold.js` and `web/lobby.js`, and the order of messages in `a full room` in `tests/browser.mjs`.
 - Only real people: no pretend players to fill a screen.
 - Keep to `docs/look.md` for anything that shows, and to few words on the page.
 - Art is code in `art/pieces`, rendered with `scripts/art.sh`. Never change a file in `art/out` by hand, and look at each picture you make.

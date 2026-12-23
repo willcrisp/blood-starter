@@ -11,6 +11,8 @@ pub const AWAY: u64 = 30_000
 /// Someone we hear nothing from for this many moments doesn't push any more, such as in a tab that was hidden. Pages say what they do at
 /// least every 5 moments.
 const QUIET: u64 = 20
+/// How many moments the end of a fight stays on the screen.
+const ENDING: u64 = 110
 
 /// What only the server knows about someone.
 priv struct Guest {
@@ -32,8 +34,8 @@ pub struct Room {
     pub is_started: bool
     /// Goes up at every start, so that what was done in an earlier round doesn't count.
     pub round: u64
-    /// Where everyone is, once it is started, the power cells, and the ship.
-    pub bodies: Vec<Body>
+    /// Everything there is, once it is started: where everyone is, the ships, and the fight.
+    pub space: Space
     pub orders: Orders<Push>
     priv last_id: u64
     /// Whether everyone has to hear how the room is now.
@@ -41,7 +43,7 @@ pub struct Room {
 }
 
 pub fn Room.new() -> Room {
-    Room { people: [], guests: [], is_started: false, round: 0, bodies: [], orders: Orders.new(), last_id: 0, is_new: false }
+    Room { people: [], guests: [], is_started: false, round: 0, space: Space.new(), orders: Orders.new(), last_id: 0, is_new: false }
 }
 
 /// Room codes are part of the address, so they are kept simple: a to z, digits and dashes.
@@ -137,7 +139,7 @@ pub fn Room.lose(mut r: Room, id: u64, now: u64) {
 priv fn Room.remove(mut r: Room, id: u64) {
     r.people.retain { p => p.id != id }
     r.guests.retain { g => g.id != id }
-    r.bodies.retain { b => b.id != id }
+    r.space.bodies.retain { b => b.id != id }
     r.orders.forget(id)
     r.is_new = true
 }
@@ -169,10 +171,11 @@ pub fn Room.start(mut r: Room) {
     }
     let ids: Vec<u64> = []
     for p in r.people { ids.push(p.id) }
+    r.space = Space.new()
+    // The crew comes first.
+    let rest = std.mem.replace(mut r.space.bodies, [])
     for id in ids { r.place(id) }
-    r.bodies.push(Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST })
-    r.bodies.push(Body { id: CELL + 1, x: GUN.x, y: GUN.y, vx: 0.0, vy: 0.0, push: REST })
-    r.bodies.push(Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST })
+    for b in rest { r.space.bodies.push(b) }
     r.is_new = true
 }
 
@@ -180,7 +183,7 @@ pub fn Room.start(mut r: Room) {
 pub fn Room.back(mut r: Room) {
     if !r.is_started { return }
     r.is_started = false
-    r.bodies.clear()
+    r.space = Space.new()
     r.people.retain { p => p.is_here }
     r.guests.retain { g => g.gone_at == 0 }
     r.is_new = true
@@ -197,14 +200,14 @@ priv fn Room.place(mut r: Room, id: u64) {
         let to_x = 2.0 + (spot % 8).to_f64() * 2.4
         let to_y = if spot < 8 { 7.8 } else { 10.2 }
         let room: f64 = 1000.0
-        for b in r.bodies { if b.id != SHIP { room = std.num.min(room, (b.x - to_x) * (b.x - to_x) + (b.y - to_y) * (b.y - to_y)) } }
+        for b in r.space.bodies { if !is_ship(b.id) { room = std.num.min(room, (b.x - to_x) * (b.x - to_x) + (b.y - to_y) * (b.y - to_y)) } }
         if room > best + 0.001 {
             best = room
             x = to_x
             y = to_y
         }
     }
-    r.bodies.push(Body { id, x, y, vx: 0.0, vy: 0.0, push: REST })
+    r.space.bodies.push(resting(id, x, y))
 }
 
 /// Someone pushes differently from moment `at` on. It waits for that moment, so that it happens in the same one as on their page.
@@ -219,70 +222,23 @@ pub fn Room.push(mut r: Room, id: u64, round: u64, n: u64, at: u64, push: Push) 
 /// Lets one moment pass.
 pub fn Room.tick(mut r: Room) {
     if !r.is_started { return }
-    for o in r.orders.due() { for b in mut r.bodies { if b.id == o.who { b.push = o.act } } }
+    for o in r.orders.due() { for b in mut r.space.bodies { if b.id == o.who { b.push = o.act } } }
     for g in r.guests {
         if r.orders.at - g.heard_at <= QUIET { continue }
-        for b in mut r.bodies { if b.id == g.id { b.push = REST } }
+        for b in mut r.space.bodies { if b.id == g.id { b.push = REST } }
     }
-    step(mut r.bodies)
+    step(mut r.space)
     r.orders.next()
+    // Some seconds after the fight, everyone meets in the lobby again.
+    if r.space.over > ENDING { r.back() }
 }
 
-/// How a place and a speed are sent: in steps of 1/1600, as far as 20 from the middle, and of 1/800, up to 40.
-const PLACES: f64 = 1600.0
-const SPEEDS: f64 = 800.0
-/// How many bytes each body takes, and the ship.
-const BODY: u64 = 13
-const SHIP_BYTES: u64 = 32
-
-/// The ship can be anywhere and as fast as it likes, so it goes exactly.
-priv fn push_exact(mut out: std.bytes.Bytes, x: f64) { out.push_u64_le(x.to_bits()) }
-
-priv fn exact(bytes: [u8], at: u64) -> f64 {
-    let bits: u64 = 0
-    for i in 0..8u64 { bits = bits | (bytes[at + i].to_u64() << (i * 8)) }
-    std.f64.from_bits(bits)
-}
-
-priv fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
-
-pub fn part(bytes: [u8], at: u64, scale: f64) -> f64 { (two(bytes, at).to_f64() - 32_768.0) / scale }
-
-/// What someone gets to see now: the stamp, the ship, and then everyone. `read_bodies` reads it.
+/// What someone gets to see now: the stamp, and then `push_space`.
 pub fn Room.sight(r: Room, id: u64, mut out: std.bytes.Bytes) -> bool {
     let i = r.find(id) ?? return false
     if !r.is_started { return false }
     let stamp = Stamp { me: id, n: r.guests[i].n, early: r.guests[i].early, at: r.orders.at }
     stamp.push(mut out)
-    for b in r.bodies { if b.id == SHIP { for x in [b.x, b.y, b.vx, b.vy] { push_exact(mut out, x) } } }
-    for b in r.bodies {
-        if b.id == SHIP { continue }
-        out.push_u16_le(b.id.to_u16())
-        push_part(mut out, b.x - WIDE / 2.0, PLACES)
-        push_part(mut out, b.y - DEEP / 2.0, PLACES)
-        push_part(mut out, b.vx, SPEEDS)
-        push_part(mut out, b.vy, SPEEDS)
-        out.push_byte(b.push.x)
-        out.push_byte(b.push.y)
-        out.push_byte(if b.push.grab { 1 } else { 0 })
-    }
+    push_space(mut out, r.space)
     true
-}
-
-/// Reads everyone after the stamp, or nothing if it makes no sense.
-pub fn read_bodies(bytes: [u8]) -> Option<Vec<Body>> {
-    if bytes.len() < STAMP + SHIP_BYTES || (bytes.len() - STAMP - SHIP_BYTES) % BODY != 0 { return .None }
-    let out: Vec<Body> = []
-    let i = STAMP + SHIP_BYTES
-    while i < bytes.len() {
-        out.push(Body {
-            id: two(bytes, i), x: part(bytes, i + 2, PLACES) + WIDE / 2.0, y: part(bytes, i + 4, PLACES) + DEEP / 2.0
-            vx: part(bytes, i + 6, SPEEDS), vy: part(bytes, i + 8, SPEEDS), push: Push { x: bytes[i + 10], y: bytes[i + 11], grab: bytes[i + 12] == 1 }
-        })
-        i += BODY
-    }
-    let ship = Body { id: SHIP, x: exact(bytes, STAMP), y: exact(bytes, STAMP + 8), vx: exact(bytes, STAMP + 16), vy: exact(bytes, STAMP + 24), push: REST }
-    if !(ship.x + ship.y + ship.vx + ship.vy).is_finite() { return .None }
-    out.push(ship)
-    .Some(move out)
 }

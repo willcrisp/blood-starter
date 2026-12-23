@@ -27,7 +27,7 @@ pub struct View {
     pub sorry: str
     /// Whether the page has to show something else now.
     pub is_new: bool
-    pub bodies: Vec<Body>
+    pub space: Space
     /// One for each body, in the same order.
     priv shown: Vec<Shown>
     pub beat: Beat<Push>
@@ -45,9 +45,11 @@ pub struct View {
 const VISIBLE: f64 = 0.15
 
 pub fn View.new(room: str, name: str, pass: str) -> View {
+    let space = Space.new()
+    space.bodies = []
     View {
         room: room.clone(), name: name.clone(), pass: pass.clone(), online: false, you: 0, people: [], is_started: false, round: 0, sorry: "", is_new: true
-        bodies: [], shown: [], beat: Beat.new(REST), off: 0.0, checks: 0, misses: 0, ping_at: 0.0, heard_at: 0.0, outbox: []
+        space: move space, shown: [], beat: Beat.new(REST), off: 0.0, checks: 0, misses: 0, ping_at: 0.0, heard_at: 0.0, outbox: []
     }
 }
 
@@ -131,7 +133,9 @@ pub fn View.push(mut v: View, x: u8, y: u8, grab: bool) { v.beat.act = Push { x:
 // ---- Where everyone is ----
 
 priv fn View.rest(mut v: View) {
-    v.bodies = []
+    v.space.bodies = []
+    v.space.shells = []
+    v.space.holes = []
     v.shown = []
     v.beat.lose()
     v.beat.act = REST
@@ -143,22 +147,28 @@ priv fn where_shown(b: Body, s: Shown, passed: f64) -> V3 { s.was.plus(place_of(
 
 /// Plays one moment with what we do in it.
 priv fn View.play(mut v: View, act: Push) {
-    for i in 0..v.bodies.len() {
-        if v.bodies[i].id == v.you { v.bodies[i].push = act }
-        v.shown[i].was = place_of(v.bodies[i])
+    for i in 0..v.space.bodies.len() {
+        if v.space.bodies[i].id == v.you { v.space.bodies[i].push = act }
+        v.shown[i].was = place_of(v.space.bodies[i])
     }
-    step(mut v.bodies)
+    step(mut v.space)
+    // Who comes to somewhere else is there at once, and doesn't fly through the ship.
+    for i in 0..v.space.bodies.len() {
+        let b = v.space.bodies[i]
+        if !is_ship(b.id) && (b.x - v.shown[i].was.x).abs() + (b.y - v.shown[i].was.y).abs() > 3.0 { v.shown[i] = Shown { was: place_of(b), drift: NO_DRIFT } }
+    }
 }
 
 /// Reads what `Room.sight` wrote. Returns false if it makes no sense.
 priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
-    let .Some(bodies) = read_bodies(bytes) else { return false }
+    if bytes.len() < STAMP { return false }
+    let .Some(space) = read_space(bytes, STAMP) else { return false }
     if !v.is_started { return true }
     let from = v.beat.hear(stamp_of(bytes), now)
 
-    let before = std.mem.replace(mut v.bodies, move bodies)
+    let before = std.mem.replace(mut v.space, move space).bodies
     let shown = std.mem.replace(mut v.shown, [])
-    for b in v.bodies { v.shown.push(Shown { was: place_of(b).minus(speed_of(b).times(MOMENT)), drift: NO_DRIFT }) }
+    for b in v.space.bodies { v.shown.push(Shown { was: place_of(b).minus(speed_of(b).times(MOMENT)), drift: NO_DRIFT }) }
     // Up to the moment where our page is, with everything we did since.
     for at in from..v.beat.at {
         let act = v.beat.act_at(at)
@@ -167,8 +177,8 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
 
     // Everything goes on from where it was drawn, with the speed that it had there.
     let passed = v.beat.passed(now)
-    for i in 0..v.bodies.len() {
-        let b = v.bodies[i]
+    for i in 0..v.space.bodies.len() {
+        let b = v.space.bodies[i]
         for k in 0..before.len() {
             if before[k].id != b.id { continue }
             let by = where_shown(before[k], shown[k], passed).minus(where_shown(b, v.shown[i], passed))
@@ -187,8 +197,8 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
     true
 }
 
-/// Plays on to `now`, which is when the frame shows, and writes everyone as numbers for drawing: whose it is, x, y, the speed in
-/// both directions, what they push to the side and down, from -1 to 1, and 1 if they grab.
+/// Plays on to `now`, which is when the frame shows, and writes everything as numbers for drawing. `Room.draw` in `web/live.js` reads them.
+/// Places out in space count from our ship as it is drawn, but its own is the one in space.
 pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     while v.is_started && v.beat.is_due(now) {
         let act = v.beat.act
@@ -198,10 +208,36 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     }
     let seconds = v.beat.since_frame(now)
     let passed = v.beat.passed(now)
-    for i in 0..v.bodies.len() {
-        let b = v.bodies[i]
+    let ship = resting(SHIP, 0.0, 0.0)
+    let ship_shown = v3(0.0, 0.0, 0.0)
+    for i in 0..v.space.bodies.len() {
         v.shown[i].drift.settle(seconds)
+        if v.space.bodies[i].id != SHIP { continue }
+        ship = v.space.bodies[i]
+        ship_shown = where_shown(ship, v.shown[i], passed)
+    }
+    let s = v.space
+    for x in [s.aim, s.load.to_f64(), s.hull.to_f64(), s.foe_hull.to_f64(), s.over.to_f64(), s.air[0], s.air[1], s.air[2], s.air[3], s.holes.len().to_f64(), s.shells.len().to_f64()] {
+        put(mut out, x)
+    }
+    for hole in s.holes { for x in [hole.x, hole.y, hole.left.to_f64()] { put(mut out, x) } }
+    // How long it is until the moment ends that is drawn now, as shells are where they are then.
+    let early = (1.0 - passed) * MOMENT
+    for one in s.shells {
+        let vx = one.vx - ship.vx
+        let vy = one.vy - ship.vy
+        for x in [one.id.to_f64(), one.x - ship.x - vx * early, one.y - ship.y - vy * early, vx, vy, one.left.to_f64() * MOMENT + early, if one.is_ours { 1.0 } else { 0.0 }] {
+            put(mut out, x)
+        }
+    }
+    for i in 0..s.bodies.len() {
+        let b = s.bodies[i]
         let at = where_shown(b, v.shown[i], passed)
-        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, (b.push.x.to_f64() - 15.0) / 15.0, (b.push.y.to_f64() - 15.0) / 15.0, if b.push.grab { 1.0 } else { 0.0 }] { out.push_u32_le(x.to_f32().to_bits()) }
+        if b.id == FOE { at = at.minus(ship_shown) }
+        let x = (b.push.x.to_f64() - 15.0) / 15.0
+        let y = (b.push.y.to_f64() - 15.0) / 15.0
+        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, b.breath] { put(mut out, x) }
     }
 }
+
+priv fn put(mut out: std.bytes.Bytes, x: f64) { out.push_u32_le(x.to_f32().to_bits()) }
