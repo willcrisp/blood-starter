@@ -86,14 +86,15 @@ armor('pit', '#131419', { rough: 0.7, metal: 0.2 }); armor('gun', '#5e6068', { r
 
 floors('deck', '#262930'); floors('deck2', '#1f2127'); floors('deck3', '#2c2f36');
 // A color for each kind of room, all of them dark: air is green like old copper, guns are brown, supplies are dusty, the star map and the helm are blue
-floors('air1', '#252f2f'); floors('air2', '#1d2626'); floors('gun1', '#312a28'); floors('gun2', '#282221'); floors('dust1', '#37332b'); floors('dust2', '#2d2a24'); floors('nav1', '#222a38'); floors('nav2', '#1b2230'); floors('helm1', '#272d38'); floors('helm2', '#1f242e'); floors('floorbar', '#3b3f48');
+floors('air1', '#252f2f'); floors('air2', '#1d2626'); floors('heat1', '#2f2625'); floors('heat2', '#251e1e'); floors('gun1', '#312a28'); floors('gun2', '#282221'); floors('dust1', '#37332b'); floors('dust2', '#2d2a24'); floors('nav1', '#222a38'); floors('nav2', '#1b2230'); floors('helm1', '#272d38'); floors('helm2', '#1f242e'); floors('floorbar', '#3b3f48');
 armor('wall', '#7a7e88', { rough: 0.45, metal: 0.4, seams: 0, vary: 0.05 });
 armor('bonedim', '#8d867a', { chip: 0.6, under: '#34373f', seams: 0, rough: 0.6 }); armor('well', '#07080a', { seams: 0 }); armor('air', '#56666e', { seams: 0, rough: 0.4 }); armor('fire', '#a3141c', { chip: 0.1, seams: 0, rough: 0.35, metal: 0.1 }); armor('cable', '#8e2a24', { seams: 0, rough: 0.5 });
 armor('crate', '#6b5c47', { chip: 0.25, under: '#3a332b', seams: 0, rough: 0.75, metal: 0 }); armor('crate2', '#47505a', { chip: 0.5, under: '#7b7f88', seams: 0, rough: 0.55 }); armor('canvas', '#544d3f', { seams: 0, rough: 0.9, metal: 0 }); armor('canvas2', '#3f4642', { seams: 0, rough: 0.9, metal: 0 }); armor('rope', '#7a6c52', { seams: 0, rough: 0.9, metal: 0 });
 armor('rubber', '#17181c', { seams: 0, rough: 0.5, metal: 0 }); armor('hose', '#5b3a2c', { seams: 0, rough: 0.6, metal: 0 }); armor('brass', '#6e5b36', { seams: 0, rough: 0.45, metal: 0.5 }); armor('paper', '#a89f8e', { seams: 0, rough: 0.9, metal: 0 }); armor('cushion', '#4a2420', { seams: 0, rough: 0.8, metal: 0 }); armor('blanket', '#4f2a26', { seams: 0, rough: 0.95, metal: 0 }); armor('rug', '#3d2226', { seams: 0, rough: 0.95, metal: 0 }); armor('rug2', '#2a2f3c', { seams: 0, rough: 0.95, metal: 0 }); armor('screen2dim', '#35506a', { seams: 0, rough: 0.5, metal: 0 });
+light('rod0', '#ffcf9a', 1.5); light('rod1', '#ff6a30', 1.3); light('rod2', '#ff4a26', 0.8); light('rod3', '#c22a14', 0.35);
 light('glowline', '#ff4a26', 0.6); light('screen', '#7fc0ff', 1.1); light('screen2', '#7fc0ff', 0.22); light('screen3', '#7fc0ff', 0.07);
 light('window', '#ffd9a0', 5); light('white', '#bfe9ff', 5); light('drive', '#ff6a30', 3); light('core', '#ff4a26', 4); light('signal', '#ff3b30', 8);
-const edgeOf = { red: 'rededge', pit: 'pit', window: 'window', white: 'white', drive: 'drive', core: 'core', signal: 'signal', glowline: 'glowline', screen: 'screen', screen2: 'screen2', screen3: 'screen3', well: 'well', deck: 'deck3', deck2: 'deck', bonedim: 'bonedim', crate: 'crate', canvas: 'canvas', canvas2: 'canvas2', rope: 'rope', rubber: 'rubber', hose: 'hose', paper: 'paper', cushion: 'cushion', blanket: 'blanket', rug: 'rug', rug2: 'rug2', brass: 'brass', screen2dim: 'screen2dim', floorbar: 'floorbar', air1: 'floorbar', air2: 'air1', gun1: 'floorbar', gun2: 'gun1', dust1: 'floorbar', dust2: 'dust1', nav1: 'floorbar', nav2: 'nav1', helm1: 'floorbar', helm2: 'helm1' };
+const edgeOf = { red: 'rededge', pit: 'pit', window: 'window', white: 'white', drive: 'drive', core: 'core', signal: 'signal', glowline: 'glowline', screen: 'screen', screen2: 'screen2', screen3: 'screen3', well: 'well', deck: 'deck3', deck2: 'deck', bonedim: 'bonedim', crate: 'crate', canvas: 'canvas', canvas2: 'canvas2', rope: 'rope', rubber: 'rubber', hose: 'hose', paper: 'paper', cushion: 'cushion', blanket: 'blanket', rug: 'rug', rug2: 'rug2', brass: 'brass', screen2dim: 'screen2dim', floorbar: 'floorbar', air1: 'floorbar', air2: 'air1', heat1: 'floorbar', heat2: 'heat1', rod0: 'rod0', rod1: 'rod1', rod2: 'rod2', rod3: 'rod3', gun1: 'floorbar', gun2: 'gun1', dust1: 'floorbar', dust2: 'dust1', nav1: 'floorbar', nav2: 'nav1', helm1: 'floorbar', helm2: 'helm1' };
 
 // ---------- one big mesh
 const V = [], F = [], K = [], LID = new Set();
@@ -332,7 +333,7 @@ if (open) {
   block(at(-0.1), grow(DECK, 0.7).map(G), 0.1 + FLOOR - 0.012, 'pit', 0);
   const room = ([x0, y0, x1, y1], keys, w = 2, d = 2) => { const nx = round((x1 - x0) / w), ny = max(1, round((y1 - y0) / d)); tiles(x0, y0, x1, y1, (x1 - x0) / nx, (y1 - y0) / ny, keys, DECK); };
   const { rooms } = layout;
-  room(rooms.air, ['air2', 'air2', 'air1']); room([24, 8, 25, 14], ['deck3'], 1, 6); room([118, 8, 119, 14], ['deck3'], 1, 6); room(rooms.hall, ['deck3', 'deck3', 'deck'], 3, 1.75); room(rooms.helm, ['helm1', 'helm2', 'helm2']);
+  room(rooms.air, ['air2', 'air2', 'air1']); room(rooms.engine, ['heat1', 'heat2', 'heat2'], 1.85, 2); room([11, 7.5, 12, 14.5], ['deck3'], 1, 7); room([24, 8, 25, 14], ['deck3'], 1, 6); room([118, 8, 119, 14], ['deck3'], 1, 6); room(rooms.hall, ['deck3', 'deck3', 'deck'], 3, 1.75); room(rooms.helm, ['helm1', 'helm2', 'helm2']);
   for (const r of [...rooms['gun bays, upper'], ...rooms['gun bays, lower']]) room(r, ['gun1', 'gun1', 'gun2'], 2.15, 2.15);
   room(rooms.navigation, ['nav1', 'nav2'], 2.2, 2.15); room(rooms.supplies, ['dust1', 'dust2'], 1.8, 2.15);
 
@@ -348,6 +349,7 @@ if (open) {
     for (let i = 0; i < row.length - 1; i++) { const a = row[i][0] + row[i][2], b = row[i + 1][0]; tiles(a, y, b, y + 1, (b - a) / 2, 1, ['deck3'], DECK); stripes(a + 0.1, y + 0.2, b - a - 0.2, 0.6, 7); for (const x of [a - 0.7, b]) put(x, y, 0.7, 1, INNER, 0.08, 'gun', 0.025); }
   }
   for (const x of [24, 118]) { stripes(x + 0.2, 8.1, 0.6, 5.8, 8); for (const y of [7.3, 14]) put(x, y, 1, 0.7, INNER, 0.08, 'gun', 0.025); }
+  stripes(11.2, 7.7, 0.6, 6.6, 9); for (const y of [6.8, 14.5]) put(11, y, 1, 0.7, INNER, 0.08, 'gun', 0.025);
   // Warm pipes along the hall
   for (const y of [7.62, 14.3]) for (const [x, , w] of WALLS.filter((q) => q[1] === (y < 11 ? 6.5 : 14.5) && q[3] === 1)) put(x + 0.4, y, w - 0.8, 0.08, top0, 0.012, 'glowline', 0);
 
@@ -367,11 +369,9 @@ if (open) {
   for (const y of [2.5, 19.5]) cable([[57.6, y], [56.4, y]]);
   cable([[60.4, 2.5], [69.3, 2.5]]); cable([[60.4, 19.5], [67.3, 19.5]]);
 
-  // The air: two large fans in the floor, and tanks along the stern
-  for (const y of [5, 17]) { const p = [15.5, y], r = 3; disc(p, r + 0.5, top0, 0.012, 'dark'); disc(p, r, top0 + 0.012, 0.003, 'well', 0); for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI, [cx, cy] = G(p), P = (t, q) => [cx + cos(t) * q * U, cy + sin(t) * q * U]; block(at(top0 + 0.016), [P(a, 0.5), P(a + 0.12, r * 0.95), P(a + 0.5, r * 0.9), P(a + 0.9, 0.5)], 0.01, 'dark', 0.002); } ring(p, r, r + 0.22, top0 + 0.012, 0.03, 'gun'); disc(p, 0.65, top0 + 0.02, 0.03, 'dark', 0.01); ring(p, r * 0.64, r * 0.64 + 0.1, top0 + 0.03, 0.01, 'gun'); }
-  for (let i = 0; i < 8; i++) { const y = 0.6 + i * 2.65; if (abs(y + 1.1 - 11) < 0.6) continue; tube([...G([0.45, y]), 0.24], [...G([0.45, y + 2.2]), 0.24], [[0, 0.08], [0.1, 0.18], [0.9, 0.18], [1, 0.08]], i % 3 ? 'air' : 'bare', 12); }
-  cable([[7.5, 11], [15.5, 11], [15.5, 8.5]]); cable([[15.5, 11], [15.5, 13.5]]);
-  for (const y of [0, 21.4]) for (const x of [6, 9]) put(x, y, 2.4, 0.6, 0, 0.4, x === 9 ? 'bare' : 'dark', 0.04);
+  // The air: two large fans in the floor
+  for (const y of [5, 17]) { const p = [16.2, y], r = 3; disc(p, r + 0.5, top0, 0.012, 'dark'); disc(p, r, top0 + 0.012, 0.003, 'well', 0); for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI, [cx, cy] = G(p), P = (t, q) => [cx + cos(t) * q * U, cy + sin(t) * q * U]; block(at(top0 + 0.016), [P(a, 0.5), P(a + 0.12, r * 0.95), P(a + 0.5, r * 0.9), P(a + 0.9, 0.5)], 0.01, 'dark', 0.002); } ring(p, r, r + 0.22, top0 + 0.012, 0.03, 'gun'); disc(p, 0.65, top0 + 0.02, 0.03, 'dark', 0.01); ring(p, r * 0.64, r * 0.64 + 0.1, top0 + 0.03, 0.01, 'gun'); }
+  cable([[16.2, 9.6], [16.2, 8.5]]); cable([[16.2, 12.4], [16.2, 13.5]]);
 
   // Supplies: extinguishers in a rack. The boxes are in clutter.js
   { const [x, y, w, d] = extinguishers; put(x, y, w, d, 0, 0.12, 'dark', 0.03); put(x, y, w, 0.2, 0, 0.62, 'gun', 0.03); const n = 6, l = w / n; for (let i = 0; i <= n; i++) put(x + i * l - (i ? (i === n ? 0.12 : 0.06) : 0), y + 0.1, 0.12, d - 0.15, 0.1, 0.3, 'gun', 0.02); for (let i = 0; i < n; i++) { const [a, b] = G([x + (i + 0.5) * l, y + 0.28]); extinguisher([a, b, 0.34], [a, b - 0.86 * U, 0.34], U); } }
@@ -384,10 +384,12 @@ if (open) {
   { const { stand } = posts.helmsman; disc(stand, 3.6, top0, 0.01, 'dark'); ring(stand, 3.3, 3.45, top0 + 0.01, 0.008, 'bonedim'); }
   cable([[125.5, 17], [130.4, 17], [130.4, 12.4], [138, 12.4], [138, 11], [139.4, 11]]);
 
-  furnish({ block, tube, world, shift, rect, disk, G, U, FLOOR }, layout);
+  furnish({ ring, block, tube, world, shift, rect, disk, G, U, FLOOR }, layout);
 
   const lamp = (x, y, hex, energy, z = 0.95) => { const l = D.lights.new('lamp', 'POINT'); l.energy = energy * 2.6; l.color = linear(hex); l.shadow_soft_size = 0.3; const ob = D.objects.new('lamp', l); ob.location = [...G([x, y]), z]; ob.visible_camera = false; scene.collection.objects.link(ob); };
-  for (const [x, y] of [[5, 4], [5, 18], [15.5, 11]]) lamp(x, y, '#cfe6ff', 11);
+  for (const [x, y] of [[21.5, 4], [21.5, 18], [16.2, 11]]) lamp(x, y, '#cfe6ff', 11);
+  // The reactor lights its room
+  for (const [x, y] of [[9.3, 11], [5.8, 7.6], [5.8, 14.4], [2.4, 8], [2.4, 14]]) lamp(x, y, '#ff7a45', 8, 0.8); lamp(8.6, 2.4, '#ffc79a', 7); lamp(8.6, 19.6, '#ffc79a', 7);
   for (let x = 30; x < 118; x += 11) lamp(x, 11, '#ffd2a0', 11);
   for (const { stand: [x, y] } of GUNS) { lamp(x - 5, y, '#ffc79a', 8); lamp(x + 6, y, '#ffc79a', 8); }
   lamp(90, 4, '#ffb27a', 8); lamp(87, 18, '#bfe9ff', 9); lamp(95, 18.5, '#bfe9ff', 6);

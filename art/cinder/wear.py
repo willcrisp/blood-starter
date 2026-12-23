@@ -43,7 +43,7 @@ gaps = lambda y: [((a[0] + a[2] + b[0]) / 2) for row in [sorted(w for w in layou
 up, down = gaps(6.5), gaps(14.5)
 
 # The ways that people run: along the hall, through each door, and to what is behind it
-ways = [([(16, 11), (26, 11), (75, 10.8), (120, 11), (134, 11), (141, 11)], 1.0), ([(26, 10), (70, 10), (118, 10.4)], 0.6), ([(26, 12), (75, 12.2), (118, 11.8)], 0.6), ([(7, 11), (22, 11)], 0.8), ([(125, 16), (128, 12.5), (134, 11)], 0.6), ([(120, 9.6), (122.6, 4), (128, 1.9), (141, 2)], 0.6), ([(129.2, 11), (129.2, 3)], 0.6), ([(135.2, 12), (135.2, 19.6), (142, 19.4)], 0.6), ([(7, 10), (11, 5.4), (11, 2)], 0.5), ([(7, 12), (11, 16.6), (11, 20)], 0.5), ([(22, 10), (20, 3)], 0.5)]
+ways = [([(16, 11), (26, 11), (75, 10.8), (120, 11), (134, 11), (141, 11)], 1.0), ([(26, 10), (70, 10), (118, 10.4)], 0.6), ([(26, 12), (75, 12.2), (118, 11.8)], 0.6), ([(9.4, 11), (22, 11)], 0.8), ([(9.6, 11), (8, 14.4), (3, 14.6)], 0.8), ([(9.6, 11), (8, 7.6), (3, 7.4)], 0.8), ([(9.6, 8), (9.4, 2), (3, 1.8)], 0.6), ([(9.6, 14), (9.4, 20), (3, 20.2)], 0.6), ([(125, 16), (128, 12.5), (134, 11)], 0.6), ([(120, 9.6), (122.6, 4), (128, 1.9), (141, 2)], 0.6), ([(129.2, 11), (129.2, 3)], 0.6), ([(135.2, 12), (135.2, 19.6), (142, 19.4)], 0.6), ([(13, 11), (20.6, 14), (20.6, 18)], 0.5), ([(22, 10), (20, 3)], 0.5)]
 spots = [(g['stand'][0], g['stand'][1]) for g in layout['guns']] + [tuple(sockets['upper guns']), tuple(sockets['lower guns']), (90.5, 2.4), (87, 18.6), tuple(sockets['navigation'])]
 for x, y in spots:
     doors = up if y < 11 else down
@@ -112,13 +112,13 @@ bare += tread.array(0.012) * (0.12 + 0.16 * walked)
 
 # Dirt: along the walls, where nobody walks, and what leaked
 walls = np.zeros((size[1], size[0]), bool)
-for x, y, w, d in layout['walls'] + layout['piles'] + layout['consoles']: walls[int(y * S):int((y + d) * S), int(x * S):int((x + w) * S)] = True
+for x, y, w, d in layout['walls'] + layout['piles'] + layout['consoles'] + layout['engines']: walls[int(y * S):int((y + d) * S), int(x * S):int((x + w) * S)] = True
 walls[0], walls[-1], walls[:, 0], walls[:, -1] = True, True, True, True
 near = np.exp(-zoom(distance_transform_edt(~walls[::4, ::4]), 4, order=1) * 4 / S / 0.7)
 clouds = noise(2.2, 1.5)
 dirt = near * (0.35 + 0.6 * clouds) + soft(0.5, 0.78, clouds) * 0.38
 oil = Sheet()
-leaks = [(9 + r(-3, 3), r(2, 20)) for _ in range(7)] + [(g['stand'][0] + r(-6, 6), g['stand'][1] + r(-1.5, 1.5)) for g in layout['guns'] for _ in range(3)] + [(r(27, 116), r(8, 14)) for _ in range(12)] + [(r(121, 140), r(2, 20)) for _ in range(4)] + [(88.2, 4.6), (92.6, 3.3)]
+leaks = [(r(1, 10), r(1, 21)) for _ in range(11)] + [(g['stand'][0] + r(-6, 6), g['stand'][1] + r(-1.5, 1.5)) for g in layout['guns'] for _ in range(3)] + [(r(27, 116), r(8, 14)) for _ in range(12)] + [(r(121, 140), r(2, 20)) for _ in range(4)] + [(88.2, 4.6), (92.6, 3.3)]
 for x, y in leaks:
     q = r(0.25, 0.75)
     for _ in range(9): oil.dot(x + rng.normal(0, q * 0.5), y + rng.normal(0, q * 0.4), q * r(0.3, 0.8), q * r(0.3, 0.7), r(130, 215))
@@ -145,7 +145,7 @@ for p in sockets.values():  # Corners around each socket: keep this free
         for sy in (-1, 1): paint.line([(x + sx * 2, y + sy * 1.3), (x + sx * 2, y + sy * 2), (x + sx * 1.3, y + sy * 2)], 255, 5)
 x0, x1 = 86.6, 94.4
 for i in np.arange(x0, x1, 0.6): paint.d.polygon([(a * S, b * S) for a, b in [(i, 1.62), (i + 0.3, 1.62), (i + 0.1, 1.38), (i - 0.2, 1.38)]], fill=255)
-for y in (5, 17): paint.d.ellipse([(15.5 - 3.9) * S, (y - 3.9) * S, (15.5 + 3.9) * S, (y + 3.9) * S], outline=255, width=4)
+for y in (5, 17): paint.d.ellipse([(16.2 - 3.9) * S, (y - 3.9) * S, (16.2 + 3.9) * S, (y + 3.9) * S], outline=255, width=4)
 # The mark of the old fleet, in front of the helm: a Gate with its three sockets
 gx, gy = 131, 11
 for q, w in ((4.3, 9), (3.7, 4)):
@@ -154,7 +154,15 @@ for k in range(3):
     a = math.radians(k * 120); px, py = gx + 4 * math.cos(a), gy + 4 * math.sin(a)
     paint.d.ellipse([(px - 0.62) * S, (py - 0.62) * S, (px + 0.62) * S, (py + 0.62) * S], outline=255, width=6)
 paint.d.polygon([((gx + a) * S, (gy + b) * S) for a, b in [(-2.2, -1.1), (2.4, 0), (-2.2, 1.1), (-1.3, 0)]], fill=255)
+# Keep away from the reactor: a striped ring around it, and the sign for what is inside, at the door
+fresh = Sheet()
+hx, hy, hr = *layout['reactor']['at'], layout['reactor']['reach']
+for k in range(36): fresh.d.arc([(hx - hr - 0.75) * S, (hy - hr - 0.75) * S, (hx + hr + 0.75) * S, (hy + hr + 0.75) * S], k * 10, k * 10 + 5, fill=255, width=14)
+for x in (13.2,):
+    for k in range(3): fresh.d.pieslice([(x - 1.15) * S, (11 - 1.15) * S, (x + 1.15) * S, (11 + 1.15) * S], k * 120 - 120, k * 120 - 60, fill=255)
+    fresh.d.ellipse([(x - 0.4) * S, (11 - 0.4) * S, (x + 0.4) * S, (11 + 0.4) * S], fill=0); fresh.d.ellipse([(x - 0.24) * S, (11 - 0.24) * S, (x + 0.24) * S, (11 + 0.24) * S], fill=255)
 painted = paint.array() * soft(0.36, 0.54, noise(0.45, 1.3)) * (1 - 0.45 * walked) * (1 - np.clip(scratch.array() + deep.array(), 0, 1))
+painted = np.maximum(painted, fresh.array() * soft(0.28, 0.4, noise(0.4)) * (1 - 0.7 * np.clip(scratch.array() + deep.array(), 0, 1)))  # This one gets painted again
 
 out = np.stack([np.clip(v, 0, 1) * 255 for v in (bare, dirt, painted)], -1).astype(np.uint8)
 Image.fromarray(out).save(sys.argv[2])

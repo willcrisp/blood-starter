@@ -381,8 +381,11 @@ const tests = {
     assert.equal(await ann.locator(".cores i").count(), 3);
     // Whoever is at a post doesn't need it any more, and the other one can still read it.
     await toMap(ann);
+    // The way there can take as long as the brief stays by itself, so both of them get it again first.
+    for (const page of [ann, bob]) await page.reload();
+    for (const page of [ann, bob]) await until("the brief again", async () => (await isRead(page)) === false);
     await ann.keyboard.down("Space");
-    await until("the brief to go", () => isRead(ann));
+    await until("the brief to go", () => isRead(ann), 4000);
     assert.equal(await isRead(bob), false);
   },
 
@@ -442,9 +445,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([14, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([15, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [14, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [15, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

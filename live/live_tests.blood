@@ -140,6 +140,24 @@ test "nobody gets off the ship or into each other" (random: u64) {
     }
 }
 
+test "the reactor is round and in the way, and a hole below it is moved to where hands reach" {
+    let all: Vec<Body> = [Body { id: 1, x: 10.0, y: 11.4, vx: 0.0, vy: 0.0, push: Push { x: 0, y: 15, grab: false, work: false }, breath: 1.0, angle: 0.0, spin: 0.0 }]
+    for _i in 0..100u64 {
+        run(mut all)
+        assert far_from(all[0], REACTOR) > REACTOR_REACH + REACH - 0.001
+    }
+    // Whoever pushes on slides around it.
+    assert all[0].y > 13.0
+    let inside: Vec<Spot> = [REACTOR, Spot { x: 5.0, y: 10.2 }, Spot { x: 8.3, y: 11.0 }]
+    for one in inside {
+        let at = beside_reactor(one.x, one.y)
+        let far = ((at.x - REACTOR.x) * (at.x - REACTOR.x) + (at.y - REACTOR.y) * (at.y - REACTOR.y)).sqrt()
+        assert (far - REACTOR_REACH).abs() < 0.001
+    }
+    let free = beside_reactor(14.0, 9.0)
+    assert free.x == 14.0 && free.y == 9.0
+}
+
 test "someone runs: soon at full speed and soon at rest, no faster with two keys, and along a wall" {
     let all: Vec<Body> = [Body { id: 1, x: 28.0, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: false }, breath: 1.0, angle: 0.0, spin: 0.0 }]
     for _i in 0..7u64 { run(mut all) }
