@@ -301,7 +301,7 @@ export function hold(main, room) {
     c.font = `${1.6}px Anton, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillStyle = isOn ? "#dc1f3a" : "#6a5558";
+    c.fillStyle = isOn ? "#d8d0c2" : "#5b5e66";
     c.fillText(name.toUpperCase(), ...at);
   }
 
@@ -538,16 +538,43 @@ export function hold(main, room) {
     c.stroke();
   }
 
-  /** The less air there is in a room, the redder it gets, and it blinks when one can't breathe in there. */
+  /** The less air there is in a room, the darker and colder it gets: frost grows in from its walls, and blinks when one can't breathe in there. */
   function drawThin([x0, y0, x1, y1], air) {
     if (air > 0.98) return;
     c.save();
     c.beginPath();
     for (const [x, y] of [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]]) c.lineTo(x, y);
     c.clip();
-    c.globalAlpha = (1 - air) * 0.45 + (air < THIN ? 0.12 * Math.sin(last / 160) : 0);
-    c.fillStyle = "#7d0f3c";
-    c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    const cold = 1 - air, wide = x1 - x0, deep = y1 - y0;
+    c.globalAlpha = cold * 0.6;
+    c.fillStyle = "#04080d";
+    c.fillRect(x0, y0, wide, deep);
+    c.globalAlpha = 0.1 + cold * 0.4 + (air < THIN ? 0.2 * Math.sin(last / 160) : 0);
+    const far = 0.3 + 1.7 * cold;
+    for (const [x, y, dx, dy] of [[x0, y0, 0, far], [x0, y1, 0, -far], [x0, y0, far, 0], [x1, y0, -far, 0]]) {
+      const ice = c.createLinearGradient(x, y, x + dx, y + dy);
+      ["#bfe9ffa0", "#bfe9ff30", "#bfe9ff00"].forEach((color, i) => ice.addColorStop(i / 2, color));
+      c.fillStyle = ice;
+      c.fillRect(x, y, dx || wide, dy || deep);
+    }
+    c.strokeStyle = "#dff4ff";
+    c.lineWidth = 0.035;
+    c.beginPath();
+    // Needles of ice, four for each unit. The sine makes each as long and as slanted as it was in the last frame.
+    const needle = (x, y, dx, dy, i) => {
+      const chance = Math.abs(Math.sin(i * 78.2) * 43.7) % 1, long = cold * (0.2 + 1.1 * chance ** 4), slant = Math.sin(i * 5.3) * long * 0.8;
+      c.moveTo(x, y);
+      c.lineTo(x + dx * long + dy * slant, y + dy * long + dx * slant);
+    };
+    for (let i = 0; i < wide * 4; i++) {
+      needle(x0 + i / 4, y0, 0, 1, i + 1);
+      needle(x0 + i / 4, y1, 0, -1, i + 501);
+    }
+    for (let i = 0; i < deep * 4; i++) {
+      needle(x0, y0 + i / 4, 1, 0, i + 1001);
+      needle(x1, y0 + i / 4, -1, 0, i + 1501);
+    }
+    c.stroke();
     c.restore();
   }
 
