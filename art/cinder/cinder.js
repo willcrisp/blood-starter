@@ -91,9 +91,9 @@ armor('wall', '#7a7e88', { rough: 0.45, metal: 0.4, seams: 0, vary: 0.05 });
 armor('bonedim', '#8d867a', { chip: 0.6, under: '#34373f', seams: 0, rough: 0.6 }); armor('well', '#07080a', { seams: 0 }); armor('air', '#56666e', { seams: 0, rough: 0.4 }); armor('fire', '#a3141c', { chip: 0.1, seams: 0, rough: 0.35, metal: 0.1 }); armor('cable', '#8e2a24', { seams: 0, rough: 0.5 });
 armor('crate', '#6b5c47', { chip: 0.25, under: '#3a332b', seams: 0, rough: 0.75, metal: 0 }); armor('crate2', '#47505a', { chip: 0.5, under: '#7b7f88', seams: 0, rough: 0.55 }); armor('canvas', '#544d3f', { seams: 0, rough: 0.9, metal: 0 }); armor('canvas2', '#3f4642', { seams: 0, rough: 0.9, metal: 0 }); armor('rope', '#7a6c52', { seams: 0, rough: 0.9, metal: 0 });
 armor('rubber', '#17181c', { seams: 0, rough: 0.5, metal: 0 }); armor('hose', '#5b3a2c', { seams: 0, rough: 0.6, metal: 0 }); armor('brass', '#6e5b36', { seams: 0, rough: 0.45, metal: 0.5 }); armor('paper', '#a89f8e', { seams: 0, rough: 0.9, metal: 0 }); armor('cushion', '#4a2420', { seams: 0, rough: 0.8, metal: 0 }); armor('blanket', '#4f2a26', { seams: 0, rough: 0.95, metal: 0 }); armor('rug', '#3d2226', { seams: 0, rough: 0.95, metal: 0 }); armor('rug2', '#2a2f3c', { seams: 0, rough: 0.95, metal: 0 }); armor('screen2dim', '#35506a', { seams: 0, rough: 0.5, metal: 0 });
-light('glowline', '#ff4a26', 0.6); light('screen', '#7fc0ff', 1.1); light('screen2', '#7fc0ff', 0.22);
+light('glowline', '#ff4a26', 0.6); light('screen', '#7fc0ff', 1.1); light('screen2', '#7fc0ff', 0.22); light('screen3', '#7fc0ff', 0.07);
 light('window', '#ffd9a0', 5); light('white', '#bfe9ff', 5); light('drive', '#ff6a30', 3); light('core', '#ff4a26', 4); light('signal', '#ff3b30', 8);
-const edgeOf = { red: 'rededge', pit: 'pit', window: 'window', white: 'white', drive: 'drive', core: 'core', signal: 'signal', glowline: 'glowline', screen: 'screen', screen2: 'screen2', well: 'well', deck: 'deck3', deck2: 'deck', bonedim: 'bonedim', crate: 'crate', canvas: 'canvas', canvas2: 'canvas2', rope: 'rope', rubber: 'rubber', hose: 'hose', paper: 'paper', cushion: 'cushion', blanket: 'blanket', rug: 'rug', rug2: 'rug2', brass: 'brass', screen2dim: 'screen2dim', floorbar: 'floorbar', air1: 'floorbar', air2: 'air1', gun1: 'floorbar', gun2: 'gun1', dust1: 'floorbar', dust2: 'dust1', nav1: 'floorbar', nav2: 'nav1', helm1: 'floorbar', helm2: 'helm1' };
+const edgeOf = { red: 'rededge', pit: 'pit', window: 'window', white: 'white', drive: 'drive', core: 'core', signal: 'signal', glowline: 'glowline', screen: 'screen', screen2: 'screen2', screen3: 'screen3', well: 'well', deck: 'deck3', deck2: 'deck', bonedim: 'bonedim', crate: 'crate', canvas: 'canvas', canvas2: 'canvas2', rope: 'rope', rubber: 'rubber', hose: 'hose', paper: 'paper', cushion: 'cushion', blanket: 'blanket', rug: 'rug', rug2: 'rug2', brass: 'brass', screen2dim: 'screen2dim', floorbar: 'floorbar', air1: 'floorbar', air2: 'air1', gun1: 'floorbar', gun2: 'gun1', dust1: 'floorbar', dust2: 'dust1', nav1: 'floorbar', nav2: 'nav1', helm1: 'floorbar', helm2: 'helm1' };
 
 // ---------- one big mesh
 const V = [], F = [], K = [], LID = new Set();
@@ -380,12 +380,9 @@ if (open) {
   { const { stand, console: [x, y, w, d] } = posts.navigator; put(x, y, w, d, 0, 0.46, 'dark', 0.05); put(x + 0.25, y + 0.55, w - 0.5, d - 0.75, 0.46, 0.012, 'well', 0); put(x + w / 2 - 1.3, y + 0.62, 2.6, d - 0.89, 0.472, 0.01, 'screen', 0); for (const q of [0.5, w - 1.9]) put(x + q, y + 0.7, 1.4, d - 1.05, 0.472, 0.01, 'screen2', 0); for (let i = 0; i < 9; i++) put(x + 0.5 + i * 0.68, y + 0.16, 0.42, 0.2, 0.46, 0.02, i % 4 === 1 ? 'bone' : 'gun', 0.006); disc(stand, 1.5, top0, 0.012, 'dark'); ring(stand, 1.28, 1.42, top0 + 0.012, 0.008, 'bonedim'); }
   cable([[95.5, 19.5], [91, 19.5], [91, 21.2], [90.5, 21.2]]);
 
-  // The helm: desks along the bow, that leave the floor free, and a round place at the wheel
-  put(149.2, 8.4, 0.8, 5.2, 0, 0.5, 'dark', 0.04); for (let i = 0; i < 4; i++) put(149.35, 8.62 + i * 1.22, 0.45, 1.05, 0.5, 0.012, i % 3 ? 'screen' : 'screen2', 0);
-  for (const s of [-1, 1]) { const Y = (y) => (s < 0 ? y : DEEP - y), q = (t, w) => [WIDE - BOW + BOW * t - w * 0.707, Y(BOW * t + w * 0.707)]; block(at(0), [q(0.08, 0), q(0.92, 0), q(0.92, 0.7), q(0.08, 0.7)].map(G), 0.46, 'dark', 0.05); for (let i = 0; i < 6; i++) { const t = 0.12 + i * 0.13; block(at(0.46), [q(t, 0.15), q(t + 0.1, 0.15), q(t + 0.1, 0.5), q(t, 0.5)].map(G), 0.012, i % 3 === 1 ? 'screen' : i % 3 ? 'screen2' : 'well', 0); } }
+  // The helm: a round place at the wheel. The consoles of the bridge around it are in clutter.js
   { const { stand } = posts.helmsman; disc(stand, 3.6, top0, 0.01, 'dark'); ring(stand, 3.3, 3.45, top0 + 0.01, 0.008, 'bonedim'); }
-  cable([[125.5, 17], [136, 17], [136, 11], [139.4, 11]]);
-  for (const y of [0, 21.4]) for (const [x, w] of [[121.4, 3.6], [127, 3], [133, 5]]) { put(x, y, w, 0.6, 0, 0.44, 'dark', 0.04); put(x + 0.25, y + 0.14, w - 0.5, 0.3, 0.44, 0.012, x === 127 ? 'well' : 'screen2', 0); }
+  cable([[125.5, 17], [130.4, 17], [130.4, 12.4], [138, 12.4], [138, 11], [139.4, 11]]);
 
   furnish({ block, tube, world, shift, rect, disk, G, U, FLOOR }, layout);
 
