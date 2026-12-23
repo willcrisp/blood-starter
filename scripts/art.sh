@@ -1,5 +1,5 @@
 #!/bin/sh
-# Renders the pieces in art/pieces to art/out, with a Blender that has no window. Needs Baku: scripts/get-baku.sh
+# Renders the pieces in art/pieces to art/out, with a Blender that has no window. Needs Baku: scripts/get-baku.sh. On Windows: art.ps1
 #   scripts/art.sh               all of them
 #   scripts/art.sh ship tree     only these
 #   SAMPLES=8 scripts/art.sh     rough, to look at while you work

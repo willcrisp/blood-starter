@@ -13,6 +13,14 @@ SAMPLES=8 scripts/art.sh ship    # rough and quick, while you work on it
 python3 -m http.server -d art 8000    # then open http://127.0.0.1:8000/look.html
 ```
 
+On Windows, in PowerShell, without WSL:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\get-baku.ps1              # once
+powershell -ExecutionPolicy Bypass -File scripts\art.ps1                   # every piece
+powershell -ExecutionPolicy Bypass -File scripts\art.ps1 ship -Samples 8   # one, rough
+```
+
 For each piece you get:
 
 - **Pictures** with nothing behind them, for a 2D or isometric game. A piece that turns has one for each direction. The shadow is in the picture, half see-through.
@@ -82,7 +90,7 @@ For another view, change `TILT` and the camera's `rotation_euler` together with 
 
 ## For AIs: driving Baku
 
-`skills/baku/SKILL.md` is Baku's own guide, and long. This is what you need most, and what we ran into. All of it was tried with 0.7.5 on Linux without a graphics card.
+`skills/baku/SKILL.md` is Baku's own guide, and long. This is what you need most, and what we ran into. All of it was tried with 0.7.5 on Linux without a graphics card, and the two scripts also on Windows.
 
 **The shape of it.** `ba --session NAME script FILE --root DIR` runs a script in a Blender that stays open under that name. `ba --session NAME session.shutdown` ends it. `scripts/art.sh` does both. To
 try something, write to it directly:
@@ -111,9 +119,9 @@ ba --session try-rock session.shutdown
 - **Look at every picture you make.** That a script went well says nothing about how it looks.
 
 **Which Baku.** `scripts/get-baku.sh` installs 0.7.5 from GitHub, so it also works where `anoma.ly` is blocked. Baku's repository is ahead of that: its newest code has another engine and another skill (`ba run`,
-`ba.shape`), which 0.7.5 doesn't have. So go by the guide in `skills/baku/`, and not by the one in their repository. For a newer version, change `VERSION` and `SHA256` in `scripts/get-baku.sh`, copy the skill from
+`ba.shape`), which 0.7.5 doesn't have. So go by the guide in `skills/baku/`, and not by the one in their repository. For a newer version, change the version and the hash in `scripts/get-baku.sh` and `scripts/get-baku.ps1`, copy the skill from
 `~/.local/share/baku/current/skills/baku`, and render everything again.
 
-There is also `ba mcp`, for tools that speak MCP. We haven't tried that, nor macOS. The scripts here don't run on Windows itself: use WSL there.
+There is also `ba mcp`, for tools that speak MCP. We haven't tried that, nor macOS.
 
 Baku and Blender are under the GPL. What you make with them is yours.
