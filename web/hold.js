@@ -6,20 +6,23 @@ import { COLORS } from "./lobby.js";
 import { mission, verdict } from "./mission.js";
 
 // The same as in live/space.blood and live/battle.blood.
-const WIDE = 32, DEEP = 18, REACH = 0.9, BOW = 6, CELL = 65_000, CELL_REACH = 0.7, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
-const HULL = 20, FOE_HULL = 170, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, THIN = 0.25, GUNNER = { x: 18.5, y: 2.5 }, MUZZLE = { x: 19.5, y: -0.8 };
-/** The rooms, in the order of `air`: from where to where. */
-const ROOMS = [[0, 0, 21.75, 6.25], [0, 11.75, 21.75, 18], [21.75, 0, 32, 18], [0, 6.25, 21.75, 11.75]];
-/** What the screen shows if it is large enough: the deck for the crew, and both ships for whoever steers. Whoever
- * shoots sees far, but only what the gun points at: so many radians to each side. */
-const DECK = { left: -4, right: 36, top: -6.2, bottom: 23.5 }, BOTH = { left: -14, right: 50, top: -35, bottom: 24 }, SIGHT = { left: 19.5 - 40, right: 19.5 + 40, top: -52, bottom: 5 }, ARC = 0.24;
-/** Where to stand for the star map, and what is on it: places in space, which `space.heading` and our ship's own place go with. */
-const NAVIGATOR = { x: 2.6, y: 9 }, CONSOLE = { x: 0.7, y: 9 };
+const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0.7, CAN = 65_100, CAN_REACH = 0.5, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
+const HULL = 20, FOE_HULL = 170, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
+/** The rooms, in the order of `air`: from where to where, and which of the `SOCKETS` gives them light. The hall and the supplies always have some. */
+const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 84.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1]];
+/** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
+const GUNS = [[40, -1.5, 40, 3], [71, -1.5, 71, 3], [107, -1.5, 107, 3], [40, 23.5, 40, 19], [69, 23.5, 69, 19], [109, 23.5, 109, 19]].map(([x, y, sx, sy]) => ({ x, y, isUpper: y < 0, stand: { x: sx, y: sy } }));
+/** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
+const BOTH = { left: -52, right: 214, top: -72, bottom: 78 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
+/** Whoever shoots sees far, but only what the gun points at: so many radians to each side. */
+const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.24;
+/** Where to stand for the star map, and its desk, which is in the picture. */
+const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** How places are called on the map, and their color. Those with a core glow. The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
 const PLACES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"] };
 const MAP = { left: -360, right: 3480, top: -660, bottom: 660 }, NEAR = 45, GATE_REACH = 90, FROST = "#bfe9ff", NOWHERE = 255;
-const SEAT = { x: 28.5, y: 9 }, WHEEL = { x: 30.2, y: 9 }, SEAT_REACH = 2.6, SEATED = 0.4;
-const SOCKETS = [{ x: 3.5, y: 3, name: "Gun", at: [11, 4.6] }, { x: 3.5, y: 15, name: "Air", at: [19.1, 15] }, { x: 25, y: 13.5, name: "Helm", at: [25.4, 4.6] }];
+const SEAT = { x: 143, y: 11 }, WHEEL = { x: 145.5, y: 11 }, SEAT_REACH = 2.6, SEATED = 0.4;
+const SOCKETS = [{ x: 59, y: 2.5, name: "Guns", at: [63.6, 2.5] }, { x: 59, y: 19.5, name: "Guns", at: [63.6, 19.5] }, { x: 6, y: 11, name: "Air", at: [10.4, 11] }, { x: 124, y: 17, name: "Helm", at: [128.8, 17] }, { x: 97, y: 19.5, name: "Map", at: [93.2, 19.5] }];
 /** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
  * steers or shoots sees everything that is theirs to see. */
 const LEAST = 14;
@@ -39,10 +42,17 @@ const PLACE_SCALE = 16, YARD_ARMS = [[-11, -19.2, 1.2], [12, -19.2, 1.9], [-3, 1
 const SLEEPER = { picture: load("maw-asleep.webp"), scale: 30.367, origin: [675.9, 485.1], x: 28, y: 15 };
 /** The sheets, `[legs, body]`, of the colors that were needed so far. */
 const mechs = new Map();
-/** The ship without its roof, from straight above: `art/cruiser.js` makes it. It has 40 pixels for a unit, and the corner of the deck is at this pixel. */
-const PICTURE = { scale: 40, left: 1000, top: 280 }, picture = load("ship.webp");
+/** The ship from straight above, without its roof: `art/cruiser.js` makes it. The whole of it, and then the deck in three pieces, which are sharper. For each: so many pixels
+ * for a unit, and the place of its corner on the deck. */
+const PICTURES = [["ship.webp", 13, -52, -20], ["deck-0.webp", 40, -4, -8], ["deck-1.webp", 40, 49, -8], ["deck-2.webp", 40, 102, -8]].map(([src, scale, x, y]) => ({ picture: load(src), scale, x, y }));
+/** The Gatling cannon, pointing right: `art/gun` makes it. The turret, the barrels, and how they glow, which has 8 pictures in a row that are a sixth of a turn together. */
+const GUN = { wide: 672, deep: 304, scale: 80, pictures: ["base", "barrels", "hot"].map((part) => load(`gun-${part}.webp`)) };
+const CAN_PICTURE = { picture: load("extinguisher.webp"), wide: 2 };
+/** Those who come for us, from straight above, with the bow to the right: so many pixels for a unit, the pixel in the middle, and how far they reach to the side. They are as
+ * large as `build_of` in live/battle.blood says. */
+const FOES = { raider: { picture: load("foe-raider.webp"), scale: 23.667, at: [894.7, 392.8], deep: 16 } };
 /** Where flames come out, `[x, y, half their width]`: from the engines, from the tips of the bow to brake, and from the upper side of the hull. The lower side is the same. */
-const ENGINES = [[-22.9, -0.76, 1.3], [-21.5, 6.67, 1.3], [-21.5, 11.33, 1.3], [-22.9, 18.76, 1.3]], BRAKES = [[70.5, 6.6, 0.4], [70.5, 11.4, 0.4]], SIDES = [[-5.6, -2.3, 0.7], [34, 2.5, 0.7]];
+const ENGINES = [[-46.7, -4, 2.2], [-43.8, 5.17, 2.4], [-43.8, 11, 2.4], [-43.8, 16.83, 2.4], [-46.7, 26, 2.2]], BRAKES = [[206, 7.6, 0.7], [206, 14.4, 0.7]], SIDES = [[-12, -3, 0.9], [138, -3, 0.9]];
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 /** How many moments the wreck burns before the ending covers it. */
 const ENDING = 25;
@@ -53,7 +63,7 @@ export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
   // One at a time, until each was done once.
   const isTouch = matchMedia("(pointer: coarse)").matches;
-  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the star map", "Hold a second finger at the gun to shoot, until it is too hot", "Hold a second finger at a hole to patch it"] : ["Run with WASD", "Hold left click to grab a power cell, or press E", "Hold Space at the wheel to steer: W and S for speed, A and D to turn", "Hold Space at the star map to find the way", "Hold Space at the gun and left click to shoot, until it is too hot", "Hold Space at a hole to patch it"];
+  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the star map", "Hold a second finger at the gun to shoot, until it is too hot", "Hold a second finger at a hole to patch it", "Hold a second finger to take an extinguisher to the fire"] : ["Run with WASD", "Hold left click to grab a power cell, or press E", "Hold Space at the wheel to steer: W and S for speed, A and D to turn", "Hold Space at the star map to find the way", "Hold Space at the gun and left click to shoot, until it is too hot", "Hold Space at a hole to patch it", "Fire! Grab an extinguisher from the supplies, and hold Space near the flames"];
   const toDo = new Set(hints);
   const hint = el("p", { class: "hint" }, hints[0]);
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -69,7 +79,7 @@ export function hold(main, room) {
   // Left click grabs while it is down, and E until it is pressed again or the cell is lost: `gripAt` is when we last had one. Space works.
   // On a touch screen, any finger after the first does both.
   const held = new Set(), fingers = new Set();
-  let steerer = null, aim = null, mouse = null, picked = 0, isGunner = false, isNavigator = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
+  let steerer = null, aim = null, mouse = null, picked = 0, myGun = null, isNavigator = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
@@ -79,10 +89,10 @@ export function hold(main, room) {
     const at = aim ?? mouse;
     // At the star map one stands still, and the keys go from place to place.
     if (isNavigator) x = y = 0;
-    else if (!held.size && isGunner && at && room.space) {
+    else if (!held.size && myGun && at && room.space) {
       // The gun turns to where the mouse or the finger is.
-      const [a, b] = [(at[0] - left) / scale - MUZZLE.x, (at[1] - top) / scale - MUZZLE.y];
-      if (b < 0) x = (Math.atan2(b, a) - room.space.aim) / 0.12;
+      const [a, b] = [(at[0] - left) / scale - myGun.x, (at[1] - top) / scale - myGun.y], side = myGun.isUpper ? 1 : -1;
+      if (b * side < 0) x = (side * (Math.atan2(b, a) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
     } else if (!held.size && aim && me) {
       // Towards the finger, and slower when it is near, so that we come to rest there.
       const [a, b] = [(aim[0] - left) / scale - me.x, (aim[1] - top) / scale - me.y], far = Math.hypot(a, b);
@@ -151,7 +161,7 @@ export function hold(main, room) {
   let wide = 1, narrow = 0, width = 0, height = 0, base = 1, scale = 1, left = 0, top = 0, last = 0, frame = 0, isPlaced = false, isResized = true, sheets = [], small = new Map();
   const sizes = new ResizeObserver(() => (isResized = true));
   sizes.observe(main);
-  picture.decode().then(() => (isResized = true), () => {});
+  for (const { picture } of PICTURES) picture.decode().then(() => (isResized = true), () => {});
   const fit = (view) => Math.min(width / (view.right - view.left), height / (view.bottom - view.top));
   // Only just before a frame is drawn, because a canvas is empty after it gets a new size.
   function resize() {
@@ -159,9 +169,9 @@ export function hold(main, room) {
     [width, height] = [main.clientWidth, main.clientHeight];
     [canvas.width, canvas.height] = [width, height].map((pixels) => Math.round(pixels * devicePixelRatio));
     wide = fit(BOTH);
-    base = scale = Math.max(fit(DECK), LEAST);
-    // For the wide view and for the near one.
-    sheets = picture.naturalWidth ? [wide, base].map((scale) => drawSheet(scale * devicePixelRatio)) : [];
+    base = scale = Math.max(Math.min(width / AROUND[0], height / AROUND[1]), LEAST);
+    // The whole ship for the wide view, and everything for the near one.
+    sheets = PICTURES.filter(({ picture }) => picture.naturalWidth).map((one, i) => drawSheet(one, (i ? base : Math.min(base, one.scale)) * devicePixelRatio));
     small.clear();
     isPlaced = false;
   }
@@ -177,9 +187,10 @@ export function hold(main, room) {
       if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
       shake = 1;
     }
-    if (seen && space.foeHull < seen.foeHull) flashes.push({ x: foe.x + (Math.random() - 0.5) * 3, y: foe.y + (Math.random() - 0.5) * 3, at: now, size: 1.4 });
+    // Our rounds that are gone before their time have hit.
+    for (const one of seen?.shells ?? []) if (one.ours && one.left > 0.12 && !space.shells.some(({ id }) => id === one.id)) flashes.push({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: space.foeHull < seen.foeHull ? 2.6 : 1.1 });
     // Whichever is lost goes up in flames.
-    const lost = space.hull === 0 && space.over < 80 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : space.foeHull === 0 && space.guard < NOWHERE ? { x: foe.x, y: foe.y, wide: 9, deep: 9 } : null;
+    const lost = space.hull === 0 && space.over < 80 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : space.foeHull === 0 && space.guard < NOWHERE ? { x: foe.x, y: foe.y, wide: 40, deep: 16 } : null;
     if (lost && flashes.length < 12) flashes.push({ x: lost.x + (Math.random() - 0.5) * lost.wide, y: lost.y + (Math.random() - 0.5) * lost.deep, at: now + Math.random() * 200, size: 4 });
     flashes = flashes.filter((one) => now - one.at < 500);
     seen = space;
@@ -193,39 +204,42 @@ export function hold(main, room) {
     push();
     const all = room.draw(now), near = (one, to, far) => Math.hypot(one.x - to.x, one.y - to.y) < far;
     me = all.find((one) => one.id === room.you) ?? null;
-    const cells = all.filter((one) => one.id >= CELL), ship = all.find((one) => one.id === SHIP), foe = all.find((one) => one.id === FOE), space = room.space;
+    const loose = all.filter((one) => one.id >= CELL), cells = loose.filter((one) => one.id < CAN), ship = all.find((one) => one.id === SHIP), foe = all.find((one) => one.id === FOE), space = room.space;
     const powered = SOCKETS.map((socket) => cells.some((cell) => near(cell, socket, SEATED)));
     // As in `pilot` in space.blood.
-    const pilot = powered[2] ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, SEAT, SEAT_REACH)) : null;
-    const gunner = powered[0] ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, GUNNER, SEAT_REACH)) : null;
-    const navigator = all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, NAVIGATOR, SEAT_REACH));
-    const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && one !== gunner ? cells.filter((cell) => near(one, cell, REACH + CELL_REACH + ARM)) : []);
+    const at = (spot, isOn = true) => (isOn ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, spot, SEAT_REACH)) : null);
+    const pilot = at(SEAT, powered[3]), gunners = GUNS.map((gun) => at(gun.stand, powered[gun.isUpper ? 0 : 1])), navigator = at(NAVIGATOR, powered[4]);
+    const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && !gunners.includes(one) ? loose.filter((it) => near(one, it, REACH + (it.id < CAN ? CELL_REACH : CAN_REACH) + ARM)) : []);
+    /** The fire that someone with an extinguisher sprays. */
+    const sprayed = (one) => (one.work && heldBy(one).some((it) => it.id >= CAN) ? space.fires.find((fire) => near(one, fire, SPRAY_REACH) && roomAt(fire) === roomAt(one)) : undefined);
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
     // Everyone sees how it ends.
-    const isNarrow = Boolean(me && me === gunner) && !space?.over, isWide = Boolean(me && me === pilot) || space?.over > 0, view = isNarrow ? SIGHT : isWide ? BOTH : DECK;
-    scale += ((isNarrow ? fit(SIGHT) : isWide ? wide : base) - scale) * part;
+    const gun = GUNS[me ? gunners.indexOf(me) : -1] ?? null, isNarrow = Boolean(gun) && !space?.over, isWide = Boolean(me && me === pilot) || space?.over > 0, view = isNarrow ? sightOf(gun) : isWide ? BOTH : DECK;
+    scale += ((isNarrow ? fit(sightOf(gun)) : isWide ? wide : base) - scale) * part;
     narrow += ((isNarrow ? 1 : 0) - narrow) * part;
     const to = [place(width, view.left, view.right, me?.x ?? WIDE / 2), place(height, view.top, view.bottom, me?.y ?? DEEP / 2)];
     left += (to[0] - left) * part;
     top += (to[1] - top) * part;
     isPlaced = Boolean(me);
+    if (gun) lastGun = gun;
     if (space && foe) notice(space, foe, now);
-    if (space && ship) goal.update(space, ship, Boolean(me && Math.hypot(me.vx, me.vy) > 3), Boolean(me && (me === pilot || me === gunner || isNavigator)));
+    if (space && ship) goal.update(space, ship, Boolean(me && Math.hypot(me.vx, me.vy) > 3), Boolean(me && (me === pilot || gun || isNavigator)));
     if (me) {
-      isGunner = me === gunner;
-      isNavigator = me.work && me.breath >= 0 && near(me, NAVIGATOR, SEAT_REACH);
+      myGun = gun;
+      isNavigator = powered[4] && me.work && me.breath >= 0 && near(me, NAVIGATOR, SEAT_REACH);
       // At the gun, E is the trigger.
-      if (heldBy(me).length || isGunner) gripAt = now;
+      if (heldBy(me).length || gun) gripAt = now;
       else if (now - gripAt > WAIT) isGripped = false;
       if (Math.hypot(me.vx, me.vy) > 3) toDo.delete(hints[0]);
       if (heldBy(me).length) toDo.delete(hints[1]);
       if (me === pilot) toDo.delete(hints[2]);
       if (isNavigator) toDo.delete(hints[3]);
-      if (isGunner && space.heat > 0.1) toDo.delete(hints[4]);
+      if (gun && space.guns[GUNS.indexOf(gun)].heat > 0.1) toDo.delete(hints[4]);
       if (me.work && space.holes.some((hole) => near(me, hole, PATCH_REACH) && hole.left < PATCH)) toDo.delete(hints[5]);
-      // A hole is more urgent than anything else, and there is nothing to say about it before.
-      const next = space.holes.length && toDo.has(hints[5]) ? hints[5] : [...toDo].find((one) => one !== hints[5]);
+      if (sprayed(me)) toDo.delete(hints[6]);
+      // A hole or a fire is more urgent than anything else, and there is nothing to say about it before.
+      const next = space.fires.length && toDo.has(hints[6]) ? hints[6] : space.holes.length && toDo.has(hints[5]) ? hints[5] : [...toDo].find((one) => one !== hints[5] && one !== hints[6]);
       if (next && next !== hint.textContent) hint.textContent = next;
       hint.classList.toggle("gone", !next);
     }
@@ -243,37 +257,44 @@ export function hold(main, room) {
     }
     drawFlames(ship, now, ratio);
     drawPlaces(ship, space.heading, now);
-    if (space.guard < NOWHERE) drawFoe(foe, space.foeHull);
+    if (space.guard < NOWHERE) drawFoe(foe, space.foeHull, space.places[space.guard].kind);
     c.setTransform(1, 0, 0, 1, 0, 0);
-    const sheet = sheets.find((one) => one.scale > scale * ratio * 0.99) ?? sheets.at(-1), zoom = sheet && (scale * ratio) / sheet.scale;
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
-    if (sheet) c.drawImage(sheet.canvas, left * ratio - sheet.left * zoom, top * ratio - sheet.top * zoom, sheet.canvas.width * zoom, sheet.canvas.height * zoom);
-    c.globalAlpha = 1;
+    const [whole] = sheets, isNear = scale > wide * 1.2;
+    for (const one of whole ? (isNear ? sheets : [whole]) : []) {
+      const zoom = (scale * ratio) / one.scale;
+      c.drawImage(one.canvas, (left + one.x * scale) * ratio, (top + one.y * scale) * ratio, one.canvas.width * zoom, one.canvas.height * zoom);
+    }
     c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
+    c.globalAlpha = 1;
     const known = new Map(room.people.map((one) => [one.id, one]));
     for (const id of gaits.keys()) if (!known.has(id)) gaits.delete(id);
     ROOMS.forEach((one, i) => drawThin(one, space.air[i]));
-    drawHull(0, DEEP + 3, WIDE - BOW, space.hull, HULL);
+    drawDim(powered);
     for (const hole of space.holes) drawHole(hole);
     SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i]));
-    drawWheel(powered[2], ship);
-    drawConsole();
-    if (!navigator) drawSeat(NAVIGATOR);
-    if (powered[2] && !pilot) drawSeat(SEAT);
-    if (powered[0] && !gunner) drawSeat(GUNNER);
-    for (const cell of cells) drawCell(cell);
+    drawWheel(powered[3], ship);
+    if (powered[4] && !navigator) drawSeat(NAVIGATOR);
+    if (powered[3] && !pilot) drawSeat(SEAT);
+    GUNS.forEach((gun, i) => powered[gun.isUpper ? 0 : 1] && !gunners[i] && drawSeat(gun.stand));
+    for (const fire of space.fires) drawFire(fire, now);
+    for (const one of loose) one.id < CAN ? drawCell(one) : drawCan(one, all.find((who) => who.id < SHIP && heldBy(who).includes(one)));
     for (const one of all) if (known.has(one.id)) {
       const cell = heldBy(one)[0], hole = one.work && one.breath >= 0 && space.holes.find((hole) => near(one, hole, PATCH_REACH));
-      const [does, to] = one === pilot ? ["hold", WHEEL] : one === gunner ? ["hold", MUZZLE] : one === navigator ? ["work", CONSOLE] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
+      const fire = sprayed(one), can = fire && heldBy(one).find((it) => it.id >= CAN), aimed = GUNS[gunners.indexOf(one)];
+      if (fire) drawSpray(can, fire, now);
+      const [does, to] = one === pilot ? ["hold", WHEEL] : aimed ? ["hold", aimed] : one === navigator ? ["work", CONSOLE] : fire ? ["carry", fire] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
       drawRunner(one, known.get(one.id), seconds, does, to);
     }
-    drawGun(space, powered[0], gunner, seconds, now);
+    GUNS.forEach((gun, i) => drawGun(gun, space.guns[i], barrels[i], powered[gun.isUpper ? 0 : 1], gunners[i], seconds, now));
     for (const shell of space.shells) drawShell(shell);
     for (const flash of flashes) drawFlash(flash, now);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
     if (narrow > 0.01) drawDark();
     if (ship.x < space.coldX) drawFrost(Math.min(1, (space.coldX - ship.x) / 80));
     [left, top] = [homeLeft, homeTop];
+    if (me && !space.over) drawAlarms(space, now);
+    drawHullLeft(space.hull);
     if (space.over > ENDING && !end) main.append((end = ending({ isWon: space.hull > 0, line: verdict(space) })));
     if (space.over) return;
     if (me && me === pilot) drawCompass(space.heading);
@@ -356,59 +377,49 @@ export function hold(main, room) {
     c.lineWidth = 0.08;
     c.strokeStyle = "#ff425890";
     c.beginPath();
-    c.arc(x, y, REACH, 0, 7);
+    c.arc(x, y, 1.35, 0, 7);
     c.stroke();
   }
 
-  /** How our gun is shown: where it points, how far its barrels are turned and how fast, how hot it was, and the smoke that rises from it. */
-  const gun = { aim: null, turned: 0, spin: 0, heat: 0, shotAt: 0, smoke: [] };
+  /** How each gun is shown: where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
+  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, shotAt: 0, smoke: [] }));
+  /** The one that we had last, for the dark around it while it goes away. */
+  let lastGun = GUNS[0];
 
-  /** Our Gatling cannon, on the upper side of the hull. Its barrels turn while it shoots, and glow the hotter they are. When it is too hot, it smokes until it is cold. */
-  function drawGun({ aim, heat, isJammed }, isOn, gunner, seconds, now) {
-    gun.aim = gun.aim === null ? aim : gun.aim + (aim - gun.aim) * (1 - Math.exp(-25 * seconds));
+  /** One of our Gatling cannons. Its barrels turn while it shoots, and glow the hotter they are. When it is too hot, it smokes until it is cold. */
+  function drawGun(gun, { aim, heat, isJammed }, shown, isOn, gunner, seconds, now) {
+    shown.aim = shown.aim === null ? aim : shown.aim + (aim - shown.aim) * (1 - Math.exp(-25 * seconds));
     const isTurning = isOn && gunner?.grab && !isJammed;
-    gun.spin += ((isTurning ? 26 : 0) - gun.spin) * (1 - Math.exp(-(isTurning ? 8 : 2) * seconds));
-    gun.turned += gun.spin * seconds;
-    if (heat > gun.heat) gun.shotAt = now;
-    gun.heat = heat;
-    const isShooting = now - gun.shotAt < 90, back = isShooting ? 0.12 * Math.random() : 0;
-    const [tx, ty] = [MUZZLE.x + Math.cos(gun.aim) * (BARREL - 0.4), MUZZLE.y + Math.sin(gun.aim) * (BARREL - 0.4)];
-    if (isJammed && Math.random() < seconds * 22) gun.smoke.push({ x: tx, y: ty, vx: Math.random() * 2 - 1, vy: -1.5 - Math.random() * 2, at: now });
-    gun.smoke = gun.smoke.filter((one) => now - one.at < 1100);
+    shown.spin += ((isTurning ? 170 : 0) - shown.spin) * (1 - Math.exp(-(isTurning ? 8 : 2) * seconds));
+    // With more than 3 pictures at once, they would seem to turn the other way.
+    shown.turned += Math.min(3, shown.spin * seconds);
+    if (heat > shown.heat) shown.shotAt = now;
+    shown.heat = heat;
+    const isShooting = now - shown.shotAt < 90, back = isShooting ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
+    const [tx, ty] = [gun.x + Math.cos(shown.aim) * (BARREL - 0.4), gun.y + Math.sin(shown.aim) * (BARREL - 0.4)];
+    if (isJammed && Math.random() < seconds * 22) shown.smoke.push({ x: tx, y: ty, vx: Math.random() * 2 - 1, vy: out * (1.5 + Math.random() * 2), at: now });
+    shown.smoke = shown.smoke.filter((one) => now - one.at < 1100);
     c.save();
-    c.translate(MUZZLE.x, MUZZLE.y);
-    c.rotate(gun.aim);
+    c.translate(gun.x, gun.y);
+    c.rotate(shown.aim);
     if (gunner) {
       c.strokeStyle = "#eadccb50";
       c.lineWidth = 0.1;
       c.setLineDash([0.5, 0.9]);
       c.beginPath();
       c.moveTo(BARREL + 0.8, 0);
-      c.lineTo(40, 0);
+      c.lineTo(42, 0);
       c.stroke();
       c.setLineDash([]);
     }
-    c.save();
-    c.translate(-back, 0);
-    // Six barrels around an axis: the ones in front last, and lighter.
-    const barrels = Array.from({ length: 6 }, (_, i) => gun.turned + (i * Math.PI) / 3).map((angle) => ({ y: Math.sin(angle) * 0.42, near: Math.cos(angle) })).sort((a, b) => a.near - b.near);
-    for (const { y, near } of barrels) {
-      const light = 60 + near * 34;
-      c.fillStyle = `rgb(${light} ${light + 4} ${light + 12})`;
-      c.fillRect(0.6, y - 0.13, BARREL - 0.6, 0.26);
-      if (heat < 0.05) continue;
-      // From the muzzle back
-      const glow = c.createLinearGradient(BARREL, 0, BARREL - 3.2 * heat, 0);
-      glow.addColorStop(0, heat > 0.75 ? "#ffe2b8" : "#ff6a2c");
-      glow.addColorStop(0.45, "#e0341f");
-      glow.addColorStop(1, "#dc1f3a00");
-      c.globalAlpha = Math.min(1, heat * 1.3) * (0.75 + near * 0.25);
-      c.fillStyle = glow;
-      c.fillRect(0.6, y - 0.13, BARREL - 0.6, 0.26);
-      c.globalAlpha = 1;
-    }
-    c.fillStyle = "#24272d";
-    for (const x of [1.7, 3.3]) c.fillRect(x, -0.62, 0.28, 1.24);
+    const at = Math.floor(shown.turned) % 8, [wide, deep] = [GUN.wide / GUN.scale, GUN.deep / GUN.scale];
+    GUN.pictures.forEach((picture, i) => {
+      if (!picture.naturalWidth || (i === 2 && heat < 0.02)) return;
+      // What is too hot blinks until it has cooled down.
+      c.globalAlpha = i < 2 ? 1 : isJammed && now % 400 < 200 ? heat * 0.45 : heat;
+      c.drawImage(picture, i ? at * GUN.wide : 0, 0, GUN.wide, GUN.deep, -wide / 2 - (i ? back : 0), -deep / 2, wide, deep);
+    });
+    c.globalAlpha = 1;
     if (isShooting) {
       const long = 1 + Math.random() * 0.9, fire = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
       ["#fff", "#ffc27a", "#d9431f00"].forEach((color, i) => fire.addColorStop(i / 2, color));
@@ -418,20 +429,7 @@ export function hold(main, room) {
       c.fill();
     }
     c.restore();
-    const steel = c.createLinearGradient(0, -1.4, 0, 1.4);
-    ["#7b8089", "#3b3f47", "#17191d"].forEach((color, i) => steel.addColorStop(i / 2, color));
-    // An armored turret, with a red plate on top
-    const plate = (size, fill) => {
-      c.fillStyle = fill;
-      c.beginPath();
-      for (const [x, y] of [[-1, -0.6], [-0.5, -1], [0.6, -0.85], [1, -0.4], [1, 0.4], [0.6, 0.85], [-0.5, 1], [-1, 0.6]]) c.lineTo(x * size, y * size);
-      c.fill();
-    };
-    plate(1.5, "#0c0d10");
-    plate(1.4, steel);
-    plate(0.8, isOn ? "#a3182c" : "#4a3a3e");
-    c.restore();
-    for (const { x, y, vx, vy, at } of gun.smoke) {
+    for (const { x, y, vx, vy, at } of shown.smoke) {
       const age = (now - at) / 1100;
       c.globalAlpha = 0.3 * (1 - age);
       c.fillStyle = "#cfd2d8";
@@ -440,20 +438,12 @@ export function hold(main, room) {
       c.fill();
     }
     c.globalAlpha = 1;
-    if (heat < 0.02) return;
-    // How hot it is, around the turret: full is too hot.
-    c.lineWidth = 0.22;
-    c.lineCap = "butt";
-    c.strokeStyle = isJammed ? (now % 400 < 200 ? "#ff4258" : "#7d0f3c") : heat > 0.7 ? "#ff6a2c" : "#eadccb";
-    c.beginPath();
-    c.arc(MUZZLE.x, MUZZLE.y, 1.9, -Math.PI / 2, -Math.PI / 2 + heat * Math.PI * 2);
-    c.stroke();
   }
 
   const dark = document.createElement("canvas");
   /** All that the gunner doesn't see: everything but a cone in front of the gun, and a little around it. It is drawn small, which makes its edges soft. */
   function drawDark() {
-    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, x = (left + MUZZLE.x * scale) * part, y = (top + MUZZLE.y * scale) * part;
+    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, { aim } = barrels[GUNS.indexOf(lastGun)], x = (left + lastGun.x * scale) * part, y = (top + lastGun.y * scale) * part;
     [dark.width, dark.height] = [width, height].map((long) => Math.ceil(long * part));
     d.fillStyle = "#050406";
     d.fillRect(0, 0, dark.width, dark.height);
@@ -466,7 +456,7 @@ export function hold(main, room) {
       d.globalAlpha = 0.35;
       d.beginPath();
       d.moveTo(x, y);
-      d.arc(x, y, far, gun.aim - aside, gun.aim + aside);
+      d.arc(x, y, far, aim - aside, aim + aside);
       d.fill();
     }
     const near = d.createRadialGradient(x, y, 2 * unit, x, y, 6 * unit);
@@ -482,35 +472,24 @@ export function hold(main, room) {
     c.globalAlpha = 1;
   }
 
-  /** The other ship, with its nose towards us. It says that nobody real is in it. */
-  function drawFoe({ x, y }, hull) {
-    c.save();
-    c.translate(x, y);
-    const nose = Math.atan2(y - DEEP / 2, x - WIDE / 2);
-    c.rotate(nose);
-    const body = c.createLinearGradient(-5, -4, 5, 4);
-    ["#5a4a4c", "#241a1c", "#0c0b0b"].forEach((color, i) => body.addColorStop(i / 2, color));
-    c.fillStyle = body;
-    c.strokeStyle = "#7d0f3c";
-    c.lineWidth = 0.35;
-    c.lineJoin = "round";
-    c.beginPath();
-    for (const [px, py] of [[-5, 0], [-1.5, -2.2], [1, -4.2], [5, -4.2], [3.6, 0], [5, 4.2], [1, 4.2], [-1.5, 2.2]]) c.lineTo(px, py);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#dc1f3a";
-    c.beginPath();
-    c.arc(-2.2, 0, 0.6, 0, 7);
-    c.fill();
-    c.rotate(-nose);
-    c.font = "1.5px Anton, sans-serif";
+  /** The other ship. It says that nobody real is in it. */
+  function drawFoe({ x, y, angle }, hull, kind) {
+    const { picture, scale: size, at, deep } = FOES[kind] ?? FOES.raider;
+    if (picture.naturalWidth) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.imageSmoothingQuality = "high";
+      c.drawImage(picture, -at[0] / size, -at[1] / size, picture.naturalWidth / size, picture.naturalHeight / size);
+      c.restore();
+    }
+    const small = Math.max(1.5, 11 / scale);
+    c.font = `${small}px Anton, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#a2a2a2";
-    c.fillText("NPC", Math.cos(nose) * 1.6, Math.sin(nose) * 1.6);
-    c.restore();
-    drawHull(x - 5, y - 6.2, 10, Math.ceil(hull / 10), FOE_HULL / 10);
+    c.fillText("NPC", x, y - deep - 2.6 - small * 0.7);
+    drawHull(x - 9, y - deep - 2, 18, Math.ceil(hull / 10), FOE_HULL / 10);
   }
 
   /** One mark for each hit that a ship still takes. */
@@ -612,7 +591,7 @@ export function hold(main, room) {
     if (air > 0.98) return;
     c.save();
     c.beginPath();
-    for (const [x, y] of [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]]) c.lineTo(x, y);
+    for (const [x, y] of BOARD) c.lineTo(x, y);
     c.clip();
     const cold = 1 - air;
     c.globalAlpha = cold * 0.6;
@@ -880,17 +859,93 @@ export function hold(main, room) {
     c.restore();
   }
 
-  /** The star map's desk, on the aft wall of the hall. */
-  function drawConsole() {
-    const { x, y } = CONSOLE;
-    c.fillStyle = "#17191d";
-    c.fillRect(x - 0.6, y - 1.8, 1.5, 3.6);
-    c.fillStyle = "#3b3f47";
-    c.fillRect(x - 0.5, y - 1.7, 1.3, 3.4);
-    c.fillStyle = "#12222c";
-    c.fillRect(x - 0.3, y - 1.4, 0.9, 2.8);
-    c.fillStyle = "#bfe9ff";
-    for (const [px, py] of [[0, -0.9], [0.35, 0.1], [-0.05, 0.9]]) c.fillRect(x + px, y + py, 0.16, 0.16);
+  /** Rooms without power are dark. */
+  function drawDim(powered) {
+    c.save();
+    c.beginPath();
+    for (const [x, y] of BOARD) c.lineTo(x, y);
+    c.clip();
+    ROOMS.forEach(([x0, y0, x1, y1, socket], i) => {
+      const isOn = socket === undefined || powered[socket];
+      dims[i] += ((isOn ? 0 : 0.5) - dims[i]) * 0.08;
+      if (dims[i] < 0.01) return;
+      c.fillStyle = `rgb(5 5 8 / ${dims[i]})`;
+      c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    });
+    c.restore();
+  }
+  const dims = ROOMS.map(() => 0);
+
+  /** A fire: small, and it lights the floor around it. The larger it is, the whiter in the middle. */
+  function drawFire({ x, y, size }, now) {
+    const reach = 0.8 + size * 0.9, light = c.createRadialGradient(x, y, 0, x, y, reach * 3.4);
+    ["#ff6a2c70", "#ff4a2628", "#ff4a2600"].forEach((color, i) => light.addColorStop(i / 2, color));
+    c.fillStyle = light;
+    c.fillRect(x - reach * 3.4, y - reach * 3.4, reach * 6.8, reach * 6.8);
+    c.fillStyle = "#0a0607a0";
+    c.beginPath();
+    c.arc(x, y, reach * 1.05, 0, 7);
+    c.fill();
+    // Tongues that reach out and shrink again, each in its own time.
+    for (const [part, color] of [[1, "#c8301a"], [0.72, "#ff6a2c"], [0.42, size > 0.6 ? "#ffe2b8" : "#ffb05a"]]) {
+      c.fillStyle = color;
+      c.beginPath();
+      for (let i = 0; i < 18; i++) {
+        const long = reach * part * (i % 2 ? 0.55 : 0.85 + 0.3 * Math.sin(now / (90 + i * 7) + i * 2.4 + x)), angle = (i / 9) * Math.PI + Math.sin(now / 340 + i) * 0.12;
+        c.lineTo(x + Math.cos(angle) * long, y + Math.sin(angle) * long);
+      }
+      c.fill();
+    }
+  }
+
+  /** A fire extinguisher, with its hose to the right. */
+  function drawCan({ x, y }, holder) {
+    const picture = CAN_PICTURE.picture, wide = CAN_PICTURE.wide;
+    if (!picture.naturalWidth) return;
+    c.save();
+    c.translate(x, y);
+    // In someone's hands, it points away from them.
+    c.rotate(holder ? Math.atan2(y - holder.y, x - holder.x) : -0.6);
+    c.drawImage(picture, -wide / 2, -wide / 2, wide, wide);
+    c.restore();
+  }
+
+  /** What comes out of it, on its way to the fire. */
+  function drawSpray(from, to, now) {
+    const far = Math.hypot(to.x - from.x, to.y - from.y), way = Math.atan2(to.y - from.y, to.x - from.x);
+    c.fillStyle = "#eef4f8";
+    for (let i = 0; i < 16; i++) {
+      const part = (now / 420 + i / 16) % 1, aside = Math.sin(i * 12.9) * part * 0.9;
+      c.globalAlpha = 0.5 * (1 - part * 0.7);
+      c.beginPath();
+      c.arc(from.x + Math.cos(way) * far * part - Math.sin(way) * aside, from.y + Math.sin(way) * far * part + Math.cos(way) * aside, 0.14 + part * 0.5, 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** What the ship still takes, in the corner. */
+  function drawHullLeft(hull) {
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    for (let i = 0; i < HULL; i++) {
+      c.fillStyle = i >= hull ? "#2a2c32" : hull <= 5 ? "#ff4258" : "#d8d0c2";
+      c.fillRect(16 + i * 9, height - 26, 6, 12);
+    }
+  }
+
+  /** Holes and fires that are too far away to see: a mark at the edge of the screen, on their side, that blinks. */
+  function drawAlarms({ holes, fires }, now) {
+    if (now % 900 > 600) return;
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    for (const { x, y, size } of [...holes, ...fires]) {
+      const [px, py] = [left + x * scale, Math.max(100, Math.min(height - 60, top + y * scale))];
+      if (px > 0 && px < width) continue;
+      const side = px > 0 ? 1 : -1, at = px > 0 ? width - 14 : 14;
+      c.fillStyle = size === undefined ? "#d8d0c2" : "#ff6a2c";
+      c.beginPath();
+      for (const [dx, dy] of [[0, 0], [-14, -10], [-14, 10]]) c.lineTo(at + dx * side, py + dy);
+      c.fill();
+    }
   }
 
   /** The legs and the body of a color, as large as they are drawn now, or null until they have come. */
@@ -994,6 +1049,10 @@ export function hold(main, room) {
   };
 }
 
+/** The edge of the deck, and which of the `ROOMS` a place is in. */
+const BOARD = [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]];
+const roomAt = ({ x, y }) => ROOMS.findIndex(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1);
+
 /** Always the same stars, at places from 0 to 1. The deeper, the nearer they are. */
 const STARS = (() => {
   let seed = 7;
@@ -1010,8 +1069,8 @@ function shrink(picture, part) {
   return canvas;
 }
 
-/** The ship, once for each size, but never larger than its picture is. */
-function drawSheet(wanted) {
-  const scale = Math.min(wanted, PICTURE.scale), part = scale / PICTURE.scale;
-  return { canvas: shrink(picture, part), scale, left: PICTURE.left * part, top: PICTURE.top * part };
+/** One of `PICTURES` as large as it is drawn, but never larger than it is. */
+function drawSheet({ picture, scale, x, y }, wanted) {
+  const to = Math.min(wanted, scale);
+  return { canvas: shrink(picture, to / scale), scale: to, x, y };
 }

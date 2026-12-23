@@ -103,25 +103,26 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0);
   }
 
-  /** The fight as `draw` last had it: `{ aim, heat, isJammed, hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, air: [gun, pump, helm, hall], places: [{ x, y, kind, isDone, isFree }], holes: [{ x, y, left }], shells: [{ id, x, y,
+  /** The fight as `draw` last had it: `{ hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, guns: [{ aim, heat, isJammed }], air: [one for each room], places: [{ x, y, kind, isDone, isFree }], holes: [{ x, y, left }], fires: [{ x, y, size }], shells: [{ id, x, y,
    * vx, vy, left, ours }] }` (see `Space` in `live/battle.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, and `taken` and `opened` go up to 1. */
   space = null;
 
-  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath }]`, also the power cells and both ships. Call it for every frame, because it also
+  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, angle }]`, also the power cells and both ships. Call it for every frame, because it also
    * moves them. `now` is when the frame shows, which `requestAnimationFrame` says. With `performance.now()`, everything would tremble. */
   draw(now) {
     const bytes = this.#take(blood.live_draw(this.#room, now)), n = new Float32Array(bytes.buffer), all = [];
     this.#post();
     if (!n.length) return all;
     // The same order as in `View.draw`
-    const [aim, heat, isJammed, hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, a, b, c, d, holes, shells] = n;
-    let i = 19;
+    const [hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, holes, fires, shells] = n;
+    let i = 13;
     const next = (count, names) => Array.from({ length: count }, () => Object.fromEntries(names.map((name) => [name, n[i++]])));
-    this.space = { aim, heat, isJammed: isJammed === 1, hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, air: [a, b, c, d] };
+    this.space = { hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, guns: next(6, ["aim", "heat", "isJammed"]), air: next(11, ["air"]).map(({ air }) => air) };
     this.space.places = next(PLACES, ["x", "y", "kind", "isDone", "isFree"]).map((one) => ({ ...one, kind: KINDS[one.kind], isDone: one.isDone === 1, isFree: one.isFree === 1 }));
     this.space.holes = next(holes, ["x", "y", "left"]);
+    this.space.fires = next(fires, ["x", "y", "size"]);
     this.space.shells = next(shells, ["id", "x", "y", "vx", "vy", "left", "ours"]);
-    for (; i < n.length; i += 10) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1, work: n[i + 8] === 1, breath: n[i + 9] });
+    for (; i < n.length; i += 11) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1, work: n[i + 8] === 1, breath: n[i + 9], angle: n[i + 10] });
     return all;
   }
 

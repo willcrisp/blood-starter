@@ -9,13 +9,13 @@
 /// rest of the game around it, and `step` for all of it.
 namespace live
 
-/// The size of the ship, and half of the width of a person. That makes a unit about 28 cm, and the ship 9 by 5 meters.
-pub const WIDE: f64 = 32.0
-pub const DEEP: f64 = 18.0
+/// The size of the deck, and half of the width of a person. That makes a unit about 28 cm, and the deck 42 by 6 meters: narrow and long.
+pub const WIDE: f64 = 150.0
+pub const DEEP: f64 = 22.0
 pub const REACH: f64 = 0.9
 
 /// The bow is on the right. So much of each side is cut off there, at 45 degrees.
-pub const BOW: f64 = 6.0
+pub const BOW: f64 = 8.0
 const SLANT: f64 = 0.707_106_781_186_547_5
 
 @derive(Copy)
@@ -24,18 +24,38 @@ pub struct Spot { pub x: f64, pub y: f64 }
 @derive(Copy)
 pub struct Wall { pub x: f64, pub y: f64, pub wide: f64, pub deep: f64 }
 
-/// The walls between the rooms: the gun is above the hall, the air pump below it, and the helm in the bow. Doors are the gaps.
-pub const WALLS: [Wall; 6] = [
-    Wall { x: 0.0, y: 6.0, wide: 9.0, deep: 0.5 }, Wall { x: 13.0, y: 6.0, wide: 9.0, deep: 0.5 }
-    Wall { x: 0.0, y: 11.5, wide: 9.0, deep: 0.5 }, Wall { x: 13.0, y: 11.5, wide: 9.0, deep: 0.5 }
-    Wall { x: 21.5, y: 0.0, wide: 0.5, deep: 7.0 }, Wall { x: 21.5, y: 11.0, wide: 0.5, deep: 7.0 }
+/// The walls between the rooms. A hall goes along the middle. Aft of it is the air pump, and the helm is in the bow. On both sides are the guns, and two rooms that
+/// lead nowhere: the supplies above, and the star map below. Doors are the gaps. The last two are boxes among the supplies.
+pub const WALLS: [Wall; 28] = [
+    Wall { x: 24.0, y: 0.0, wide: 1.0, deep: 8.0 }, Wall { x: 24.0, y: 14.0, wide: 1.0, deep: 8.0 }, Wall { x: 118.0, y: 0.0, wide: 1.0, deep: 8.0 }
+    Wall { x: 118.0, y: 14.0, wide: 1.0, deep: 8.0 }, Wall { x: 25.0, y: 6.5, wide: 4.0, deep: 1.0 }, Wall { x: 34.0, y: 6.5, wide: 12.0, deep: 1.0 }
+    Wall { x: 51.0, y: 6.5, wide: 9.0, deep: 1.0 }, Wall { x: 65.0, y: 6.5, wide: 12.0, deep: 1.0 }, Wall { x: 82.0, y: 6.5, wide: 6.0, deep: 1.0 }
+    Wall { x: 93.0, y: 6.5, wide: 6.0, deep: 1.0 }, Wall { x: 104.0, y: 6.5, wide: 6.0, deep: 1.0 }, Wall { x: 115.0, y: 6.5, wide: 3.0, deep: 1.0 }
+    Wall { x: 25.0, y: 14.5, wide: 4.0, deep: 1.0 }, Wall { x: 34.0, y: 14.5, wide: 12.0, deep: 1.0 }, Wall { x: 51.0, y: 14.5, wide: 9.0, deep: 1.0 }
+    Wall { x: 65.0, y: 14.5, wide: 8.0, deep: 1.0 }, Wall { x: 78.0, y: 14.5, wide: 9.0, deep: 1.0 }, Wall { x: 92.0, y: 14.5, wide: 10.0, deep: 1.0 }
+    Wall { x: 107.0, y: 14.5, wide: 4.0, deep: 1.0 }, Wall { x: 116.0, y: 14.5, wide: 2.0, deep: 1.0 }, Wall { x: 55.0, y: 0.0, wide: 1.0, deep: 6.5 }
+    Wall { x: 84.0, y: 0.0, wide: 1.0, deep: 6.5 }, Wall { x: 96.0, y: 0.0, wide: 1.0, deep: 6.5 }, Wall { x: 55.0, y: 15.5, wide: 1.0, deep: 6.5 }
+    Wall { x: 79.0, y: 15.5, wide: 1.0, deep: 6.5 }, Wall { x: 100.0, y: 15.5, wide: 1.0, deep: 6.5 }
+    Wall { x: 94.3, y: 4.6, wide: 1.7, deep: 1.7 }, Wall { x: 85.0, y: 4.9, wide: 1.2, deep: 1.4 }
 ]
 
-/// Where a cell gives power to the gun, the air pump and the helm. There are fewer cells than sockets, on purpose.
-pub const GUN: Spot = Spot { x: 3.5, y: 3.0 }
-pub const AIR: Spot = Spot { x: 3.5, y: 15.0 }
-pub const HELM: Spot = Spot { x: 25.0, y: 13.5 }
-pub const SOCKETS: [Spot; 3] = [GUN, AIR, HELM]
+/// The rooms, up to the middle of their walls, in the order of `Space.air`. The hall is the first, and all the others have their doors to it.
+pub const ROOMS: [Wall; 11] = [
+    Wall { x: 24.5, y: 7.0, wide: 94.0, deep: 8.0 }, Wall { x: 0.0, y: 0.0, wide: 24.5, deep: 22.0 }, Wall { x: 118.5, y: 0.0, wide: 31.5, deep: 22.0 }
+    Wall { x: 24.5, y: 0.0, wide: 31.0, deep: 7.0 }, Wall { x: 55.5, y: 0.0, wide: 29.0, deep: 7.0 }, Wall { x: 84.5, y: 0.0, wide: 12.0, deep: 7.0 }, Wall { x: 96.5, y: 0.0, wide: 22.0, deep: 7.0 }
+    Wall { x: 24.5, y: 15.0, wide: 31.0, deep: 7.0 }, Wall { x: 55.5, y: 15.0, wide: 24.0, deep: 7.0 }, Wall { x: 79.5, y: 15.0, wide: 21.0, deep: 7.0 }, Wall { x: 100.5, y: 15.0, wide: 18.0, deep: 7.0 }
+]
+
+/// Where a cell gives power: to the guns on the upper side, those on the lower side, the air pump, the helm and the star map. There are fewer cells than sockets, on purpose.
+pub const UPPER: Spot = Spot { x: 59.0, y: 2.5 }
+pub const LOWER: Spot = Spot { x: 59.0, y: 19.5 }
+pub const AIR: Spot = Spot { x: 6.0, y: 11.0 }
+pub const HELM: Spot = Spot { x: 124.0, y: 17.0 }
+pub const CHART: Spot = Spot { x: 97.0, y: 19.5 }
+pub const SOCKETS: [Spot; 5] = [UPPER, LOWER, AIR, HELM, CHART]
+/// Where to stand to work each gun: three on the upper side, and then three on the lower one.
+pub const GUNNERS: [Spot; 6] = [Spot { x: 40.0, y: 3.0 }, Spot { x: 71.0, y: 3.0 }, Spot { x: 107.0, y: 3.0 }, Spot { x: 40.0, y: 19.0 }, Spot { x: 69.0, y: 19.0 }, Spot { x: 109.0, y: 19.0 }]
+pub const UPPER_GUNS: u64 = 3
 /// A cell that is this near gets drawn into a socket, and has to be this near to give power.
 const SOCKET: f64 = 1.1
 const SEATED: f64 = 0.4
@@ -45,16 +65,16 @@ const SOCKET_GRIP: f64 = 14.0
 
 /// Where to stand to steer the ship, how near that has to be, and how much faster it gets in a second:
 /// more than `SLIDE`, so that loose cells slide, and little enough to still drag one against it.
-pub const SEAT: Spot = Spot { x: 28.5, y: 9.0 }
+pub const SEAT: Spot = Spot { x: 143.0, y: 11.0 }
 pub const SEAT_REACH: f64 = 2.6
 const THRUST: f64 = 7.0
 /// How fast it flies at most, ahead and back. It goes where the bow points: small engines take away what is left of another way, by this much in a second.
 pub const CRUISE: f64 = 16.0
 const ASTERN: f64 = 4.0
 const SIDEWAYS: f64 = 5.0
-/// How fast it turns at most, in radians a second, and how much that changes in a second.
-const TURNING: f64 = 0.35
-const SWING: f64 = 0.45
+/// How fast it turns at most, in radians a second, and how much that changes in a second. The ship is long, so its ends go far: with more, nobody could stand at the helm.
+const TURNING: f64 = 0.25
+const SWING: f64 = 0.15
 /// Our ship has this number, which nobody gets, and neither any above.
 pub const SHIP: u64 = 64_000
 
@@ -66,8 +86,13 @@ const GRIP: f64 = 35.0
 const BOUNCE: f64 = 0.2
 /// Power cells have this number and those after it, and this half width.
 pub const CELL: u64 = 65_000
-pub const CELLS: u64 = 2
+pub const CELLS: u64 = 3
 pub const CELL_REACH: f64 = 0.7
+/// Fire extinguishers have this number and those after it. They are light, and dragged like cells.
+pub const CAN: u64 = 65_100
+pub const CANS: u64 = 2
+pub const CAN_REACH: f64 = 0.5
+const CAN_WEIGHT: f64 = 0.8
 /// One weighs as much as two people, and the floor slows it down by this much in a second while it slides.
 const CELL_WEIGHT: f64 = 2.0
 const SLIDE: f64 = 5.0
@@ -127,11 +152,14 @@ pub fn is_ship(id: u64) -> bool { id >= SHIP && id < CELL }
 /// Whether someone's hands hold on to cells, and whether they work. Who is passed out does neither.
 priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 }
 priv fn works(b: Body) -> bool { b.id < SHIP && b.push.work && b.breath >= 0.0 }
-pub fn is_cell(id: u64) -> bool { id >= CELL }
+pub fn is_cell(id: u64) -> bool { id >= CELL && id < CAN }
+pub fn is_can(id: u64) -> bool { id >= CAN }
+/// What can be dragged around
+priv fn is_loose(id: u64) -> bool { id >= CELL }
 priv fn far_from(b: Body, s: Spot) -> f64 { ((b.x - s.x) * (b.x - s.x) + (b.y - s.y) * (b.y - s.y)).sqrt() }
 priv fn far_apart(a: Body, b: Body) -> f64 { far_from(a, Spot { x: b.x, y: b.y }) }
-priv fn reach_of(b: Body) -> f64 { if is_cell(b.id) { CELL_REACH } else { REACH } }
-priv fn weight_of(b: Body) -> f64 { if is_cell(b.id) { CELL_WEIGHT } else { 1.0 } }
+priv fn reach_of(b: Body) -> f64 { if is_can(b.id) { CAN_REACH } else if is_cell(b.id) { CELL_REACH } else { REACH } }
+priv fn weight_of(b: Body) -> f64 { if is_can(b.id) { CAN_WEIGHT } else if is_cell(b.id) { CELL_WEIGHT } else { 1.0 } }
 
 /// Where someone wants to go, as a part of full speed: at most 1, so two keys at once are no faster than one.
 priv fn wanted(push: Push) -> Spot {
@@ -148,10 +176,10 @@ priv fn go(mut b: Body, is_busy: bool, is_held: bool, seconds: f64) {
     let x = to.x * SPEED
     let y = to.y * SPEED
     let most = if b.breath < 0.0 { SLIDE } else { GRIP }
-    if is_cell(b.id) {
+    if is_loose(b.id) {
         most = SLIDE
         for s in SOCKETS {
-            if far_from(b, s) >= SOCKET { continue }
+            if is_can(b.id) || far_from(b, s) >= SOCKET { continue }
             x = (s.x - b.x) * 6.0
             y = (s.y - b.y) * 6.0
             most = if is_held { SOCKET_GRIP } else { CATCH }
@@ -165,13 +193,13 @@ priv fn go(mut b: Body, is_busy: bool, is_held: bool, seconds: f64) {
     b.vy += dy * share
 }
 
-/// Someone holds on to a cell, for `seconds`. Nothing remembers who holds it: whoever grabs and is near enough does, also several at once.
+/// Someone holds on to a cell or something else that is loose, for `seconds`. Nothing remembers who holds it: whoever grabs and is near enough does, also several at once.
 /// So it is lost as soon as it is torn out of their reach.
 priv fn hold(mut all: Vec<Body>, who: u64, cell: u64, seconds: f64) {
     let x = all[cell].x - all[who].x
     let y = all[cell].y - all[who].y
     let far = (x * x + y * y).sqrt()
-    let gap = far - REACH - CELL_REACH
+    let gap = far - REACH - reach_of(all[cell])
     if gap > ARM || far < 0.000_001 { return }
     let dvx = all[cell].vx - all[who].vx
     let dvy = all[cell].vy - all[who].vy
@@ -183,8 +211,9 @@ priv fn hold(mut all: Vec<Body>, who: u64, cell: u64, seconds: f64) {
     let part = if force > ARMS { ARMS / force * seconds } else { seconds }
     all[who].vx += fx * part
     all[who].vy += fy * part
-    all[cell].vx -= fx * part / CELL_WEIGHT
-    all[cell].vy -= fy * part / CELL_WEIGHT
+    let weight = weight_of(all[cell])
+    all[cell].vx -= fx * part / weight
+    all[cell].vy -= fy * part / weight
 }
 
 /// Puts a body that is `deep` in a wall out of it, towards `nx`, `ny`. It keeps the speed that it has along the wall.
@@ -266,11 +295,19 @@ priv fn pilot(all: Vec<Body>) -> Option<u64> {
     .None
 }
 
-/// Who works the gun, in the same way.
-priv fn gunner(all: Vec<Body>) -> Option<u64> {
-    if !has_power(all, GUN) { return .None }
-    for i in 0..all.len() { if works(all[i]) && far_from(all[i], GUNNER) < SEAT_REACH { return .Some(i) } }
+/// Who works a gun, in the same way.
+priv fn gunner(all: Vec<Body>, gun: u64) -> Option<u64> {
+    if !has_power(all, if gun < UPPER_GUNS { UPPER } else { LOWER }) { return .None }
+    for i in 0..all.len() { if works(all[i]) && far_from(all[i], GUNNERS[gun]) < SEAT_REACH { return .Some(i) } }
     .None
+}
+
+/// Everyone who is at the helm or at a gun. They stand still, and have no hands for anything else.
+priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
+    let busy: Vec<u64> = []
+    if pilot(all) is .Some(i) { busy.push(i) }
+    for k in 0..GUNNERS.len() { if gunner(all, k) is .Some(i) { busy.push(i) } }
+    busy
 }
 
 /// Flies the ship for `seconds`. Who steers turns it with the push to the side, and makes it faster or slower with the one up or down. It keeps its speed, as there is
@@ -279,7 +316,7 @@ priv fn gunner(all: Vec<Body>) -> Option<u64> {
 priv fn fly(mut all: Vec<Body>, seconds: f64) {
     let push = REST
     let at_helm = pilot(all)
-    let at_gun = gunner(all)
+    let busy = at_posts(all)
     if at_helm is .Some(i) { push = all[i].push }
     let to = wanted(push)
     // How much the ship's own speed and turn change, as seen on board.
@@ -304,11 +341,11 @@ priv fn fly(mut all: Vec<Body>, seconds: f64) {
         all[i].vx += (all[i].y - DEEP / 2.0) * swing - gain.x
         all[i].vy -= (all[i].x - WIDE / 2.0) * swing + gain.y
         let is_held = is_cell(all[i].id) && all.any({ b => grabs(b) && far_apart(b, all[i]) <= REACH + CELL_REACH + ARM })
-        go(mut all[i], at_helm == .Some(i) || at_gun == .Some(i), is_held, seconds)
+        go(mut all[i], busy.any({ who => who == i }), is_held, seconds)
     }
     for i in 0..all.len() {
-        if !is_cell(all[i].id) { continue }
-        for k in 0..all.len() { if at_helm != .Some(k) && at_gun != .Some(k) && grabs(all[k]) { hold(mut all, k, i, seconds) } }
+        if !is_loose(all[i].id) { continue }
+        for k in 0..all.len() { if grabs(all[k]) && !busy.any({ who => who == k }) { hold(mut all, k, i, seconds) } }
     }
 }
 

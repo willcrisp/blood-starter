@@ -27,7 +27,7 @@ priv fn alone(x: f64, y: f64) -> Space {
 }
 
 test "the gun: it shoots while one grabs, hits, gets too hot and cools down, and without power it does nothing" {
-    let s = alone(GUNNER.x, GUNNER.y)
+    let s = alone(GUNNERS[1].x, GUNNERS[1].y)
     let hits = false
     let shots: u64 = 0
     let jams: u64 = 0
@@ -39,27 +39,27 @@ test "the gun: it shoots while one grabs, hits, gets too hot and cools down, and
         let foe = s.find(FOE)
         let ship = s.find(SHIP)
         let at = to_deck(ship, foe.x, foe.y)
-        let x = at.x - MUZZLE.x
-        let y = at.y - MUZZLE.y
-        let off = s.aim.cos() / s.aim.sin() - x / y
+        let x = at.x - PIVOTS[1].x
+        let y = at.y - PIVOTS[1].y
+        let off = s.guns[1].aim.cos() / s.guns[1].aim.sin() - x / y
         for b in mut s.bodies { if b.id == 1 { b.push.x = if off > 0.03 { 30 } else if off < -0.03 { 0 } else { 15 } } }
-        let was_jammed = s.is_jammed
+        let was_jammed = s.guns[1].is_jammed
         let ours: u64 = 0
         for one in s.shells { if one.is_ours && one.left == RANGE - 1 { ours += 1 } }
         shots += ours
         step(mut s)
-        if s.is_jammed && !was_jammed { jams += 1 }
+        if s.guns[1].is_jammed && !was_jammed { jams += 1 }
         if s.foe_hull < FOE_HULL { hits = true }
     }
     assert hits && shots >= 100 && shots <= 170 && jams >= 3
-    let dark = alone(GUNNER.x, GUNNER.y)
+    let dark = alone(GUNNERS[1].x, GUNNERS[1].y)
     for b in mut dark.bodies {
-        if b.id == CELL + 1 { b.x = 11.0 }
+        if b.id == CELL + 1 { b.x = 66.0 }
         if b.id == 1 { b.push.grab = true }
     }
     dark.foe_load = 200
     for _i in 0..150u64 { step(mut dark) }
-    assert dark.shells.len() == 0 && dark.heat == 0
+    assert dark.shells.len() == 0 && dark.guns[1].heat == 0
 }
 
 test "their shells hit a ship that goes on as it does, and miss one that turns away" {
@@ -68,23 +68,24 @@ test "their shells hit a ship that goes on as it does, and miss one that turns a
     for b in mut still.bodies { if is_ship(b.id) { b.vx = 10.0 } }
     still.foe_load = 1
     away.foe_load = 1
-    for i in 0..60u64 {
+    for i in 0..100u64 {
         step(mut still)
         for b in mut away.bodies { if b.id == SHIP && i > 0 { b.vy += 80.0 * MOMENT } }
         step(mut away)
     }
-    assert still.hull == HULL - 2 && still.holes.len() == 2 && still.shells.len() == 0
+    assert still.hull == HULL - 2 && still.holes.len() == 1 && still.fires.len() == 1 && still.shells.len() == 0
     assert away.hull == HULL && away.holes.len() == 0
 }
 
 test "a hole empties its room, and the others through the doors, until someone patches it" {
-    let s = alone(11.0, 9.0)
+    let s = alone(62.0, 11.0)
     s.foe_load = 250
-    s.holes.push(Hole { x: 7.0, y: 3.5, left: PATCH })
+    s.holes.push(Hole { x: 79.0, y: 3.5, left: PATCH })
     for _i in 0..160u64 { step(mut s) }
-    assert s.air[0] < 0.7 && s.air[3] < 1.0 && s.air[2] > s.air[0]
+    let at = room_at(79.0, 3.5)
+    assert at == 4 && s.air[at] < 0.75 && s.air[0] < 1.0 && s.air[2] > s.air[at]
     for b in mut s.bodies { if b.id == 1 {
-        b.x = 7.0
+        b.x = 79.0
         b.y = 2.5
     } }
     for _i in 0..60u64 { step(mut s) }
@@ -96,23 +97,85 @@ test "a hole empties its room, and the others through the doors, until someone p
         b.vx = 0.0
         b.vy = 0.0
     } }
-    let low = s.air[0]
+    let low = s.air[at]
     s.foe_load = 250
     for _i in 0..200u64 { step(mut s) }
-    assert s.air[0] > low + 0.2
+    assert s.air[at] > low + 0.15
 }
 
-test "without air one passes out, and comes to in the middle of the ship" {
+test "the guns below: they turn to the right as well, shoot down, and need the other socket" {
+    let s = alone(GUNNERS[4].x, GUNNERS[4].y)
+    for b in mut s.bodies {
+        if b.id == 1 { b.push = Push { x: 30, y: 15, grab: true, work: true } }
+        if b.id == CELL + 1 { b = resting(b.id, LOWER.x, LOWER.y) }
+    }
+    s.foe_load = 250
+    for _i in 0..20u64 { step(mut s) }
+    assert s.guns[4].aim < outward(4) - 0.5 && s.guns[1].aim == outward(1) && s.shells.len() > 0
+    for one in s.shells { assert one.is_ours && one.vy > 0.0 && one.vx > 0.0 }
+}
+
+test "a fire grows, spreads and hurts, one puts it out with an extinguisher, and it goes out without air" {
+    let s = alone(77.0, 4.0)
+    s.kindle(78.5, 4.0)
+    let is_out = false
+    for i in 0..400u64 {
+        if i % 200 == 0 { s.foe_load = 250 }
+        step(mut s)
+        if s.find(1).breath < 0.0 { is_out = true }
+    }
+    assert s.fires.len() > 0 && s.fires[0].size == FULL && is_out
+    for _i in 0..600u64 {
+        s.foe_load = 250
+        step(mut s)
+    }
+    assert s.fires.len() > 1
+    for b in mut s.bodies {
+        if b.id == 1 {
+            b = resting(1, 67.0, 4.0)
+            b.push = Push { x: 15, y: 15, grab: true, work: true }
+        }
+        if b.id == CAN { b = resting(CAN, 68.6, 4.0) }
+    }
+    s.fires = [Fire { x: 71.0, y: 4.0, size: FULL }]
+    for _i in 0..60u64 { step(mut s) }
+    assert s.fires.len() == 0
+    let open = found()
+    open.foe_load = 250
+    open.kindle(105.0, 3.0)
+    for _i in 0..20u64 {
+        open.air[6] = 0.05
+        step(mut open)
+    }
+    assert open.fires.len() == 0
+}
+
+test "the other ship comes to both sides" {
+    let s = found()
+    let is_above = false
+    let is_below = false
+    for _i in 0..1800u64 {
+        step(mut s)
+        s.foe_load = 250
+        let foe = s.find(FOE)
+        let at = to_deck(s.find(SHIP), foe.x, foe.y)
+        if at.y < -20.0 { is_above = true }
+        if at.y > DEEP + 20.0 { is_below = true }
+    }
+    assert is_above && is_below
+}
+
+test "without air one passes out, and comes to in the hall" {
     let s = alone(6.0, 15.0)
     let is_out = false
     let is_back = false
     for i in 0..360u64 {
         s.foe_load = 250
-        if i < 230 { for k in 0..4u64 { s.air[k] = 0.0 } } else { for k in 0..4u64 { s.air[k] = 1.0 } }
+        for x in mut s.air { x = if i < 230 { 0.0 } else { 1.0 } }
         step(mut s)
         let me = s.find(1)
         if me.breath < 0.0 { is_out = true }
-        if is_out && me.breath > 0.0 && (me.x - 11.0).abs() < 1.0 { is_back = true }
+        if is_out && me.breath > 0.0 && (me.x - 28.0).abs() < 1.0 { is_back = true }
     }
     assert is_out && is_back
 }
@@ -196,26 +259,27 @@ test "a whole fight looks the same after it was packed" (random: u64) {
     r.space.mission = from.mission
     r.space.foe_hull = FOE_HULL
     r.space.is_awake = true
-    let ends: u64 = 0
+    let is_hurt = false
     for i in 0..4000u64 {
         for b in mut r.space.bodies { if b.id < SHIP && dice.below(15) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(3) > 0, work: dice.below(3) > 0 } } }
         step(mut r.space)
-        if r.space.over == 1 { ends = i }
+        if r.space.hull < HULL { is_hurt = true }
         if i % 10 != 0 { continue }
         let out = std.bytes.Bytes.new()
         push_space(mut out, r.space)
         let .Some(s) = read_space(out.view_of(), 0) else { assert false }
         assert s.bodies.len() == r.space.bodies.len() && s.shells.len() == r.space.shells.len() && s.holes.len() == r.space.holes.len()
-        assert s.hull == r.space.hull && s.time == r.space.time && s.aim == r.space.aim && s.shots == r.space.shots && s.volley == r.space.volley
+        assert s.hull == r.space.hull && s.time == r.space.time && s.shots == r.space.shots && s.volley == r.space.volley
+        assert s.fires.len() == r.space.fires.len()
+        for k in 0..s.guns.len() { assert s.guns[k].aim == r.space.guns[k].aim && s.guns[k].heat == r.space.guns[k].heat && s.guns[k].is_jammed == r.space.guns[k].is_jammed }
         let m = r.space.mission
         assert s.mission.guard == m.guard && s.mission.cores() == m.cores() && s.mission.at == m.at && s.mission.taken == m.taken && s.mission.opened == m.opened
         for k in 0..STOPS { assert s.mission.places[k].x == m.places[k].x && s.mission.places[k].kind == m.places[k].kind && s.mission.places[k].is_free == m.places[k].is_free }
-        assert s.heat == r.space.heat && s.is_jammed == r.space.is_jammed
         for b in r.space.bodies {
             let same = s.find(b.id)
             assert (same.x - b.x).abs() < 0.01 && (same.y - b.y).abs() < 0.01 && (same.breath - b.breath).abs() < 0.01 && same.angle == b.angle && same.spin == b.spin
         }
     }
-    // Without anyone who knows what to do, the ship is lost in the end.
-    assert ends > 0
+    // Without anyone who knows what to do, a fight always leaves its marks.
+    assert is_hurt
 }
