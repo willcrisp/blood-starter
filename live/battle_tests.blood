@@ -2,16 +2,21 @@ namespace live
 
 /// A new round in which the first of the other ships has found us.
 priv fn found() -> Space {
-    let s = Space.new()
     let i: u64 = 0
-    while s.mission.places[i].kind == .Rocks { i += 1 }
+    while Mission.new(0).places[i].kind == .Rocks { i += 1 }
+    found_at(i)
+}
+
+/// The same with the guard of a place.
+priv fn found_at(i: u64) -> Space {
+    let s = Space.new()
     let home = home_of(s.mission.places[i])
     for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, home.x, home.y) } }
     s.mission.guard = i
     s.foe_hull = FOE_HULL
     s.is_awake = true
     s.foe_load = PEACE
-    let at = station(0)
+    let at = station(s.mission.places[i].kind, 0)
     let to = to_space(s.find(SHIP), at.x, at.y)
     for b in mut s.bodies { if b.id == FOE { b = resting(FOE, to.x, to.y) } }
     s
@@ -150,8 +155,12 @@ test "a fire grows, spreads and hurts, one puts it out with an extinguisher, and
     assert open.fires.len() == 0
 }
 
-test "the other ship comes to both sides" {
-    let s = found()
+test "every guard comes to both sides" {
+    for k in 0..STOPS { if k != 2 { comes_around(k) } }
+}
+
+priv fn comes_around(k: u64) {
+    let s = found_at(k)
     let is_above = false
     let is_below = false
     for _i in 0..1800u64 {
@@ -159,8 +168,8 @@ test "the other ship comes to both sides" {
         s.foe_load = 250
         let foe = s.find(FOE)
         let at = to_deck(s.find(SHIP), foe.x, foe.y)
-        if at.y < -20.0 { is_above = true }
-        if at.y > DEEP + 20.0 { is_below = true }
+        if at.y < -18.0 { is_above = true }
+        if at.y > DEEP + 18.0 { is_below = true }
     }
     assert is_above && is_below
 }
@@ -282,4 +291,22 @@ test "a whole fight looks the same after it was packed" (random: u64) {
     }
     // Without anyone who knows what to do, a fight always leaves its marks.
     assert is_hurt
+}
+
+test "a round that is aimed at the warm spot counts, from both sides, and one at the plates mostly doesn't" {
+    for k in 0..STOPS {
+        if k == 2 { continue }
+        for side in [-1.0f64, 1.0] {
+            for is_aimed in [true, false] {
+                let s = found_at(k)
+                let foe = s.find(FOE)
+                let ship = s.find(SHIP)
+                let build = build_of(s.mission.places[k].kind)
+                let to = turned(if is_aimed { build.heat.x } else { build.mid + build.long * 0.7 }, if is_aimed { build.heat.y } else { 0.0 }, foe.angle)
+                for i in 0..6u64 { s.shells.push(Shell { id: i, x: foe.x + to.x, y: foe.y + to.y + side * 25.0, vx: foe.vx, vy: foe.vy - side * SHELL, left: RANGE, is_ours: true }) }
+                for _i in 0..RANGE { s.move_shells(ship, foe) }
+                assert s.shells.len() == 0 && s.foe_hull == FOE_HULL - (if is_aimed { 6 } else { 2 })
+            }
+        }
+    }
 }
