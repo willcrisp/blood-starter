@@ -8,10 +8,19 @@ const CORES = 3, NEAR = 45, SLOW = 6, GATE_REACH = 90, NOWHERE = 255;
 /** The brief stays at least this long, in seconds, and then until one runs. */
 const READ = 6;
 
+const onBoard = (space) => space.places.filter((one) => one.isDone).length;
+
+/** The line below the ending: how far they got, and how long it took. */
+export function verdict(space) {
+  // `over` counts the moments since then.
+  const seconds = Math.max(0, Math.round(space.seconds - space.over / 20)), cores = onBoard(space);
+  return `${cores} ${cores === 1 ? "core" : "cores"} in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export function mission(main, room) {
-  const brief = el("p", { class: "brief" }, el("b", {}, room.goal), el("span", {}, "The Cold is right behind you."));
-  const marks = Array.from({ length: CORES }, () => el("i", {})), line = el("p", { role: "status" });
-  main.append(el("section", { class: "cores", ariaLabel: "Cores on board" }, el("div", {}, ...marks), line), brief);
+  const brief = el("p", { class: "brief" }, el("b", { class: "shout" }, room.goal), el("span", {}, "The Cold is right behind you."));
+  const marks = Array.from({ length: CORES }, () => el("i", {})), line = el("p", { class: "now", role: "status" });
+  main.append(el("section", { class: "cores", ariaLabel: "Cores on board" }, ...marks), line, brief);
   let began = null, isRead = false;
 
   /** What there is to do where we are, or nothing. */
@@ -34,7 +43,7 @@ export function mission(main, room) {
       began ??= space.seconds;
       if (isBusy || (isRunning && space.seconds - began > READ)) isRead = true;
       brief.classList.toggle("gone", isRead || space.over > 0);
-      const cores = space.places.filter((one) => one.isDone).length;
+      const cores = onBoard(space);
       marks.forEach((mark, i) => {
         mark.classList.toggle("full", i < cores);
         mark.style.setProperty("--full", i === cores ? space.taken : 0);

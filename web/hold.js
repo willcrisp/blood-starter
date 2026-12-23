@@ -3,7 +3,7 @@
 import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
-import { mission } from "./mission.js";
+import { mission, verdict } from "./mission.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 32, DEEP = 18, REACH = 0.9, BOW = 6, CELL = 65_000, CELL_REACH = 0.7, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
@@ -269,7 +269,7 @@ export function hold(main, room) {
     if (narrow > 0.01) drawDark();
     if (ship.x < space.coldX) drawFrost(Math.min(1, (space.coldX - ship.x) / 80));
     [left, top] = [homeLeft, homeTop];
-    if (space.over > ENDING && !end) main.append((end = ending({ isWon: space.hull > 0 })));
+    if (space.over > ENDING && !end) main.append((end = ending({ isWon: space.hull > 0, line: verdict(space) })));
     if (space.over) return;
     if (me && me === pilot) drawCompass(space.heading);
     else if (isNavigator) drawMap(ship, foe, space, now);
