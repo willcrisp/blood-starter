@@ -1,0 +1,28 @@
+name: Windows try
+on: { push: { branches: [claude/windows-check] } }
+permissions: { contents: read }
+jobs:
+  art:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (Windows PowerShell 5.1)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\get-baku.ps1
+      - name: All pieces, 5.1
+        shell: cmd
+        run: |
+          del /q art\out\*
+          powershell -ExecutionPolicy Bypass -File scripts\art.ps1
+      - name: One piece, PowerShell 7, and mistakes
+        shell: pwsh
+        run: |
+          pwsh -File scripts\art.ps1 ship tree -Samples 8; if ($LASTEXITCODE) { exit 1 }
+          pwsh -File scripts\art.ps1 nope; "wrong name: exit $LASTEXITCODE"; if (-not $LASTEXITCODE) { exit 1 }
+          Get-ChildItem art\out | Format-Table Name, Length
+          Get-Content art\out\pieces.json
+          & "$env:LOCALAPPDATA\baku\current\bin\ba.exe" daemon list
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with: { name: out, path: art/out }
