@@ -4,24 +4,28 @@ import { el } from "./kit.js";
 import { COLORS } from "./lobby.js";
 
 // The same as in live/space.blood.
-const WIDE = 32, DEEP = 18, REACH = 0.9;
+const WIDE = 32, DEEP = 18, REACH = 0.9, CELL = 65_000, CELL_REACH = 0.7, ARM = 0.5;
 /** At least so many pixels for one unit. On a phone the sheet is larger than the screen then, and the camera goes along. */
 const LEAST = 26;
 /** How thick the walls are, and how far someone gets with two steps, in units. */
 const WALL = 0.5, STRIDE = 3.4;
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+const GRABS = new Set(["Space", "KeyE"]);
 
 export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The box. Run with the arrow keys." });
-  const hint = el("p", { class: "hint" }, matchMedia("(pointer: coarse)").matches ? "Hold your finger where you want to go" : "WASD, or hold the mouse where you want to go");
+  // Another hint after the first is done, and none after both.
+  const isTouch = matchMedia("(pointer: coarse)").matches;
+  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab the cell"] : ["WASD, or hold the mouse where you want to go", "Hold Space to grab the cell"];
+  const hint = el("p", { class: "hint" }, hints[0]);
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
   canvas.focus({ preventScroll: true });
   const c = canvas.getContext("2d");
 
   // ---- Pushing ----
 
-  const held = new Set();
-  let aim = null, me = null;
+  const held = new Set(), grabs = new Set();
+  let steerer = null, aim = null, me = null;
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
@@ -33,27 +37,38 @@ export function hold(main, room) {
       const [a, b] = [(aim[0] - left) / scale - me.x, (aim[1] - top) / scale - me.y], far = Math.hypot(a, b);
       if (far > 0.25) [x, y] = [a, b].map((to) => (to / far) * Math.min(1, far / 2.5));
     }
-    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
+    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), grabs.size > 0);
   }
   const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
   listen(window, "keydown", (event) => {
-    if (!(event.code in KEYS) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const keys = event.code in KEYS ? held : GRABS.has(event.code) ? grabs : null;
+    if (!keys || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    held.add(event.code);
+    keys.add(event.code);
   });
-  listen(window, "keyup", (event) => held.delete(event.code));
+  listen(window, "keyup", (event) => {
+    held.delete(event.code);
+    grabs.delete(event.code);
+  });
   // Keys that go up while another window has them are never heard of.
   listen(window, "blur", () => {
     held.clear();
-    aim = null;
+    grabs.clear();
+    steerer = aim = null;
   });
   const point = (event) => (aim = [event.offsetX, event.offsetY]);
   listen(canvas, "pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
+    // The first finger steers, and any other one grabs.
+    if (steerer !== null && steerer !== event.pointerId) return grabs.add(event.pointerId);
+    steerer = event.pointerId;
     point(event);
   });
-  listen(canvas, "pointermove", (event) => aim && point(event));
-  for (const type of ["pointerup", "pointercancel"]) listen(canvas, type, () => (aim = null));
+  listen(canvas, "pointermove", (event) => event.pointerId === steerer && point(event));
+  for (const type of ["pointerup", "pointercancel"]) listen(canvas, type, (event) => {
+    grabs.delete(event.pointerId);
+    if (event.pointerId === steerer) steerer = aim = null;
+  });
 
   // ---- Drawing ----
 
@@ -89,7 +104,10 @@ export function hold(main, room) {
     left += (to[0] - left) * part;
     top += (to[1] - top) * part;
     isPlaced = Boolean(me);
-    if (me && Math.hypot(me.vx, me.vy) > 3) hint.classList.add("gone");
+    const cell = all.find((one) => one.id === CELL);
+    const holds = (one) => one.grab && cell && Math.hypot(cell.x - one.x, cell.y - one.y) < REACH + CELL_REACH + ARM;
+    if (me && hint.textContent === hints[0] && Math.hypot(me.vx, me.vy) > 3) hint.textContent = hints[1];
+    if (me && holds(me)) hint.classList.add("gone");
 
     const ratio = devicePixelRatio;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -98,6 +116,8 @@ export function hold(main, room) {
     c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
     const known = new Map(room.people.map((one) => [one.id, one]));
     for (const id of gaits.keys()) if (!known.has(id)) gaits.delete(id);
+    if (cell) drawCell(cell);
+    for (const one of all) if (known.has(one.id) && holds(one)) drawArms(one, cell, known.get(one.id));
     for (const one of all) if (known.has(one.id)) drawRunner(one, known.get(one.id), seconds);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
   }
@@ -138,6 +158,39 @@ export function hold(main, room) {
     c.beginPath();
     c.arc(x, y, REACH - 0.03, Math.PI * 1.1, Math.PI * 1.9);
     c.stroke();
+    c.globalAlpha = 1;
+  }
+
+  /** The power cell: a heavy black can that glows from inside. */
+  function drawCell({ x, y }) {
+    const glow = c.createRadialGradient(x, y, CELL_REACH * 0.5, x, y, CELL_REACH * 2.4);
+    glow.addColorStop(0, "#d9431f90");
+    glow.addColorStop(1, "#d9431f00");
+    const disc = (reach, fill) => {
+      c.fillStyle = fill;
+      c.beginPath();
+      c.arc(x, y, reach, 0, 7);
+      c.fill();
+    };
+    disc(CELL_REACH * 2.4, glow);
+    disc(CELL_REACH, "#2a0616");
+    disc(CELL_REACH * 0.8, "#d9431f");
+    disc(CELL_REACH * 0.5, "#eadccb");
+  }
+
+  /** Two arms, from the shoulders to the sides of the cell. */
+  function drawArms({ x, y }, cell, { color, here }) {
+    const far = Math.hypot(cell.x - x, cell.y - y) || 1, nx = (cell.x - x) / far, ny = (cell.y - y) / far;
+    c.globalAlpha = here ? 1 : 0.35;
+    c.strokeStyle = COLORS[color];
+    c.lineWidth = 0.3;
+    c.lineCap = "round";
+    for (const side of [-0.6, 0.6]) {
+      c.beginPath();
+      c.moveTo(x - ny * side, y + nx * side);
+      c.lineTo(cell.x - ny * side - nx * 0.15, cell.y + nx * side - ny * 0.15);
+      c.stroke();
+    }
     c.globalAlpha = 1;
   }
 

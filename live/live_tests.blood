@@ -1,6 +1,8 @@
 /// Plays out whole rooms: the server's side and some pages, with wires between them that take a while. Each run has another seed.
 namespace live
 
+priv fn is_near(a: Body, b: Body) -> bool { (a.x - b.x).abs() < 5.0 && (a.y - b.y).abs() < 5.0 }
+
 test "a page shows itself where the server will have it, and nobody jumps" (random: u64) {
     let seed = random % 1_000_000
     // From next door to the other side of the world, in milliseconds each way.
@@ -27,13 +29,15 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
     let drawn: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]
     let places: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]
     let bumped: Vec<u64> = Vec.filled(4, 0)
+    // When each one was last near the cell.
+    let at_cell: Vec<u64> = Vec.filled(4, 0)
     let checks: u64 = 0
     let right: u64 = 0
     // Every 10 ms. Pages draw at every other of those, and the server has a moment at every fifth.
     for i in 1..4000u64 {
         let now = i.to_f64() * 10.0
         for p in 0..4u64 {
-            if dice.below(60) == 0 { pages[p].push(dice.below(31).to_u8(), dice.below(31).to_u8()) }
+            if dice.below(60) == 0 { pages[p].push(dice.below(31).to_u8(), dice.below(31).to_u8(), dice.below(2) == 0) }
             for m in down { if m.1 == p && m.0 <= now { assert pages[p].receive(m.2, now) } }
             if i % 2 == 0 {
                 let out = std.bytes.Bytes.new()
@@ -58,15 +62,22 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
         for m in up {
             if m.0 > now { continue }
             let said: Option<ToServer> = decode(m.2)
-            if said is .Some(.Push { round, n, at, x, y }) { r.push(pages[m.1].you, round, n, at, Push { x, y }) }
+            if said is .Some(.Push { round, n, at, x, y, grab }) { r.push(pages[m.1].you, round, n, at, Push { x, y, grab }) }
         }
         up.retain { m => m.0 > now }
         if i % 5 != 0 { continue }
         r.tick()
+        let cell = r.bodies[4]
+        for p in 0..4u64 { if is_near(r.bodies[p], cell) { at_cell[p] = i } }
         for p in 0..4u64 {
             let me = r.bodies[p]
             // Somebody who is close can surprise us, and only then may a page be wrong.
-            for b in r.bodies { if b.id != me.id && (b.x - me.x).abs() < 5.0 && (b.y - me.y).abs() < 5.0 { bumped[p] = i } }
+            for k in 0..4u64 {
+                if k == p { continue }
+                if is_near(r.bodies[k], me) { bumped[p] = i }
+                // Also through the cell, when they moved it just before.
+                if at_cell[p] == i && at_cell[k] > 0 && i - at_cell[k] < 100 { bumped[p] = i }
+            }
             let sight = std.bytes.Bytes.new()
             assert r.sight(me.id, mut sight)
             down_at[p] = std.num.max(down_at[p], now + slow + dice.below(20).to_f64())
@@ -87,8 +98,8 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
 test "orders wait for their moment, and what comes too late is done at once" {
     let o: Orders<Push> = Orders.new()
     o.at = 10
-    assert o.take(1, 12, Push { x: 30, y: 15 }) == ON_TIME + 2
-    assert o.take(2, 7, Push { x: 0, y: 15 }) == ON_TIME - 3
+    assert o.take(1, 12, Push { x: 30, y: 15, grab: false }) == ON_TIME + 2
+    assert o.take(2, 7, Push { x: 0, y: 15, grab: false }) == ON_TIME - 3
     let now = o.due()
     assert now.len() == 1 && now[0].who == 2
     o.next()
@@ -108,25 +119,28 @@ test "nobody gets out of the box or into each other" (random: u64) {
     for i in 0..PEOPLE { assert r.join("p", "$i") is .Some(_) }
     r.start()
     for i in 1..400u64 {
-        for b in mut r.bodies { if dice.below(12) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8() } } }
+        for b in mut r.bodies { if dice.below(12) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(2) == 0 } } }
         step(mut r.bodies)
-        for b in r.bodies { assert b.x >= REACH && b.x <= WIDE - REACH && b.y >= REACH && b.y <= DEEP - REACH }
+        for b in r.bodies {
+            let reach = if b.id == CELL { CELL_REACH } else { REACH }
+            assert b.x >= reach && b.x <= WIDE - reach && b.y >= reach && b.y <= DEEP - reach
+        }
     }
     // Once nobody pushes, they come to rest side by side.
     for b in mut r.bodies { b.push = REST }
     for _i in 0..200u64 { step(mut r.bodies) }
     for a in r.bodies {
         assert a.vx.abs() < 0.01 && a.vy.abs() < 0.01
-        for b in r.bodies { if a.id < b.id { assert ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).sqrt() > REACH * 2.0 - 0.05 } }
+        for b in r.bodies { if a.id < b.id { assert ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).sqrt() > (if a.id == CELL || b.id == CELL { REACH + CELL_REACH } else { REACH * 2.0 }) - 0.05 } }
     }
 }
 
 test "someone runs: soon at full speed and soon at rest, no faster with two keys, and along a wall" {
-    let all: Vec<Body> = [Body { id: 1, x: 10.0, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15 } }]
+    let all: Vec<Body> = [Body { id: 1, x: 10.0, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false } }]
     for _i in 0..7u64 { step(mut all) }
     assert (all[0].vx - 11.0).abs() < 0.001 && all[0].vy == 0.0
     // Down as well: as fast as before, and as much down as to the side.
-    all[0].push = Push { x: 30, y: 30 }
+    all[0].push = Push { x: 30, y: 30, grab: false }
     for _i in 0..7u64 { step(mut all) }
     assert (all[0].vx - all[0].vy).abs() < 0.001 && ((all[0].vx * all[0].vx + all[0].vy * all[0].vy).sqrt() - 11.0).abs() < 0.001
     // Into the wall below, and on along it.
@@ -137,6 +151,42 @@ test "someone runs: soon at full speed and soon at rest, no faster with two keys
     all[0].push = REST
     for _i in 0..7u64 { step(mut all) }
     assert all[0].vx == 0.0 && all[0].vy == 0.0
+}
+
+/// Someone in front of the cell, on its left, who grabs it and runs `x`.
+priv fn grabber(id: u64, x: f64, push: u8) -> Body { Body { id, x, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: push, y: 15, grab: true } } }
+priv fn cell_at(x: f64) -> Body { Body { id: CELL, x, y: 9.0, vx: 0.0, vy: 0.0, push: REST } }
+
+test "the cell: one drags it slowly, two are faster, equals get nowhere, and it slides on when let go" {
+    let one: Vec<Body> = [grabber(1, 20.0, 0), cell_at(21.7)]
+    let two: Vec<Body> = [grabber(1, 20.0, 0), grabber(2, 23.4, 0), cell_at(21.7)]
+    let war: Vec<Body> = [grabber(1, 20.0, 0), grabber(2, 23.4, 30), cell_at(21.7)]
+    for _i in 0..20u64 {
+        step(mut one)
+        step(mut two)
+        step(mut war)
+    }
+    // In a second, alone, someone gets much further, about 9.
+    assert one[1].x < 20.0 && one[1].x > 17.0 && one[1].x - one[0].x < REACH + CELL_REACH + ARM
+    assert two[2].x < one[1].x - 1.0
+    assert (war[2].x - 21.7).abs() < 0.2
+    one[0].push = REST
+    let x = one[1].x
+    step(mut one)
+    assert one[1].x < x
+}
+
+test "who runs into the one with the cell can knock it loose" {
+    // Running from above, into the one who holds it.
+    let all: Vec<Body> = [grabber(1, 14.0, 15), cell_at(15.6), Body { id: 2, x: 13.8, y: 3.0, vx: 0.0, vy: 11.0, push: Push { x: 15, y: 30, grab: false } }]
+    let is_loose = false
+    for _i in 0..40u64 {
+        step(mut all)
+        let x = all[1].x - all[0].x
+        let y = all[1].y - all[0].y
+        if (x * x + y * y).sqrt() > REACH + CELL_REACH + ARM { is_loose = true }
+    }
+    assert is_loose
 }
 
 test "a lobby: names, colors, and a full room" {
@@ -161,7 +211,7 @@ test "a place is kept for a while, and a new round forgets the old one" {
     let _ = r.join("Ann", "a")
     let _ = r.join("Bob", "b")
     r.start()
-    r.push(1, 1, 1, 1, Push { x: 30, y: 15 })
+    r.push(1, 1, 1, 1, Push { x: 30, y: 15, grab: false })
     for _i in 0..5u64 { r.tick() }
     let x = r.bodies[0].x
     r.lose(1, 1000)
@@ -171,16 +221,16 @@ test "a place is kept for a while, and a new round forgets the old one" {
     assert r.bodies[0].x > x && r.bodies[0].vx.abs() < 0.01
     assert r.join("Ann", "a") == .Some(1) && r.people[0].is_here
     // Someone new goes right in, and nobody gets in with no pass at all as someone else.
-    assert r.join("Cleo", "") == .Some(3) && r.join("Dora", "") == .Some(4) && r.bodies.len() == 4
+    assert r.join("Cleo", "") == .Some(3) && r.join("Dora", "") == .Some(4) && r.bodies.len() == 5
     r.lose(1, 30_000)
     assert r.sweep(60_000) && r.people.len() == 4
-    assert r.sweep(60_001) && r.people.len() == 3 && r.bodies.len() == 3
+    assert r.sweep(60_001) && r.people.len() == 3 && r.bodies.len() == 4
     r.back()
     assert r.bodies.len() == 0
     r.start()
     // This one is from the first round.
-    r.push(2, 1, 99, 1, Push { x: 0, y: 0 })
-    r.push(2, 2, 1, 1, Push { x: 30, y: 15 })
+    r.push(2, 1, 99, 1, Push { x: 0, y: 0, grab: false })
+    r.push(2, 2, 1, 1, Push { x: 30, y: 15, grab: false })
     r.tick()
     for b in r.bodies { if b.id == 2 { assert b.push.x == 30 } }
 }

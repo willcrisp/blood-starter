@@ -93,17 +93,17 @@ class Room {
     this.#work();
   }
 
-  /** Pushes you to the side and down until told otherwise, both from -1 to 1. */
-  push(x, y) {
-    blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15);
+  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to the cell when it is near. */
+  push(x, y, grab = false) {
+    blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0);
   }
 
-  /** Where everyone is: `[{ id, x, y, vx, vy }]`. Call it for every frame, because it also moves them. `now` is when the frame
+  /** Where everyone is: `[{ id, x, y, vx, vy, grab }]`, and `CELL` for the power cell. Call it for every frame, because it also moves them. `now` is when the frame
    * shows, which `requestAnimationFrame` says. With `performance.now()`, everything would tremble. */
   draw(now) {
     const bytes = this.#take(blood.live_draw(this.#room, now)), n = new Float32Array(bytes.buffer), all = [];
     this.#post();
-    for (let i = 0; i < n.length; i += 5) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4] });
+    for (let i = 0; i < n.length; i += 6) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], grab: n[i + 5] === 1 });
     return all;
   }
 

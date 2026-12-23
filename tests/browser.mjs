@@ -179,6 +179,28 @@ const tests = {
     assert.ok(Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
   },
 
+  async "a power cell that one drags, and the others see it"() {
+    const ann = await person("cell", "Ann", "&lag=40"), bob = await person("cell", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    await wait(1500);
+    const cell = (page) => page.evaluate(() => room.draw(performance.now()).find((one) => one.id === 65_000));
+    // Ann starts to the right of it.
+    await ann.keyboard.down("Space");
+    await ann.keyboard.down("KeyA");
+    await until("Ann to be at the cell", async () => (await places(ann)).Ann.x < (await cell(ann)).x + 1.9);
+    await ann.keyboard.up("KeyA");
+    await ann.keyboard.down("KeyD");
+    const { x } = await cell(ann);
+    await until("Bob to see it come along", async () => (await cell(bob)).x > x + 2);
+    assert.ok(await ann.evaluate(() => document.querySelector(".hint").classList.contains("gone")));
+    await ann.keyboard.up("KeyD");
+    await ann.keyboard.up("Space");
+    await wait(2500);
+    const [mine, his] = [await cell(ann), await cell(bob)];
+    assert.ok(Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
+  },
+
   async "a lost connection, a reload and a copy of the tab"() {
     const ann = await person("lost", "Ann"), bob = await person("lost", "Bob");
     await ann.click("text=Start");
@@ -235,9 +257,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([2, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([3, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [2, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [3, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
