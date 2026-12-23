@@ -24,7 +24,7 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
 - The ship's walls, sockets and seats are also in the picture `web/ship.webp`. When one of them moves, `art/cruiser.js` has to be rendered again.
 - Only real people: no pretend players to fill a screen.
 - Keep to `docs/look.md` for anything that shows, and to few words on the page.
-- Art is code in `art/pieces`, rendered with `scripts/art.sh`. Never change a file in `art/out` by hand, and look at each picture you make.
+- Art is code in `art/pieces`, rendered with `scripts/art.sh`, and in `art/page.js` for the screens around the game, with `scripts/page-art.sh`. Never change a file in `art/out` by hand, and look at each picture you make.
 - It's OK to auto-merge a pull request if it has no conflicts.
 - `skills/` has unchanged copies. What is special here goes into this file or `docs/`.
 

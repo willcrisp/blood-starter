@@ -81,16 +81,17 @@ Each post has a view of its own: the crew sees the deck, who steers sees the spa
 | `--black` | `#090909` | The ground |
 | `--ink` | `#f2f2f2` | Text |
 | `--quiet` | `#a2a2a2` | Text that matters less |
-| `--wine` `--rose` `--scarlet` `--ember` | `#7d0f3c` `#d92b5c` `#dc1f3a` `#d9431f` | The reds, from cold to hot. Use them in gradients, rarely flat |
-| `--red`, `--bright` | `#dc1f3a`, `#ff4258` | The title, and red text that has to be read on black |
-| `--bone` | `#eadccb` | The name of the game, and the ring around what has the focus |
+| `--bone` | `#eadccb` | Large letters, as the paint on the hull |
+| `--hot`, `--hottest` | `#ff4a26`, `#ffe2b8` | Heat: the one button that most people came for, and the light behind the Gate |
+| `--pale` | `#bfe9ff` | What has the focus, and what has gone cold |
+| `--plate`, `--edge` | Steel, `#2b2e36` to `#15161b` | A plate, and the bright edge around it |
 
-People have one of eight colors (`COLORS` in `web/lobby.js`). They are lighter than all the reds, so that nobody disappears in them. Never let a color be the only sign: there is a
+People have one of eight colors (`COLORS` in `web/lobby.js`). They are lighter than all other paint, so that nobody disappears in it. Never let a color be the only sign: there is a
 name next to it.
 
 ## Type
 
-- **Anton**, in capitals, for the room's code and what has to shout. With `filter: url(#cut)`. Not below about 20 pixels.
+- **Anton**, in capitals, for the room's code and what has to shout: `.shout`. Its paint is chipped by `url(#worn)`. Not below about 20 pixels.
 - **IBM Plex Mono**, 400 and 600, for everything else.
 
 Both are in `web/`, so the page asks no other server for anything. Their license is in `web/fonts-license.txt`.
@@ -99,12 +100,14 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 
 | | |
 |---|---|
-| `--raised` | The shadow of a sheet or a button |
-| `--hole` | The shadow of something cut into a sheet, such as a box to type in |
-| `--grain` | The grain of the paper. Always the first of the backgrounds |
-| `.card` | A sheet with something to read or do |
-| `button`, `button.main`, `button.link` | A button, the one that most people came for, and one that hardly shows. One `.main` on a screen |
-| `url(#cut)` | A rough edge. It is slow, so never on something that moves |
+| `.panel` | A plate with something to read or do. `--corner` says how much of its corners is cut off |
+| `button`, `button.main`, `button.link` | A button, the warm one, and one that hardly shows. One `.main` on a screen |
+| `.shout` | Large letters in worn paint. The filter is slow, so never on something that moves |
+| `.crew` | Everyone in the lobby, as their mech with their name below. Who is new drops in |
+| `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
+| `--stars` | A few stars, as a background |
+
+What is outside of a plate's outline is cut off, so shadows and outlines don't show there. The focus is a pale edge instead.
 
 ## Moving
 
@@ -115,12 +118,12 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 
 ## Phones
 
-A finger that is held down steers. The world is never drawn smaller than one can see, so the camera goes along instead. Buttons are at least 40 pixels high, and boxes to type in have 16 pixel
+A finger that is held down steers. The world is never drawn smaller than one can see, so the camera goes along instead. Buttons are at least 44 pixels high, and boxes to type in have 16 pixel
 letters, or iPhones zoom in.
 
 ## The name of the game
 
-WFTL in bone, slanted, with streaks of blood left behind, and "Way Faster Than Light" in Anton below. It is above the first two screens, and never over the game. [art/title.js](../art/title.js) makes it, and the icon of the tab too.
+WFTL in worn bone paint on dark steel, cut from the same plates as the ship, and "Way Faster Than Light" in Anton below. It is above the first two screens, and never over the game. [art/page.js](../art/page.js) makes it, and the icon of the tab too.
 
 ## Models and pictures
 

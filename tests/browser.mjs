@@ -197,6 +197,35 @@ const tests = {
     await until("Ann to be in another room", () => ann.evaluate(() => window.room?.name === "Ann"));
   },
 
+  async "the crew in the lobby, and both endings, on a phone too"() {
+    const ann = await person("crew", "Ann");
+    await ann.evaluate(() => (document.querySelector(".crew li").isFirst = true));
+    const bob = await open("/?name=Bob#crew", { width: 390, height: 660 });
+    const crew = (page) => page.locator(".crew li");
+    for (const page of [ann, bob]) await until("two mechs", async () => (await crew(page).count()) === 2);
+    assert.ok(await ann.evaluate(() => document.querySelector(".crew li").isFirst), "Ann's mech was made anew when Bob came");
+    const isWhole = (page, what) => page.evaluate((what) => {
+      const box = document.querySelector(what).getBoundingClientRect();
+      return box.top >= 0 && box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+    }, what);
+    for (const page of [ann, bob]) assert.ok(await isWhole(page, ".lobby .main"), "Start can't be seen");
+    await bob.setViewportSize({ width: 740, height: 350 });
+    assert.ok(await isWhole(bob, ".lobby .main"), "Start can't be seen on a phone on its side");
+    await bob.setViewportSize({ width: 390, height: 660 });
+    for (const [isWon, words] of [[true, "You're through"], [false, "Gone cold"]]) {
+      await bob.evaluate(async (isWon) => {
+        const { ending } = await import("./ending.js");
+        document.querySelector(".ending")?.remove();
+        document.querySelector("main").append(ending({ isWon, line: "A short line" }));
+        await document.querySelector(".ending img").decode();
+      }, isWon);
+      assert.equal(await bob.textContent(".ending h2"), words);
+      assert.ok(await isWhole(bob, ".ending h2") && (await isWhole(bob, ".ending p")), "The ending doesn't fit");
+    }
+    await bob.close();
+    await until("Bob's mech to go", async () => (await crew(ann).count()) === 1);
+  },
+
   async "you move at once on a slow connection, and are where the others see you"() {
     // 160 ms there and back.
     const ann = await person("slow", "Ann", "&lag=80"), bob = await person("slow", "Bob");
@@ -344,7 +373,7 @@ const tests = {
     const map = (page) => page.evaluate(() => (room.draw(performance.now()), JSON.stringify(room.space.places)));
     await until("a map", async () => (await map(bob)) === (await map(ann)));
     assert.equal(JSON.parse(await map(ann)).filter(({ kind, isDone }) => !isDone && kind !== "yard" && kind !== "gate").length, 4);
-    assert.equal(await ann.locator(".goal i").count(), 3);
+    assert.equal(await ann.locator(".cores i").count(), 3);
     // Whoever is at a post doesn't need it any more, and the other one can still read it.
     await go(ann, 2.6, 9);
     await ann.keyboard.down("Space");

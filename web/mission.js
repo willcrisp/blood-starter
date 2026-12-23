@@ -11,7 +11,7 @@ const READ = 6;
 export function mission(main, room) {
   const brief = el("p", { class: "brief" }, el("b", {}, room.goal), el("span", {}, "The Cold is right behind you."));
   const marks = Array.from({ length: CORES }, () => el("i", {})), line = el("p", { role: "status" });
-  main.append(el("section", { class: "goal", ariaLabel: "Cores on board" }, el("div", {}, ...marks), line), brief);
+  main.append(el("section", { class: "cores", ariaLabel: "Cores on board" }, el("div", {}, ...marks), line), brief);
   let began = null, isRead = false;
 
   /** What there is to do where we are, or nothing. */

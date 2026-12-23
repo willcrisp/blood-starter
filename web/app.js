@@ -54,7 +54,7 @@ async function rename() {
 }
 
 const sorry = (main, room) => {
-  main.append(el("section", { class: "card" }, el("p", {}, room.sorry), el("button", { onclick: () => location.reload() }, "Try again")));
+  main.append(el("section", { class: "panel" }, el("p", {}, room.sorry), el("button", { onclick: () => location.reload() }, "Try again")));
   return {};
 };
 

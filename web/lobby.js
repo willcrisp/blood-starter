@@ -5,14 +5,14 @@ import { el } from "./kit.js";
 /** One for each `color` that a person can have (`COLORS` in `live/room.blood`). */
 export const COLORS = ["#ff4258", "#e8b04a", "#c98bff", "#eadccb", "#f0803c", "#ff93ae", "#8fb7a5", "#74b4ff"];
 
-/** The name of the game, above the first two screens. The picture is made by `art/title.js`. */
-const title = () => el("h1", { class: "title" }, el("img", { src: "title.webp", alt: "WFTL", width: 1600, height: 460 }), "Way Faster Than Light");
+/** The name of the game, above the first two screens. The picture is made by `art/page.js`. */
+const title = () => el("h1", { class: "title" }, el("img", { src: "title.webp", alt: "WFTL", width: 1603, height: 686 }), "Way Faster Than Light");
 
 /** Asks for a name, and goes away once there is one. */
 export function askName(main, old = "") {
   return new Promise((done) => {
     const input = el("input", { id: "name", maxLength: 20, required: true, value: old, autocomplete: "nickname", spellcheck: false, enterKeyHint: "go" });
-    const form = el("form", { class: "card" }, el("label", { htmlFor: "name" }, "Pick a nickname"), el("div", { class: "row" }, input, el("button", { class: "main" }, "Join")));
+    const form = el("form", { class: "panel" }, el("label", { htmlFor: "name" }, "Pick a nickname"), el("div", { class: "row" }, input, el("button", { class: "main" }, "Join")));
     form.onsubmit = (event) => {
       event.preventDefault();
       if (!input.value.trim()) return input.select();
@@ -27,7 +27,9 @@ export function askName(main, old = "") {
 
 /** The lobby. Anyone can start, and that takes everyone along. */
 export function lobby(main, room, { code, rename }) {
-  const people = el("ul", { "aria-label": "People here" });
+  const people = el("ul", { class: "crew", "aria-label": "People here" }), goal = el("p", { class: "goal" });
+  /** The mech of each person, by their number, so that only who is new steps in. */
+  const crew = new Map();
   const copy = el("button", { onclick: async () => {
     // Without HTTPS, browsers don't let us at the clipboard. Then the address bar has the link.
     try {
@@ -50,12 +52,24 @@ export function lobby(main, room, { code, rename }) {
     other.reportValidity();
   };
   other.oninput = () => other.setCustomValidity("");
-  main.append(title(), el("section", { class: "card lobby" }, el("h2", {}, code), people, el("div", { class: "row" }, start, copy), move));
+  main.append(title(), el("section", { class: "lobby" }, goal, people, el("div", { class: "panel" }, el("h2", { class: "shout" }, code), el("div", { class: "row" }, start, copy), move)));
   return {
     update() {
       start.disabled = !room.online;
-      people.replaceChildren(...room.people.map((one) => el("li", {}, el("i", { "--color": COLORS[one.color] }), el("span", {}, one.name),
-        ...(one.id === room.you ? [el("button", { class: "link", onclick: rename }, "Change")] : []))));
+      goal.textContent = room.goal ?? "";
+      for (const id of crew.keys()) if (!room.people.some((one) => one.id === id)) {
+        crew.get(id).remove();
+        crew.delete(id);
+      }
+      for (const one of room.people) {
+        if (!crew.has(one.id)) {
+          crew.set(one.id, el("li", {}, el("i"), el("span"), ...(one.id === room.you ? [el("button", { class: "link", onclick: rename }, "Change")] : [])));
+          people.append(crew.get(one.id));
+        }
+        const mech = crew.get(one.id);
+        mech.style.setProperty("--color", one.color);
+        mech.querySelector("span").textContent = one.name;
+      }
     },
   };
 }
