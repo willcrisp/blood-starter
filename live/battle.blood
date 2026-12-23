@@ -324,8 +324,14 @@ pub fn Space.bring_foe(mut s: Space, at: Spot, hull: u64) {
     for b in mut s.bodies { if b.id == FOE { b = resting(FOE, at.x, at.y) } }
 }
 
-/// Where the other ship waits: right at what it guards, but the one at the Gate comes from further away.
-priv fn home_of(p: Place) -> Spot { Spot { x: p.x, y: if p.kind == .Gate { p.y - 120.0 } else { p.y - 30.0 } } }
+/// Where the other one waits: right at what it guards. The one at the Gate comes from further away, and the one among the rocks has slept there all the time (`SLEEPER` in `web/hold.js`).
+priv fn home_of(p: Place) -> Spot {
+    match p.kind {
+        .Gate => Spot { x: p.x, y: p.y - 120.0 },
+        .Rocks => Spot { x: p.x + 28.0, y: p.y + 15.0 },
+        _ => Spot { x: p.x, y: p.y - 30.0 },
+    }
+}
 
 /// The other ship: it waits until we are near, fights, goes home when we get away, and burns when it is lost.
 priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {

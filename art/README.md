@@ -78,6 +78,19 @@ c.drawImage(picture, sx - ax, sy - ay, width, height);
 - Direction `i` of `n` is for the angle `i / n * 2π`, from x towards y, as `Math.atan2(vy, vx)` gives it.
 - `look.html` does all of this in 60 lines.
 
+## The places on the way
+
+`places/places.js` makes the Gate, the station, the yard with its arms, the wreck, the raiders' camp and the rocks, and `places/pack.py` cuts them out. Copied to `web/` as `place-*.webp` (`raider-camp` as `place-raider`), they have 16 pixels for a unit and the middle of the place in the
+middle of the picture. No warm light is in them, because the game draws that and puts it out. For each place, with layer `body`, and for `gate vein`, `yard lamp` and `arm lamp`:
+
+```sh
+cd art/places
+ba --session places script places.js --root "$PWD" --timeout_ms 1200000 --params '{"out":"'$PWD'/out","place":"gate","layer":"body","scale":16,"samples":40}'
+python3 pack.py out .
+```
+
+The rocks come from `places/rocks.js` instead, which needs `kit.js` of the dangers beside it and `--module_paths "$PWD"`. They leave room for `web/maw-asleep.webp`, the one that sleeps among them.
+
 ## The pictures around the game
 
 `page.js` renders what is on the page before and after the game, from the same two models as in the game: the ship behind the lobby, the crew that waits there (one column of `web/crew.webp` for each of the `COLORS`), both endings, the name of the game
