@@ -55,6 +55,9 @@ main:not(:has(canvas))::before { content: ""; position: fixed; z-index: 0; inset
 /* Behind the crew it is only a shape in the dark, so that they stand out. */
 main:not(:has(canvas))::after { content: ""; position: fixed; z-index: 0; inset: 0; background: linear-gradient(#06060788, #06060700 30%, #06060700 60%, #060607 95%); pointer-events: none; transition: background-color .8s; }
 main:has(.lobby)::after { background-color: #060607b8; }
+/* And below the name of the game, so that it can be read. */
+main:has(#name)::before { background-position-y: 68%; }
+main:has(#name)::after { background-image: linear-gradient(#060607 22%, #060607a0 42%, #06060700 56%, #06060700 70%, #060607 98%); }
 main > * { z-index: 1; }
 @keyframes drift { from { transform: translate(-1.2%, 1%); } to { transform: translate(1.2%, -1%); } }
 #state { position: fixed; z-index: 2; top: 20px; left: 50%; translate: -50%; padding: 5px 14px; background: #0a0a0ce0; font-size: 14px; font-weight: 600; }
