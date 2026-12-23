@@ -3,10 +3,11 @@
 import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
+import { mission } from "./mission.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 32, DEEP = 18, REACH = 0.9, BOW = 6, CELL = 65_000, CELL_REACH = 0.7, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
-const HULL = 20, FOE_HULL = 200, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, THIN = 0.25, GUNNER = { x: 18.5, y: 2.5 }, MUZZLE = { x: 19.5, y: -0.8 };
+const HULL = 20, FOE_HULL = 170, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, THIN = 0.25, GUNNER = { x: 18.5, y: 2.5 }, MUZZLE = { x: 19.5, y: -0.8 };
 /** The rooms, in the order of `air`: from where to where. */
 const ROOMS = [[0, 0, 21.75, 6.25], [0, 11.75, 21.75, 18], [21.75, 0, 32, 18], [0, 6.25, 21.75, 11.75]];
 /** What the screen shows if it is large enough: the deck for the crew, and both ships for whoever steers. Whoever
@@ -14,7 +15,9 @@ const ROOMS = [[0, 0, 21.75, 6.25], [0, 11.75, 21.75, 18], [21.75, 0, 32, 18], [
 const DECK = { left: -4, right: 36, top: -6.2, bottom: 23.5 }, BOTH = { left: -14, right: 50, top: -35, bottom: 24 }, SIGHT = { left: 19.5 - 40, right: 19.5 + 40, top: -52, bottom: 5 }, ARC = 0.24;
 /** Where to stand for the star map, and what is on it: places in space, which `space.heading` and our ship's own place go with. */
 const NAVIGATOR = { x: 2.6, y: 9 }, CONSOLE = { x: 0.7, y: 9 };
-const LAIRS = [{ x: 230, y: -90 }, { x: 620, y: -40 }], YARD = { x: 420, y: 150 }, GATE = { x: 820, y: -230 }, MAP = { left: -70, right: 900, top: -330, bottom: 230 };
+/** How places are called on the map, and their color. Those with a core glow. The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
+const PLACES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"] };
+const MAP = { left: -360, right: 3480, top: -660, bottom: 660 }, NEAR = 45, GATE_REACH = 90, FROST = "#bfe9ff", NOWHERE = 255;
 const SEAT = { x: 28.5, y: 9 }, WHEEL = { x: 30.2, y: 9 }, SEAT_REACH = 2.6, SEATED = 0.4;
 const SOCKETS = [{ x: 3.5, y: 3, name: "Gun", at: [11, 4.6] }, { x: 3.5, y: 15, name: "Air", at: [19.1, 15] }, { x: 25, y: 13.5, name: "Helm", at: [25.4, 4.6] }];
 /** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
@@ -52,6 +55,7 @@ export function hold(main, room) {
   /** How it ended, once it has. The pictures have to be here by then. */
   let end = null;
   prepare();
+  const goal = mission(main, room);
   canvas.focus({ preventScroll: true });
   const c = canvas.getContext("2d");
 
@@ -170,7 +174,7 @@ export function hold(main, room) {
     }
     if (seen && space.foeHull < seen.foeHull) flashes.push({ x: foe.x + (Math.random() - 0.5) * 3, y: foe.y + (Math.random() - 0.5) * 3, at: now, size: 1.4 });
     // Whichever is lost goes up in flames.
-    const lost = space.hull === 0 && space.over < 80 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : space.foeHull === 0 && space.lair < LAIRS.length ? { x: foe.x, y: foe.y, wide: 9, deep: 9 } : null;
+    const lost = space.hull === 0 && space.over < 80 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : space.foeHull === 0 && space.guard < NOWHERE ? { x: foe.x, y: foe.y, wide: 9, deep: 9 } : null;
     if (lost && flashes.length < 12) flashes.push({ x: lost.x + (Math.random() - 0.5) * lost.wide, y: lost.y + (Math.random() - 0.5) * lost.deep, at: now + Math.random() * 200, size: 4 });
     flashes = flashes.filter((one) => now - one.at < 500);
     seen = space;
@@ -202,6 +206,7 @@ export function hold(main, room) {
     top += (to[1] - top) * part;
     isPlaced = Boolean(me);
     if (space && foe) notice(space, foe, now);
+    if (space && ship) goal.update(space, ship, Boolean(me && Math.hypot(me.vx, me.vy) > 3), Boolean(me && (me === pilot || me === gunner || isNavigator)));
     if (me) {
       isGunner = me === gunner;
       isNavigator = me.work && me.breath >= 0 && near(me, NAVIGATOR, SEAT_REACH);
@@ -233,7 +238,7 @@ export function hold(main, room) {
     }
     drawFlames(ship, now, ratio);
     drawPlaces(ship, space.heading, now);
-    if (space.lair < LAIRS.length) drawFoe(foe, space.foeHull);
+    if (space.guard < NOWHERE) drawFoe(foe, space.foeHull);
     c.setTransform(1, 0, 0, 1, 0, 0);
     const sheet = sheets.find((one) => one.scale > scale * ratio * 0.99) ?? sheets.at(-1), zoom = sheet && (scale * ratio) / sheet.scale;
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
@@ -262,6 +267,7 @@ export function hold(main, room) {
     for (const flash of flashes) drawFlash(flash, now);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
     if (narrow > 0.01) drawDark();
+    if (ship.x < space.coldX) drawFrost(Math.min(1, (space.coldX - ship.x) / 80));
     [left, top] = [homeLeft, homeTop];
     if (space.over > ENDING && !end) main.append((end = ending({ isWon: space.hull > 0 })));
     if (space.over) return;
@@ -638,7 +644,7 @@ export function hold(main, room) {
 
   /** The helmsman's compass: a tape that goes by under a mark. Where to go is for the navigator to say. */
   function drawCompass(heading) {
-    const wide = Math.min(440, width - 190), x = width / 2, y = 12, now = (heading * 180) / Math.PI + 90, each = wide / 90;
+    const wide = Math.min(440, width - 230), x = width / 2, y = 12, now = (heading * 180) / Math.PI + 90, each = wide / 90;
     drawPanel(x - wide / 2, y, wide, 74);
     c.save();
     c.beginPath();
@@ -664,12 +670,12 @@ export function hold(main, room) {
     const deep = Math.min(height - 90, ((width - 24) * (MAP.bottom - MAP.top)) / (MAP.right - MAP.left) + 64), one = (deep - 64) / (MAP.bottom - MAP.top), wide = (MAP.right - MAP.left) * one;
     const x0 = (width - wide) / 2, y0 = (height - deep) / 2, on = ({ x, y }) => [x0 + (x - MAP.left) * one, y0 + (y - MAP.top) * one];
     drawPanel(x0, y0, wide, deep);
-    c.fillStyle = "#bfe9ff12";
-    for (let x = 0; x < MAP.right; x += 100) c.fillRect(on({ x, y: 0 })[0], y0 + 4, 1, deep - 68);
-    for (let y = -300; y < MAP.bottom; y += 100) c.fillRect(x0 + 2, on({ x: 0, y })[1], wide - 4, 1);
-    // The other ship is where it is, also when it comes after us.
-    const [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)], [fx, fy] = [foe.x - WIDE / 2, foe.y - DEEP / 2];
-    const places = [...LAIRS.map((lair, i) => (i === space.lair ? { x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos, name: "NPC RAIDER", color: "#ff4258" } : { ...lair, name: "NPC RAIDER", color: "#ff4258", isGone: i < space.lair })), { ...YARD, name: "YARD", color: "#7fc0ff" }, { ...GATE, name: "GATE", color: "#eadccb" }].filter((one) => !one.isGone);
+    c.fillStyle = "#ffffff0c";
+    for (let x = 0; x < MAP.right; x += 400) c.fillRect(on({ x, y: 0 })[0], y0 + 4, 1, deep - 68);
+    for (let y = -400; y < MAP.bottom; y += 400) c.fillRect(x0 + 2, on({ x: 0, y })[1], wide - 4, 1);
+    // What has nothing left is only a shadow of itself, and nobody has to find it. The Cold puts the lights out.
+    const [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)];
+    const places = space.places.filter((one) => !one.isDone && (one.x > space.coldX || one.kind === "gate")).map((one) => ({ ...one, name: PLACES[one.kind][0], color: PLACES[one.kind][1] }));
     places.sort((a, b) => a.x - b.x);
     const [sx, sy] = on(ship), at = aim ?? mouse;
     if (at) {
@@ -681,6 +687,11 @@ export function hold(main, room) {
     c.beginPath();
     c.rect(x0 + 2, y0 + 4, wide - 4, deep - 68);
     c.clip();
+    for (const one of space.places.filter((one) => one.isDone)) {
+      c.fillStyle = "#4a4d55";
+      c.fillRect(on(one)[0] - 3, on(one)[1] - 3, 6, 6);
+    }
+    drawCold(x0 + 2, on({ x: space.coldX, y: 0 })[0], y0 + 4, y0 + deep - 64, 7);
     // Where we fly
     c.lineWidth = 2;
     c.strokeStyle = "#a2a2a2";
@@ -700,14 +711,29 @@ export function hold(main, room) {
       c.strokeStyle = c.fillStyle = place.color;
       c.lineWidth = 3;
       c.beginPath();
-      if (place.name === "GATE") c.arc(x, y, size, 0, 7);
-      else if (place.name === "YARD") c.rect(x - size, y - size, size * 2, size * 2);
+      if (place.kind === "gate") c.arc(x, y, size, 0, 7);
+      else if (place.kind === "yard") c.rect(x - size, y - size, size * 2, size * 2);
       else for (const [px, py] of [[0, -size], [size, 0], [0, size], [-size, 0]]) c.lineTo(x + px, y + py);
       c.closePath();
       c.fillStyle = "#0b0c0f";
       c.fill();
       c.stroke();
+      if (place.kind !== "yard" && place.kind !== "gate") {
+        // The one warm light that says there is something to get
+        c.fillStyle = "#ffe2b8";
+        c.beginPath();
+        c.arc(x, y, size * 0.32, 0, 7);
+        c.fill();
+      }
       say(place.name, x, y + size + 13, 13, place === to ? "#f2f2f2" : "#a2a2a2");
+    }
+    // Whoever comes after us is where they are.
+    if (space.guard < NOWHERE && space.foeHull > 0) {
+      const [fx, fy] = [foe.x - WIDE / 2, foe.y - DEEP / 2], [x, y] = on({ x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos });
+      c.fillStyle = "#ff4258";
+      c.beginPath();
+      c.arc(x, y, 4 + Math.sin(now / 150), 0, 7);
+      c.fill();
     }
     c.translate(sx, sy);
     c.rotate(space.heading);
@@ -727,32 +753,131 @@ export function hold(main, room) {
 
   // ---- What is out there ----
 
-  /** The yard and the Gate, as large as they are, where they are from our deck. */
+  /** The Cold, from `from` to `to`: nothing at all, with an edge of frost that is broken in places. `size` is how large its splinters are. */
+  function drawCold(from, to, top, bottom, size) {
+    if (to < from) return;
+    c.fillStyle = "#000";
+    c.fillRect(from, top, to - from, bottom - top);
+    c.strokeStyle = FROST;
+    c.lineWidth = size * 0.16;
+    c.beginPath();
+    for (let i = Math.floor(top / size); i * size < bottom; i++) {
+      // Always the same splinters at the same place
+      const wild = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+      if (wild < 0.25) continue;
+      c.moveTo(to, i * size);
+      c.lineTo(to + (wild - 0.6) * size * 1.6, (i + 0.9) * size);
+    }
+    c.stroke();
+  }
+
+  /** Frost that comes in from the edges of the screen while we are in the Cold. */
+  function drawFrost(much) {
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    const far = Math.hypot(width, height) / 2, frost = c.createRadialGradient(width / 2, height / 2, far * 0.45, width / 2, height / 2, far);
+    [[0, "#bfe9ff00"], [0.7, "#bfe9ff24"], [1, "#bfe9ff80"]].forEach((stop) => frost.addColorStop(...stop));
+    c.globalAlpha = much;
+    c.fillStyle = frost;
+    c.fillRect(0, 0, width, height);
+    c.globalAlpha = 1;
+  }
+
+  /** The places as large as they are, where they are from our deck, and the Cold behind them. All of it is old gray steel, with one warm light where there is something to get. */
   function drawPlaces(ship, heading, now) {
-    const [sin, cos] = [Math.sin(heading), Math.cos(heading)], from = ({ x, y }) => [WIDE / 2 + (x - ship.x) * cos + (y - ship.y) * sin, DEEP / 2 - (x - ship.x) * sin + (y - ship.y) * cos];
-    const ring = (x, y, reach, wide, color, dash = []) => {
+    const space = room.space;
+    c.save();
+    // From here on in units of space, turned with the ship
+    c.translate(WIDE / 2, DEEP / 2);
+    c.rotate(-heading);
+    c.translate(-ship.x, -ship.y);
+    const ring = (reach, wide, color, dash = []) => {
       c.lineWidth = wide;
       c.strokeStyle = color;
       c.setLineDash(dash);
       c.beginPath();
-      c.arc(x, y, reach, 0, 7);
+      c.arc(0, 0, reach, 0, 7);
       c.stroke();
       c.setLineDash([]);
     };
-    const [gx, gy] = from(GATE), [dx, dy] = from(YARD);
-    const light = c.createRadialGradient(gx, gy, 0, gx, gy, 30);
-    ["#eadccb60", "#dc1f3a30", "#dc1f3a00"].forEach((color, i) => light.addColorStop(i / 2, color));
-    c.fillStyle = light;
-    c.fillRect(gx - 30, gy - 30, 60, 60);
-    ring(gx, gy, 28, 5, "#17191d");
-    ring(gx, gy, 28, 3.6, "#3b3f47", [9, 1]);
-    ring(gx, gy, 25.4, 0.5, now % 1600 < 800 ? "#ff4258" : "#a3182c");
-    ring(dx, dy, 13, 7, "#17191d");
-    ring(dx, dy, 13, 5.6, "#3b3f47", [6, 0.8]);
-    ring(dx, dy, 45, 0.35, "#7fc0ff60", [2, 3]);
-    c.fillStyle = "#7fc0ff";
-    c.fillRect(dx - 4, dy - 1.2, 8, 2.4);
-    c.fillRect(dx - 1.2, dy - 4, 2.4, 8);
+    const plate = (points, x = 0, y = 0, angle = 0) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      const steel = c.createLinearGradient(0, -14, 0, 14);
+      ["#4d525b", "#2b2e34", "#131418"].forEach((color, i) => steel.addColorStop(i / 2, color));
+      c.fillStyle = steel;
+      c.strokeStyle = "#0b0c0f";
+      c.lineWidth = 0.8;
+      c.beginPath();
+      for (const point of points) c.lineTo(...point);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.restore();
+    };
+    const glow = (x, y, reach, color) => {
+      const light = c.createRadialGradient(x, y, 0, x, y, reach);
+      ["#ffe2b8", color, "#d9431f00"].forEach((one, i) => light.addColorStop([0, 0.25, 1][i], one));
+      c.fillStyle = light;
+      c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+    };
+    const rock = (x, y, reach, seed) => plate(Array.from({ length: 9 }, (_, i) => [0.75 + (Math.abs(Math.sin(seed + i * 7.7)) % 0.35), (i / 9) * Math.PI * 2]).map(([far, way]) => [Math.cos(way) * reach * far, Math.sin(way) * reach * far]), x, y, seed);
+    const hull = [[-26, -5], [-20, -8], [10, -7], [16, -3], [13, 1], [17, 5], [8, 8], [-22, 7]];
+    space.places.forEach(({ x, y, kind, isDone }, i) => {
+      if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
+      const isLit = !isDone && x > space.coldX;
+      c.save();
+      c.translate(x, y);
+      if (kind === "gate") {
+        const cores = space.places.filter((one) => one.isDone).length, open = space.opened;
+        if (open > 0) glow(0, 0, 30 + open * 90, `rgb(255 ${Math.round(66 + open * 160)} ${Math.round(88 + open * 100)} / ${0.3 + open * 0.7})`);
+        ring(60, 11, "#0b0c0f");
+        ring(60, 9, "#3b3f47", [21, 1.5]);
+        ring(54, 1, open > 0 && now % 300 < 150 + open * 150 ? "#ff6a2c" : "#4a2a2e");
+        // Its three sockets
+        for (let k = 0; k < 3; k++) {
+          const way = -Math.PI / 2 + (k * Math.PI * 2) / 3, [px, py] = [Math.cos(way) * 60, Math.sin(way) * 60], isIn = open > 0 && k < cores;
+          c.fillStyle = "#0b0c0f";
+          c.beginPath();
+          c.arc(px, py, 4.5, 0, 7);
+          c.fill();
+          if (isIn) glow(px, py, 12, "#ff6a2c");
+        }
+      } else if (kind === "yard") {
+        ring(20, 9, "#0b0c0f");
+        ring(20, 7.4, "#3b3f47", [9, 1]);
+        c.fillStyle = "#7fc0ff";
+        c.fillRect(-5, -1.4, 10, 2.8);
+        c.fillRect(-1.4, -5, 2.8, 10);
+      } else if (kind === "wreck") {
+        plate(hull, -17, 5, 0.25);
+        plate(hull, 24, -6, 2.8);
+        for (const [px, py, r] of [[2, 14, 2], [6, -15, 1.6], [-3, -11, 1.2]]) rock(px, py, r, px);
+      } else if (kind === "station") {
+        ring(24, 6, "#0b0c0f");
+        ring(24, 4.6, "#3b3f47", [12, 1.2]);
+        for (let k = 0; k < 3; k++) plate([[4, -2.5], [22, -2], [22, 2], [4, 2.5]], 0, 0, (k * Math.PI * 2) / 3);
+        plate(Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4) * 8, Math.sin((k * Math.PI) / 4) * 8]));
+      } else if (kind === "raider") {
+        // What they have come together from: crates, tied to each other
+        for (const [px, py, way] of [[-8, -4, 0.3], [6, 5, -0.4], [4, -9, 0.9]]) plate([[-6, -4], [6, -4], [6, 4], [-6, 4]], px, py, way);
+      } else for (const [px, py, r] of [[-20, -8, 9], [14, -14, 7], [18, 10, 11], [-8, 16, 6], [-2, -20, 4], [32, -4, 4]]) rock(px, py, r, px + i);
+      if (isLit && kind !== "yard" && kind !== "gate") glow(0, 0, 13 + Math.sin(now / 400), "#ff6a2c");
+      if (kind !== "gate" && (isLit || kind === "yard")) {
+        // How near to come, and how much of the core is on board
+        ring(NEAR, 0.4, kind === "yard" ? "#7fc0ff60" : "#ff6a2c60", [2, 3]);
+        if (space.at === i && space.taken > 0) {
+          c.lineWidth = 1.4;
+          c.strokeStyle = "#ffe2b8";
+          c.beginPath();
+          c.arc(0, 0, NEAR, -Math.PI / 2, -Math.PI / 2 + space.taken * Math.PI * 2);
+          c.stroke();
+        }
+      } else if (kind === "gate") ring(GATE_REACH, 0.4, "#eadccb50", [2, 4]);
+      c.restore();
+    });
+    drawCold(ship.x - 400, Math.min(space.coldX, ship.x + 400), ship.y - 400, ship.y + 400, 9);
+    c.restore();
   }
 
   /** The star map's desk, on the aft wall of the hall. */

@@ -95,6 +95,21 @@ async function go(page, x, y) {
   });
 }
 
+/** Keeps someone at the helm on the way to a place, with the keys, and stops there. Call it again and again, with the same `held`. */
+async function fly(page, held, number) {
+  const { x, y, vx, vy, heading, to } = await page.evaluate((number) => {
+    const ship = room.draw(performance.now()).find((one) => one.id === 64_000);
+    return { ...ship, heading: room.space.heading, to: room.space.places[number] };
+  }, number);
+  const turn = Math.atan2(to.y - y, to.x - x) - heading, off = Math.atan2(Math.sin(turn), Math.cos(turn)), far = Math.hypot(to.x - x, to.y - y), speed = Math.hypot(vx, vy);
+  const want = { KeyD: far > 50 && off > 0.15, KeyA: far > 50 && off < -0.15, KeyW: far > 50 && speed < 15, KeyS: far < 40 && speed > 2 };
+  for (const [code, is] of Object.entries(want)) {
+    if (is === held.has(code)) continue;
+    await page.keyboard[is ? "down" : "up"](code);
+    held[is ? "add" : "delete"](code);
+  }
+}
+
 /** To the right side of the cell in the gun's socket. */
 async function toCell(page) {
   await go(page, 11, 8);
@@ -317,11 +332,10 @@ const tests = {
     await go(ann, 11, 8);
     await go(ann, 11, 3);
     await go(ann, 18.5, 2.5);
-    // Bob flies to where the other ship waits.
+    // Bob flies to the first place, where someone guards a core, or wakes up when it is gone. That takes most of a minute.
     await go(bob, 18, 9);
     await go(bob, 28.5, 9);
     await bob.keyboard.down("Space");
-    await bob.keyboard.down("KeyW");
     await ann.keyboard.down("Space");
     const space = (page) => page.evaluate(() => (room.draw(performance.now()), room.space));
     // The gun turns to the mouse.
@@ -330,9 +344,10 @@ const tests = {
     await until("the gun to turn", async () => (await space(ann)).aim > aim + 0.2);
     await ann.mouse.down();
     // She keeps it on the other ship with the keys, until they hit it and it hits them, and it is too hot.
-    const held = new Set();
-    let wasJammed = false;
+    const held = new Set(), wheel = new Set();
+    let wasJammed = false, wasHit = false;
     await until("a hit on both sides", async () => {
+      await fly(bob, wheel, 0);
       const foe = await thing(ann, 64_001), { aim, hull, foeHull, holes, isJammed } = await space(ann), off = Math.atan2(foe.y + 0.8, foe.x - 19.5) - aim;
       for (const [code, is] of [["KeyD", off > 0.03], ["KeyA", off < -0.03]]) {
         if (is === held.has(code)) continue;
@@ -340,11 +355,30 @@ const tests = {
         held[is ? "add" : "delete"](code);
       }
       wasJammed ||= isJammed;
-      return wasJammed && foeHull < 200 && hull < 20 && holes.length > 0;
-    }, 45_000);
+      // Without a core on board, a guard takes 80 rounds.
+      wasHit ||= foeHull > 0 && foeHull < 80;
+      return wasJammed && wasHit && hull < 20 && holes.length > 0;
+    }, 100_000);
     await wait(300);
     const [hers, his] = [await space(ann), await space(bob)];
     assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 5 && his.holes.length > 0, JSON.stringify({ hers, his }));
+  },
+
+  async "the mission: a brief that goes away, and cores that everyone sees"() {
+    const ann = await person("mission", "Ann"), bob = await person("mission", "Bob");
+    await ann.click("text=Start");
+    const isRead = (page) => page.evaluate(() => document.querySelector(".brief")?.classList.contains("gone"));
+    for (const page of [ann, bob]) await until("the brief", async () => (await isRead(page)) === false && (await page.isVisible("text=Bring 3 cores to the Gate")));
+    // The same map for both of them, with something to get at four of the places.
+    const map = (page) => page.evaluate(() => (room.draw(performance.now()), JSON.stringify(room.space.places)));
+    await until("a map", async () => (await map(bob)) === (await map(ann)));
+    assert.equal(JSON.parse(await map(ann)).filter(({ kind, isDone }) => !isDone && kind !== "yard" && kind !== "gate").length, 4);
+    assert.equal(await ann.locator(".cores i").count(), 3);
+    // Whoever is at a post doesn't need it any more, and the other one can still read it.
+    await go(ann, 2.6, 9);
+    await ann.keyboard.down("Space");
+    await until("the brief to go", () => isRead(ann));
+    assert.equal(await isRead(bob), false);
   },
 
   async "a lost connection, a reload and a copy of the tab"() {
@@ -403,9 +437,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([9, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([10, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [9, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [10, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

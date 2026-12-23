@@ -220,9 +220,10 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     let early = (1.0 - passed) * MOMENT
     ship.angle -= ship.spin * early
     let s = v.space
-    for x in [s.aim, s.heat.to_f64() / HOT.to_f64(), if s.is_jammed { 1.0 } else { 0.0 }, s.hull.to_f64(), s.foe_hull.to_f64(), s.lair.to_f64(), s.over.to_f64(), ship.angle, s.air[0], s.air[1], s.air[2], s.air[3], s.holes.len().to_f64(), s.shells.len().to_f64()] {
+    for x in [s.aim, s.heat.to_f64() / HOT.to_f64(), if s.is_jammed { 1.0 } else { 0.0 }, s.hull.to_f64(), s.foe_hull.to_f64(), s.mission.guard.to_f64(), s.over.to_f64(), ship.angle, s.time.to_f64() * MOMENT, cold_at(s.time), s.mission.at.to_f64(), s.mission.taken.to_f64() / TAKE.to_f64(), s.mission.opened.to_f64() / OPEN.to_f64(), s.air[0], s.air[1], s.air[2], s.air[3], s.holes.len().to_f64(), s.shells.len().to_f64()] {
         put(mut out, x)
     }
+    for p in s.mission.places { for x in [p.x, p.y, number_of(p.kind), if p.is_done { 1.0 } else { 0.0 }, if p.is_free { 1.0 } else { 0.0 }] { put(mut out, x) } }
     for hole in s.holes { for x in [hole.x, hole.y, hole.left.to_f64()] { put(mut out, x) } }
     for one in s.shells {
         let vx = one.vx - ship.vx
@@ -245,5 +246,8 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath] { put(mut out, x) }
     }
 }
+
+/// The place of a kind in `KINDS` in `web/live.js`.
+priv fn number_of(kind: Kind) -> f64 { match kind { .Wreck => 0.0, .Station => 1.0, .Raider => 2.0, .Rocks => 3.0, .Yard => 4.0, .Gate => 5.0 } }
 
 priv fn put(mut out: std.bytes.Bytes, x: f64) { out.push_u32_le(x.to_f32().to_bits()) }
