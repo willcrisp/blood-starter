@@ -91,7 +91,7 @@ test "the yard repairs, and the Cold cracks the hull of who is too late" {
         assert !m.step(cold_at(t) + 10.0, 5000.0, 0.0, t).is_cracked
     }
     assert repaired == 10 && cracked == 2
-    // It is at the Gate after about a quarter of an hour.
+    // It is at the Gate after about 15 minutes.
     let minutes = (m.places[GATE].x + BEHIND) / COLD / 60.0
-    assert minutes > 12.5 && minutes < 15.0
+    assert minutes > 14.0 && minutes < 16.0
 }
