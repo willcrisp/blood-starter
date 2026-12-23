@@ -48,7 +48,7 @@ input:focus-visible { box-shadow: inset 0 0 0 2px var(--pale), inset 0 4px 8px #
 button:focus-visible { background: var(--pale); }
 button:focus-visible::before { inset: 2px; }
 
-main { position: relative; display: grid; place-items: center; height: 100dvh; overflow: hidden; background: var(--black); }
+main { position: relative; display: grid; place-items: center; height: 100dvh; overflow: hidden; background: radial-gradient(900px 520px at 70% 0, #7d0f3c18, #0000), var(--black); }
 /* Around the game, the ship lies in the dark and waits. */
 main:not(:has(canvas)) { align-content: safe space-between; gap: 14px; overflow: auto; padding: clamp(14px, 4dvh, 44px) 20px clamp(14px, 6dvh, 60px); background: var(--stars) 0 0 / 420px 420px, linear-gradient(#0c0d11, #060607); }
 main:not(:has(canvas))::before { content: ""; position: fixed; z-index: 0; inset: 0; background: url(cinder.webp) 50% 44% / max(92vw, 760px) auto no-repeat; animation: drift 40s ease-in-out infinite alternate; pointer-events: none; }

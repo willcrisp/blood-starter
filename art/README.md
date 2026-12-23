@@ -3,6 +3,9 @@
 The game's art is written as code, and [Baku](https://github.com/anomalyco/baku) renders it. Baku is Blender without a window, made for AIs: you write JavaScript, it makes the picture. It works
 on a server with no screen and no graphics card.
 
+**What the game shows now is [the ship and the crew](#the-ship-and-the-crew):** steel and chipped paint, seen from straight above. For anything new in the game, start from those two scripts, and go by [docs/world.md](../docs/world.md) and
+[docs/look.md](../docs/look.md). They have the materials, the light and the helpers. The isometric pieces of cut paper below came first. They show how to work with Baku, and none of them is in the game.
+
 ![A floor of black tiles with trees and ships of cut paper](look.png)
 
 ```sh
@@ -95,7 +98,7 @@ These two are seen from straight above, so they don't go through `iso.js` or `sc
 - `mech/mech.js` makes the crew's mech and all its moves, and `mech/sheets.py` paints them in each of the `COLORS` and puts them into sheets: `web/mech-body-N.webp` and `web/mech-legs-N.webp`. `glb.py` makes a rigged `.glb` with the same moves.
 - The mech is our own design. The numbers that the page needs are in `PICTURE` and `MECH` in `web/hold.js`.
 
-## What makes them fit together
+## What makes the paper pieces fit together
 
 All of it is in `iso.js`. Change it there, never for one piece, and then render everything again.
 
@@ -103,7 +106,7 @@ All of it is in `iso.js`. Change it there, never for one piece, and then render 
 |---|---|
 | Camera | No perspective, 45 degrees around and 30 down. A tile is a diamond of 128 by 64 pixels |
 | Light | One sun from above and from the left of the picture, and soft light from everywhere. It stays there when a piece turns |
-| Paper | Matte, in the colors of [docs/look.md](../docs/look.md), with a little grain |
+| Paper | Matte, in the reds and the black of the page, with a little grain |
 | Color | The view transform is `Standard`. With Blender's usual one, reds come out pale |
 
 For another view, change `TILT` and the camera's `rotation_euler` together with `right`, `up` and `back`.
