@@ -111,7 +111,7 @@ test "without air one passes out, and comes to in the middle of the ship" {
     assert is_out && is_back
 }
 
-test "the way: a ship that is lost makes room for the next, a dock repairs, and a gate ends it" {
+test "the way: a ship that is lost makes room for the next, a yard repairs, and a gate ends it" {
     let s = Space.new()
     for _i in 0..200u64 { step(mut s) }
     // Nobody comes while we are far away.
@@ -123,7 +123,7 @@ test "the way: a ship that is lost makes room for the next, a dock repairs, and 
     for _i in 0..BURNS + 1 { step(mut s) }
     assert s.lair == 1 && !s.is_awake && s.foe_hull == FOE_HULL && s.find(FOE).x == LAIRS[1].x
     s.hull = 5
-    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, DOCK.x, DOCK.y) } }
+    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, YARD.x, YARD.y) } }
     for _i in 0..100u64 { step(mut s) }
     assert s.hull == 10 && s.over == 0
     for b in mut s.bodies { if b.id == SHIP { b.x = GATE.x } }

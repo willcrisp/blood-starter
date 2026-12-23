@@ -16,14 +16,14 @@ const FOE_THRUST: f64 = 10.0
 /// Where to stand to work the gun, and what it turns around. It is on the upper side of the hull, and the other ship flies alongside there.
 pub const GUNNER: Spot = Spot { x: 18.5, y: 2.5 }
 pub const MUZZLE: Spot = Spot { x: 19.5, y: -0.8 }
-/// What there is in space. The other ships wait at `LAIRS`, one after the other, and come when we are nearer than `WAKE`. At `DOCK`, a ship that is slow gets repaired,
+/// What there is in space. The other ships wait at `LAIRS`, one after the other, and come when we are nearer than `WAKE`. At `YARD`, a ship that is slow gets repaired,
 /// by one every `REPAIR` moments. Whoever gets to `GATE` has made it.
 pub const LAIRS: [Spot; 2] = [Spot { x: 230.0, y: -90.0 }, Spot { x: 620.0, y: -40.0 }]
-pub const DOCK: Spot = Spot { x: 420.0, y: 150.0 }
+pub const YARD: Spot = Spot { x: 420.0, y: 150.0 }
 pub const GATE: Spot = Spot { x: 820.0, y: -230.0 }
 const WAKE: f64 = 130.0
-const DOCK_REACH: f64 = 45.0
-const DOCK_SPEED: f64 = 6.0
+const YARD_REACH: f64 = 45.0
+const YARD_SPEED: f64 = 6.0
 const REPAIR: u64 = 20
 const GATE_REACH: f64 = 40.0
 /// Moments until another ship shoots after it has seen us, and how long one burns that is lost. Both are sent as one byte.
@@ -355,8 +355,8 @@ pub fn step(mut s: Space) {
     } else {
         s.work_gun(ship)
         s.meet_foe(ship, foe)
-        let is_slow = ship.vx * ship.vx + ship.vy * ship.vy < DOCK_SPEED * DOCK_SPEED
-        if is_slow && far_from(ship, DOCK) < DOCK_REACH && s.time % REPAIR == 0 { s.hull = std.num.min(s.hull + 1, HULL) }
+        let is_slow = ship.vx * ship.vx + ship.vy * ship.vy < YARD_SPEED * YARD_SPEED
+        if is_slow && far_from(ship, YARD) < YARD_REACH && s.time % REPAIR == 0 { s.hull = std.num.min(s.hull + 1, HULL) }
     }
     s.move_shells(ship, foe)
     s.patch()

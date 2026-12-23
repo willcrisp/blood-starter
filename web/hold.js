@@ -13,7 +13,7 @@ const ROOMS = [[0, 0, 21.75, 6.25], [0, 11.75, 21.75, 18], [21.75, 0, 32, 18], [
 const DECK = { left: -4, right: 36, top: -6.2, bottom: 23.5 }, BOTH = { left: -14, right: 50, top: -35, bottom: 24 }, SIGHT = { left: 19.5 - 40, right: 19.5 + 40, top: -52, bottom: 5 }, ARC = 0.24;
 /** Where to stand for the star map, and what is on it: places in space, which `space.heading` and our ship's own place go with. */
 const NAVIGATOR = { x: 2.6, y: 9 }, CONSOLE = { x: 0.7, y: 9 };
-const LAIRS = [{ x: 230, y: -90 }, { x: 620, y: -40 }], DOCK = { x: 420, y: 150 }, GATE = { x: 820, y: -230 }, MAP = { left: -70, right: 900, top: -330, bottom: 230 };
+const LAIRS = [{ x: 230, y: -90 }, { x: 620, y: -40 }], YARD = { x: 420, y: 150 }, GATE = { x: 820, y: -230 }, MAP = { left: -70, right: 900, top: -330, bottom: 230 };
 const SEAT = { x: 28.5, y: 9 }, WHEEL = { x: 30.2, y: 9 }, SEAT_REACH = 2.6, SEATED = 0.4;
 const SOCKETS = [{ x: 3.5, y: 3, name: "Gun", at: [11, 4.6] }, { x: 3.5, y: 15, name: "Air", at: [19.1, 15] }, { x: 25, y: 13.5, name: "Helm", at: [25.4, 4.6] }];
 /** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
@@ -580,8 +580,8 @@ export function hold(main, room) {
   function drawPanel(x, y, wide, deep) {
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     const steel = c.createLinearGradient(0, y, 0, y + deep), cut = 14;
-    steel.addColorStop(0, "#1d2026f0");
-    steel.addColorStop(1, "#0b0c0ff0");
+    steel.addColorStop(0, "#1b2028f4");
+    steel.addColorStop(1, "#090a0df4");
     c.beginPath();
     for (const [px, py] of [[x + cut, y], [x + wide - cut, y], [x + wide, y + cut], [x + wide, y + deep - cut], [x + wide - cut, y + deep], [x + cut, y + deep], [x, y + deep - cut], [x, y + cut]]) c.lineTo(px, py);
     c.closePath();
@@ -630,12 +630,12 @@ export function hold(main, room) {
     const deep = Math.min(height - 90, ((width - 24) * (MAP.bottom - MAP.top)) / (MAP.right - MAP.left) + 64), one = (deep - 64) / (MAP.bottom - MAP.top), wide = (MAP.right - MAP.left) * one;
     const x0 = (width - wide) / 2, y0 = (height - deep) / 2, on = ({ x, y }) => [x0 + (x - MAP.left) * one, y0 + (y - MAP.top) * one];
     drawPanel(x0, y0, wide, deep);
-    c.fillStyle = "#ffffff0c";
+    c.fillStyle = "#bfe9ff12";
     for (let x = 0; x < MAP.right; x += 100) c.fillRect(on({ x, y: 0 })[0], y0 + 4, 1, deep - 68);
     for (let y = -300; y < MAP.bottom; y += 100) c.fillRect(x0 + 2, on({ x: 0, y })[1], wide - 4, 1);
     // The other ship is where it is, also when it comes after us.
     const [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)], [fx, fy] = [foe.x - WIDE / 2, foe.y - DEEP / 2];
-    const places = [...LAIRS.map((lair, i) => (i === space.lair ? { x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos, name: "NPC RAIDER", color: "#ff4258" } : { ...lair, name: "NPC RAIDER", color: "#ff4258", isGone: i < space.lair })), { ...DOCK, name: "DOCK", color: "#74b4ff" }, { ...GATE, name: "GATE", color: "#eadccb" }].filter((one) => !one.isGone);
+    const places = [...LAIRS.map((lair, i) => (i === space.lair ? { x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos, name: "NPC RAIDER", color: "#ff4258" } : { ...lair, name: "NPC RAIDER", color: "#ff4258", isGone: i < space.lair })), { ...YARD, name: "YARD", color: "#7fc0ff" }, { ...GATE, name: "GATE", color: "#eadccb" }].filter((one) => !one.isGone);
     places.sort((a, b) => a.x - b.x);
     const [sx, sy] = on(ship), at = aim ?? mouse;
     if (at) {
@@ -667,7 +667,7 @@ export function hold(main, room) {
       c.lineWidth = 3;
       c.beginPath();
       if (place.name === "GATE") c.arc(x, y, size, 0, 7);
-      else if (place.name === "DOCK") c.rect(x - size, y - size, size * 2, size * 2);
+      else if (place.name === "YARD") c.rect(x - size, y - size, size * 2, size * 2);
       else for (const [px, py] of [[0, -size], [size, 0], [0, size], [-size, 0]]) c.lineTo(x + px, y + py);
       c.closePath();
       c.fillStyle = "#0b0c0f";
@@ -693,7 +693,7 @@ export function hold(main, room) {
 
   // ---- What is out there ----
 
-  /** The dock and the gate, as large as they are, where they are from our deck. */
+  /** The yard and the Gate, as large as they are, where they are from our deck. */
   function drawPlaces(ship, heading, now) {
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)], from = ({ x, y }) => [WIDE / 2 + (x - ship.x) * cos + (y - ship.y) * sin, DEEP / 2 - (x - ship.x) * sin + (y - ship.y) * cos];
     const ring = (x, y, reach, wide, color, dash = []) => {
@@ -705,7 +705,7 @@ export function hold(main, room) {
       c.stroke();
       c.setLineDash([]);
     };
-    const [gx, gy] = from(GATE), [dx, dy] = from(DOCK);
+    const [gx, gy] = from(GATE), [dx, dy] = from(YARD);
     const light = c.createRadialGradient(gx, gy, 0, gx, gy, 30);
     ["#eadccb60", "#dc1f3a30", "#dc1f3a00"].forEach((color, i) => light.addColorStop(i / 2, color));
     c.fillStyle = light;
@@ -715,8 +715,8 @@ export function hold(main, room) {
     ring(gx, gy, 25.4, 0.5, now % 1600 < 800 ? "#ff4258" : "#a3182c");
     ring(dx, dy, 13, 7, "#17191d");
     ring(dx, dy, 13, 5.6, "#3b3f47", [6, 0.8]);
-    ring(dx, dy, 45, 0.35, "#74b4ff60", [2, 3]);
-    c.fillStyle = "#74b4ff";
+    ring(dx, dy, 45, 0.35, "#7fc0ff60", [2, 3]);
+    c.fillStyle = "#7fc0ff";
     c.fillRect(dx - 4, dy - 1.2, 8, 2.4);
     c.fillRect(dx - 1.2, dy - 4, 2.4, 8);
   }
@@ -728,9 +728,9 @@ export function hold(main, room) {
     c.fillRect(x - 0.6, y - 1.8, 1.5, 3.6);
     c.fillStyle = "#3b3f47";
     c.fillRect(x - 0.5, y - 1.7, 1.3, 3.4);
-    c.fillStyle = "#3a0b14";
+    c.fillStyle = "#12222c";
     c.fillRect(x - 0.3, y - 1.4, 0.9, 2.8);
-    c.fillStyle = "#ff4258";
+    c.fillStyle = "#bfe9ff";
     for (const [px, py] of [[0, -0.9], [0.35, 0.1], [-0.05, 0.9]]) c.fillRect(x + px, y + py, 0.16, 0.16);
   }
 
