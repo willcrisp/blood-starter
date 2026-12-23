@@ -92,11 +92,13 @@ SHIP=ship.blend MECH=mech.blend scripts/page-art.sh crew title    # only these
 
 ## The ship and the crew
 
-These two are seen from straight above, so they don't go through `iso.js` or `scripts/art.sh`. Both are for Baku 0.7.5 with a graphics card (they were rendered with Eevee on Windows), as `script.run` with `params.out` for where to write.
+These are seen from straight above, so they don't go through `iso.js` or `scripts/art.sh`. They are for Baku 0.7.5 with a graphics card (they were rendered with Eevee on Windows), as `script.run` with `params.out` for where to write.
 
-- `cruiser.js` makes the battlecruiser with its roof off (`open: true`), around the deck exactly as it is in `live/space.blood`. The page has it as `web/ship.webp`, with 40 pixels for a unit and the corner of the deck at pixel 1000, 280. **If a wall, a socket or a seat moves there, render it again.**
+- `cinder/cinder.js` makes the ship around the deck in `cinder/layout.json`, which is exactly the one in `live/space.blood`: with its roof off (`open: true`), or closed. `cinder/pack-ship.py` cuts it for the page: the whole
+  ship as `web/ship.webp`, with 13 pixels for a unit, and the deck as `web/deck-0.webp` to `deck-2.webp`, with 40. `cinder/extinguisher.js` makes the one that people carry. **If a wall, a socket or a place to stand moves, render it again.**
+- `gun/gun.js` makes the Gatling cannon in the materials of the ship, and `gun/pack.py` turns it into the turret, 8 pictures of the barrels, and 8 of how they glow (`web/gun-*.webp`).
 - `mech/mech.js` makes the crew's mech and all its moves, and `mech/sheets.py` paints them in each of the `COLORS` and puts them into sheets: `web/mech-body-N.webp` and `web/mech-legs-N.webp`. `glb.py` makes a rigged `.glb` with the same moves.
-- The mech is our own design. The numbers that the page needs are in `PICTURE` and `MECH` in `web/hold.js`.
+- The mech is our own design. The numbers that the page needs are in `PICTURES`, `GUN` and `MECH` in `web/hold.js`.
 
 ## What makes the paper pieces fit together
 

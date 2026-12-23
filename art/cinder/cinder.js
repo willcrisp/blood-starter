@@ -1,0 +1,404 @@
+// The Cinder: the battlecruiser, long and narrow, around the deck of layout.json. With the roof off (`open`) for the game, or on.
+// x and y of the layout are units of the game; G turns them into places here, X does it for x alone. The bow points along x.
+const { out, layout, width = 1920, height = 1080, samples = 48, engine = 'CYCLES', open = true, shots = [], save = '' } = params;
+await ba.session.reset({ width, height, fps: 24 });
+await ba.session.reset({ width, height, fps: 24 });
+for (const ob of Array.from(D.objects)) D.objects.remove(ob);
+const scene = C.scene;
+const { PI, cos, sin, max, min, hypot, floor, round, abs } = Math;
+let seed = 21;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const between = (a, b) => a + (b - a) * rnd();
+const pick = (l) => l[floor(rnd() * l.length)];
+const linear = (hex) => [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+
+// ---------- materials
+const slots = [], slot = {};
+function reg(key, mat) { slot[key] = slots.length; slots.push(mat); }
+/** Plates with seams, dirt and chipped paint, projected from the side that a face looks to. */
+function armor(key, hex, { chip = 0.0, under = '#8b8f98', rough = 0.5, metal = 0.35, seams = 1, vary = 0.22 } = {}) {
+  const mat = D.materials.new(key); mat.use_nodes = true;
+  const { nodes, links } = mat.node_tree, skin = nodes.get('Principled BSDF');
+  const N = (t, set = {}) => { const n = nodes.new(t); for (const [k, v] of Object.entries(set)) n[k] = v; return n; };
+  const J = (a, b) => links.new(a, b);
+  const M = (operation, a, b) => { const n = N('ShaderNodeMath', { operation }); [a, b].forEach((v, i) => { if (v === undefined) return; if (typeof v === 'number') n.inputs[i].default_value = v; else J(v, n.inputs[i]); }); return n.outputs[0]; };
+  const geo = N('ShaderNodeNewGeometry'), p = N('ShaderNodeSeparateXYZ'), nn = N('ShaderNodeSeparateXYZ');
+  J(geo.outputs.get('Position'), p.inputs[0]); J(geo.outputs.get('True Normal'), nn.inputs[0]);
+  const flatTop = M('GREATER_THAN', M('ABSOLUTE', nn.outputs[2]), 0.6), front = M('GREATER_THAN', M('ABSOLUTE', nn.outputs[0]), 0.75);
+  const pick2 = (f, a, b) => M('ADD', M('MULTIPLY', M('SUBTRACT', 1, f), a), M('MULTIPLY', f, b));
+  const uv = N('ShaderNodeCombineXYZ');
+  J(pick2(front, p.outputs[0], p.outputs[1]), uv.inputs[0]); J(pick2(flatTop, p.outputs[2], p.outputs[1]), uv.inputs[1]);
+  const brick = (scale, w, h, off, line) => {
+    const mv = N('ShaderNodeVectorMath', { operation: 'ADD' }); mv.inputs[1].default_value = [off, off * 0.7, 0]; J(uv.outputs[0], mv.inputs[0]);
+    const b = N('ShaderNodeTexBrick'); b.offset = 0.37; J(mv.outputs[0], b.inputs.get('Vector'));
+    b.inputs.get('Color1').default_value = [0, 0, 0, 1]; b.inputs.get('Color2').default_value = [1, 1, 1, 1]; b.inputs.get('Mortar').default_value = [0.5, 0.5, 0.5, 1];
+    b.inputs.get('Scale').default_value = scale; b.inputs.get('Brick Width').default_value = w; b.inputs.get('Row Height').default_value = h; b.inputs.get('Mortar Size').default_value = line; b.inputs.get('Mortar Smooth').default_value = 0.1;
+    return b;
+  };
+  const b1 = brick(1, 2.3, 0.58, 0.13, 0.008), b2 = brick(1, 0.83, 0.193, 0.4, 0.004);
+  const noise = (scale, detail, stretch) => { const v = N('ShaderNodeVectorMath', { operation: 'MULTIPLY' }), n = N('ShaderNodeTexNoise'); v.inputs[1].default_value = stretch; J(geo.outputs.get('Position'), v.inputs[0]); J(v.outputs[0], n.inputs.get('Vector')); n.inputs.get('Scale').default_value = scale; n.inputs.get('Detail').default_value = detail; n.inputs.get('Roughness').default_value = 0.7; return n.outputs[0]; };
+  const dirt = noise(0.9, 9, [0.5, 1.4, 1.4]), fine = noise(7, 6, [0.35, 1, 1]);
+  const smooth = (v, a, b, x, y) => { const m = N('ShaderNodeMapRange'); J(v, m.inputs[0]);[[1, a], [2, b], [3, x], [4, y]].forEach(([i, q]) => { m.inputs[i].default_value = q; }); return m.outputs[0]; };
+  const tone = M('MULTIPLY', M('MULTIPLY', smooth(b1.outputs.get('Color'), 0, 1, 1 - vary, 1 + vary * 0.6), smooth(b2.outputs.get('Color'), 0, 1, 1 - vary * 0.45, 1 + vary * 0.4)), smooth(dirt, 0.3, 0.68, 0.55, 1.12));
+  const seam = M('MAXIMUM', b1.outputs.get('Fac'), M('MULTIPLY', b2.outputs.get('Fac'), 0.3));
+  const shade = M('MULTIPLY', tone, M('SUBTRACT', 1, M('MULTIPLY', seam, 0.6 * seams)));
+  const base = N('ShaderNodeMix', { data_type: 'RGBA' });
+  const put = (n, k, v) => { n.inputs[k].default_value = v; };
+  put(base, 6, [...linear(hex), 1]); put(base, 7, [...linear(under), 1]);
+  const worn = chip ? smooth(M('ADD', M('MULTIPLY', fine, 0.62), M('MULTIPLY', dirt, 0.38)), 0.6 - chip * 0.12, 0.62 - chip * 0.12, 0, 1) : null;
+  if (worn) J(worn, base.inputs[0]); else put(base, 0, 0);
+  const col = N('ShaderNodeVectorMath', { operation: 'SCALE' }); J(base.outputs[2], col.inputs[0]); J(shade, col.inputs.get('Scale'));
+  J(col.outputs[0], skin.inputs.get('Base Color'));
+  J(M('ADD', smooth(fine, 0.3, 0.7, rough - 0.12, rough + 0.14), M('MULTIPLY', b2.outputs.get('Color'), 0.08)), skin.inputs.get('Roughness'));
+  put(skin, 'Metallic', metal);
+  const bump = N('ShaderNodeBump'); bump.invert = true; bump.inputs.get('Strength').default_value = 0.55; bump.inputs.get('Distance').default_value = 0.02;
+  J(M('ADD', seam, M('MULTIPLY', fine, 0.12)), bump.inputs.get('Height')); J(bump.outputs[0], skin.inputs.get('Normal'));
+  reg(key, mat);
+}
+function light(key, hex, power) {
+  const mat = D.materials.new(key); mat.use_nodes = true;
+  const s = mat.node_tree.nodes.get('Principled BSDF');
+  s.inputs.get('Base Color').default_value = [0, 0, 0, 1]; s.inputs.get('Emission Color').default_value = [...linear(hex), 1]; s.inputs.get('Emission Strength').default_value = power;
+  reg(key, mat);
+}
+armor('hull', '#4b4f5b', { rough: 0.5 }); armor('dark', '#2e3038', { rough: 0.55 }); armor('bare', '#74767c', { rough: 0.42, metal: 0.6 });
+armor('red', '#6f1a20', { chip: 0.3, under: '#5b5e66', rough: 0.44, metal: 0.15, vary: 0.16 }); armor('bone', '#d8d0c2', { chip: 0.5, under: '#5b5e66', rough: 0.5, metal: 0.05, vary: 0.1 });
+armor('edge', '#7d828e', { seams: 0, rough: 0.36, metal: 0.65, vary: 0.05 }); armor('rededge', '#94393e', { chip: 0.8, under: '#8b8f98', seams: 0, rough: 0.4, vary: 0.05 });
+armor('pit', '#131419', { rough: 0.7, metal: 0.2 }); armor('gun', '#5e6068', { rough: 0.38, metal: 0.7 });
+armor('deck', '#262930', { rough: 0.62, metal: 0.2, seams: 0, vary: 0.1 }); armor('deck2', '#1f2127', { rough: 0.62, metal: 0.2, seams: 0, vary: 0.1 }); armor('deck3', '#2c2f36', { rough: 0.6, metal: 0.2, seams: 0, vary: 0.1 }); armor('wall', '#7a7e88', { rough: 0.45, metal: 0.4, seams: 0, vary: 0.05 });
+armor('bonedim', '#8d867a', { chip: 0.6, under: '#34373f', seams: 0, rough: 0.6 }); armor('well', '#07080a', { seams: 0 }); armor('air', '#56666e', { seams: 0, rough: 0.4 }); armor('fire', '#a3141c', { chip: 0.1, seams: 0, rough: 0.35, metal: 0.1 }); armor('cable', '#8e2a24', { seams: 0, rough: 0.5 });
+light('glowline', '#ff4a26', 0.6); light('screen', '#7fc0ff', 1.1); light('screen2', '#7fc0ff', 0.22);
+light('window', '#ffd9a0', 5); light('white', '#bfe9ff', 5); light('drive', '#ff6a30', 3); light('core', '#ff4a26', 4); light('signal', '#ff3b30', 8);
+const edgeOf = { red: 'rededge', pit: 'pit', window: 'window', white: 'white', drive: 'drive', core: 'core', signal: 'signal', glowline: 'glowline', screen: 'screen', screen2: 'screen2', well: 'well', deck: 'deck3', deck2: 'deck', bonedim: 'bonedim' };
+
+// ---------- one big mesh
+const V = [], F = [], K = [], LID = new Set();
+let isLid = false; // what comes off with the roof
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a) => mul3(a, 1 / (hypot(...a) || 1)), lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+/** Adds a face that looks away from `from`. */
+function face(ids, key, from) {
+  const pts = ids.map((i) => V[i]);
+  let n = [0, 0, 0]; pts.forEach((p, i) => { n = add3(n, cross(p, pts[(i + 1) % pts.length])); });
+  const mid = mul3(pts.reduce(add3), 1 / pts.length);
+  if (isLid) LID.add(F.length);
+  F.push(dot(n, sub(mid, from)) < 0 ? ids.toReversed() : ids); K.push(slot[key]);
+}
+const frame = (o, u, v) => { const U = unit(u), n = unit(cross(U, v)), W = cross(n, U); return { o, u: U, v: W, n }; };
+const world = (x, y, z, turn = 0) => ({ o: [x, y, z], u: [cos(turn), sin(turn), 0], v: [-sin(turn), cos(turn), 0], n: [0, 0, 1] });
+const to = (f, a, b, h) => add3(add3(f.o, mul3(f.u, a)), add3(mul3(f.v, b), mul3(f.n, h)));
+const shift = (f, a, b, h = 0) => ({ ...f, o: to(f, a, b, h) });
+/** A block on a frame: `poly` in its plane, `h` high, its top smaller by `inset`. The slope gets the color of a worn edge. */
+function block(f, poly, h, key, inset = 0.02, top = 1) {
+  const n = poly.length, c = [poly.reduce((s, p) => s + p[0], 0) / n, poly.reduce((s, p) => s + p[1], 0) / n], at = V.length;
+  const rim = max(h - inset, h * 0.4), small = poly.map(([a, b]) => { const d = hypot(a - c[0], b - c[1]) || 1, k = max(0, 1 - (inset * 1.3) / d) * top; return [c[0] + (a - c[0]) * k, c[1] + (b - c[1]) * k]; });
+  const mid = poly.map(([a, b]) => [c[0] + (a - c[0]) * (1 + (top - 1) * rim / h), c[1] + (b - c[1]) * (1 + (top - 1) * rim / h)]);
+  for (const p of poly) V.push(to(f, ...p, -0.02)); for (const p of mid) V.push(to(f, ...p, rim)); for (const p of small) V.push(to(f, ...p, h));
+  const from = to(f, ...c, h / 2), r = [...Array(n).keys()];
+  face(r.map((i) => at + i), key, from); face(r.map((i) => at + 2 * n + i), key, from);
+  for (const i of r) { const j = (i + 1) % n; face([at + i, at + j, at + n + j, at + n + i], key, from); face([at + n + i, at + n + j, at + 2 * n + j, at + 2 * n + i], edgeOf[key] ?? 'edge', from); }
+}
+const rect = (l, w, k = 0) => (k ? [[-l / 2 + k, -w / 2], [l / 2 - k, -w / 2], [l / 2, -w / 2 + k], [l / 2, w / 2 - k], [l / 2 - k, w / 2], [-l / 2 + k, w / 2], [-l / 2, w / 2 - k], [-l / 2, -w / 2 + k]] : [[-l / 2, -w / 2], [l / 2, -w / 2], [l / 2, w / 2], [-l / 2, w / 2]]);
+const disk = (r, n = 12, turn = 0) => [...Array(n).keys()].map((i) => [r * cos(turn + (i / n) * 2 * PI), r * sin(turn + (i / n) * 2 * PI)]);
+/** A tube between two points, thick at places along it: [[t, r], ...]. */
+function tube(a, b, rs, key, n = 10, end = key) {
+  const u = unit(sub(b, a)), v = unit(cross(u, abs(u[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])), w = cross(u, v), at = V.length;
+  for (const [t, r] of rs) { const o = lerp(a, b, t); for (let i = 0; i < n; i++) { const q = (i / n) * 2 * PI; V.push(add3(o, add3(mul3(v, r * cos(q)), mul3(w, r * sin(q))))); } }
+  const m = rs.length;
+  for (let s = 0; s < m - 1; s++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; const same = abs(rs[s][0] - rs[s + 1][0]) < 1e-4; const o = lerp(a, b, (rs[s][0] + rs[s + 1][0]) / 2); face([at + s * n + i, at + s * n + j, at + (s + 1) * n + j, at + (s + 1) * n + i], key, same ? sub(o, mul3(u, rs[s + 1][1] < rs[s][1] ? 1 : -1)) : o); }
+  const all = [...Array(n).keys()]; face(all.map((i) => at + i), key, add3(a, u)); face(all.map((i) => at + (m - 1) * n + i), end, sub(b, u));
+}
+
+/** A hull from cross sections: [x, [[y, z], ...]], all with the same number of corners. */
+function loft(sections, keys, { cap = 'dark' } = {}) {
+  const n = sections[0][1].length, at = V.length;
+  const mid = sections.map(([x, p]) => [x, p.reduce((s, q) => s + q[0], 0) / n, p.reduce((s, q) => s + q[1], 0) / n]);
+  for (const [x, p] of sections) for (const [y, z] of p) V.push([x, y, z]);
+  for (let s = 0; s < sections.length - 1; s++) for (let k = 0; k < n; k++) { const j = (k + 1) % n; face([at + s * n + k, at + s * n + j, at + (s + 1) * n + j, at + (s + 1) * n + k], typeof keys === 'string' ? keys : keys[k], lerp(mid[s], mid[s + 1], 0.5)); }
+  const all = [...Array(n).keys()], L = sections.length - 1;
+  face(all.map((k) => at + k), cap, mid[1]); face(all.map((k) => at + L * n + k), cap, mid[L - 1]);
+  return { sections, n, x0: sections[0][0], x1: sections[L][0] };
+}
+/** A place on side k of a hull: at x, and t from one corner to the next. */
+function spot(hull, k, x, t = 0.5) {
+  const S = hull.sections; let s = 0; while (s < S.length - 2 && x > S[s + 1][0]) s++;
+  const q = min(1, max(0, (x - S[s][0]) / (S[s + 1][0] - S[s][0]))), j = (k + 1) % hull.n;
+  const P = (i, tt) => { const a = S[i][1][k], b = S[i][1][j]; return [S[i][0], a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt]; };
+  const o = lerp(P(s, t), P(s + 1, t), q), u = sub(P(s + 1, t), P(s, t)), a = lerp(P(s, 0), P(s + 1, 0), q), b = lerp(P(s, 1), P(s + 1, 1), q);
+  const c = lerp([S[s][0], ...S[s][1].reduce((m, p) => [m[0] + p[0] / hull.n, m[1] + p[1] / hull.n], [0, 0])], [S[s + 1][0], ...S[s + 1][1].reduce((m, p) => [m[0] + p[0] / hull.n, m[1] + p[1] / hull.n], [0, 0])], q);
+  let f = frame(o, u, sub(b, a)); if (dot(f.n, sub(o, c)) < 0) f = frame(o, u, sub(a, b));
+  return { ...f, len: hypot(...sub(b, a)) };
+}
+/** Covers side k with plates in rows, and puts small things on some of them. */
+function plate(hull, k, x0, x1, rows, mats, { skip = 0.14, thick = [0.03, 0.1], long = [0.5, 1.7], fill = 0.94, busy = 0.5, lights = 0.2 } = {}) {
+  const twin = seed;
+  for (let r = 0; r < rows; r++) {
+    let x = x0;
+    while (x < x1 - 0.15) {
+      const l = min(between(...long), x1 - x), f = spot(hull, k, x + l / 2, (r + 0.5) / rows), w = (f.len / rows) * fill; x += l;
+      if (rnd() < skip || w < 0.06) continue;
+      const h = between(...thick), key = typeof mats === 'function' ? mats(x - l / 2, r) : pick(mats), q = min(l, w);
+      block(f, rect(l * 0.965, w, rnd() < 0.4 ? q * between(0.12, 0.28) : 0), h, key, 0.014);
+      const g = shift(f, 0, 0, h), what = rnd();
+      if (what < busy * 0.35) { const c = round(between(3, 6)), d = min(0.085, (l * 0.5) / c); for (let i = 0; i < c; i++) block(shift(g, (i - (c - 1) / 2) * d + between(0, 0) , 0), [[-d * 0.25 - w * 0.08, -w * 0.28], [d * 0.25 - w * 0.08, -w * 0.28], [d * 0.25 + w * 0.08, w * 0.28], [-d * 0.25 + w * 0.08, w * 0.28]], 0.012, 'pit', 0.002); }
+      else if (what < busy * 0.62) block(shift(g, between(-0.2, 0.2) * l, between(-0.15, 0.15) * w), rect(l * between(0.2, 0.45), w * between(0.3, 0.5), 0.03), 0.03, pick(['dark', 'hull', 'bare']), 0.01);
+      else if (what < busy) { const c = round(between(2, 4)); for (let i = 0; i < c; i++) block(shift(g, (i - (c - 1) / 2) * 0.15, w * 0.2), rect(0.08, 0.05), 0.025, 'gun', 0.008); }
+      if (rnd() < lights) { const c = round(between(2, 6)); for (let i = 0; i < c; i++) if (rnd() < 0.8) block(shift(g, (i - (c - 1) / 2) * 0.1, -w * 0.26), rect(0.055, 0.03), 0.008, rnd() < 0.85 ? 'window' : 'white', 0.001); }
+    }
+  }
+  return twin;
+}
+const flipY = (p) => p.map(([y, z]) => [-y, z]);
+/** Does it on both sides, the same way. */
+function both(fn) { const s = seed; fn(1); seed = s; fn(-1); }
+
+// ---------- places
+const { deck: { wide: WIDE, deep: DEEP, bow: BOW, hullWall: THICK }, walls: WALLS, guns: GUNS, sockets, posts, extinguishers } = layout;
+const U = 0.42, FLOOR = 0.03, HIGH = 0.95, INNER = 0.8, top0 = 0.034;
+const X = (x) => (x - WIDE / 2) * U, G = ([x, y]) => [X(x), (DEEP / 2 - y) * U];
+const DECK = [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]];
+const tones = ['hull', 'hull', 'hull', 'dark', 'bare'];
+
+// ---------- the hull
+const prof = (w, zt, zs, zl, zb, top = 0.5, keel = 0.45) => [[-w * top, zt], [w * top, zt], [w, zs], [w, zl], [w * keel, zb], [-w * keel, zb], [-w, zl], [-w, zs]];
+const main = loft([
+  [X(-16), prof(4.9, 1.05, 0.4, -0.9, -2.3, 0.84)], [X(-2), prof(5.75, 0.93, 0.35, -1, -2.6, 0.885)], [X(40), prof(5.8, 0.93, 0.35, -1, -2.8, 0.88)], [X(100), prof(5.75, 0.93, 0.35, -0.95, -2.5, 0.885)],
+  [X(136), prof(5.55, 0.93, 0.35, -0.8, -2.1, 0.915)], [X(144), prof(4.9, 0.9, 0.3, -0.7, -1.8, 0.9)], [X(154), prof(2.6, 0.7, 0.2, -0.6, -1.4, 0.8)],
+], ['hull', 'hull', 'hull', 'dark', 'dark', 'dark', 'hull', 'hull']);
+// Which stretches are red: around the guns, so that one finds them from outside
+const redAt = (x) => { const u = x / U + WIDE / 2; return u < 8 || GUNS.some((g) => abs(g.pivot[0] - u) < 8) || u > 128; };
+both((s) => {
+  const [slope, side, low] = s > 0 ? [1, 2, 3] : [7, 6, 5];
+  plate(main, slope, X(-15), X(141), 1, (x) => (redAt(x) ? (rnd() < 0.85 ? 'red' : 'dark') : pick(tones)), { thick: [0.03, 0.09], long: [0.8, 2.4], skip: 0.08, lights: 0.16, fill: 0.86, busy: 0.6 });
+  plate(main, side, X(-15), X(146), 2, tones, { lights: 0.5, thick: [0.04, 0.14] });
+  plate(main, low, X(-15), X(146), 3, ['dark', 'dark', 'bare', 'hull'], { thick: [0.03, 0.12], skip: 0.3, long: [0.8, 2.6] });
+});
+plate(main, 0, X(-15.5), X(-1.6), 5, () => 'red', { long: [1.4, 3], skip: 0.1 });
+// Where the guns stand: round shelves on the side of the hull. The game draws the guns themselves
+for (const { pivot: [x, y] } of GUNS) {
+  const [gx, gy] = G([x, y]), s = gy > 0 ? 1 : -1, w = world(gx, gy, 0);
+  block(shift(w, 0, 0, -0.5), [[-3.6, -s * 0.5], [-2.0, s * 1.25], [-1.1, s * 2.05], [1.1, s * 2.05], [2.0, s * 1.25], [3.6, -s * 0.5]].map(([a, b]) => [a * U, b * U]), 1.38, 'hull', 0.1);
+  block(shift(w, 0, 0, 0.88), disk(1.85 * U, 28), 0.06, 'dark', 0.03); block(shift(w, 0, 0, 0.94), disk(1.6 * U, 28), 0.03, 'pit', 0.005);
+  for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * 2 * PI; block(shift(w, cos(a) * 1.72 * U, sin(a) * 1.72 * U, 0.94), disk(0.06 * U, 6), 0.03, 'edge', 0.005); }
+}
+
+// The split bow, and the great gun that lies between its halves
+both((s) => {
+  const P = (x, inn, o, zt, zs, zl, zb) => { const w = o - inn; return [X(x), [[inn, zt], [inn + w * 0.62, zt], [o, zs], [o, zl], [inn + w * 0.6, zb], [inn, zb]].map(([a, b]) => [a * s, b])]; };
+  const h = loft([P(137, 1.1, 5.45, 0.9, 0.35, -0.75, -2.0), P(148, 1.1, 5.2, 0.92, 0.35, -0.7, -1.9), P(163, 1.12, 4.3, 0.86, 0.3, -0.65, -1.6), P(182, 1.1, 3.35, 0.62, 0.2, -0.55, -1.2), P(198, 1.0, 2.35, 0.3, 0.05, -0.42, -0.8), P(207, 0.95, 1.4, 0.05, -0.08, -0.32, -0.45)], ['hull', 'hull', 'hull', 'dark', 'dark', 'dark']);
+  plate(h, 0, X(153), X(204), 2, (x) => (x > X(176) && x < X(198) ? 'red' : 'hull'), { lights: 0.1, long: [1.4, 3.6] });
+  plate(h, 1, X(146), X(204), 2, (x, r) => (r === 0 && x < X(190) ? 'red' : pick(tones)), { thick: [0.03, 0.1], long: [0.7, 2.2] });
+  plate(h, 2, X(146), X(203), 2, tones, { lights: 0.4 }); plate(h, 3, X(146), X(202), 3, ['dark', 'bare', 'dark'], { skip: 0.22 }); plate(h, 5, X(154), X(202), 2, ['dark', 'gun'], { skip: 0.3 });
+  // Its stripes, in bone
+  for (let x = 184; x < 197; x += 2.6) { const f = spot(h, 1, X(x), 0.5); block(shift(f, 0, 0, 0.1), [[-0.42, -f.len * 0.42], [0.02, -f.len * 0.42], [0.42, f.len * 0.42], [-0.02, f.len * 0.42]], 0.04, 'bone', 0.012); }
+  // Cheeks that lie over it
+  const c = loft([P(150, 3.0, 5.62, 0.98, 0.5, -0.6, -1.2), P(158, 3.0, 5.3, 1.0, 0.5, -0.6, -1.2), P(168, 2.9, 4.5, 0.86, 0.4, -0.5, -0.9), P(172, 3.0, 3.9, 0.7, 0.25, -0.4, -0.7)], ['red', 'red', 'hull', 'dark', 'dark', 'dark']);
+  plate(c, 0, X(150.5), X(170), 2, () => 'red', { fill: 0.88, busy: 0.7 }); plate(c, 1, X(150.5), X(170), 1, () => 'red', { fill: 0.86, busy: 0.7 }); plate(c, 2, X(150.5), X(170), 2, tones, { lights: 0.5 });
+});
+{
+  const [a, b, z] = [X(152), X(198), -0.05];
+  tube([a, 0, z], [b, 0, z - 0.1], [[0, 0.98], [0.24, 0.98], [0.25, 0.76], [0.6, 0.72], [0.61, 0.6], [1, 0.5]], 'gun', 18, 'pit');
+  for (let i = 0; i < 17; i++) { const x = a + 0.7 + i * 1.08, t = (x - a) / (b - a), r = t < 0.24 ? 1.06 : t < 0.6 ? 0.9 : 0.72; tube([x, 0, z - 0.1 * t], [x + 0.46, 0, z - 0.1 * t], [[0, r * 0.94], [0.15, r], [0.85, r], [1, r * 0.94]], i % 4 === 1 ? 'red' : 'dark', 18); }
+  tube([b - 0.1, 0, z - 0.1], [b + 1.5, 0, z - 0.1], [[0, 0.66], [0.2, 0.76], [0.85, 0.76], [1, 0.64]], 'bare', 8, 'pit');
+  for (const x of [158, 170, 182, 193]) block(world(X(x), 0, -0.85), rect(0.7, 2.6), 0.4, 'dark', 0.05);
+}
+
+// ---------- engines
+const NOZZLES = [];
+{
+  const E = loft([[X(-41), prof(3.9, 1.7, 0.8, -0.9, -2.1, 0.66, 0.6)], [X(-38), prof(4.4, 2.0, 0.95, -1.05, -2.5, 0.66, 0.6)], [X(-22), prof(4.75, 2.0, 0.95, -1.05, -2.6, 0.66, 0.6)], [X(-14), prof(4.5, 1.5, 0.7, -0.9, -2.3, 0.7, 0.6)]], 'dark');
+  for (const k of [0, 1, 2, 3, 4, 5, 6, 7]) plate(E, k, X(-40.5), X(-14.5), k % 4 === 0 ? 5 : 2, ['dark', 'dark', 'hull'], { long: [1.2, 3.4], thick: [0.04, 0.16], lights: 0.05 });
+  // Ribs that cool it
+  for (let i = 0; i < 9; i++) block(world(X(-34) + i * 0.62, 0, 1.98), rect(0.2, 2.6, 0.05), 0.24, i % 4 === 0 ? 'red' : 'gun', 0.03);
+  const nozzle = (x, y, z, r) => { tube([x, y, z], [x - 1.25 * r, y, z], [[0, r * 0.8], [0.35, r * 0.93], [0.9, r * 1.02], [1, r * 0.98]], 'gun', 22, 'pit'); for (let i = 0; i < 12; i++) { const a = (i / 12) * 2 * PI; tube([x - 0.2, y + cos(a) * r * 0.98, z + sin(a) * r * 0.98], [x - 1.2 * r, y + cos(a) * r * 1.08, z + sin(a) * r * 1.08], [[0, 0.08], [1, 0.055]], 'dark', 6); } tube([x - 1.24 * r, y, z], [x - 1.29 * r, y, z], [[0, r * 0.82], [1, r * 0.76]], 'drive', 24); NOZZLES.push({ x: round((x - 1.29 * r) / U * 100 + WIDE * 50) / 100, y: round((DEEP / 2 - y / U) * 100) / 100, half: round(r / U * 100) / 100 }); };
+  for (const y of [-2.45, 0, 2.45]) nozzle(X(-40.6), y, -0.1, 1.05);
+  both((s) => {
+    const P = (x, w, h) => [X(x), disk(1, 8, PI / 8).map(([a, b]) => [(6.3 + a * w) * s, -0.2 + b * h])];
+    const pod = loft([P(-44, 1.05, 1.05), P(-41, 1.32, 1.32), P(-24, 1.42, 1.42), P(-12, 1.1, 1.1), P(-3, 0.45, 0.5)], 'hull', { cap: 'red' });
+    for (let k = 0; k < 8; k++) plate(pod, k, X(-43), X(-5), 1, (x) => (x > X(-19) ? 'red' : pick(tones)), { fill: 0.9, long: [0.7, 1.9], thick: [0.03, 0.1], lights: 0.12 });
+    for (const x of [-39, -37, -35]) tube([X(x), s * 6.3, -0.2], [X(x + 1), s * 6.3, -0.2], [[0, 1.46], [0.2, 1.54], [0.8, 1.54], [1, 1.46]], 'dark', 8);
+    nozzle(X(-43.8), s * 6.3, -0.2, 0.95);
+    const w = (y0, y1, a, b, c, d) => [[y0, a], [y1, b], [y1, c], [y0, d]].map(([y, z]) => [y * s, z]);
+    const wing = loft([[X(-37), w(3.6, 5.6, 0.2, 0.15, -0.5, -0.7)], [X(-23), w(3.6, 5.6, 0.6, 0.35, -0.6, -0.9)], [X(-16), w(3.6, 5.4, 0.35, 0.0, -0.4, -0.7)]], 'dark');
+    plate(wing, 0, X(-36), X(-17), 2, tones, { long: [0.6, 1.6] });
+    // Swept fins
+    const fin = (y0, z0, dy, dz, l, key) => { const f = frame([X(-26), s * y0, z0], [1, 0, 0], unit([0, s * dy, dz])); block(shift(f, 0, 0, -0.08), [[2.0, 0], [-2.6, 0], [-6.6, l], [-4.9, l], [-2.8, l * 0.66]], 0.16, key, 0.05); for (let i = 0; i < 5; i++) block(shift(f, -1.9 - i * 0.62, l * (0.2 + i * 0.12), 0.08), rect(1.2, 0.09), 0.03, 'pit', 0.004); block(shift(f, -5.4, l * 0.93, 0.08), rect(1.2, 0.2), 0.04, 'bone', 0.01); };
+    fin(7.0, 0.8, 0.8, 0.6, 3.0, 'red'); fin(7.1, -1.1, 0.8, -0.6, 2.4, 'hull');
+  });
+}
+// Below: a keel
+{
+  const keel = loft([[X(0), prof(1.8, -2.3, -2.6, -3.1, -3.5, 0.9, 0.6)], [X(30), prof(2.4, -2.5, -2.8, -3.6, -4.1, 0.9, 0.6)], [X(80), prof(2.1, -2.4, -2.7, -3.3, -3.7, 0.9, 0.6)], [X(110), prof(1.1, -2.1, -2.2, -2.6, -2.8, 0.9, 0.6)]], 'dark');
+  both((s) => { plate(keel, s > 0 ? 2 : 6, X(1), X(108), 1, ['bare', 'dark', 'hull'], { lights: 0.6 }); plate(keel, s > 0 ? 3 : 5, X(1), X(108), 1, ['dark', 'red'], {}); });
+}
+
+// ---------- the roof, which comes off
+isLid = true;
+{
+  const roof = loft([[X(-3), prof(5.0, 1.5, 1.1, 0.9, 0.7, 0.88)], [X(60), prof(5.12, 1.55, 1.1, 0.9, 0.7, 0.88)], [X(136), prof(5.0, 1.4, 1.05, 0.9, 0.7, 0.88)], [X(143), prof(4.4, 1.3, 1.0, 0.85, 0.7, 0.86)], [X(152), prof(2.4, 1.05, 0.85, 0.75, 0.6, 0.8)]], 'hull');
+  // Calm steel, with red only in bands beside the guns, and small things in between
+  plate(roof, 0, X(-2.5), X(150), 6, (x, r) => (r < 1 || r > 4 ? (redAt(x) ? 'red' : 'hull') : r === 1 || r === 4 ? 'hull' : 'dark'), { long: [1.8, 4.6], thick: [0.03, 0.09], skip: 0.22, busy: 0.4, lights: 0.12, fill: 0.95 });
+  both((s) => plate(roof, s > 0 ? 1 : 7, X(-2.5), X(144), 1, ['hull', 'hull', 'dark'], { fill: 0.8, lights: 0.35, long: [1.6, 4] }));
+  const ridge = loft([[X(-6), prof(2.1, 2.2, 1.85, 1.5, 1.2, 0.62)], [X(4), prof(2.6, 2.75, 2.0, 1.5, 1.2, 0.6)], [X(38), prof(2.5, 2.6, 1.9, 1.5, 1.2, 0.6)], [X(39.5), prof(2.4, 2.2, 1.8, 1.45, 1.1, 0.62)], [X(84), prof(2.2, 2.1, 1.7, 1.4, 1.1, 0.62)], [X(85.5), prof(2.1, 1.85, 1.6, 1.35, 1.0, 0.62)], [X(122), prof(1.8, 1.7, 1.5, 1.3, 1.0, 0.6)], [X(130), prof(1.2, 1.45, 1.35, 1.2, 1.0, 0.6)]], ['red', 'red', 'hull', 'dark', 'dark', 'dark', 'hull', 'red']);
+  plate(ridge, 0, X(-5), X(129), 2, () => 'red', { lights: 0.05, busy: 0.4, long: [1.6, 4] });
+  both((s) => { plate(ridge, s > 0 ? 1 : 7, X(-5), X(129), 1, () => (rnd() < 0.85 ? 'red' : 'dark'), { fill: 0.88, lights: 0.3, long: [0.8, 2.4] }); plate(ridge, s > 0 ? 2 : 6, X(-5), X(128), 1, ['dark', 'hull'], { lights: 0.5 }); });
+  both((s) => { for (let x = 88; x < 104; x += 2.1) { const f = spot(ridge, s > 0 ? 1 : 7, X(x), 0.5); block(shift(f, 0, 0, 0.09), [[-0.3, -f.len * 0.34], [0.05, -f.len * 0.34], [0.3, f.len * 0.34], [-0.05, f.len * 0.34]], 0.03, 'bone', 0.008); } });
+
+  // The tower, aft
+  const cx = X(19), k = 1.75, T = (x, l, w, z, h, sweep, key = 'hull') => loft([[cx + (x - l / 2) * k, prof(w * 0.8 * k, z + h * 0.9, z + h * 0.5, z, z - 0.1, 0.7, 0.9)], [cx + (x + l * 0.2) * k, prof(w * k, z + h, z + h * 0.55, z, z - 0.1, 0.7, 0.9)], [cx + (x + l / 2) * k, prof(w * 0.62 * k, z + h * (1 - sweep), z + h * 0.3, z, z - 0.1, 0.7, 0.9)]], key);
+  const steps = [T(0.3, 4.6, 1.25, 2.6, 1.1, 0.55), T(0, 3.3, 1.02, 3.65, 0.9, 0.4, 'red'), T(-0.2, 2.3, 0.86, 4.5, 0.85, 0.35), T(-0.3, 1.6, 1.08, 5.3, 0.5, 0.3, 'dark'), T(-0.4, 1.0, 0.55, 5.75, 0.55, 0.4, 'red')];
+  steps.forEach((t, i) => {
+    both((s) => { plate(t, s > 0 ? 1 : 7, t.x0 + 0.1, t.x1 - 0.1, 1, i % 2 ? ['red', 'red', 'hull'] : ['hull', 'dark'], { fill: 0.8, long: [0.5, 1.2], thick: [0.02, 0.06], lights: 0.2 }); for (let x = t.x0 + 0.2; x < t.x1 - 0.15; x += 0.14) if (rnd() < 0.7) block(spot(t, s > 0 ? 2 : 6, x, 0.4), rect(0.08, 0.06), 0.02, 'window', 0.002); });
+    plate(t, 0, t.x0 + 0.1, t.x1 - 0.1, 2, ['hull', 'dark', 'bare'], { long: [0.5, 1.4], thick: [0.02, 0.06] });
+  });
+  for (const s of [-1, 1]) block(frame([cx + 0.52 * k, s * 0.36 * k, 5.55], [-0.35, s, 0], [0.4, 0, 1]), rect(0.62 * k, 0.1), 0.06, 'white', 0.006);
+  for (const [x, y, h] of [[-0.6, 0.35, 2.2], [-0.8, -0.4, 1.6], [-0.05, 0, 1.0]]) { tube([cx + x, y, 6.2], [cx + x - 0.15, y, 6.3 + h], [[0, 0.06], [0.5, 0.035], [1, 0.015]], 'gun', 6); block(world(cx + x - 0.05, y, 6.3 + h * 0.4), rect(0.5, 0.08), 0.05, 'gun', 0.01); }
+  both((s) => { tube([cx - 1.6, s * 1.3, 4.6], [cx - 3.0, s * 2.5, 5.0], [[0, 0.13], [1, 0.09]], 'gun', 8); block(frame([cx - 3.0, s * 2.5, 5.0], [0.2, s, 0.1], [0, 0, 1]), disk(0.68, 10), 0.12, 'bare', 0.03); });
+
+  // Turrets along the back
+  const turret = (f, s, aim = 0, barrels = 3) => {
+    const c = cos(aim), q = sin(aim), g = { ...f, u: add3(mul3(f.u, c), mul3(f.v, q)), v: add3(mul3(f.u, -q), mul3(f.v, c)) };
+    block(f, disk(0.62 * s, 16), 0.12 * s, 'dark', 0.03 * s); const b = shift(g, 0, 0, 0.12 * s);
+    block(b, [[-0.75, -0.42], [-0.35, -0.6], [0.4, -0.55], [0.68, -0.34], [0.68, 0.34], [0.4, 0.55], [-0.35, 0.6], [-0.75, 0.42]].map(([x, y]) => [x * s, y * s]), 0.34 * s, 'gun', 0.07 * s, 0.84);
+    block(shift(b, -0.18 * s, 0, 0.34 * s), rect(0.55 * s, 0.6 * s, 0.1 * s), 0.09 * s, 'red', 0.02 * s); block(shift(b, -0.7 * s, 0, 0.05), rect(0.3 * s, 0.6 * s, 0.05 * s), 0.24 * s, 'dark', 0.03 * s);
+    for (let i = 0; i < barrels; i++) { const y = (i - (barrels - 1) / 2) * 0.27 * s, a = to(b, 0.5 * s, y, 0.19 * s), e = to(b, 2.05 * s, y, 0.27 * s); tube(a, e, [[0, 0.1 * s], [0.28, 0.1 * s], [0.3, 0.062 * s], [0.84, 0.052 * s], [0.85, 0.078 * s], [1, 0.074 * s]], 'gun', 10, 'pit'); }
+  };
+  const upright = (f) => { const u = f.u[0] < 0 ? mul3(f.u, -1) : f.u; return { ...f, u, v: cross(f.n, u) }; }, onTop = (x) => shift(upright(spot(ridge, 0, X(x), 0.5)), 0, 0, 0.05);
+  turret(onTop(47), 1.7); turret(onTop(66), 1.7); turret(onTop(112), 1.45); turret(onTop(1), 1.5, PI);
+}
+isLid = false;
+
+// ---------- the deck
+/** An outline that is larger by `by` on every side. It has to be convex and go around clockwise on the screen. */
+function grow(pts, by) {
+  const n = pts.length, line = (i) => { const a = pts[i], b = pts[(i + 1) % n], l = hypot(b[0] - a[0], b[1] - a[1]), q = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; return { q, d: q[0] * a[0] + q[1] * a[1] + by }; };
+  return pts.map((_, i) => { const a = line((i + n - 1) % n), b = line(i), det = a.q[0] * b.q[1] - a.q[1] * b.q[0]; return [(a.d * b.q[1] - b.d * a.q[1]) / det, (a.q[0] * b.d - b.q[0] * a.d) / det]; });
+}
+if (open) {
+  // Everything above the floor goes, where the rooms are: each face is cut along the sides of the deck, and what is inside is dropped.
+  const holes = [grow(DECK, THICK * 0.6)].map((pts) => {
+    const p = pts.map(G), m = [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length];
+    return [...p.map((a, i) => { const b = p[(i + 1) % p.length]; let n = [b[1] - a[1], a[0] - b[0], 0]; if (n[0] * (m[0] - a[0]) + n[1] * (m[1] - a[1]) > 0) n = mul3(n, -1); n = unit(n); return [n, n[0] * a[0] + n[1] * a[1]]; }), [[0, 0, -1], -(FLOOR - 0.02)]];
+  });
+  const half = (poly, n, d, sign) => { const out = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], da = (dot(n, a) - d) * sign, db = (dot(n, b) - d) * sign; if (da >= 0) out.push(a); if ((da > 0 && db < 0) || (da < 0 && db > 0)) out.push(lerp(a, b, da / (da - db))); }); return out; };
+  const real = (p) => { if (p.length < 3) return false; let n = [0, 0, 0]; p.forEach((a, i) => { n = add3(n, cross(sub(a, p[0]), sub(p[(i + 1) % p.length], p[0]))); }); return hypot(...n) > 1e-6; };
+  const oldF = F.splice(0), oldK = K.splice(0);
+  oldF.forEach((ids, f) => {
+    if (LID.has(f)) return;
+    const poly = ids.map((i) => V[i]);
+    const touches = holes.some((h) => h.every(([n, d]) => poly.some((p) => dot(n, p) - d < -1e-6)));
+    if (!touches) { F.push(ids); K.push(oldK[f]); return; }
+    let parts = [poly];
+    for (const h of holes) parts = parts.flatMap((p) => { const kept = []; let rest = p; for (const [n, d] of h) { const outside = half(rest, n, d, 1); if (real(outside)) kept.push(outside); rest = half(rest, n, d, -1); if (!real(rest)) break; } return kept; });
+    for (const p of parts) { const at = V.length; V.push(...p); F.push(p.map((_, i) => at + i)); K.push(oldK[f]); }
+  });
+
+  const flat = world(0, 0, 0), at = (z) => world(0, 0, z);
+  const box = (x, y, w, d) => [[x, y], [x + w, y], [x + w, y + d], [x, y + d]].map(G);
+  const put = (x, y, w, d, z, h, key, inset = 0.02) => block(at(z), box(x, y, w, d), h, key, inset);
+  const ring = (p, r0, r1, z, h, key, from = 0, to2 = 1, n = 40) => { const [cx, cy] = G(p); for (let i = 0; i < n; i++) { const a = from + ((to2 - from) * i) / n, b = from + ((to2 - from) * (i + 1)) / n, P = (t, r) => [cx + cos(t * 2 * PI) * r * U, cy + sin(t * 2 * PI) * r * U]; block(at(z), [P(a, r0), P(a, r1), P(b, r1), P(b, r0)], h, key, 0); } };
+  const disc = (p, r, z, h, key, inset = 0.01, n = 32) => { const [cx, cy] = G(p); block(world(cx, cy, z), disk(r * U, n), h, key, inset); };
+
+  const clipTo = (poly, bounds) => { let p = poly.map(([x, y]) => [x, y, 0]); bounds.forEach((a, i) => { const b = bounds[(i + 1) % bounds.length], n = unit([b[1] - a[1], a[0] - b[0], 0]); p = half(p, n, n[0] * a[0] + n[1] * a[1], -1); }); return real(p) ? p.map(([x, y]) => [x, y]) : null; };
+  const tiles = (x0, y0, x1, y1, w, d, keys, bounds) => { for (let x = x0; x < x1 - 0.01; x += w) for (let y = y0; y < y1 - 0.01; y += d) { const g = 0.035, a = min(x + w, x1), b = min(y + d, y1); const p = clipTo([[x + g, y + g], [a - g, y + g], [a - g, b - g], [x + g, b - g]], bounds); if (p) block(at(0.01), p.map(G), 0.02 + rnd() * 0.004, pick(keys), 0.004); } };
+  const stripes = (x, y, w, d, n) => { for (let i = 0; i < n; i++) { const wide = w > d, l = (wide ? w : d) / n, s = i * l; const p = wide ? [[x + s, y + d], [x + s + l * 0.5, y + d], [x + s + l * 0.85, y], [x + s + l * 0.35, y]] : [[x, y + s], [x, y + s + l * 0.5], [x + w, y + s + l * 0.85], [x + w, y + s + l * 0.35]]; block(at(top0), p.map(G), 0.006, 'bonedim', 0); } };
+  const cable = (pts) => { for (let i = 0; i < pts.length - 1; i++) { const a = [...G(pts[i]), top0 + 0.012], b = [...G(pts[i + 1]), top0 + 0.012]; for (const o of [-0.045, 0.045]) { const f = abs(a[0] - b[0]) > abs(a[1] - b[1]) ? [0, o, 0] : [o, 0, 0]; tube(add3(a, f), add3(b, f), [[0, 0.024], [1, 0.024]], o < 0 ? 'pit' : 'cable', 6); } } };
+  // Floors: plates, each room in its own tone, all of them darker than the walls
+  block(at(-0.1), grow(DECK, 0.7).map(G), 0.1 + FLOOR - 0.012, 'pit', 0);
+  const room = ([x0, y0, x1, y1], keys, w = 2, d = 2) => { const nx = round((x1 - x0) / w), ny = max(1, round((y1 - y0) / d)); tiles(x0, y0, x1, y1, (x1 - x0) / nx, (y1 - y0) / ny, keys, DECK); };
+  const { rooms } = layout;
+  room(rooms.air, ['deck2', 'deck2', 'deck']); room([24, 8, 25, 14], ['deck3'], 1, 6); room([118, 8, 119, 14], ['deck3'], 1, 6); room(rooms.hall, ['deck3', 'deck3', 'deck'], 3, 1.75); room(rooms.helm, ['deck', 'deck2', 'deck3']);
+  for (const r of [...rooms['gun bays, upper'], ...rooms['gun bays, lower']]) room(r, ['deck', 'deck', 'deck2'], 2.15, 2.15);
+  room(rooms.navigation, ['deck2', 'deck3'], 2.2, 2.15); room(rooms.supplies, ['deck3', 'deck'], 1.8, 2.15);
+
+  // Walls between the rooms: just as wide as in the game, with worn plates along the top
+  for (const [x, y, w, d] of WALLS) {
+    put(x, y, w, d, 0, INNER, 'wall', 0.03);
+    const wide = w > d, long = wide ? w : d, n = max(1, round(long / 2)), l = long / n;
+    for (let i = 0; i < n; i++) wide ? put(x + i * l + 0.1, y + 0.2, l - 0.2, d - 0.4, INNER, 0.03, i % 3 === 1 ? 'bare' : 'red', 0.012) : put(x + 0.2, y + i * l + 0.1, w - 0.4, l - 0.2, INNER, 0.03, i % 3 === 1 ? 'bare' : 'red', 0.012);
+  }
+  // Doors: gaps between two walls in a row, with posts and a striped sill
+  for (const y of [6.5, 14.5]) {
+    const row = WALLS.filter((w) => w[1] === y && w[3] === 1).toSorted((a, b) => a[0] - b[0]);
+    for (let i = 0; i < row.length - 1; i++) { const a = row[i][0] + row[i][2], b = row[i + 1][0]; tiles(a, y, b, y + 1, (b - a) / 2, 1, ['deck3'], DECK); stripes(a + 0.1, y + 0.2, b - a - 0.2, 0.6, 7); for (const x of [a - 0.7, b]) put(x, y, 0.7, 1, INNER, 0.08, 'gun', 0.025); }
+  }
+  for (const x of [24, 118]) { stripes(x + 0.2, 8.1, 0.6, 5.8, 8); for (const y of [7.3, 14]) put(x, y, 1, 0.7, INNER, 0.08, 'gun', 0.025); }
+  // Warm pipes along the hall
+  for (const y of [7.62, 14.3]) for (const [x, , w] of WALLS.filter((q) => q[1] === (y < 11 ? 6.5 : 14.5) && q[3] === 1)) put(x + 0.4, y, w - 0.8, 0.08, top0, 0.012, 'glowline', 0);
+
+  // The hull around it
+  { const wide = grow(DECK, THICK); DECK.forEach((a, i) => { const j = (i + 1) % DECK.length, b = DECK[j], c = wide[j], d = wide[i]; block(at(-0.1), [a, b, c, d].map(G), HIGH + 0.1, 'wall', 0.025); const n = max(1, round(hypot(b[0] - a[0], b[1] - a[1]) / 2.6)); for (let k = 0; k < n; k++) { const t0 = (k + 0.04) / n, t1 = (k + 0.96) / n, q = (u, w) => lerp(lerp(a, b, u), lerp(d, c, u), w); block(at(HIGH), [q(t0, 0.2), q(t1, 0.2), q(t1, 0.8), q(t0, 0.8)].map(G), 0.03, k % 4 === 1 ? 'bare' : k % 7 === 3 ? 'dark' : 'red', 0.012); } }); }
+
+  // Sockets: a round plate that is sunk into the floor
+  for (const p of Object.values(sockets)) { disc(p, 1.6, top0, 0.01, 'dark'); ring(p, 1.24, 1.42, top0 + 0.01, 0.01, 'gun'); disc(p, 1.18, top0 + 0.01, 0.004, 'pit', 0); }
+
+  // The gun bays: where to stand, the arm of the gun in the wall, and shells along the hull
+  for (const { pivot: [x], stand: [sx, sy] } of GUNS) {
+    const up = sy < DEEP / 2, Y = (y, d) => (up ? y : DEEP - y - d);
+    disc([sx, sy], 1.5, top0, 0.012, 'dark'); ring([sx, sy], 1.28, 1.42, top0 + 0.012, 0.008, 'bonedim');
+    put(x - 1.3, Y(-1, 1), 2.6, 1, HIGH + 0.02, 0.1, 'gun', 0.05); put(x - 0.9, Y(0, 0.45), 1.8, 0.45, 0, 0.55, 'gun', 0.05); put(x - 0.6, Y(0.08, 0.24), 1.2, 0.24, 0.55, 0.012, 'screen', 0);
+    for (const s of [-1, 1]) { const x0 = x + s * 5.2 - 1.9; put(x0, Y(0, 0.75), 3.8, 0.75, 0, 0.2, 'dark', 0.03); for (let i = 0; i < 8; i++) { const [a, b] = [G([x0 + 0.3 + i * 0.46, Y(0.38, 0)]), 0]; tube([a[0], a[1], 0.2], [a[0], a[1], 0.52], [[0, 0.07], [0.7, 0.07], [1, 0.02]], i % 4 === 3 ? 'red' : 'bone', 10); } }
+  }
+  for (const y of [2.5, 19.5]) cable([[57.6, y], [56.4, y]]);
+  cable([[60.4, 2.5], [69.3, 2.5]]); cable([[60.4, 19.5], [67.3, 19.5]]);
+
+  // The air: two large fans in the floor, and tanks along the stern
+  for (const y of [5, 17]) { const p = [15.5, y], r = 3; disc(p, r + 0.5, top0, 0.012, 'dark'); disc(p, r, top0 + 0.012, 0.003, 'well', 0); for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * PI, [cx, cy] = G(p), P = (t, q) => [cx + cos(t) * q * U, cy + sin(t) * q * U]; block(at(top0 + 0.016), [P(a, 0.5), P(a + 0.12, r * 0.95), P(a + 0.5, r * 0.9), P(a + 0.9, 0.5)], 0.01, 'dark', 0.002); } ring(p, r, r + 0.22, top0 + 0.012, 0.03, 'gun'); disc(p, 0.65, top0 + 0.02, 0.03, 'dark', 0.01); ring(p, r * 0.64, r * 0.64 + 0.1, top0 + 0.03, 0.01, 'gun'); }
+  for (let i = 0; i < 8; i++) { const y = 0.6 + i * 2.65; if (abs(y + 1.1 - 11) < 0.6) continue; tube([...G([0.45, y]), 0.24], [...G([0.45, y + 2.2]), 0.24], [[0, 0.08], [0.1, 0.18], [0.9, 0.18], [1, 0.08]], i % 3 ? 'air' : 'bare', 12); }
+  cable([[7.5, 11], [15.5, 11], [15.5, 8.5]]); cable([[15.5, 11], [15.5, 13.5]]);
+  for (const y of [0, 21.4]) for (const x of [6, 9, 20]) put(x, y, 2.4, 0.6, 0, 0.4, x === 9 ? 'bare' : 'dark', 0.04);
+
+  // Supplies: extinguishers in a rack, and boxes in the corners
+  { const [x, y, w, d] = extinguishers; put(x, y, w, d, 0, 0.12, 'dark', 0.03); put(x, y, w, 0.2, 0, 0.62, 'gun', 0.03); const n = 6, l = w / n; for (let i = 0; i <= n; i++) put(x + i * l - (i ? (i === n ? 0.12 : 0.06) : 0), y + 0.1, 0.12, d - 0.15, 0.1, 0.3, 'gun', 0.02); for (let i = 0; i < n; i++) { const [a, b] = G([x + (i + 0.5) * l, y + 0.28]); extinguisher([a, b, 0.34], [a, b - 0.86 * U, 0.34], U); } }
+  put(94.3, 4.6, 1.7, 1.7, 0, 0.42, 'bare', 0.05); put(94.55, 4.85, 1.2, 1.2, 0.42, 0.03, 'red', 0.015); put(85, 4.9, 1.2, 1.4, 0, 0.32, 'dark', 0.04);
+
+  // Navigation: a console with the map on it, in pale light
+  { const { stand, console: [x, y, w, d] } = posts.navigator; put(x, y, w, d, 0, 0.46, 'dark', 0.05); put(x + 0.25, y + 0.55, w - 0.5, d - 0.75, 0.46, 0.012, 'well', 0); put(x + w / 2 - 1.3, y + 0.62, 2.6, d - 0.89, 0.472, 0.01, 'screen', 0); for (const q of [0.5, w - 1.9]) put(x + q, y + 0.7, 1.4, d - 1.05, 0.472, 0.01, 'screen2', 0); for (let i = 0; i < 9; i++) put(x + 0.5 + i * 0.68, y + 0.16, 0.42, 0.2, 0.46, 0.02, i % 4 === 1 ? 'bone' : 'gun', 0.006); disc(stand, 1.5, top0, 0.012, 'dark'); ring(stand, 1.28, 1.42, top0 + 0.012, 0.008, 'bonedim'); }
+  cable([[95.5, 19.5], [91, 19.5], [91, 21.2], [90.5, 21.2]]);
+
+  // The helm: desks along the bow, that leave the floor free, and a round place at the wheel
+  put(149.2, 8.4, 0.8, 5.2, 0, 0.5, 'dark', 0.04); for (let i = 0; i < 4; i++) put(149.35, 8.62 + i * 1.22, 0.45, 1.05, 0.5, 0.012, i % 3 ? 'screen' : 'screen2', 0);
+  for (const s of [-1, 1]) { const Y = (y) => (s < 0 ? y : DEEP - y), q = (t, w) => [WIDE - BOW + BOW * t - w * 0.707, Y(BOW * t + w * 0.707)]; block(at(0), [q(0.08, 0), q(0.92, 0), q(0.92, 0.7), q(0.08, 0.7)].map(G), 0.46, 'dark', 0.05); for (let i = 0; i < 6; i++) { const t = 0.12 + i * 0.13; block(at(0.46), [q(t, 0.15), q(t + 0.1, 0.15), q(t + 0.1, 0.5), q(t, 0.5)].map(G), 0.012, i % 3 === 1 ? 'screen' : i % 3 ? 'screen2' : 'well', 0); } }
+  { const { stand } = posts.helmsman; disc(stand, 3.6, top0, 0.01, 'dark'); ring(stand, 3.3, 3.45, top0 + 0.01, 0.008, 'bonedim'); }
+  cable([[125.5, 17], [136, 17], [136, 11], [139.4, 11]]);
+  for (const y of [0, 21.4]) for (const [x, w] of [[121, 4], [127, 3], [133, 5]]) { put(x, y, w, 0.6, 0, 0.44, 'dark', 0.04); put(x + 0.25, y + 0.14, w - 0.5, 0.3, 0.44, 0.012, x === 127 ? 'well' : 'screen2', 0); }
+
+  const lamp = (x, y, hex, energy, z = 0.95) => { const l = D.lights.new('lamp', 'POINT'); l.energy = energy * 2.6; l.color = linear(hex); l.shadow_soft_size = 0.3; const ob = D.objects.new('lamp', l); ob.location = [...G([x, y]), z]; ob.visible_camera = false; scene.collection.objects.link(ob); };
+  for (const [x, y] of [[5, 4], [5, 18], [15.5, 11]]) lamp(x, y, '#cfe6ff', 11);
+  for (let x = 30; x < 118; x += 11) lamp(x, 11, '#ffd2a0', 11);
+  for (const { stand: [x, y] } of GUNS) { lamp(x - 5, y, '#ffc79a', 8); lamp(x + 6, y, '#ffc79a', 8); }
+  lamp(90, 4, '#ffb27a', 8); lamp(87, 18, '#bfe9ff', 9); lamp(95, 18.5, '#bfe9ff', 6);
+  for (const [x, y] of [[125, 5], [125, 16.5], [135, 11], [143, 6], [143, 16]]) lamp(x, y, '#cfe6ff', 11);
+}
+/** An extinguisher that lies from a to b, its valve at b. `k` is the length of a unit. */
+function extinguisher(a, b, k) {
+  tube(a, b, [[0, 0.24 * k], [0.05, 0.32 * k], [0.66, 0.32 * k], [0.76, 0.2 * k], [0.78, 0.12 * k], [0.86, 0.12 * k], [0.87, 0.17 * k], [1, 0.15 * k]].map(([t, r]) => [t, r]), 'fire', 16, 'dark');
+  const p = (t) => lerp(a, b, t); tube(p(0.3), p(0.44), [[0, 0.33 * k], [1, 0.33 * k]], 'bone', 16);
+}
+
+const mesh = D.meshes.new('cinder');
+mesh.from_pydata(V, [], F);
+for (const m of slots) mesh.materials.append(m);
+mesh.polygons.foreach_set('material_index', K); mesh.update();
+scene.collection.objects.link(D.objects.new('cinder', mesh));
+
+// ---------- light and pictures
+scene.render.engine = engine; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = 0.35; scene.view_settings.look = 'AgX - Medium High Contrast';
+const w = scene.world ?? (scene.world = D.worlds.new('air')); w.use_nodes = true;
+const air = w.node_tree.nodes.get('Background'); air.inputs.get('Color').default_value = [0.55, 0.62, 0.8, 1]; air.inputs.get('Strength').default_value = 0.12;
+const aimAt = (ob, p, t) => { const d = unit(sub(t, p)); ob.location = p; ob.rotation_euler = [Math.acos(-d[2]), 0, Math.atan2(d[0], -d[1]) + PI]; };
+const sunny = (p, hex, energy, angle) => { const l = D.lights.new('sun', 'SUN'); l.energy = energy; l.angle = angle; l.color = linear(hex); const ob = D.objects.new('sun', l), d = unit(mul3(p, -1)); ob.rotation_euler = [Math.acos(-d[2]), 0, Math.atan2(d[0], -d[1]) + PI]; scene.collection.objects.link(ob); };
+sunny([-6, 10, 13], '#fff0de', 2.6, 0.05); sunny([8, -8, 14], '#8fb4ff', 0.7, 0.2);
+const eye = D.objects.new('eye', D.cameras.new('eye')); eye.data.clip_end = 900; scene.collection.objects.link(eye); scene.camera = eye;
+if (save) await ba.session.save({ path: `${out}/${save}.blend` });
+const made = {};
+// A shot is either from above, `box` [x0, y0, x1, y1] in units at `scale` pixels each, or from an `eye` to a `target`
+for (const s of shots) {
+  scene.render.film_transparent = Boolean(s.box);
+  let size = { width: s.width ?? width, height: s.height ?? height };
+  if (s.box) { const [x0, y0, x1, y1] = s.box; eye.data.type = 'ORTHO'; eye.data.ortho_scale = max(x1 - x0, y1 - y0) * U; eye.location = [...G([(x0 + x1) / 2, (y0 + y1) / 2]), 80]; eye.rotation_euler = [0, 0, 0]; size = { width: round((x1 - x0) * s.scale), height: round((y1 - y0) * s.scale) }; air.inputs.get('Strength').default_value = 0.12; }
+  else { eye.data.type = 'PERSP'; eye.data.lens = s.lens ?? 50; aimAt(eye, s.eye, s.target); air.inputs.get('Strength').default_value = 0.05; scene.render.film_transparent = true; }
+  made[s.name] = (await ba.render.frame({ path: `${out}/${s.name}.png`, ...size, samples: s.samples ?? samples, engine, device: 'CPU', attach: 'none' })).elapsed_ms;
+}
+return { made, faces: F.length, nozzles: NOZZLES };

@@ -1,11 +1,14 @@
 /// How `Space` is packed for `ToPage.Sight`, 20 times a second. `push_space` writes it and `read_space` reads it, so change them together.
 namespace live
 
-/// How a place and a speed on board are sent: in steps of 1/1600, as far as 20 from the middle, and of 1/800, up to 40.
-const PLACES: f64 = 1600.0
+/// How a place and a speed on board are sent: in steps of 1/400, as far as 80 from the middle, and of 1/800, up to 40.
+const PLACES: f64 = 400.0
 const SPEEDS: f64 = 800.0
-/// How many bytes everything takes that is always there, and then each hole, shell and body.
-const ALWAYS: u64 = 137
+/// How many bytes the ships, each gun and each room take. After them comes what is there once, from byte `ONCE` on. Then the holes, fires, shells and bodies.
+const SHIPS: u64 = 96
+const GUN: u64 = 11
+const ONCE: u64 = 184
+const ALWAYS: u64 = 208
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
@@ -41,20 +44,29 @@ priv fn push_mission(mut out: std.bytes.Bytes, m: Mission) {
 
 pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     for id in [SHIP, FOE] { for b in s.bodies { if b.id == id { for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin] { push_exact(mut out, x) } } } }
-    push_exact(mut out, s.aim)
+    for gun in s.guns {
+        push_exact(mut out, gun.aim)
+        for n in [gun.heat, gun.load, if gun.is_jammed { 1 } else { 0 }] { push_byte_of(mut out, n) }
+    }
     for x in s.air { out.push_u16_le((x * 65_535.0).round().to_u16()) }
-    for n in [s.load, s.foe_load, s.hull, s.foe_hull, s.over] { push_byte_of(mut out, n) }
+    for n in [s.foe_load, s.hull, s.foe_hull, s.over] { push_byte_of(mut out, n) }
     out.push_u32_le(s.time.to_u32())
     out.push_u16_le((s.shots % 65_536).to_u16())
-    push_byte_of(mut out, (if s.volley { 1 } else { 0 }) + (if s.is_jammed { 2 } else { 0 }) + (if s.is_awake { 4 } else { 0 }))
-    for n in [s.heat, s.mission.guard, s.burns] { push_byte_of(mut out, n) }
+    push_byte_of(mut out, (if s.volley { 1 } else { 0 }) + (if s.is_awake { 2 } else { 0 }))
+    for n in [s.mission.guard, s.burns] { push_byte_of(mut out, n) }
     push_byte_of(mut out, s.holes.len())
+    push_byte_of(mut out, s.fires.len())
     push_byte_of(mut out, s.shells.len())
     push_mission(mut out, s.mission)
     for hole in s.holes {
         push_part(mut out, hole.x - WIDE / 2.0, PLACES)
         push_part(mut out, hole.y - DEEP / 2.0, PLACES)
         push_byte_of(mut out, hole.left)
+    }
+    for one in s.fires {
+        push_part(mut out, one.x - WIDE / 2.0, PLACES)
+        push_part(mut out, one.y - DEEP / 2.0, PLACES)
+        push_byte_of(mut out, one.size)
     }
     for one in s.shells {
         out.push_u16_le((one.id % 65_536).to_u16())
@@ -98,23 +110,33 @@ priv fn read_mission(bytes: [u8], i: u64, guard: u64) -> Mission {
 /// Reads it from byte `i` on, or nothing if it makes no sense.
 pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     if bytes.len() < i + ALWAYS { return .None }
-    let holes = bytes[i + 127].to_u64()
-    let shells = bytes[i + 128].to_u64()
-    let from = i + ALWAYS + holes * HOLE_BYTES + shells * SHELL_BYTES
+    let once = i + ONCE
+    let holes = bytes[once + 13].to_u64()
+    let fires = bytes[once + 14].to_u64()
+    let shells = bytes[once + 15].to_u64()
+    let from = i + ALWAYS + (holes + fires) * HOLE_BYTES + shells * SHELL_BYTES
     if bytes.len() < from || (bytes.len() - from) % BODY != 0 { return .None }
     let s = Space {
-        bodies: [], shells: [], holes: [], air: [], aim: exact(bytes, i + 96), load: bytes[i + 112].to_u64(), foe_load: bytes[i + 113].to_u64(), hull: bytes[i + 114].to_u64()
-        foe_hull: bytes[i + 115].to_u64(), over: bytes[i + 116].to_u64(), time: two(bytes, i + 117) + two(bytes, i + 119) * 65_536, shots: two(bytes, i + 121), volley: bytes[i + 123] % 2 == 1
-        is_jammed: bytes[i + 123] / 2 % 2 == 1, is_awake: bytes[i + 123] / 4 % 2 == 1, heat: bytes[i + 124].to_u64(), mission: read_mission(bytes, i + 129, bytes[i + 125].to_u64()), burns: bytes[i + 126].to_u64()
+        bodies: [], shells: [], holes: [], fires: [], air: [], guns: [], foe_load: bytes[once].to_u64(), hull: bytes[once + 1].to_u64(), foe_hull: bytes[once + 2].to_u64(), over: bytes[once + 3].to_u64()
+        time: two(bytes, once + 4) + two(bytes, once + 6) * 65_536, shots: two(bytes, once + 8), volley: bytes[once + 10] % 2 == 1, is_awake: bytes[once + 10] / 2 % 2 == 1, mission: read_mission(bytes, once + 16, bytes[once + 11].to_u64()), burns: bytes[once + 12].to_u64()
     }
-    if !is_sound(s.aim) { return .None }
-    for k in 0..4u64 { s.air.push(two(bytes, i + 104 + k * 2).to_f64() / 65_535.0) }
+    for k in 0..GUNNERS.len() {
+        let at = i + SHIPS + k * GUN
+        let gun = Gun { aim: exact(bytes, at), heat: bytes[at + 8].to_u64(), load: bytes[at + 9].to_u64(), is_jammed: bytes[at + 10] == 1 }
+        if !is_sound(gun.aim) { return .None }
+        s.guns.push(gun)
+    }
+    for k in 0..ROOMS.len() { s.air.push(two(bytes, i + SHIPS + GUNNERS.len() * GUN + k * 2).to_f64() / 65_535.0) }
     for k in 0..holes {
         let at = i + ALWAYS + k * HOLE_BYTES
         s.holes.push(Hole { x: part(bytes, at, PLACES) + WIDE / 2.0, y: part(bytes, at + 2, PLACES) + DEEP / 2.0, left: std.num.max(bytes[at + 4].to_u64(), 1) })
     }
+    for k in 0..fires {
+        let at = i + ALWAYS + (holes + k) * HOLE_BYTES
+        s.fires.push(Fire { x: part(bytes, at, PLACES) + WIDE / 2.0, y: part(bytes, at + 2, PLACES) + DEEP / 2.0, size: std.num.clamp(bytes[at + 4].to_u64(), 1, FULL) })
+    }
     for k in 0..shells {
-        let at = i + ALWAYS + holes * HOLE_BYTES + k * SHELL_BYTES
+        let at = i + ALWAYS + (holes + fires) * HOLE_BYTES + k * SHELL_BYTES
         let one = Shell {
             id: two(bytes, at), x: exact(bytes, at + 2), y: exact(bytes, at + 10), vx: exact(bytes, at + 18), vy: exact(bytes, at + 26)
             left: std.num.max(bytes[at + 34].to_u64(), 1), is_ours: bytes[at + 35] == 1

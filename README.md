@@ -2,11 +2,11 @@
 
 A small, clean start for apps and games that several people are in at the same time, written in
 [Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
-runs around on foot, the moment you press a key, also on a slow connection. The gun, the air pump and the helm need power, and there are only two
+runs around on foot, the moment you press a key, also on a slow connection. The guns on each side, the air pump, the helm and the star map need power, and there are only three
 power cells to drag between them, with the left mouse button held down, or with E to grab and E to let go. Everything else is done with Space held down: at the wheel, one
-steers by a compass, at the star map, one finds the way and tells the one at the wheel, and at the gun, a Gatling cannon, the left button shoots until the barrels are too hot.
+steers by a compass, at the star map, one finds the way and tells the one at the wheel, and at one of the six guns, Gatling cannons, the left button shoots until the barrels are too hot.
 
-**A run** takes about a quarter of an hour. Three cores have to get to the Gate. There are four on the star map, and most have a guard, with NPC written on it, whose shells make holes that let the air out, until someone patches them. To take a core, the ship has to stop next to it. The
+**A run** takes about a quarter of an hour. Three cores have to get to the Gate. There are four on the star map, and most have a guard, with NPC written on it, whose shells make holes that let the air out, until someone patches them, and fires, until someone comes with an extinguisher from the supplies. To take a core, the ship has to stop next to it. The
 Cold comes from behind, and breaks the hull of who is too slow. At the Gate, the crew has to hold out for half a minute, and then they are through.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
@@ -58,7 +58,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/` | The rules. No sockets, clocks or files, so all of it can be tested. |
 | `live/space.blood` | What moves, and how. **The first file to change.** |
 | `live/mission.blood` | What a run is about: the map, the cores, the Cold and the Gate, and how long all of that takes |
-| `live/battle.blood` | The fight: the gun, the other ship, shells, holes and air. How hard it is, is in the numbers at its top. |
+| `live/battle.blood` | The fight: our guns, the other ship, shells, holes, fires and air. How hard it is, is in the numbers at its top. |
 | `live/sight.blood` | How all of that is packed, 20 times a second |
 | `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
 | `live/room.blood`, `live/view.blood` | A room on the server, and what one page knows of it |

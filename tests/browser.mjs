@@ -110,11 +110,18 @@ async function fly(page, held, number) {
   }
 }
 
-/** To the right side of the cell in the gun's socket. */
+/** To the right side of the cell that gives power to the upper guns. */
 async function toCell(page) {
-  await go(page, 11, 8);
-  await go(page, 11, 3);
-  await go(page, 5.4, 3);
+  await go(page, 62.5, 10);
+  await go(page, 62.5, 3);
+  await go(page, 60.7, 3);
+}
+
+const toHelm = (page) => go(page, 143, 11);
+async function toMap(page) {
+  await go(page, 89.5, 12);
+  await go(page, 89.5, 18.6);
+  await go(page, 87, 18.6);
 }
 
 /** Whether the one from the gun is as near as arms reach. */
@@ -264,14 +271,14 @@ const tests = {
     await toCell(ann);
     await ann.mouse.move(450, 350);
     await ann.mouse.down();
-    await go(ann, 9, 3);
+    await go(ann, 64.5, 3);
     assert.ok(await hasCell(ann), "the button didn't hold it");
     await ann.mouse.up();
     await until("both to have the cell in the same place", async () => {
       const [mine, his] = [await thing(ann, 65_001), await thing(bob, 65_001)];
-      return his.x > 6 && Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1;
+      return his.x > 61.5 && Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1;
     });
-    await go(ann, 14, 3);
+    await go(ann, 77, 3);
     assert.ok(!(await hasCell(ann)), "it came along after the button was up");
   },
 
@@ -280,16 +287,16 @@ const tests = {
     await ann.click("text=Start");
     await toCell(ann);
     await ann.keyboard.down("Space");
-    await go(ann, 7.5, 3);
+    await go(ann, 63, 3);
     await ann.keyboard.up("Space");
     assert.ok(!(await hasCell(ann)), "Space took the cell");
-    await go(ann, 5.4, 3);
+    await go(ann, 60.7, 3);
     // Once to take it along, and once more to leave it there.
     await ann.keyboard.press("KeyE");
-    await go(ann, 9, 3);
+    await go(ann, 64.5, 3);
     assert.ok(await hasCell(ann), "E didn't hold it");
     await ann.keyboard.press("KeyE");
-    await go(ann, 14, 3);
+    await go(ann, 77, 3);
     assert.ok(!(await hasCell(ann)), "E didn't let go");
     // With nothing near, it does nothing, also not later.
     await ann.keyboard.press("KeyE");
@@ -302,12 +309,11 @@ const tests = {
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
     // The helm has power from the start.
-    await go(bob, 18, 9);
-    await go(bob, 28.5, 9);
+    await toHelm(bob);
     await bob.keyboard.down("Space");
     await bob.keyboard.down("KeyW");
     await bob.keyboard.down("KeyD");
-    await wait(1000);
+    await wait(1700);
     for (const code of ["KeyW", "KeyD", "Space"]) await bob.keyboard.up(code);
     await wait(2000);
     const heading = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.heading));
@@ -316,7 +322,7 @@ const tests = {
     // It goes on by itself, where the bow points.
     assert.ok(from.vx > 3 && Math.abs(Math.atan2(from.vy, from.vx) - hers) < 0.02 && Math.hypot(from.vx - there.vx, from.vy - there.vy) < 0.01, JSON.stringify({ from, there, hers }));
     // Who reads the map stands still, and the keys are for the map.
-    await go(ann, 2.6, 9);
+    await toMap(ann);
     await ann.keyboard.down("Space");
     await wait(300);
     const before = (await places(ann)).Ann;
@@ -329,26 +335,25 @@ const tests = {
     const ann = await person("fight", "Ann", "&lag=40"), bob = await person("fight", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
-    await go(ann, 11, 8);
-    await go(ann, 11, 3);
-    await go(ann, 18.5, 2.5);
+    await go(ann, 62.5, 10);
+    await go(ann, 62.5, 3);
+    await go(ann, 71, 3);
     // Bob flies to the first place, where someone guards a core, or wakes up when it is gone. That takes most of a minute.
-    await go(bob, 18, 9);
-    await go(bob, 28.5, 9);
+    await toHelm(bob);
     await bob.keyboard.down("Space");
     await ann.keyboard.down("Space");
     const space = (page) => page.evaluate(() => (room.draw(performance.now()), room.space));
     // The gun turns to the mouse.
-    const { aim } = await space(ann);
+    const { aim } = (await space(ann)).guns[1];
     await ann.mouse.move(850, 100);
-    await until("the gun to turn", async () => (await space(ann)).aim > aim + 0.2);
+    await until("the gun to turn", async () => (await space(ann)).guns[1].aim > aim + 0.2);
     await ann.mouse.down();
     // She keeps it on the other ship with the keys, until they hit it and it hits them, and it is too hot.
     const held = new Set(), wheel = new Set();
     let wasJammed = false, wasHit = false;
     await until("a hit on both sides", async () => {
       await fly(bob, wheel, 0);
-      const foe = await thing(ann, 64_001), { aim, hull, foeHull, holes, isJammed } = await space(ann), off = Math.atan2(foe.y + 0.8, foe.x - 19.5) - aim;
+      const foe = await thing(ann, 64_001), { guns: [, { aim, isJammed }], hull, foeHull, holes } = await space(ann), off = Math.atan2(foe.y + 1.5, foe.x - 71) - aim;
       for (const [code, is] of [["KeyD", off > 0.03], ["KeyA", off < -0.03]]) {
         if (is === held.has(code)) continue;
         await ann.keyboard[is ? "down" : "up"](code);
@@ -358,7 +363,7 @@ const tests = {
       // Without a core on board, a guard takes 80 rounds.
       wasHit ||= foeHull > 0 && foeHull < 80;
       return wasJammed && wasHit && hull < 20 && holes.length > 0;
-    }, 100_000);
+    }, 150_000);
     await wait(300);
     const [hers, his] = [await space(ann), await space(bob)];
     assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 5 && his.holes.length > 0, JSON.stringify({ hers, his }));
@@ -375,7 +380,7 @@ const tests = {
     assert.equal(JSON.parse(await map(ann)).filter(({ kind, isDone }) => !isDone && kind !== "yard" && kind !== "gate").length, 4);
     assert.equal(await ann.locator(".cores i").count(), 3);
     // Whoever is at a post doesn't need it any more, and the other one can still read it.
-    await go(ann, 2.6, 9);
+    await toMap(ann);
     await ann.keyboard.down("Space");
     await until("the brief to go", () => isRead(ann));
     assert.equal(await isRead(bob), false);
@@ -437,9 +442,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([10, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([11, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [10, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [11, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
