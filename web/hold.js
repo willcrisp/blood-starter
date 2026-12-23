@@ -100,7 +100,7 @@ export function hold(main, room) {
       if (kind === "take" || kind === "drop") {
         [isGripped, gripAt] = [kind === "take", performance.now()];
         // The socket that it comes out of must not get it back at once.
-        takenFrom = SOCKETS.find((socket) => offer && Math.hypot(offer.at.x - socket.x, offer.at.y - socket.y) < SEATED) ?? null;
+        takenFrom = SOCKETS.find((socket) => offer && Math.hypot(offer.at.x - socket.x, offer.at.y - socket.y) < 0.9) ?? null;
       } else if (kind !== "power" && !job) job = { kind, at: performance.now() };
     },
     onleave: () => (job = null),
