@@ -55,6 +55,9 @@ main:not(:has(canvas))::before { content: ""; position: fixed; z-index: 0; inset
 /* Behind the crew it is only a shape in the dark, so that they stand out. */
 main:not(:has(canvas))::after { content: ""; position: fixed; z-index: 0; inset: 0; background: linear-gradient(#06060788, #06060700 30%, #06060700 60%, #060607 95%); pointer-events: none; transition: background-color .8s; }
 main:has(.lobby)::after { background-color: #060607b8; }
+/* And below the name of the game, so that it can be read. */
+main:has(#name)::before { background-position-y: 68%; }
+main:has(#name)::after { background-image: linear-gradient(#060607 22%, #060607a0 42%, #06060700 56%, #06060700 70%, #060607 98%); }
 main > * { z-index: 1; }
 @keyframes drift { from { transform: translate(-1.2%, 1%); } to { transform: translate(1.2%, -1%); } }
 #state { position: fixed; z-index: 2; top: 20px; left: 50%; translate: -50%; padding: 5px 14px; background: #0a0a0ce0; font-size: 14px; font-weight: 600; }
@@ -133,7 +136,7 @@ main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-a
 .hint.gone { opacity: 0; }
 
 /* The mission: what to do, large at the start, and then only the cores in a corner */
-.brief { position: absolute; top: 24%; left: 0; right: 0; padding: 0 16px; text-align: center; pointer-events: none; text-shadow: 0 2px 0 #000, 0 0 24px #000, 0 0 60px #000; transition: opacity .8s; }
+.brief { position: absolute; top: 16%; left: 0; right: 0; padding: 56px 16px; background: linear-gradient(#0000, #050507d8 30% 70%, #0000); text-align: center; pointer-events: none; text-shadow: 0 2px 0 #000, 0 0 24px #000, 0 0 60px #000; transition: opacity .8s; }
 .brief b { display: block; color: var(--bone); font-size: clamp(34px, 7vw, 84px); text-wrap: balance; }
 .brief span { display: block; margin-top: 12px; color: #bfe9ff; font-size: clamp(15px, 1.8vw, 20px); font-weight: 600; }
 .brief.gone { opacity: 0; }
