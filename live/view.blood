@@ -126,7 +126,7 @@ pub fn View.start(mut v: View) { if v.online { v.say(.Start) } }
 pub fn View.back(mut v: View) { if v.online { v.say(.Back) } }
 
 /// How we push from now on.
-pub fn View.push(mut v: View, x: u8, y: u8) { v.beat.act = Push { x: std.num.min(x, MOST), y: std.num.min(y, MOST) } }
+pub fn View.push(mut v: View, x: u8, y: u8, grab: bool) { v.beat.act = Push { x: std.num.min(x, MOST), y: std.num.min(y, MOST), grab } }
 
 // ---- Where everyone is ----
 
@@ -187,11 +187,12 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
     true
 }
 
-/// Plays on to `now`, which is when the frame shows, and writes everyone as numbers for drawing: whose it is, x, y, and the speed in both directions.
+/// Plays on to `now`, which is when the frame shows, and writes everyone as numbers for drawing: whose it is, x, y, the speed in
+/// both directions, and 1 if they grab.
 pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     while v.is_started && v.beat.is_due(now) {
         let act = v.beat.act
-        if v.beat.says(now) { v.say(.Push { round: v.round, n: v.beat.n, at: v.beat.at, x: act.x, y: act.y }) }
+        if v.beat.says(now) { v.say(.Push { round: v.round, n: v.beat.n, at: v.beat.at, x: act.x, y: act.y, grab: act.grab }) }
         v.play(act)
         v.beat.next()
     }
@@ -201,6 +202,6 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         let b = v.bodies[i]
         v.shown[i].drift.settle(seconds)
         let at = where_shown(b, v.shown[i], passed)
-        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y] { out.push_u32_le(x.to_f32().to_bits()) }
+        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, if b.push.grab { 1.0 } else { 0.0 }] { out.push_u32_le(x.to_f32().to_bits()) }
     }
 }

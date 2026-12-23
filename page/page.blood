@@ -47,9 +47,9 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
 @export("live_start") pub fn live_start(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.start() }) }
 @export("live_back") pub fn live_back(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.back() }) }
 
-/// How we push from now on: 0 to 30 each, with 15 for none.
-@export("live_push") pub fn live_push(h: u64, x: u32, y: u32) {
-    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.push(std.num.min(x, 255).to_u8(), std.num.min(y, 255).to_u8()) })
+/// How we push from now on: 0 to 30 each, with 15 for none, and whether we grab.
+@export("live_push") pub fn live_push(h: u64, x: u32, y: u32, grab: u32) {
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.push(std.num.min(x, 255).to_u8(), std.num.min(y, 255).to_u8(), grab == 1) })
 }
 
 /// Readies the next message for the server. Returns its length, or 0 if there is none.

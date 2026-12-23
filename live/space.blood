@@ -1,4 +1,5 @@
-/// What moves, and how: people who run around in a box with walls.
+/// What moves, and how: people who run around in a box with walls, and a heavy power cell that they
+/// drag, throw and fight over.
 ///
 /// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here. Keep the
 /// shape of it: what someone does (`Push`), what moves (`Body`),
@@ -16,15 +17,29 @@ const SPEED: f64 = 11.0
 const GRIP: f64 = 35.0
 /// How much speed two people who bump into each other give back: 1 is all of it. Walls give back nothing.
 const BOUNCE: f64 = 0.2
+/// The power cell has this number, that nobody gets, and this half width.
+pub const CELL: u64 = 65_000
+pub const CELL_REACH: f64 = 0.7
+/// It weighs as much as two people, and the floor slows it down by this much in a second while it slides.
+const CELL_WEIGHT: f64 = 2.0
+const SLIDE: f64 = 8.0
+/// How far hands reach from someone to the cell, from edge to edge.
+pub const ARM: f64 = 0.5
+/// Arms pull the cell close and along, the harder the further it is and the more it goes another way, but never harder than `ARMS`. With
+/// `GRIP` for the feet and a weight of 1, that is just enough to drag it. When it is knocked away faster than `SLIP`, hands can't hold it.
+const PULL: f64 = 60.0
+const STEADY: f64 = 20.0
+const ARMS: f64 = 32.0
+const SLIP: f64 = 3.5
 /// Each moment is taken in parts, so that nobody jumps through anybody.
 const PARTS: u64 = 2
 
-/// What someone does: a push to the side and down, each from 0 to 30, with 15 for none. A few whole numbers, so that both sides
-/// have exactly the same, and it costs two bytes to send.
+/// What someone does: a push to the side and down, each from 0 to 30, with 15 for none, and whether their hands hold on to
+/// the cell when it is near. A few whole numbers, so that both sides have exactly the same, and it costs three bytes to send.
 @derive(Copy, Eq)
-pub struct Push { pub x: u8, pub y: u8 }
+pub struct Push { pub x: u8, pub y: u8, pub grab: bool }
 
-pub const REST: Push = Push { x: 15, y: 15 }
+pub const REST: Push = Push { x: 15, y: 15, grab: false }
 pub const MOST: u8 = 30
 
 @derive(Copy)
@@ -38,7 +53,10 @@ pub struct Body {
     pub push: Push
 }
 
-/// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold.
+priv fn reach_of(b: Body) -> f64 { if b.id == CELL { CELL_REACH } else { REACH } }
+priv fn weight_of(b: Body) -> f64 { if b.id == CELL { CELL_WEIGHT } else { 1.0 } }
+
+/// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold. The cell only slides to a stop.
 priv fn go(mut b: Body, seconds: f64) {
     let x = (b.push.x.to_f64() - 15.0) / 15.0
     let y = (b.push.y.to_f64() - 15.0) / 15.0
@@ -48,54 +66,85 @@ priv fn go(mut b: Body, seconds: f64) {
     let dx = x * part - b.vx
     let dy = y * part - b.vy
     let miss = (dx * dx + dy * dy).sqrt()
-    let most = GRIP * seconds
+    let most = (if b.id == CELL { SLIDE } else { GRIP }) * seconds
     let share = if miss > most { most / miss } else { 1.0 }
     b.vx += dx * share
     b.vy += dy * share
 }
 
-/// Keeps someone in the box. Who runs into a wall at an angle goes on along it.
+/// Someone holds on to the cell, for `seconds`. Nothing remembers who holds it: whoever grabs and is near enough does, also several at once.
+/// So it is lost as soon as it is torn out of their reach.
+priv fn hold(mut all: Vec<Body>, who: u64, cell: u64, seconds: f64) {
+    let x = all[cell].x - all[who].x
+    let y = all[cell].y - all[who].y
+    let far = (x * x + y * y).sqrt()
+    let gap = far - REACH - CELL_REACH
+    if gap > ARM || far < 0.000_001 { return }
+    let dvx = all[cell].vx - all[who].vx
+    let dvy = all[cell].vy - all[who].vy
+    if dvx * dvx + dvy * dvy > SLIP * SLIP { return }
+    let pull = std.num.max(gap, 0.0) * PULL / far
+    let fx = x * pull + dvx * STEADY
+    let fy = y * pull + dvy * STEADY
+    let force = (fx * fx + fy * fy).sqrt()
+    let part = if force > ARMS { ARMS / force * seconds } else { seconds }
+    all[who].vx += fx * part
+    all[who].vy += fy * part
+    all[cell].vx -= fx * part / CELL_WEIGHT
+    all[cell].vy -= fy * part / CELL_WEIGHT
+}
+
+/// Keeps a body in the box. Who runs into a wall at an angle goes on along it.
 priv fn stay(mut b: Body) {
-    if b.x < REACH || b.x > WIDE - REACH {
-        b.x = std.num.clamp(b.x, REACH, WIDE - REACH)
+    let reach = reach_of(b)
+    if b.x < reach || b.x > WIDE - reach {
+        b.x = std.num.clamp(b.x, reach, WIDE - reach)
         // Only if it still goes that way.
         if (b.x > WIDE / 2.0) == (b.vx > 0.0) { b.vx = 0.0 }
     }
-    if b.y < REACH || b.y > DEEP - REACH {
-        b.y = std.num.clamp(b.y, REACH, DEEP - REACH)
+    if b.y < reach || b.y > DEEP - reach {
+        b.y = std.num.clamp(b.y, reach, DEEP - reach)
         if (b.y > DEEP / 2.0) == (b.vy > 0.0) { b.vy = 0.0 }
     }
 }
 
-/// Two bodies of the same weight. What one gives, the other gets.
+/// Two bodies that touch. The lighter one gives way more, and what one gives, the other gets.
 priv fn meet(mut all: Vec<Body>, i: u64, k: u64) {
     let x = all[k].x - all[i].x
     let y = all[k].y - all[i].y
     let far = (x * x + y * y).sqrt()
-    if far >= REACH * 2.0 { return }
+    let near = reach_of(all[i]) + reach_of(all[k])
+    if far >= near { return }
+    // How much of it each one takes: 1 together, and the most for the lighter one.
+    let both = weight_of(all[i]) + weight_of(all[k])
+    let a = weight_of(all[k]) / both
+    let b = weight_of(all[i]) / both
     // Exactly on top of each other, any way out is as good, as long as it is the same on both sides.
     let nx = if far > 0.000_001 { x / far } else { 1.0 }
     let ny = if far > 0.000_001 { y / far } else { 0.0 }
-    let apart = (REACH * 2.0 - far) / 2.0
-    all[i].x -= nx * apart
-    all[i].y -= ny * apart
-    all[k].x += nx * apart
-    all[k].y += ny * apart
+    let apart = near - far
+    all[i].x -= nx * apart * a
+    all[i].y -= ny * apart * a
+    all[k].x += nx * apart * b
+    all[k].y += ny * apart * b
     let speed = (all[i].vx - all[k].vx) * nx + (all[i].vy - all[k].vy) * ny
     if speed <= 0.0 { return }
-    let give = speed * (1.0 + BOUNCE) / 2.0
-    all[i].vx -= nx * give
-    all[i].vy -= ny * give
-    all[k].vx += nx * give
-    all[k].vy += ny * give
+    let give = speed * (1.0 + BOUNCE)
+    all[i].vx -= nx * give * a
+    all[i].vy -= ny * give * a
+    all[k].vx += nx * give * b
+    all[k].vy += ny * give * b
 }
 
 /// Moves all bodies on by one moment.
 pub fn step(mut all: Vec<Body>) {
     let part = MOMENT / PARTS.to_f64()
     for _p in 0..PARTS {
+        for b in mut all { go(mut b, part) }
+        for i in 0..all.len() {
+            if all[i].id == CELL { for k in 0..all.len() { if all[k].push.grab { hold(mut all, k, i, part) } } }
+        }
         for b in mut all {
-            go(mut b, part)
             b.x += b.vx * part
             b.y += b.vy * part
         }

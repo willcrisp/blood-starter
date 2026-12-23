@@ -32,7 +32,7 @@ pub struct Room {
     pub is_started: bool
     /// Goes up at every start, so that what was done in an earlier round doesn't count.
     pub round: u64
-    /// Where everyone is, once it is started.
+    /// Where everyone is, once it is started, and the power cell.
     pub bodies: Vec<Body>
     pub orders: Orders<Push>
     priv last_id: u64
@@ -170,6 +170,7 @@ pub fn Room.start(mut r: Room) {
     let ids: Vec<u64> = []
     for p in r.people { ids.push(p.id) }
     for id in ids { r.place(id) }
+    r.bodies.push(Body { id: CELL, x: WIDE / 2.0, y: DEEP / 2.0, vx: 0.0, vy: 0.0, push: REST })
     r.is_new = true
 }
 
@@ -229,7 +230,7 @@ pub fn Room.tick(mut r: Room) {
 const PLACES: f64 = 1600.0
 const SPEEDS: f64 = 800.0
 /// How many bytes each body takes.
-const BODY: u64 = 12
+const BODY: u64 = 13
 
 priv fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
 
@@ -249,6 +250,7 @@ pub fn Room.sight(r: Room, id: u64, mut out: std.bytes.Bytes) -> bool {
         push_part(mut out, b.vy, SPEEDS)
         out.push_byte(b.push.x)
         out.push_byte(b.push.y)
+        out.push_byte(if b.push.grab { 1 } else { 0 })
     }
     true
 }
@@ -261,7 +263,7 @@ pub fn read_bodies(bytes: [u8]) -> Option<Vec<Body>> {
     while i < bytes.len() {
         out.push(Body {
             id: two(bytes, i), x: part(bytes, i + 2, PLACES) + WIDE / 2.0, y: part(bytes, i + 4, PLACES) + DEEP / 2.0
-            vx: part(bytes, i + 6, SPEEDS), vy: part(bytes, i + 8, SPEEDS), push: Push { x: bytes[i + 10], y: bytes[i + 11] }
+            vx: part(bytes, i + 6, SPEEDS), vy: part(bytes, i + 8, SPEEDS), push: Push { x: bytes[i + 10], y: bytes[i + 11], grab: bytes[i + 12] == 1 }
         })
         i += BODY
     }
