@@ -35,6 +35,8 @@ const load = (src) => Object.assign(new Image(), { src });
 /** The places, by their `kind`, from straight above and without any light in them: `art/places` makes them. So many of their pixels are a unit. `YARD_ARMS` is where the arms of the yard are, and at which angle. */
 const pictures = Object.fromEntries(["gate", "gate-light", "yard", "yard-light", "yard-arm", "yard-arm-light", "station", "wreck", "raider", "rocks"].map((name) => [name, load(`place-${name}.webp`)]));
 const PLACE_SCALE = 16, YARD_ARMS = [[-11, -19.2, 1.2], [12, -19.2, 1.9], [-3, 19.2, -1.9], [17, 19.2, -1.75]];
+/** What sleeps among the rocks: how it is drawn there, and where from the middle of the place, as in `home_of` in `live/battle.blood`. */
+const SLEEPER = { picture: load("maw-asleep.webp"), scale: 30.367, origin: [675.9, 485.1], x: 28, y: 15 };
 /** The sheets, `[legs, body]`, of the colors that were needed so far. */
 const mechs = new Map();
 /** The ship without its roof, from straight above: `art/cruiser.js` makes it. It has 40 pixels for a unit, and the corner of the deck is at this pixel. */
@@ -823,7 +825,7 @@ export function hold(main, room) {
       c.fillStyle = light;
       c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     };
-    space.places.forEach(({ x, y, kind, isDone }, i) => {
+    space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
       const isLit = !isDone && x > space.coldX;
       c.save();
@@ -851,6 +853,15 @@ export function hold(main, room) {
           c.restore();
         });
       } else show(kind);
+      // It lies there until it has woken up, and then it is the guard.
+      if (kind === "rocks" && !isDone && !isFree && space.guard !== i && SLEEPER.picture.naturalWidth) {
+        const { picture, scale, origin } = SLEEPER, breath = 1 + 0.012 * Math.sin(now / 900);
+        c.save();
+        c.translate(SLEEPER.x, SLEEPER.y);
+        c.scale(breath / scale, breath / scale);
+        c.drawImage(picture, -origin[0], -origin[1]);
+        c.restore();
+      }
       if (isLit && kind !== "yard" && kind !== "gate") glow(0, 0, 10 + Math.sin(now / 400), "#ff6a2c");
       if (kind !== "gate" && (isLit || kind === "yard")) {
         // How near to come, and how much of the core is on board

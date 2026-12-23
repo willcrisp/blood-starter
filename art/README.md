@@ -89,6 +89,8 @@ ba --session places script places.js --root "$PWD" --timeout_ms 1200000 --params
 python3 pack.py out .
 ```
 
+The rocks come from `places/rocks.js` instead, which needs `kit.js` of the dangers beside it and `--module_paths "$PWD"`. They leave room for `web/maw-asleep.webp`, the one that sleeps among them.
+
 ## The pictures around the game
 
 `page.js` renders what is on the page before and after the game, from the same two models as in the game: the ship behind the lobby, the crew that waits there (one column of `web/crew.webp` for each of the `COLORS`), both endings, the name of the game

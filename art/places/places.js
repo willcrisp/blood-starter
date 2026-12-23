@@ -1,4 +1,4 @@
-// The places on the star map, each a picture from straight above: the wreck, the station, the yard, the raiders' camp, the rocks and the Gate.
+// The places on the star map, each a picture from straight above: the wreck, the station, the yard, the raiders' camp and the Gate. The rocks are in rocks.js.
 // Built of the Cinder's own plates: materials and helpers are the ones of the battlecruiser, and the wreck is that ship itself, broken in two.
 // Sizes are in units of the game, x to the right and y down, around the middle of the place. No light in it is on: what can go out is a picture of its own.
 // params: out, place, layer ('body' or a light of its own), scale (pixels for a unit), samples
@@ -73,16 +73,6 @@ armor('rust', '#4a2c20', { chip: 0.35, under: '#3a3b40', rough: 0.75, metal: 0.2
 const off = (key, hex, rough = 0.25) => { const mat = D.materials.new(key); mat.use_nodes = true; const s = mat.node_tree.nodes.get('Principled BSDF'); s.inputs.get('Base Color').default_value = [...linear(hex), 1]; s.inputs.get('Roughness').default_value = rough; reg(key, mat); };
 for (const key of ['glowline', 'screen', 'screen2', 'window', 'white', 'drive', 'core', 'signal']) off(key, '#0c0d11');
 off('vein', '#1c0d0c', 0.5); off('lamp', '#39424a', 0.3);
-/** Stone, nearly black, with paler ridges and dust in the hollows. */
-{ const mat = D.materials.new('stone'); mat.use_nodes = true; const { nodes, links } = mat.node_tree, skin = nodes.get('Principled BSDF');
-  const at = nodes.new('ShaderNodeTexCoord'), wide = nodes.new('ShaderNodeTexNoise'), fine = nodes.new('ShaderNodeTexNoise'), ramp = nodes.new('ShaderNodeValToRGB'), bump = nodes.new('ShaderNodeBump'), sum = nodes.new('ShaderNodeMath'), half = nodes.new('ShaderNodeMath');
-  for (const [n, s, d] of [[wide, 0.55, 8], [fine, 3.2, 10]]) { links.new(at.outputs.get('Object'), n.inputs.get('Vector')); n.inputs.get('Scale').default_value = s; n.inputs.get('Detail').default_value = d; n.inputs.get('Roughness').default_value = 0.68; }
-  half.operation = 'MULTIPLY'; half.inputs[1].default_value = 0.5; links.new(fine.outputs[0], half.inputs[0]); sum.operation = 'MULTIPLY_ADD'; sum.inputs[1].default_value = 0.5; links.new(wide.outputs[0], sum.inputs[0]); links.new(half.outputs[0], sum.inputs[2]);
-  links.new(sum.outputs[0], ramp.inputs[0]); const e = ramp.color_ramp.elements; e[0].position = 0.36; e[0].color = [...linear('#1d1e23'), 1]; e[1].position = 0.7; e[1].color = [...linear('#6a6b72'), 1];
-  // Edges are paler and hollows darker, as if worn
-  const geo = nodes.new('ShaderNodeNewGeometry'), worn = nodes.new('ShaderNodeMapRange'), scale = nodes.new('ShaderNodeVectorMath'); scale.operation = 'SCALE'; links.new(geo.outputs.get('Pointiness'), worn.inputs[0]); [0.4, 0.62, 0.45, 1.75].forEach((v, i) => { worn.inputs[i + 1].default_value = v; });
-  links.new(ramp.outputs[0], scale.inputs[0]); // The light comes from all around, so slopes are made darker here, or it would look flat from above
-  const nz = nodes.new('ShaderNodeSeparateXYZ'), slope = nodes.new('ShaderNodeMapRange'), all = nodes.new('ShaderNodeMath'); links.new(geo.outputs.get('Normal'), nz.inputs[0]); links.new(nz.outputs[2], slope.inputs[0]); [0.3, 1, 0.42, 1.45].forEach((v, i) => { slope.inputs[i + 1].default_value = v; }); all.operation = 'MULTIPLY'; links.new(worn.outputs[0], all.inputs[0]); links.new(slope.outputs[0], all.inputs[1]); links.new(all.outputs[0], scale.inputs.get('Scale')); links.new(scale.outputs[0], skin.inputs.get('Base Color')); skin.inputs.get('Roughness').default_value = 0.92; bump.inputs.get('Strength').default_value = 0.5; bump.inputs.get('Distance').default_value = 0.12; links.new(sum.outputs[0], bump.inputs.get('Height')); links.new(bump.outputs[0], skin.inputs.get('Normal')); reg('stone', mat); }
 const edgeOf = { red: 'rededge', pit: 'pit', window: 'window', white: 'white', drive: 'drive', core: 'core', signal: 'signal', glowline: 'glowline', screen: 'screen', screen2: 'screen2', well: 'well', deck: 'deck3', deck2: 'deck', bonedim: 'bonedim' };
 
 // ---------- one big mesh
@@ -363,7 +353,7 @@ both((s) => {
 
 // ---------- the places
 /** How far each picture goes from the middle, in units: half its width and half its height. */
-const HALF = { gate: [74, 74], station: [34, 34], yard: [33, 30], wreck: [48, 30], raider: [22, 20], rocks: [48, 38], arm: [15, 5] };
+const HALF = { gate: [74, 74], station: [34, 34], yard: [33, 30], wreck: [48, 30], raider: [22, 20], arm: [15, 5] };
 const DEG = PI / 180;
 const paint = (o) => (rnd() < o ? 'red' : pick(['hull', 'hull', 'hull', 'dark', 'bare']));
 
@@ -537,35 +527,7 @@ const make = {
     for (const [a, b] of [[[-6, -4.4], [-3.4, -2.6]], [[-5, -8], [-0.6, -9.4]], [[2.4, -9.4], [6.2, -8]], [[6.6, -5], [3.4, -2.6]], [[6.4, 5], [3.4, 2.8]], [[-5.4, 5], [-3.2, 2.8]], [[-11, -3], [-9, 5]], [[11, -5], [11, 5]], [[-5, 8], [0, 9]], [[2.4, 9], [6.6, 7.2]]]) thing('rope', () => { const n = 6, bend = between(-0.8, 0.8), P = (t) => [lerp(a, b, t)[0] + bend * sin(t * PI), lerp(a, b, t)[1] + bend * sin(t * PI), 1.6 - sin(t * PI)]; for (let i = 0; i < n; i++) pipe(P(i / n), P((i + 1) / n), 0.2, 'gun', 6); });
     bits(5, 0, 0, 12, 19);
   },
-
-  /** Dark stones around an empty middle. One spot is free, for the rock that isn't one. */
-  rocks() {
-    ROCKS.forEach(([x, y, r, long], i) => stone(x, y, r, long, i + 3));
-    for (let i = 0; i < 70; i++) { const [x, y, r] = pick(ROCKS), a = between(0, 2 * PI), d = r * between(1.15, 1.9), at = [x + d * cos(a), y + d * sin(a)]; if (hypot(...at) < 9 || abs(at[0]) > 45 || abs(at[1]) > 36 || hypot(at[0] - SLEEPER[0], at[1] - SLEEPER[1]) < SLEEPER[2]) continue; stone(...at, between(0.3, 1.3), between(0.7, 1), i + 40); }
-    // Somebody moored here once
-    thing('mooring', () => { box(0, 0, 4.4, 3, 0, 0.8, 'dark', { cut: 0.6 }); box(-0.4, 0, 2.4, 1.8, 0.8, 0.5, 'red', { cut: 0.4 }); pipe([1.6, 0, 0.8], [6.8, 1.6, 0.4], [[0, 0.3], [0.8, 0.24], [1, 0.05]], 'gun', 7); for (const s of [-1, 1]) box(-1, s * 1.9, 0.8, 1.6, -0.4, 0.8, 'gun'); }, { x: -25, y: -10, z: 13, turn: -0.5 });
-  },
 };
-const ROCKS = [[-24, -11, 13, 0.82], [15, -20, 9.5, 0.9], [-9, 22, 8.5, 0.8], [-33, 14, 6, 0.9], [36, -6, 6.5, 0.75], [1, -27, 4, 0.9], [13, 27, 4.6, 0.8], [33, 24, 3.6, 0.9], [-21, 28, 3.4, 0.8], [30, -20, 3, 0.9], [-40, -2, 3, 0.8], [-5, -15, 2.4, 0.85], [8, 15, 2.2, 0.9]];
-/** Where the sleeping animal goes: x, y, and how far from there is free. */
-const SLEEPER = [23, 9, 10.5];
-/** A stone with flat sides, broken off by the cold, and a few hollows. */
-function stone(x, y, r, long, n) {
-  let own = n * 7919 + 13; const die = () => { own = (own * 16807) % 2147483647; return own / 2147483647; };
-  const way = () => { const z = die() * 2 - 1, a = die() * 2 * PI, q = Math.sqrt(1 - z * z); return [q * cos(a), q * sin(a), z]; };
-  const sides = [...Array(17).keys()].map(() => [way(), 0.66 + die() * 0.3]), pits = [...Array(r > 2 ? 9 : 2).keys()].map(() => [way(), 0.1 + die() ** 2 * 0.36]), waves = [...Array(14).keys()].map((i) => [way(), 2.2 * 1.35 ** i, die() * 6, 0.045 / 1.36 ** i]);
-  bpy.ops.mesh.primitive_ico_sphere_add({ subdivisions: r > 6 ? 7 : r > 2 ? 6 : 4, radius: 1 });
-  const ob = C.active_object, m = ob.data, count = m.vertices.length, co = new Float32Array(count * 3); m.vertices.foreach_get('co', co);
-  for (let i = 0; i < count; i++) {
-    const d = unit([co[i * 3], co[i * 3 + 1], co[i * 3 + 2]]); let far = 1.02;
-    for (const [s, k] of sides) { const c = dot(d, s); if (c > 0.05) { const f = k / c, w = 0.012, q = max(0, 1 - abs(far - f) / w); far = min(far, f) - q * q * w * 0.25; } }
-    for (const [p, k] of pits) { const c = (hypot(...sub(d, p)) / k) * (1 + 0.16 * sin(dot(d, waves[3][0]) * 9 + k * 40) + 0.1 * sin(dot(d, waves[5][0]) * 21)); if (c < 1.25) far += c < 1 ? -0.3 * k * (1 - c * c) + 0.05 * k * c : 0.05 * k * (1.25 - c) * 4; }
-    for (const [p, f, o, k] of waves) far += k * sin(dot(d, p) * f * 2 + o);
-    for (let j = 0; j < 3; j++) co[i * 3 + j] = d[j] * far * r * U * [1, long, 1][j];
-  }
-  m.vertices.foreach_set('co', co); m.polygons.foreach_set('use_smooth', new Array(m.polygons.length).fill(true)); m.update(); m.materials.append(slots[slot.stone]);
-  ob.name = 'stone'; ob.location = [x * U, -y * U, 0]; ob.rotation_euler = [0, 0, die() * 6]; things.push(ob);
-}
 const tone3 = ['hull', 'dark', 'dark', 'bare'];
 
 make[place]();
@@ -574,7 +536,7 @@ make[place]();
 scene.render.engine = 'CYCLES'; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = params.exposure ?? 0.2; scene.view_settings.look = 'AgX - Medium High Contrast';
 const w = scene.world ?? (scene.world = D.worlds.new('air')); w.use_nodes = true;
 const air = w.node_tree.nodes.get('Background'); air.inputs.get('Color').default_value = [0.55, 0.62, 0.8, 1]; air.inputs.get('Strength').default_value = 0.12;
-for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI, l = D.lights.new('sun', 'SUN'), d = unit([-cos(a), -sin(a), place === 'rocks' ? -0.7 : -1.1]); l.energy = 0.42; l.angle = 0.35; l.color = linear('#fff3e6'); const ob = D.objects.new('sun', l); ob.rotation_euler = [Math.acos(-d[2]), 0, Math.atan2(d[0], -d[1]) + PI]; scene.collection.objects.link(ob); }
+for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI, l = D.lights.new('sun', 'SUN'), d = unit([-cos(a), -sin(a), -1.1]); l.energy = 0.42; l.angle = 0.35; l.color = linear('#fff3e6'); const ob = D.objects.new('sun', l); ob.rotation_euler = [Math.acos(-d[2]), 0, Math.atan2(d[0], -d[1]) + PI]; scene.collection.objects.link(ob); }
 const [wide, high] = HALF[place], eye = D.objects.new('eye', D.cameras.new('eye')); eye.data.type = 'ORTHO'; eye.data.ortho_scale = max(wide, high) * 2 * U; eye.data.clip_end = 200; eye.location = [0, 0, 60]; eye.rotation_euler = [0, 0, 0]; scene.collection.objects.link(eye); scene.camera = eye;
 scene.render.film_transparent = true;
 if (layer !== 'body') {
