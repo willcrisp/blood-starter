@@ -98,6 +98,20 @@ These two are seen from straight above, so they don't go through `iso.js` or `sc
 - `mech/mech.js` makes the crew's mech and all its moves, and `mech/sheets.py` paints them in each of the `COLORS` and puts them into sheets: `web/mech-body-N.webp` and `web/mech-legs-N.webp`. `glb.py` makes a rigged `.glb` with the same moves.
 - The mech is our own design. The numbers that the page needs are in `PICTURE` and `MECH` in `web/hold.js`.
 
+## NPCs and dangers
+
+`npcs/pieces.js` has the raider ship, the sentinel, the mine, the tick, the rock that bites, the leviathan and three plain asteroids. `npcs/kit.js` has the paints, the shapes and the light: the machine half is the ship's own, so that they look like one world.
+
+```sh
+scripts/npcs.sh                     # all of them, into build/npcs/game
+SAMPLES=8 scripts/npcs.sh raider    # one, rough
+```
+
+- `npcs.json` says how to place each picture, in units of the deck: the pixel to turn it around, the weak spot (`heat`), the muzzles and the flames.
+- **Warm light is the weak spot, pale light is an eye** ([docs/world.md](../docs/world.md)). Plain asteroids have neither, and so has the animal that sleeps among them.
+- The leviathan comes in parts, so that it can bend. Each part follows the path that the head took.
+- They are lit from straight above, so that they can turn, and rather dark: with more light the reds go pink.
+
 ## What makes the paper pieces fit together
 
 All of it is in `iso.js`. Change it there, never for one piece, and then render everything again.
