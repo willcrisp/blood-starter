@@ -1,5 +1,5 @@
 // The pictures around the game: the ship behind the lobby, the crew that waits in it, both endings, the name of the game, and the
-// icon of the tab. scripts/page-art.sh runs it, on a computer without a graphics card too. `ship` and `mech` are the models that cruiser.js and mech/mech.js save.
+// icon of the tab. scripts/page-art.sh runs it, on a computer without a graphics card too. `ship` is the model of the Cinder with its roof on, and `mech` the one that mech/mech.js saves.
 const { out, ship, mech, what, samples = 48, scale = 1, font, colors = [] } = params;
 const linear = (hex) => [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 const { PI, hypot, acos, atan2, cos, sin, round } = Math;
@@ -35,27 +35,31 @@ const shoot = (name, width, height) => ba.render.frame({ path: `${out}/${name}.p
 if (what === 'ship' || what === 'through' || what === 'cold') {
   await ba.session.open({ path: ship });
   stage();
-  Object.assign(eye().data, { type: 'PERSP', lens: 60 });
+  const whole = D.objects.get('cinder'), { vertices, polygons } = whole.data, co = new Float32Array(vertices.length * 3);
+  vertices.foreach_get('co', co);
+  let stern = Infinity, bow = -Infinity;
+  for (let i = 0; i < co.length; i += 3) { stern = Math.min(stern, co[i]); bow = Math.max(bow, co[i]); }
+  /** A place around the ship: lengths of the ship from its middle, forward, to the left and up. */
+  const long = bow - stern, around = ([x, y, z]) => [(stern + bow) / 2 + x * long, y * long, z * long];
+  const look = (from, to, lens) => { Object.assign(eye().data, { type: 'PERSP', lens, clip_end: 2000 }); aim(eye(), around(from), around(to)); };
   if (what === 'ship') {
-    sun([-6, -9, 13], '#fff0de', 3.4, 0.06); sun([-12, 14, 6], '#8fb4ff', 2.2); sun([14, 4, 3], '#ffd2b0', 0.7, 0.2);
-    aim(eye(), [46, -46, 24], [3.6, 0, -0.9]);
+    sun([-6, -9, 11], '#fff0de', 3.6, 0.06); sun([-12, 14, 3], '#8fb4ff', 1); sun([14, -6, 3], '#ffd2b0', 1.2, 0.2);
+    look([-0.72, -0.5, 0.26], [-0.17, 0, 0], 36);
     await shoot('ship', 2400, 1350);
   } else if (what === 'through') {
     // Off to where the light is, with its engines burning
     sun([16, 9, 10], '#ffd9a0', 3.6, 0.1); sun([-6, -9, 13], '#fff0de', 1.5); sun([-12, -6, 5], '#8fb4ff', 1.2);
     skin('drive').get('Emission Color').default_value = [...linear('#ffc890'), 1];
     skin('drive').get('Emission Strength').default_value = 9;
-    aim(eye(), [-52, -26, 17], [-1.6, 0, -0.6]);
+    look([-0.85, -0.26, 0.17], [-0.17, 0, 0], 40);
     await shoot('through', 1920, 1080);
   } else {
     // No light on, broken in two, and only a pale one on its edges
     for (const name of ['window', 'white', 'drive', 'core', 'signal']) { skin(name).get('Emission Strength').default_value = 0; skin(name).get('Base Color').default_value = [0.01, 0.012, 0.015, 1]; }
-    sun([-9, 16, 6], '#bfe9ff', 4.5, 0.05); sun([4, -8, 10], '#8fb4ff', 0.7);
-    const whole = D.objects.get('battlecruiser'), { vertices, polygons } = whole.data, co = new Float32Array(vertices.length * 3);
-    vertices.foreach_get('co', co);
+    sun([-9, 16, 6], '#bfe9ff', 4.5, 0.05); sun([4, -8, 10], '#8fb4ff', 1.1);
     const faces = Array.from(polygons, (p) => ({ v: Array.from(p.vertices), m: p.material_index })), mats = Array.from(whole.data.materials);
     // Where it broke isn't straight
-    const isFore = ({ v }) => { let x = 0, y = 0, z = 0; for (const i of v) { x += co[i * 3] / v.length; y += co[i * 3 + 1] / v.length; z += co[i * 3 + 2] / v.length; } return x > 2.2 + 0.9 * sin(y * 2.3) + 0.6 * sin(z * 4.1 + y); };
+    const isFore = ({ v }) => { let x = 0, y = 0, z = 0; for (const i of v) { x += co[i * 3] / v.length; y += co[i * 3 + 1] / v.length; z += co[i * 3 + 2] / v.length; } return x > stern + long * 0.52 + 2.6 * sin(y * 0.8) + 1.8 * sin(z * 1.4 + y); };
     const half = (name, some) => {
       const ids = new Map(), points = [], list = some.map(({ v }) => v.map((i) => { if (!ids.has(i)) { ids.set(i, points.length); points.push([co[i * 3], co[i * 3 + 1], co[i * 3 + 2]]); } return ids.get(i); }));
       const mesh = D.meshes.new(name); mesh.from_pydata(points, [], list); for (const m of mats) mesh.materials.append(m); mesh.polygons.foreach_set('material_index', some.map(({ m }) => m)); mesh.update();
@@ -63,9 +67,9 @@ if (what === 'ship' || what === 'through' || what === 'cold') {
     };
     const fore = half('fore', faces.filter(isFore)), aft = half('aft', faces.filter((f) => !isFore(f)));
     D.objects.remove(whole);
-    fore.location = [2.6, 0.6, 0.2]; fore.rotation_euler = [0.35, 0.1, 0.13];
-    aft.location = [-1.2, 0.4, 0.3]; aft.rotation_euler = [-0.18, -0.06, 0.08];
-    aim(eye(), [46, -46, 24], [3.6, 0, -0.9]);
+    fore.location = [13, -3, -4]; fore.rotation_euler = [0.22, 0.06, -0.05];
+    aft.location = [-4, 0.5, 0.5]; aft.rotation_euler = [-0.18, -0.06, 0.08];
+    look([0.95, -0.62, 0.34], [0.12, 0, -0.06], 38);
     await shoot('cold', 1920, 1080);
   }
 }
@@ -86,7 +90,7 @@ if (what === 'title' || what === 'icon') {
   // Letters cut from the plates of the ship: steel below, and on it the paint that is left
   await ba.session.open({ path: ship });
   stage(1, 0.35);
-  D.objects.remove(D.objects.get('battlecruiser'));
+  D.objects.remove(D.objects.get('cinder'));
   const TALL = 6, SLANT = 0.2, text = what === 'icon' ? 'W' : 'WFTL';
   const layer = (name, thick, z, offset, face, side) => {
     const curve = D.curves.new(name, 'FONT');
