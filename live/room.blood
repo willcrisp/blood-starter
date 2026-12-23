@@ -32,7 +32,7 @@ pub struct Room {
     pub is_started: bool
     /// Goes up at every start, so that what was done in an earlier round doesn't count.
     pub round: u64
-    /// Where everyone is, once it is started, and the power cell.
+    /// Where everyone is, once it is started, the power cells, and the ship.
     pub bodies: Vec<Body>
     pub orders: Orders<Push>
     priv last_id: u64
@@ -170,7 +170,9 @@ pub fn Room.start(mut r: Room) {
     let ids: Vec<u64> = []
     for p in r.people { ids.push(p.id) }
     for id in ids { r.place(id) }
-    r.bodies.push(Body { id: CELL, x: WIDE / 2.0, y: DEEP / 2.0, vx: 0.0, vy: 0.0, push: REST })
+    r.bodies.push(Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST })
+    r.bodies.push(Body { id: CELL + 1, x: GUN.x, y: GUN.y, vx: 0.0, vy: 0.0, push: REST })
+    r.bodies.push(Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST })
     r.is_new = true
 }
 
@@ -184,18 +186,18 @@ pub fn Room.back(mut r: Room) {
     r.is_new = true
 }
 
-/// Puts someone on the emptiest of some places on an oval around the middle.
+/// Puts someone on the emptiest of some places in the hall, which are in two rows.
 priv fn Room.place(mut r: Room, id: u64) {
     let best: f64 = -1.0
     let x: f64 = 0.0
     let y: f64 = 0.0
     for i in 0..PEOPLE {
         // Every fifth, so that the first few are far from each other.
-        let angle = (i * 5 % PEOPLE).to_f64() * std.f64.TAU / PEOPLE.to_f64()
-        let to_x = WIDE / 2.0 + angle.cos() * WIDE * 0.3
-        let to_y = DEEP / 2.0 + angle.sin() * DEEP * 0.3
+        let spot = i * 5 % PEOPLE
+        let to_x = 2.0 + (spot % 8).to_f64() * 2.4
+        let to_y = if spot < 8 { 7.8 } else { 10.2 }
         let room: f64 = 1000.0
-        for b in r.bodies { room = std.num.min(room, (b.x - to_x) * (b.x - to_x) + (b.y - to_y) * (b.y - to_y)) }
+        for b in r.bodies { if b.id != SHIP { room = std.num.min(room, (b.x - to_x) * (b.x - to_x) + (b.y - to_y) * (b.y - to_y)) } }
         if room > best + 0.001 {
             best = room
             x = to_x
@@ -229,20 +231,32 @@ pub fn Room.tick(mut r: Room) {
 /// How a place and a speed are sent: in steps of 1/1600, as far as 20 from the middle, and of 1/800, up to 40.
 const PLACES: f64 = 1600.0
 const SPEEDS: f64 = 800.0
-/// How many bytes each body takes.
+/// How many bytes each body takes, and the ship.
 const BODY: u64 = 13
+const SHIP_BYTES: u64 = 32
+
+/// The ship can be anywhere and as fast as it likes, so it goes exactly.
+priv fn push_exact(mut out: std.bytes.Bytes, x: f64) { out.push_u64_le(x.to_bits()) }
+
+priv fn exact(bytes: [u8], at: u64) -> f64 {
+    let bits: u64 = 0
+    for i in 0..8u64 { bits = bits | (bytes[at + i].to_u64() << (i * 8)) }
+    std.f64.from_bits(bits)
+}
 
 priv fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
 
 pub fn part(bytes: [u8], at: u64, scale: f64) -> f64 { (two(bytes, at).to_f64() - 32_768.0) / scale }
 
-/// What someone gets to see now: the stamp, and then everyone. `read_bodies` reads it.
+/// What someone gets to see now: the stamp, the ship, and then everyone. `read_bodies` reads it.
 pub fn Room.sight(r: Room, id: u64, mut out: std.bytes.Bytes) -> bool {
     let i = r.find(id) ?? return false
     if !r.is_started { return false }
     let stamp = Stamp { me: id, n: r.guests[i].n, early: r.guests[i].early, at: r.orders.at }
     stamp.push(mut out)
+    for b in r.bodies { if b.id == SHIP { for x in [b.x, b.y, b.vx, b.vy] { push_exact(mut out, x) } } }
     for b in r.bodies {
+        if b.id == SHIP { continue }
         out.push_u16_le(b.id.to_u16())
         push_part(mut out, b.x - WIDE / 2.0, PLACES)
         push_part(mut out, b.y - DEEP / 2.0, PLACES)
@@ -257,9 +271,9 @@ pub fn Room.sight(r: Room, id: u64, mut out: std.bytes.Bytes) -> bool {
 
 /// Reads everyone after the stamp, or nothing if it makes no sense.
 pub fn read_bodies(bytes: [u8]) -> Option<Vec<Body>> {
-    if bytes.len() < STAMP || (bytes.len() - STAMP) % BODY != 0 { return .None }
+    if bytes.len() < STAMP + SHIP_BYTES || (bytes.len() - STAMP - SHIP_BYTES) % BODY != 0 { return .None }
     let out: Vec<Body> = []
-    let i = STAMP
+    let i = STAMP + SHIP_BYTES
     while i < bytes.len() {
         out.push(Body {
             id: two(bytes, i), x: part(bytes, i + 2, PLACES) + WIDE / 2.0, y: part(bytes, i + 4, PLACES) + DEEP / 2.0
@@ -267,5 +281,8 @@ pub fn read_bodies(bytes: [u8]) -> Option<Vec<Body>> {
         })
         i += BODY
     }
+    let ship = Body { id: SHIP, x: exact(bytes, STAMP), y: exact(bytes, STAMP + 8), vx: exact(bytes, STAMP + 16), vy: exact(bytes, STAMP + 24), push: REST }
+    if !(ship.x + ship.y + ship.vx + ship.vy).is_finite() { return .None }
+    out.push(ship)
     .Some(move out)
 }

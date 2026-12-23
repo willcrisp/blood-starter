@@ -44,7 +44,7 @@ It helps to decide early which kind something is.
 | For example | Who is here, names, whether it started | Where everyone is |
 | Message | `ToPage.Room` | `ToPage.Sight` |
 | When | Whenever any of it changes | Every 50 ms |
-| What | All of it, every time | All of it, every time, packed by hand: 11 bytes, and 13 for each body |
+| What | All of it, every time | All of it, every time, packed by hand: 43 bytes with the ship, and 13 for each body |
 | When someone is behind | They get it anyway | They miss it, and the next one has everything again |
 
 Neither ever says what changed, only how things are. So there is nothing to get out of step, and coming back after a lost connection is the same as

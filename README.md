@@ -1,9 +1,9 @@
 # Blood starter
 
 A small, clean start for apps and games that several people are in at the same time, written in
-[Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and go into a box with walls together. There, everyone
-runs around on foot, the moment you press a key, also on a slow connection. In the middle
-is a heavy power cell to drag, throw and fight over, with Space. That is all it does so far.
+[Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
+runs around on foot, the moment you press a key, also on a slow connection. The gun, the air pump and the helm need power, and there are only two
+power cells to drag between them, with Space. At the wheel, Space steers the ship. The gun and the air pump don't do anything yet.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
 
