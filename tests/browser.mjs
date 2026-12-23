@@ -95,6 +95,19 @@ async function go(page, x, y) {
   });
 }
 
+/** To the right side of the cell in the gun's socket. */
+async function toCell(page) {
+  await go(page, 11, 8);
+  await go(page, 11, 3);
+  await go(page, 5.4, 3);
+}
+
+/** Whether the one from the gun is as near as arms reach. */
+const hasCell = (page) => page.evaluate(() => {
+  const all = room.draw(performance.now()), me = all.find((one) => one.id === room.you), cell = all.find((one) => one.id === 65_001);
+  return Math.hypot(me.x - cell.x, me.y - cell.y) < 2.2;
+});
+
 const tests = {
   async "files and refusals"() {
     const page = await get("/", { "Accept-Encoding": "gzip" });
@@ -199,21 +212,45 @@ const tests = {
     assert.ok(Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
   },
 
-  async "carrying a power cell"() {
+  // The other ship starts to shoot after 12 seconds, and that shoves everything around. So these two are short, and wait for what they want to see.
+  async "carrying a power cell with the left button"() {
     const ann = await person("cell", "Ann", "&lag=40"), bob = await person("cell", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
-    await wait(500);
-    // The cell in the gun's socket, from its right side to the door.
-    await go(ann, 11, 8);
-    await go(ann, 11, 3);
-    await go(ann, 5.4, 3);
+    await toCell(ann);
+    await ann.mouse.move(450, 350);
+    await ann.mouse.down();
+    await go(ann, 9, 3);
+    assert.ok(await hasCell(ann), "the button didn't hold it");
+    await ann.mouse.up();
+    await until("both to have the cell in the same place", async () => {
+      const [mine, his] = [await thing(ann, 65_001), await thing(bob, 65_001)];
+      return his.x > 6 && Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1;
+    });
+    await go(ann, 14, 3);
+    assert.ok(!(await hasCell(ann)), "it came along after the button was up");
+  },
+
+  async "carrying a power cell with E, and not with Space"() {
+    const ann = await person("toggle", "Ann", "&lag=40");
+    await ann.click("text=Start");
+    await toCell(ann);
     await ann.keyboard.down("Space");
-    await go(ann, 11, 3);
+    await go(ann, 7.5, 3);
     await ann.keyboard.up("Space");
-    await wait(1500);
-    const [mine, his] = [await thing(ann, 65_001), await thing(bob, 65_001)];
-    assert.ok(his.x > 6 && Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
+    assert.ok(!(await hasCell(ann)), "Space took the cell");
+    await go(ann, 5.4, 3);
+    // Once to take it along, and once more to leave it there.
+    await ann.keyboard.press("KeyE");
+    await go(ann, 9, 3);
+    assert.ok(await hasCell(ann), "E didn't hold it");
+    await ann.keyboard.press("KeyE");
+    await go(ann, 14, 3);
+    assert.ok(!(await hasCell(ann)), "E didn't let go");
+    // With nothing near, it does nothing, also not later.
+    await ann.keyboard.press("KeyE");
+    await wait(600);
+    assert.equal((await places(ann)).Ann.grab, false);
   },
 
   async "steering the ship"() {
@@ -317,9 +354,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([5, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([6, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [5, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [6, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
@@ -351,10 +388,10 @@ const tests = {
     await until("Ann to be there", () => page.evaluate(() => room.isStarted));
     await wait(300);
     const from = (await places(page)).Ann;
-    await page.mouse.move(380, 359);
-    await page.mouse.down();
+    const touch = await page.context().newCDPSession(page), finger = (type, touchPoints) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await finger("touchStart", [{ x: 380, y: 359 }]);
     await until("Ann to go right", async () => (await places(page)).Ann.x > from.x + 2);
-    await page.mouse.up();
+    await finger("touchEnd", []);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   },
 
