@@ -138,14 +138,14 @@ main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-a
 
 /* The mission: what to do, large at the start, and then only the cores in a corner */
 .brief { position: absolute; top: 16%; left: 0; right: 0; padding: 56px 16px; background: linear-gradient(#0000, #050507d8 30% 70%, #0000); text-align: center; pointer-events: none; text-shadow: 0 2px 0 #000, 0 0 24px #000, 0 0 60px #000; transition: opacity .8s; }
-.brief b { display: block; color: var(--bone); font: clamp(34px, 7vw, 84px)/1.05 Anton, Impact, sans-serif; text-transform: uppercase; text-wrap: balance; }
+.brief b { display: block; color: var(--bone); font-size: clamp(34px, 7vw, 84px); text-wrap: balance; }
 .brief span { display: block; margin-top: 12px; color: #bfe9ff; font-size: clamp(15px, 1.8vw, 20px); font-weight: 600; }
 .brief.gone { opacity: 0; }
-.cores { position: absolute; top: 12px; right: 14px; display: grid; justify-items: end; gap: 6px; pointer-events: none; }
-.cores div { display: flex; gap: 9px; }
+.cores { position: absolute; top: 12px; right: 14px; display: flex; gap: 9px; pointer-events: none; }
 .cores i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#ffb066 calc(var(--full) * 1turn), #0b0c0f 0); box-shadow: inset 0 0 0 2px #6b6f78; }
 .cores i.full { background: radial-gradient(#ffe2b8, #ff6a2c 55%, #a3182c); box-shadow: 0 0 14px #ff6a2c; }
-.cores p { padding: 2px 8px; border-radius: 3px; background: #0b0c0fd0; font-size: 14px; font-weight: 600; }
-.cores p:empty { display: none; }
+/* Below the compass, in the middle, where everyone sees it */
+.now { position: absolute; top: 96px; left: 50%; translate: -50%; width: max-content; max-width: 92vw; padding: 3px 12px; background: #0b0c0fd0; font-size: 15px; font-weight: 600; pointer-events: none; }
+.now:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition: none !important; } }

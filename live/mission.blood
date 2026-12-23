@@ -19,10 +19,10 @@ pub const OPEN: u64 = 600
 /// A guard is there when the ship is this near to its place, and gives up when it is further away than that by a bit.
 const SEEN: f64 = 400.0
 const LET_GO: f64 = 450.0
-/// The Cold starts this far behind the ship, and flies so many units in a second. The ship is three times as fast, but has to stop. It is at the Gate after 14 minutes.
+/// The Cold starts this far behind the ship, and flies so many units in a second. The ship is three times as fast, but has to stop. A crew that knows what to do needs 7 or 8 minutes to get through, and the Cold is at the Gate after 15, so that a first run can work out.
 /// In it, the hull cracks every `FROST` moments.
-const BEHIND: f64 = 900.0
-const COLD: f64 = 4.9
+const BEHIND: f64 = 1400.0
+const COLD: f64 = 5.0
 const FROST: u64 = 100
 
 /// What a place is. Whoever guards a core wants its warmth: ticks in a wreck, a sentinel at a station, raiders with a core in their hold,

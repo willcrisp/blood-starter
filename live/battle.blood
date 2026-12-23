@@ -22,9 +22,9 @@ const HUNT: f64 = 300.0
 /// How many rounds the first one takes, and how many more for each core that we have on board. All of them together with three are `FOE_HULL`.
 const TOUGH: u64 = 80
 const TOUGHER: u64 = 30
-/// What the warmth of a core that comes on board gives back: hits, and air in every room.
-const WARMTH: u64 = 4
-const FRESH: f64 = 0.5
+/// What the warmth of a core that comes on board gives back: hits, and air in every room. So nobody starts the next fight without any.
+const WARMTH: u64 = 6
+const FRESH: f64 = 0.8
 /// Moments until another ship shoots after it has seen us, and how long one burns that is lost. Both are sent as one byte.
 const PEACE: u64 = 120
 const BURNS: u64 = 60
