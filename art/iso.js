@@ -21,7 +21,7 @@ export const color = {
   black: '#1b1618', wine: '#7d0f3c', rose: '#d92b5c', scarlet: '#dc1f3a', ember: '#d9431f', bone: '#eadccb',
 };
 
-const linear = (hex) => [1, 3, 5].map((i) => {
+export const linear = (hex) => [1, 3, 5].map((i) => {
   const v = parseInt(hex.slice(i, i + 2), 16) / 255;
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 });

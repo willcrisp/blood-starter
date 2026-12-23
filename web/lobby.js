@@ -5,6 +5,9 @@ import { el } from "./kit.js";
 /** One for each `color` that a person can have (`COLORS` in `live/room.blood`). */
 export const COLORS = ["#ff4258", "#e8b04a", "#c98bff", "#eadccb", "#f0803c", "#ff93ae", "#8fb7a5", "#ffe6a3"];
 
+/** The name of the game, above the first two screens. The picture is made by `art/title.js`. */
+const title = () => el("h1", { class: "title" }, el("img", { src: "title.webp", alt: "WFTL", width: 1600, height: 460 }), "Way Faster Than Light");
+
 /** Asks for a name, and goes away once there is one. */
 export function askName(main, old = "") {
   return new Promise((done) => {
@@ -16,7 +19,7 @@ export function askName(main, old = "") {
       main.replaceChildren();
       done(input.value.trim());
     };
-    main.replaceChildren(form);
+    main.replaceChildren(title(), form);
     input.focus();
     input.select();
   });
@@ -36,7 +39,18 @@ export function lobby(main, room, { code, rename }) {
     setTimeout(() => (copy.textContent = "Copy link"), 2000);
   } }, "Copy link");
   const start = el("button", { class: "main", onclick: () => room.start() }, "Start");
-  main.append(el("section", { class: "card lobby" }, el("h1", {}, code), people, el("div", { class: "row" }, start, copy)));
+  // For who got the code and not the link. A whole link works too. The page starts again when the address changes.
+  const other = el("input", { "aria-label": "Code of another lobby", placeholder: "Have a code?", maxLength: 300, required: true, autocomplete: "off", autocapitalize: "none", spellcheck: false, enterKeyHint: "go" });
+  const move = el("form", { class: "row" }, other, el("button", {}, "Join"));
+  move.onsubmit = (event) => {
+    event.preventDefault();
+    const wanted = other.value.split("#").pop().replace(/\s/g, "").toLowerCase();
+    if (/^[a-z0-9-]{1,40}$/.test(wanted)) return void (location.hash = wanted);
+    other.setCustomValidity("A code has only letters, digits and dashes");
+    other.reportValidity();
+  };
+  other.oninput = () => other.setCustomValidity("");
+  main.append(title(), el("section", { class: "card lobby" }, el("h2", {}, code), people, el("div", { class: "row" }, start, copy), move));
   return {
     update() {
       start.disabled = !room.online;

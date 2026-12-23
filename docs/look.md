@@ -20,7 +20,7 @@ Cut paper in black, with blood red showing through. It follows [blood-lang.org](
 | `--quiet` | `#a2a2a2` | Text that matters less |
 | `--wine` `--rose` `--scarlet` `--ember` | `#7d0f3c` `#d92b5c` `#dc1f3a` `#d9431f` | The reds, from cold to hot. Use them in gradients, rarely flat |
 | `--red`, `--bright` | `#dc1f3a`, `#ff4258` | The title, and red text that has to be read on black |
-| `--bone` | `#eadccb` | The moon, and the ring around what has the focus |
+| `--bone` | `#eadccb` | The name of the game, and the ring around what has the focus |
 
 People have one of eight colors (`COLORS` in `web/lobby.js`). They are lighter than the reds of the page, so that nobody disappears in it. Never let a color be the only sign: there is a
 name next to it.
@@ -54,6 +54,10 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 
 A finger that is held down steers. The world is never drawn smaller than one can see, so the camera goes along instead. Buttons are at least 40 pixels high, and boxes to type in have 16 pixel
 letters, or iPhones zoom in.
+
+## The name of the game
+
+WFTL in bone, slanted, with streaks of blood left behind, and "Way Faster Than Light" in Anton below. It is above the first two screens, and never over the game. [art/title.js](../art/title.js) makes it, and the icon of the tab too.
 
 ## Models and pictures
 

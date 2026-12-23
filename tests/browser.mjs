@@ -95,6 +95,26 @@ const tests = {
     await once(live.socket, "close");
   },
 
+  async "joining a lobby by its code"() {
+    const ann = await person("codeone", "Ann"), bob = await person("codetwo", "Bob");
+    const box = bob.getByPlaceholder("Have a code?");
+    await box.fill("no/code");
+    await box.press("Enter");
+    assert.equal(new URL(bob.url()).hash, "#codetwo");
+    // As people type it
+    await box.fill(" CodeOne ");
+    await box.press("Enter");
+    // The page starts again in between, which this waits through
+    const sees = (page, all) => page.waitForFunction((all) => window.room?.people.map((one) => one.name).join() === all, all, { timeout: 15_000 });
+    await sees(bob, "Ann,Bob");
+    await sees(ann, "Ann,Bob");
+    // And a whole link
+    await bob.getByPlaceholder("Have a code?").fill(`${SITE}/#codethree`);
+    await bob.click("text=Join");
+    await sees(bob, "Bob");
+    assert.equal(new URL(bob.url()).hash, "#codethree");
+  },
+
   async "from a name to the lobby to the holding screen, and back"() {
     const ann = await open("/");
     await ann.waitForSelector("#name");

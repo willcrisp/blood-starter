@@ -27,7 +27,7 @@ For each piece you get:
 - **A `.glb`**, the same piece as a 3D model, for three.js or any engine. Up is y in it, as those expect.
 - **An entry in `out/pieces.json`** that says how large the picture is and which pixel stands on the ground.
 
-`out/` is in git, so that only who changes the art needs Baku. The page doesn't use any of it yet. Copy what you need into `web/`.
+`out/` is in git, so that only who changes the art needs Baku. The page uses none of these yet, only [the lettering](#the-lettering). Copy what you need into `web/`.
 
 ## Add a piece
 
@@ -74,6 +74,26 @@ c.drawImage(picture, sx - ax, sy - ay, width, height);
 - Draw the floor first, and then the rest from back to front, by `x + y`.
 - Direction `i` of `n` is for the angle `i / n * 2π`, from x towards y, as `Math.atan2(vy, vx)` gives it.
 - `look.html` does all of this in 60 lines.
+
+## The lettering
+
+`title.js` makes the WFTL on the page (`web/title.webp`) and the icon of the tab (`web/icon.png`). The blood in it is a real simulation, that runs into the letters and around them.
+
+```sh
+scripts/title.sh                       # simulates and renders, in about two minutes
+scripts/title.sh pictures              # only renders, from the last simulation in build/title
+SAMPLES=8 scripts/title.sh pictures    # rough
+```
+
+There is no `.ps1` for it yet. What we learned about `ba.fluid.solve`, all of it with 0.7.5:
+
+- **It needs a graphics card, or something that pretends to be one.** On a server, `apt-get install mesa-vulkan-drivers` is enough. No buffer may be over 128 MB there, so keep `max_particles` under a million and set
+  `max_vertices` and `max_triangles` of `meshing`. This one takes under a minute on 4 cores.
+- **Six sources at most**, and they may not touch each other or a collider. One source can be a mesh of many small discs, though.
+- **Letters can be the collider**, as a `TriangleMesh`.
+- **Fast and thin** looks like speed. Slow and thick looks like sausages. When a source moves more than about two cells (`speed / fps` against the size of a cell), its stream comes out as a string of beads: raise `fps`.
+- `sequence_dir` has to be inside `--root`. Take a frame out of it with `ba.fluid.load_sequence_frame`.
+- `ba.image.save` writes WebP, but not with `raw`.
 
 ## What makes them fit together
 
