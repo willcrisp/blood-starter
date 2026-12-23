@@ -563,18 +563,10 @@ export function hold(main, room) {
     c.stroke();
   }
 
-  /** The less air there is in a room, the darker and colder it gets: frost grows in from its walls, and blinks when one can't breathe in there. */
-  function drawThin([x0, y0, x1, y1], air) {
-    if (air > 0.98) return;
-    c.save();
-    c.beginPath();
-    for (const [x, y] of [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]]) c.lineTo(x, y);
-    c.clip();
-    const cold = 1 - air, wide = x1 - x0, deep = y1 - y0;
-    c.globalAlpha = cold * 0.6;
-    c.fillStyle = "#04080d";
-    c.fillRect(x0, y0, wide, deep);
-    c.globalAlpha = 0.1 + cold * 0.4 + (air < THIN ? 0.2 * Math.sin(last / 160) : 0);
+  /** Frost that grows into a box from its sides. `cold` is how far it got, up to 1, and `alpha` how much one sees of it. */
+  function growFrost(x0, y0, x1, y1, cold, alpha) {
+    const wide = x1 - x0, deep = y1 - y0;
+    c.globalAlpha = alpha;
     const far = 0.3 + 1.7 * cold;
     for (const [x, y, dx, dy] of [[x0, y0, 0, far], [x0, y1, 0, -far], [x0, y0, far, 0], [x1, y0, -far, 0]]) {
       const ice = c.createLinearGradient(x, y, x + dx, y + dy);
@@ -600,6 +592,21 @@ export function hold(main, room) {
       needle(x1, y0 + i / 4, -1, 0, i + 1501);
     }
     c.stroke();
+    c.globalAlpha = 1;
+  }
+
+  /** The less air there is in a room, the darker and colder it gets: frost grows in from its walls, and blinks when one can't breathe in there. */
+  function drawThin([x0, y0, x1, y1], air) {
+    if (air > 0.98) return;
+    c.save();
+    c.beginPath();
+    for (const [x, y] of [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]]) c.lineTo(x, y);
+    c.clip();
+    const cold = 1 - air;
+    c.globalAlpha = cold * 0.6;
+    c.fillStyle = "#04080d";
+    c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    growFrost(x0, y0, x1, y1, cold, 0.1 + cold * 0.4 + (air < THIN ? 0.2 * Math.sin(last / 160) : 0));
     c.restore();
   }
 
@@ -752,7 +759,7 @@ export function hold(main, room) {
     c.fillStyle = "#000";
     c.fillRect(from, top, to - from, bottom - top);
     c.strokeStyle = FROST;
-    c.lineWidth = size * 0.16;
+    c.lineWidth = size * 0.12;
     c.beginPath();
     for (let i = Math.floor(top / size); i * size < bottom; i++) {
       // Always the same splinters at the same place
@@ -760,19 +767,19 @@ export function hold(main, room) {
       if (wild < 0.25) continue;
       c.moveTo(to, i * size);
       c.lineTo(to + (wild - 0.6) * size * 1.6, (i + 0.9) * size);
+      // Some grow ahead of the others
+      if (wild < 0.6) continue;
+      c.moveTo(to, (i + 0.4) * size);
+      c.lineTo(to + (wild - 0.5) * size * 7, (i + 0.4 + (wild - 0.8) * 9) * size);
     }
     c.stroke();
   }
 
   /** Frost that comes in from the edges of the screen while we are in the Cold. */
   function drawFrost(much) {
-    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    const far = Math.hypot(width, height) / 2, frost = c.createRadialGradient(width / 2, height / 2, far * 0.45, width / 2, height / 2, far);
-    [[0, "#bfe9ff00"], [0.7, "#bfe9ff24"], [1, "#bfe9ff80"]].forEach((stop) => frost.addColorStop(...stop));
-    c.globalAlpha = much;
-    c.fillStyle = frost;
-    c.fillRect(0, 0, width, height);
-    c.globalAlpha = 1;
+    const unit = 40 * devicePixelRatio;
+    c.setTransform(unit, 0, 0, unit, 0, 0);
+    growFrost(0, 0, width / 40, height / 40, much, 0.8 * much);
   }
 
   /** The places as large as they are, where they are from our deck, and the Cold behind them. All of it is old gray steel, with one warm light where there is something to get. */
@@ -869,7 +876,7 @@ export function hold(main, room) {
       } else if (kind === "gate") ring(GATE_REACH, 0.4, "#eadccb50", [2, 4]);
       c.restore();
     });
-    drawCold(ship.x - 400, Math.min(space.coldX, ship.x + 400), ship.y - 400, ship.y + 400, 9);
+    drawCold(ship.x - 400, Math.min(space.coldX, ship.x + 400), ship.y - 400, ship.y + 400, 0.8);
     c.restore();
   }
 
