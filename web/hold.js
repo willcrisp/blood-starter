@@ -111,7 +111,8 @@ export function hold(main, room) {
       x += KEYS[code][0];
       y += KEYS[code][1];
     }
-    if (thumb.isTouch && !held.size) [x, y] = [thumb.x, thumb.y];
+    // At the helm, the bow is on the right of the screen, and goes where the thumb goes: up and down turn the ship, right is faster and left is slower.
+    if (thumb.isTouch && !held.size) [x, y] = lastPost === "steer" ? [thumb.y, -thumb.x] : [thumb.x, thumb.y];
     // At the star map one stands still, and the keys go from place to place.
     if (isNavigator) x = y = 0;
     else if (!held.size && myGun && mouse && !thumb.isTouch && room.space) {

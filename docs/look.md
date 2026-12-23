@@ -125,7 +125,7 @@ What is outside of a plate's outline is cut off, so shadows and outlines don't s
 
 ## Phones
 
-A stick on the left, that jumps to the thumb, and one large button on the right. The button is only there next to something that one can use, and says what it does in one word (`web/use.js`). At a post there is a small one next to it, to leave. The world is never drawn smaller than one can see, so the camera goes along instead. Buttons are at least 44 pixels high, and boxes to type in have 16 pixel
+A stick on the left, that jumps to the thumb, and one large button on the right. The button is only there next to something that one can use, and says what it does in one word (`web/use.js`). At a post there is a small one next to it, to leave. At the helm, the bow follows the thumb: up and down turn the ship, right is faster and left is slower. The world is never drawn smaller than one can see, so the camera goes along instead. Buttons are at least 44 pixels high, and boxes to type in have 16 pixel
 letters, or iPhones zoom in.
 
 ## The name of the game

@@ -130,6 +130,39 @@ const hasCell = (page) => page.evaluate(() => {
   return Math.hypot(me.x - cell.x, me.y - cell.y) < 2.2;
 });
 
+/** Someone in the ship with a phone: `finger` is one that touches the screen, `walk` goes to a place with the stick, and `press` taps a button. */
+async function phone(code) {
+  const page = await open(`/?name=Ann#${code}`, { width: 390, height: 780 }, { hasTouch: true, isMobile: true });
+  await page.waitForSelector(".lobby");
+  await page.click("text=Start");
+  await until("Ann to be there", () => page.evaluate(() => room.isStarted));
+  await wait(300);
+  const touch = await page.context().newCDPSession(page), points = new Map();
+  const finger = (type, id, x, y) => {
+    if (type === "touchEnd") points.delete(id);
+    else points.set(id, { x, y, id });
+    return touch.send("Input.dispatchTouchEvent", { type, touchPoints: [...points.values()] });
+  };
+  /** The thumb all the way out, less near the end, and then off. */
+  async function walk(x, y) {
+    await finger("touchStart", 1, 100, 600);
+    await until(`Ann to get to ${x}, ${y}`, async () => {
+      const at = (await places(page)).Ann, dx = x - at.x, dy = y - at.y, far = Math.hypot(dx, dy);
+      const long = far < 0.35 ? 0 : 52 * Math.min(1, 0.25 + far / 4);
+      await finger("touchMove", 1, 100 + (dx / far) * long, 600 + (dy / far) * long);
+      return !long && Math.hypot(at.vx, at.vy) < 1;
+    }, 25_000);
+    await finger("touchEnd", 1);
+  }
+  async function press(what = ".use") {
+    const { x, y, width, height } = await page.locator(what).boundingBox();
+    await finger("touchStart", 2, x + width / 2, y + height / 2);
+    await wait(80);
+    await finger("touchEnd", 2);
+  }
+  return { page, finger, walk, press };
+}
+
 const tests = {
   async "files and refusals"() {
     const page = await get("/", { "Accept-Encoding": "gzip" });
@@ -473,35 +506,8 @@ const tests = {
   },
 
   async "a phone: a stick to run, and one button for what is near"() {
-    const page = await open("/?name=Ann#phone", { width: 390, height: 780 }, { hasTouch: true, isMobile: true });
-    await page.waitForSelector(".lobby");
-    await page.click("text=Start");
-    await until("Ann to be there", () => page.evaluate(() => room.isStarted));
-    await wait(300);
-    const touch = await page.context().newCDPSession(page), points = new Map();
-    const finger = (type, id, x, y) => {
-      if (type === "touchEnd") points.delete(id);
-      else points.set(id, { x, y, id });
-      return touch.send("Input.dispatchTouchEvent", { type, touchPoints: [...points.values()] });
-    };
+    const { page, finger, walk, press } = await phone("phone");
     const me = async () => (await places(page)).Ann, button = page.locator(".use:not(.gone)"), says = async () => ((await button.count()) ? button.textContent() : "");
-    /** The thumb on the stick, all the way there: slower at the end, and off. */
-    async function walk(x, y) {
-      await finger("touchStart", 1, 100, 600);
-      await until(`Ann to get to ${x}, ${y}`, async () => {
-        const at = await me(), dx = x - at.x, dy = y - at.y, far = Math.hypot(dx, dy);
-        const long = far < 0.35 ? 0 : 52 * Math.min(1, 0.25 + far / 4);
-        await finger("touchMove", 1, 100 + (dx / far) * long, 600 + (dy / far) * long);
-        return !long && Math.hypot(at.vx, at.vy) < 1;
-      }, 25_000);
-      await finger("touchEnd", 1);
-    }
-    async function press(what = ".use") {
-      const { x, y, width, height } = await page.locator(what).boundingBox();
-      await finger("touchStart", 2, x + width / 2, y + height / 2);
-      await wait(80);
-      await finger("touchEnd", 2);
-    }
     // The cell from the upper guns, out of its socket, and back in, where it is let go by itself.
     await walk(62.5, 10);
     assert.equal(await says(), "", "a button with nothing near");
@@ -553,6 +559,27 @@ const tests = {
     await wait(300);
     assert.equal((await me()).work, false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  },
+
+  async "a phone at the helm: the bow goes where the thumb goes"() {
+    const { page, finger, walk, press } = await phone("wheel");
+    await walk(143, 11);
+    await until("the wheel", async () => (await page.locator(".use:not(.gone)").count()) && (await page.textContent(".use")) === "Steer");
+    await press();
+    await until("Ann to steer", () => page.locator(".away:not(.gone)").count());
+    const ship = () => page.evaluate(() => ({ ...room.draw(performance.now()).find((one) => one.id === 64_000), heading: room.space.heading }));
+    const { heading } = await ship();
+    await finger("touchStart", 1, 100, 600);
+    await finger("touchMove", 1, 100, 540);
+    await until("the bow to go up", async () => (await ship()).heading < heading - 0.1);
+    await finger("touchMove", 1, 100, 660);
+    await until("the bow to go down", async () => (await ship()).heading > heading + 0.1);
+    assert.ok(Math.hypot((await ship()).vx, (await ship()).vy) < 1, "turning made it faster");
+    await finger("touchMove", 1, 160, 600);
+    await until("the ship to fly", async () => Math.hypot((await ship()).vx, (await ship()).vy) > 5);
+    await finger("touchMove", 1, 40, 600);
+    await until("the ship to stop", async () => Math.hypot((await ship()).vx, (await ship()).vy) < 1);
+    await finger("touchEnd", 1);
   },
 
   async "the server restarts"() {
