@@ -1,8 +1,8 @@
 # Blood starter
 
 A small, clean start for apps and games that several people are in at the same time, written in
-[Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and go into a holding screen together. There, everyone is a paper
-disc that moves the moment you press a key, also on a slow connection. That is all it does. The rest is yours to add.
+[Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and go into a box with walls together. There, everyone
+runs around on foot, the moment you press a key, also on a slow connection. That is all it does so far.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
 

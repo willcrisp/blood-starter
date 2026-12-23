@@ -1,22 +1,21 @@
-/// What moves in the holding screen, and how: discs that people push around, on a sheet with an edge.
+/// What moves, and how: people who run around in a box with walls.
 ///
-/// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here. This is
-/// the file to replace with a game of your own. Keep the shape of it: what someone does (`Push`), what moves (`Body`),
+/// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here. Keep the
+/// shape of it: what someone does (`Push`), what moves (`Body`),
 /// and `step` for one moment.
 namespace live
 
-/// The size of the sheet, and half of the size of a body.
+/// The size of the box, and half of the width of a person. That makes a unit about 28 cm, and the box 9 by 5 meters.
 pub const WIDE: f64 = 32.0
 pub const DEEP: f64 = 18.0
 pub const REACH: f64 = 0.9
 
-/// How fast a body goes with a full push, in units a second.
+/// How fast someone runs with a full push, in units a second: 3 meters.
 const SPEED: f64 = 11.0
-/// How fast it gets there, and how fast it comes to rest once nobody pushes. More is snappier, less is heavier.
-const GRIP: f64 = 9.0
-const GLIDE: f64 = 3.5
-/// How much speed a bump gives back: 1 is all of it.
-const BOUNCE: f64 = 0.7
+/// How much feet can change that in a second, whichever way: to start, to turn and to stop. This is what shoes hold on a dry floor, 1 g.
+const GRIP: f64 = 35.0
+/// How much speed two people who bump into each other give back: 1 is all of it. Walls give back nothing.
+const BOUNCE: f64 = 0.2
 /// Each moment is taken in parts, so that nobody jumps through anybody.
 const PARTS: u64 = 2
 
@@ -39,28 +38,32 @@ pub struct Body {
     pub push: Push
 }
 
-/// Speeds a body up or slows it down, for `seconds`.
+/// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold.
 priv fn go(mut b: Body, seconds: f64) {
     let x = (b.push.x.to_f64() - 15.0) / 15.0
     let y = (b.push.y.to_f64() - 15.0) / 15.0
     let long = (x * x + y * y).sqrt()
     // Two keys at once are no faster than one.
     let part = if long > 1.0 { SPEED / long } else { SPEED }
-    let grip = if b.push == REST { GLIDE } else { GRIP }
-    b.vx += (x * part - b.vx) * grip * seconds
-    b.vy += (y * part - b.vy) * grip * seconds
+    let dx = x * part - b.vx
+    let dy = y * part - b.vy
+    let miss = (dx * dx + dy * dy).sqrt()
+    let most = GRIP * seconds
+    let share = if miss > most { most / miss } else { 1.0 }
+    b.vx += dx * share
+    b.vy += dy * share
 }
 
-/// Keeps a body on the sheet.
+/// Keeps someone in the box. Who runs into a wall at an angle goes on along it.
 priv fn stay(mut b: Body) {
     if b.x < REACH || b.x > WIDE - REACH {
         b.x = std.num.clamp(b.x, REACH, WIDE - REACH)
         // Only if it still goes that way.
-        if (b.x > WIDE / 2.0) == (b.vx > 0.0) { b.vx = -b.vx * BOUNCE }
+        if (b.x > WIDE / 2.0) == (b.vx > 0.0) { b.vx = 0.0 }
     }
     if b.y < REACH || b.y > DEEP - REACH {
         b.y = std.num.clamp(b.y, REACH, DEEP - REACH)
-        if (b.y > DEEP / 2.0) == (b.vy > 0.0) { b.vy = -b.vy * BOUNCE }
+        if (b.y > DEEP / 2.0) == (b.vy > 0.0) { b.vy = 0.0 }
     }
 }
 

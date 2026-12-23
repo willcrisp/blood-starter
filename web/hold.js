@@ -1,5 +1,4 @@
-// The holding screen: everyone is a paper disc on a dark sheet, and can push theirs around. That is all there is, so this is the place to
-// start a game of your own. What moves and how is in `live/space.blood`. This file reads the keys and draws.
+// The box that everyone runs around in. What moves and how is in `live/space.blood`. This file reads the keys and draws.
 
 import { el } from "./kit.js";
 import { COLORS } from "./lobby.js";
@@ -8,10 +7,12 @@ import { COLORS } from "./lobby.js";
 const WIDE = 32, DEEP = 18, REACH = 0.9;
 /** At least so many pixels for one unit. On a phone the sheet is larger than the screen then, and the camera goes along. */
 const LEAST = 26;
+/** How thick the walls are, and how far someone gets with two steps, in units. */
+const WALL = 0.5, STRIDE = 3.4;
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 
 export function hold(main, room) {
-  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The holding screen. Move with the arrow keys." });
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The box. Run with the arrow keys." });
   const hint = el("p", { class: "hint" }, matchMedia("(pointer: coarse)").matches ? "Hold your finger where you want to go" : "WASD, or hold the mouse where you want to go");
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
   canvas.focus({ preventScroll: true });
@@ -56,6 +57,8 @@ export function hold(main, room) {
 
   // ---- Drawing ----
 
+  /** For each person, which way they face and how far they ran, so that their feet go with the floor. */
+  const gaits = new Map();
   let width = 0, height = 0, scale = 1, left = 0, top = 0, last = 0, frame = 0, isPlaced = false, isResized = true, sheet;
   const sizes = new ResizeObserver(() => (isResized = true));
   sizes.observe(main);
@@ -64,13 +67,13 @@ export function hold(main, room) {
     isResized = false;
     [width, height] = [main.clientWidth, main.clientHeight];
     [canvas.width, canvas.height] = [width, height].map((pixels) => Math.round(pixels * devicePixelRatio));
-    scale = Math.max(Math.min((width - 32) / WIDE, (height - 32) / DEEP), LEAST);
+    scale = Math.max(Math.min((width - 32) / (WIDE + WALL * 2), (height - 32) / (DEEP + WALL * 2)), LEAST);
     sheet = drawSheet(scale * devicePixelRatio);
     isPlaced = false;
   }
 
-  /** Where the sheet begins on the screen: in the middle if it fits, and else so that we are in the middle, but not further than its edge. */
-  const place = (size, long, at) => (long * scale + 32 <= size ? (size - long * scale) / 2 : Math.min(16, Math.max(size - long * scale - 16, size / 2 - at * scale)));
+  /** Where the floor begins on the screen: in the middle if it fits, and else so that we are in the middle, but not further than its edge. */
+  const place = (size, long, at) => ((long + WALL * 2) * scale + 32 <= size ? (size - long * scale) / 2 : Math.min(16 + WALL * scale, Math.max(size - (long + WALL) * scale - 16, size / 2 - at * scale)));
 
   function draw(now) {
     frame = requestAnimationFrame(draw);
@@ -94,13 +97,33 @@ export function hold(main, room) {
     c.drawImage(sheet.canvas, left * ratio - sheet.room, top * ratio - sheet.room);
     c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
     const known = new Map(room.people.map((one) => [one.id, one]));
-    for (const one of all) if (known.has(one.id)) drawDisc(one, known.get(one.id));
+    for (const id of gaits.keys()) if (!known.has(id)) gaits.delete(id);
+    for (const one of all) if (known.has(one.id)) drawRunner(one, known.get(one.id), seconds);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
   }
 
-  /** A disc of paper: it throws a shadow, and its upper edge catches the light. */
-  function drawDisc({ x, y }, { color, here }) {
+  /** Someone from above: two feet that step as fast as the floor goes by, and a disc of paper over them that catches the light. */
+  function drawRunner({ id, x, y, vx, vy }, { color, here }, seconds) {
     c.globalAlpha = here ? 1 : 0.35;
+    const speed = Math.hypot(vx, vy), gait = gaits.get(id) ?? { angle: Math.PI / 2, far: 0 };
+    gaits.set(id, gait);
+    gait.far += speed * seconds;
+    if (speed > 0.5) {
+      // The short way round.
+      const turn = Math.atan2(vy, vx) - gait.angle;
+      gait.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-14 * seconds));
+    }
+    const swing = Math.sin((gait.far / STRIDE) * Math.PI * 2) * Math.min(1, speed / 5) * 0.75;
+    c.save();
+    c.translate(x, y);
+    c.rotate(gait.angle);
+    c.fillStyle = "#f2f2f2";
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(0.2 + side * swing, side * 0.42, 0.42, 0.24, 0, 0, 7);
+      c.fill();
+    }
+    c.restore();
     const disc = (dx, dy, reach, fill) => {
       c.fillStyle = fill;
       c.beginPath();
@@ -143,9 +166,9 @@ export function hold(main, room) {
   };
 }
 
-/** The sheet, once for each size: black paper with a rough edge, on a red one that sticks out a little. */
+/** The box, once for each size: a black floor with faint lines, so that one sees how fast one goes, and red walls that throw a shadow on it. */
 function drawSheet(scale) {
-  const canvas = document.createElement("canvas"), c = canvas.getContext("2d"), room = Math.ceil(16 * devicePixelRatio);
+  const canvas = document.createElement("canvas"), c = canvas.getContext("2d"), wall = WALL * scale, room = Math.ceil(wall + 16 * devicePixelRatio);
   const [wide, high] = [WIDE * scale, DEEP * scale];
   [canvas.width, canvas.height] = [Math.ceil(wide) + room * 2, Math.ceil(high) + room * 2];
   c.translate(room, room);
@@ -168,10 +191,22 @@ function drawSheet(scale) {
   };
   const red = c.createLinearGradient(0, 0, wide, high);
   ["#d9431f", "#dc1f3a", "#7d0f3c", "#2a0616"].forEach((color, i) => red.addColorStop(i / 3, color));
-  cut(6 * devicePixelRatio, red, 10 * devicePixelRatio);
+  cut(wall, red, 10 * devicePixelRatio);
   const black = c.createRadialGradient(wide * 0.7, 0, 0, wide * 0.7, 0, wide * 0.8);
   black.addColorStop(0, "#1d1518");
   black.addColorStop(1, "#0c0b0b");
-  cut(0, black, 6 * devicePixelRatio);
+  c.fillStyle = black;
+  c.fillRect(0, 0, wide, high);
+  c.fillStyle = "#ffffff0b";
+  for (let i = 2; i < WIDE; i += 2) c.fillRect(i * scale, 0, devicePixelRatio, high);
+  for (let i = 2; i < DEEP; i += 2) c.fillRect(0, i * scale, wide, devicePixelRatio);
+  // The shadows of the upper and the left wall, as the light comes from there.
+  for (const [x, y] of [[0, 1], [1, 0]]) {
+    const shadow = c.createLinearGradient(0, 0, x * scale * 0.5, y * scale * 0.9);
+    shadow.addColorStop(0, "#000c");
+    shadow.addColorStop(1, "#0000");
+    c.fillStyle = shadow;
+    c.fillRect(0, 0, wide, high);
+  }
   return { canvas, room };
 }
