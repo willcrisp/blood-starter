@@ -3,7 +3,7 @@
 **Before you write or change a `.blood` file, read `skills/blood/SKILL.md`.** Blood is young, and most of what you know about it may be out of date. `docs/blood.md` has what cost
 time here.
 
-**Before you make a picture or a model, read `art/README.md`.** Baku's own guide is `skills/baku/SKILL.md`.
+**Before you make a picture, a model, a mission or any words for the screen, read `docs/world.md` and `docs/look.md`.** For pictures and models, also `art/README.md`. Baku's own guide is `skills/baku/SKILL.md`.
 
 Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` before you touch anything that moves.
 
