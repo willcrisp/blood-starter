@@ -7,7 +7,7 @@ import { mission, verdict } from "./mission.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0.7, CAN = 65_100, CAN_REACH = 0.5, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
-const HULL = 20, FOE_HULL = 170, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
+const HULL = 20, FOE_HULL = 85, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
 /** The rooms, in the order of `air`: from where to where, and which of the `SOCKETS` gives them light. The hall and the supplies always have some. */
 const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 84.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1]];
 /** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
@@ -60,7 +60,7 @@ const FOES = {
 /** The leviathan from its tail to its head: which part, how far behind the head it follows, and how large it is. */
 const SPINE = [["tail", 141.7, 0.775], ["body0", 127.6, 0.8], ["body3", 113.5, 0.825], ["body0", 99.4, 0.85], ["body3", 85.3, 0.875], ["body0", 71.3, 0.9], ["body3", 57.2, 0.925], ["body2", 43.1, 0.95], ["body1", 29, 0.975], ["body0", 15, 1], ["head", 0, 1]];
 /** How many ticks there are when nobody has shot at them yet, and how many rounds each one takes. */
-const TICKS = 13, TICK_HULL = 9;
+const TICKS = 13, TICK_HULL = 5;
 /** The picture of a part, from when it is first needed. */
 const pictureOf = (part) => (part[3] ??= load(`foe-${part[0]}.webp`));
 /** Where flames come out, `[x, y, half their width]`: from the engines, from the tips of the bow to brake, and from the upper side of the hull. The lower side is the same. */
@@ -534,7 +534,7 @@ export function hold(main, room) {
     c.textBaseline = "middle";
     c.fillStyle = "#a2a2a2";
     c.fillText("NPC", x, over - 0.6 - small * 0.7);
-    drawHull(x - 9, over, 18, Math.ceil(hull / 10), FOE_HULL / 10);
+    drawHull(x - 9, over, 18, Math.ceil(hull / 5), FOE_HULL / 5);
   }
 
   /** Its head is where the guard is, and the rest of it follows on the way that the head took. */
