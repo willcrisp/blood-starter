@@ -30,7 +30,7 @@ you a slow connection, with 80 ms more each way: `http://127.0.0.1:7777/?name=An
 - **A lobby.** Anyone can press Start, and that takes everyone along. Who comes later goes right in.
 - **Movement that feels good.** You move at once, bump into others where they really are, and nothing jumps when a guess was wrong.
 - **Coming back.** After a reload or a lost connection you have your place back, for 30 seconds.
-- **One look.** Black cut paper with blood red showing through.
+- **One world.** Old warships in the dark, chipped red paint, and warm light where something is alive.
 
 What it doesn't have, on purpose: a database, accounts, and anything that is kept after everyone left. Rooms are only in memory.
 
@@ -43,7 +43,8 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | [docs/blood.md](docs/blood.md) | Working in Blood: the commands, and what cost us time |
 | [skills/blood/](skills/blood/SKILL.md) | Blood's own guide to writing Blood |
 | [art/README.md](art/README.md) | Making 3D models and isometric pictures with Baku, a Blender without a window |
-| [docs/look.md](docs/look.md) | The design system: colors, type, paper, and how to add to it |
+| [docs/world.md](docs/world.md) | The story: who the crew are, who wants what they have, and the words to use |
+| [docs/look.md](docs/look.md) | How that world looks: light, paint, shapes, danger, and the page around it |
 | [docs/explored.md](docs/explored.md) | What we built and measured before this, and what we would do again |
 | [docs/hosting.md](docs/hosting.md) | Putting an app online with Arcane and Traefik |
 

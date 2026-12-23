@@ -1,17 +1,79 @@
 # The look
 
-Cut paper in black, with blood red showing through. It follows [blood-lang.org](https://blood-lang.org/): its black, reds and grays, its rough stamps, and Anton with a mono. All of it is in
-`web/style.css`, and the drawing in `web/hold.js` keeps to the same rules.
+Old warships in the dark: worn steel, chipped red paint, and warm light where something is alive. [world.md](world.md) says who they all are. The models take after the ships and mechs of [MSGDI](https://sketchfab.com/MSGDI), but every design is our
+own, and none of that artist's models are used.
+
+The page around the game is in `web/style.css`, and the drawing in `web/hold.js`. Both keep to the same rules.
 
 ## In short
 
-- **Black dominates.** Red is what shows through, in edges, titles and the one button that matters. When in doubt, more black and less red.
-- **It is paper.** Sheets lie on each other. Light comes from above, so each has a lit upper edge and a shadow below.
-- **Cut by hand.** Large titles and red sheets have rough edges. Text to read, boxes and buttons are straight.
+- **Black dominates.** Most of the screen is empty space, and it is nearly black. When in doubt, darker and emptier.
+- **Paint is dull, light is bright.** Red paint is dark and worn. Only heat, eyes and screens glow, so that whatever glows matters.
+- **Warm light burns, pale light looks.** Those are the only two kinds of light there are.
+- **Everything came from the same yard,** or grew in the same dark. A new thing should look as if it could be bolted to an old one, or have bitten it.
 - **Few words.** No titles, descriptions or explanations over the game. One hint, that goes away once you have moved.
 - **The game has the whole screen.** What lies over it is small and in a corner.
 
-## Colors
+## Light
+
+| | | For |
+|---|---|---|
+| Warm | `#ff4a26`, to `#ffe2b8` when it is hottest | Heat: cells, cores, reactors, engine flames, hot barrels, fire, the bellies of animals that have fed |
+| Pale | `#bfe9ff`, `#7fc0ff` | What looks: visors, screens, a sentinel's eye, an animal's eyes. And the Cold itself, as frost |
+| Window | `#ffd9a0` | Tiny windows, in short rows. They say how large a ship is. Only where there are people |
+
+- **More heat is whiter, never larger.** Dull red, then ember, then nearly white. The same for a gun, a fire and a core.
+- **Without power it is dark.** A room, a wreck or a dead sentinel has no light on at all.
+- **What blinks is urgent.** Nothing else on the screen blinks.
+- The sun is the same everywhere: from the upper left, a little warm, with a weak cool light from the other side. Whatever turns in the game needs soft light from straight above instead, or its shadows turn with it.
+
+## Paint
+
+Each family has a color of its own, and a shape that can be told from the others in black.
+
+| | Body | Paint | Shape |
+|---|---|---|---|
+| **The Cinder** | Dark steel `#4b4f5b` `#2e3038` | Red `#6f1a20`, stripes in bone `#d8d0c2` | Long and slim, a split bow |
+| **The crew** | The same steel | One of the eight `COLORS`, brighter than all other paint | Round shoulders, large hands |
+| **Raiders** | Rusty steel, plates that don't match | Ochre `#8f6a2a`, with a plate of somebody's red | Lopsided and pointed, something always sticks out |
+| **Sentinels** | Clean gray `#74767c` | Bone `#d8d0c2` | The same on both sides, round or in a ring, with one eye |
+| **The Hungry** | Hide, nearly black, to violet `#2a2230` `#4a3346` | None | Curved and grown, plates that lie over each other like armor |
+| **Places** | The Cinder's steel | What is left of red and bone | Broken off, never whole |
+
+## Shapes and wear
+
+- **Large, then small.** One clear outline, a few big plates, and small things (pipes, hatches, vents) in groups with calm steel between them. Not everywhere.
+- **Plates lie on each other,** with cut corners and a thin bright edge where the paint has gone. Animals too, but theirs are round.
+- **Worn, not dirty.** Paint chips at edges and corners. Scratches go the way it flies.
+- **Seen from straight above.** Look at each picture as small as it is in the game, and in gray. If one can't say what it is, the outline is wrong, and more detail won't help.
+- **Floors are darker than walls,** and walls darker than people. People, cells and holes have to stand out.
+
+## Danger
+
+| | |
+|---|---|
+| Our shells | Bone, with a thin trail |
+| Theirs | `#ff4258`, with a thicker trail |
+| A hole | Black with a torn edge of ember |
+| A gun too hot | Barrels from red to white, then blinking until it has cooled |
+| Fire | Ember and small, and it lights the floor around it |
+| The Cold | See below |
+
+Hot things are smooth and quick, cold things are slow and crisp.
+
+**The Cold** is an absence, not a cloud: no smoke, no swirls, no purple.
+
+- **Outside:** pure black `#000`, where space is otherwise nearly black. The stars go out one by one as it passes them. Its edge is a thin, broken line of frost in pale `#bfe9ff`, like ice on a window, that grows forward in small steps.
+- **On the map:** the same edge, with flat black behind it. Places in it lose their light.
+- **On board:** frost creeps over the hull from the stern, warm lights get dimmer, and each crack in the hull is pale before it is a hole.
+
+## The crew and their posts
+
+The Cinder has its roof off. The ship and the mechs are pictures from straight above, and what is drawn on top of them (rings, names, holes, shells) stays flat and bright, so that one sees at once what matters. Mechs run on their legs and turn to what they do.
+
+Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. What someone else would need to know, they have to be told.
+
+## Colors of the page
 
 | | | For |
 |---|---|---|
@@ -22,7 +84,7 @@ Cut paper in black, with blood red showing through. It follows [blood-lang.org](
 | `--red`, `--bright` | `#dc1f3a`, `#ff4258` | The title, and red text that has to be read on black |
 | `--bone` | `#eadccb` | The name of the game, and the ring around what has the focus |
 
-People have one of eight colors (`COLORS` in `web/lobby.js`). They are lighter than the reds of the page, so that nobody disappears in it. Never let a color be the only sign: there is a
+People have one of eight colors (`COLORS` in `web/lobby.js`). They are lighter than all the reds, so that nobody disappears in them. Never let a color be the only sign: there is a
 name next to it.
 
 ## Type
@@ -61,4 +123,4 @@ WFTL in bone, slanted, with streaks of blood left behind, and "Way Faster Than L
 
 ## Models and pictures
 
-Trees, tiles, ships and such are made of the same paper, in 3D, with one camera and one light for all of them. [art/README.md](../art/README.md) says how.
+Made with Baku. [art/README.md](../art/README.md) says how.
