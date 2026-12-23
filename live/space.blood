@@ -1,15 +1,53 @@
-/// What moves, and how: people who run around in a box with walls, and a heavy power cell that they
-/// drag, throw and fight over.
+/// What moves, and how: the crew of a ship, who run around in its rooms, heavy power cells that they
+/// drag, throw and fight over, and the ship itself, which one of them can steer.
+///
+/// Places on board count from the ship's upper left corner, so they go along with it. The ship is a body too, and its place is the one in space.
 ///
 /// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here. Keep the
-/// shape of it: what someone does (`Push`), what moves (`Body`),
-/// and `step` for one moment.
+/// shape of it: what someone does (`Push`), what moves (`Body`), and `step` for one moment.
 namespace live
 
-/// The size of the box, and half of the width of a person. That makes a unit about 28 cm, and the box 9 by 5 meters.
+/// The size of the ship, and half of the width of a person. That makes a unit about 28 cm, and the ship 9 by 5 meters.
 pub const WIDE: f64 = 32.0
 pub const DEEP: f64 = 18.0
 pub const REACH: f64 = 0.9
+
+/// The bow is on the right. So much of each side is cut off there, at 45 degrees.
+pub const BOW: f64 = 6.0
+const SLANT: f64 = 0.707_106_781_186_547_5
+
+@derive(Copy)
+pub struct Spot { pub x: f64, pub y: f64 }
+
+@derive(Copy)
+pub struct Wall { pub x: f64, pub y: f64, pub wide: f64, pub deep: f64 }
+
+/// The walls between the rooms: the gun is above the hall, the air pump below it, and the helm in the bow. Doors are the gaps.
+pub const WALLS: [Wall; 6] = [
+    Wall { x: 0.0, y: 6.0, wide: 9.0, deep: 0.5 }, Wall { x: 13.0, y: 6.0, wide: 9.0, deep: 0.5 }
+    Wall { x: 0.0, y: 11.5, wide: 9.0, deep: 0.5 }, Wall { x: 13.0, y: 11.5, wide: 9.0, deep: 0.5 }
+    Wall { x: 21.5, y: 0.0, wide: 0.5, deep: 7.0 }, Wall { x: 21.5, y: 11.0, wide: 0.5, deep: 7.0 }
+]
+
+/// Where a cell gives power to the gun, the air pump and the helm. There are fewer cells than sockets, on purpose.
+pub const GUN: Spot = Spot { x: 3.5, y: 3.0 }
+pub const AIR: Spot = Spot { x: 3.5, y: 15.0 }
+pub const HELM: Spot = Spot { x: 25.0, y: 13.5 }
+pub const SOCKETS: [Spot; 3] = [GUN, AIR, HELM]
+/// A cell that is this near gets drawn into a socket, and has to be this near to give power.
+const SOCKET: f64 = 1.1
+const SEATED: f64 = 0.4
+/// How hard a socket holds a cell: enough to catch one that slides in, and less than arms can pull while someone has it in their hands.
+const CATCH: f64 = 45.0
+const SOCKET_GRIP: f64 = 14.0
+
+/// Where to stand to steer the ship, how near that has to be, and how much faster it gets in a second:
+/// more than `SLIDE`, so that loose cells slide, and little enough to still drag one against it.
+pub const SEAT: Spot = Spot { x: 28.5, y: 9.0 }
+pub const SEAT_REACH: f64 = 2.6
+const THRUST: f64 = 7.0
+/// The ship has this number, which nobody gets, and neither any above.
+pub const SHIP: u64 = 64_000
 
 /// How fast someone runs with a full push, in units a second: 3 meters.
 const SPEED: f64 = 11.0
@@ -17,25 +55,26 @@ const SPEED: f64 = 11.0
 const GRIP: f64 = 35.0
 /// How much speed two people who bump into each other give back: 1 is all of it. Walls give back nothing.
 const BOUNCE: f64 = 0.2
-/// The power cell has this number, that nobody gets, and this half width.
+/// Power cells have this number and those after it, and this half width.
 pub const CELL: u64 = 65_000
+pub const CELLS: u64 = 2
 pub const CELL_REACH: f64 = 0.7
-/// It weighs as much as two people, and the floor slows it down by this much in a second while it slides.
+/// One weighs as much as two people, and the floor slows it down by this much in a second while it slides.
 const CELL_WEIGHT: f64 = 2.0
-const SLIDE: f64 = 8.0
+const SLIDE: f64 = 5.0
 /// How far hands reach from someone to the cell, from edge to edge.
 pub const ARM: f64 = 0.5
-/// Arms pull the cell close and along, the harder the further it is and the more it goes another way, but never harder than `ARMS`. With
-/// `GRIP` for the feet and a weight of 1, that is just enough to drag it. When it is knocked away faster than `SLIP`, hands can't hold it.
+/// Arms pull the cell close and along, the harder the further it is and the more it goes another way, but never harder than `ARMS`. That
+/// is a little more than feet can push, so nobody loses it by running, and two who pull against each other get nowhere. When it is knocked away faster than `SLIP`, hands can't hold it.
 const PULL: f64 = 60.0
 const STEADY: f64 = 20.0
-const ARMS: f64 = 32.0
+const ARMS: f64 = 36.0
 const SLIP: f64 = 3.5
 /// Each moment is taken in parts, so that nobody jumps through anybody.
 const PARTS: u64 = 2
 
 /// What someone does: a push to the side and down, each from 0 to 30, with 15 for none, and whether their hands hold on to
-/// the cell when it is near. A few whole numbers, so that both sides have exactly the same, and it costs three bytes to send.
+/// a cell that is near, or to the helm. A few whole numbers, so that both sides have exactly the same, and it costs three bytes to send.
 @derive(Copy, Eq)
 pub struct Push { pub x: u8, pub y: u8, pub grab: bool }
 
@@ -53,26 +92,45 @@ pub struct Body {
     pub push: Push
 }
 
-priv fn reach_of(b: Body) -> f64 { if b.id == CELL { CELL_REACH } else { REACH } }
-priv fn weight_of(b: Body) -> f64 { if b.id == CELL { CELL_WEIGHT } else { 1.0 } }
+pub fn is_cell(id: u64) -> bool { id >= CELL }
+priv fn far_from(b: Body, s: Spot) -> f64 { ((b.x - s.x) * (b.x - s.x) + (b.y - s.y) * (b.y - s.y)).sqrt() }
+priv fn far_apart(a: Body, b: Body) -> f64 { far_from(a, Spot { x: b.x, y: b.y }) }
+priv fn reach_of(b: Body) -> f64 { if is_cell(b.id) { CELL_REACH } else { REACH } }
+priv fn weight_of(b: Body) -> f64 { if is_cell(b.id) { CELL_WEIGHT } else { 1.0 } }
 
-/// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold. The cell only slides to a stop.
-priv fn go(mut b: Body, seconds: f64) {
-    let x = (b.push.x.to_f64() - 15.0) / 15.0
-    let y = (b.push.y.to_f64() - 15.0) / 15.0
-    let long = (x * x + y * y).sqrt()
-    // Two keys at once are no faster than one.
-    let part = if long > 1.0 { SPEED / long } else { SPEED }
-    let dx = x * part - b.vx
-    let dy = y * part - b.vy
+/// Where someone wants to go, as a part of full speed: at most 1, so two keys at once are no faster than one.
+priv fn wanted(push: Push) -> Spot {
+    let x = (push.x.to_f64() - 15.0) / 15.0
+    let y = (push.y.to_f64() - 15.0) / 15.0
+    let long = std.num.max((x * x + y * y).sqrt(), 1.0)
+    Spot { x: x / long, y: y / long }
+}
+
+/// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold. Who steers stands still. A cell only slides
+/// to a stop, or into the middle of a socket.
+priv fn go(mut b: Body, is_pilot: bool, is_held: bool, seconds: f64) {
+    let to = wanted(if is_pilot { REST } else { b.push })
+    let x = to.x * SPEED
+    let y = to.y * SPEED
+    let most = GRIP
+    if is_cell(b.id) {
+        most = SLIDE
+        for s in SOCKETS {
+            if far_from(b, s) >= SOCKET { continue }
+            x = (s.x - b.x) * 6.0
+            y = (s.y - b.y) * 6.0
+            most = if is_held { SOCKET_GRIP } else { CATCH }
+        }
+    }
+    let dx = x - b.vx
+    let dy = y - b.vy
     let miss = (dx * dx + dy * dy).sqrt()
-    let most = (if b.id == CELL { SLIDE } else { GRIP }) * seconds
-    let share = if miss > most { most / miss } else { 1.0 }
+    let share = if miss > most * seconds { most * seconds / miss } else { 1.0 }
     b.vx += dx * share
     b.vy += dy * share
 }
 
-/// Someone holds on to the cell, for `seconds`. Nothing remembers who holds it: whoever grabs and is near enough does, also several at once.
+/// Someone holds on to a cell, for `seconds`. Nothing remembers who holds it: whoever grabs and is near enough does, also several at once.
 /// So it is lost as soon as it is torn out of their reach.
 priv fn hold(mut all: Vec<Body>, who: u64, cell: u64, seconds: f64) {
     let x = all[cell].x - all[who].x
@@ -94,18 +152,43 @@ priv fn hold(mut all: Vec<Body>, who: u64, cell: u64, seconds: f64) {
     all[cell].vy -= fy * part / CELL_WEIGHT
 }
 
-/// Keeps a body in the box. Who runs into a wall at an angle goes on along it.
+/// Puts a body that is `deep` in a wall out of it, towards `nx`, `ny`. It keeps the speed that it has along the wall.
+priv fn block(mut b: Body, nx: f64, ny: f64, deep: f64) {
+    if deep <= 0.0 { return }
+    b.x += nx * deep
+    b.y += ny * deep
+    let into = b.vx * nx + b.vy * ny
+    if into >= 0.0 { return }
+    b.vx -= nx * into
+    b.vy -= ny * into
+}
+
+/// Keeps a body on board, and out of the walls between the rooms.
 priv fn stay(mut b: Body) {
     let reach = reach_of(b)
-    if b.x < reach || b.x > WIDE - reach {
-        b.x = std.num.clamp(b.x, reach, WIDE - reach)
-        // Only if it still goes that way.
-        if (b.x > WIDE / 2.0) == (b.vx > 0.0) { b.vx = 0.0 }
+    for w in WALLS {
+        // The nearest place on the wall
+        let x = b.x - std.num.clamp(b.x, w.x, w.x + w.wide)
+        let y = b.y - std.num.clamp(b.y, w.y, w.y + w.deep)
+        let far = (x * x + y * y).sqrt()
+        if far > 0.000_001 {
+            block(mut b, x / far, y / far, reach - far)
+        } else if w.wide > w.deep {
+            // Shoved right into it: out on the nearer side.
+            let side = if b.y < w.y + w.deep / 2.0 { -1.0 } else { 1.0 }
+            block(mut b, 0.0, side, reach)
+        } else {
+            let side = if b.x < w.x + w.wide / 2.0 { -1.0 } else { 1.0 }
+            block(mut b, side, 0.0, reach)
+        }
     }
-    if b.y < reach || b.y > DEEP - reach {
-        b.y = std.num.clamp(b.y, reach, DEEP - reach)
-        if (b.y > DEEP / 2.0) == (b.vy > 0.0) { b.vy = 0.0 }
-    }
+    // The two slanted sides of the bow, and then the hull.
+    block(mut b, -SLANT, SLANT, (b.x - b.y - (WIDE - BOW)) * SLANT + reach)
+    block(mut b, -SLANT, -SLANT, (b.x + b.y - (WIDE - BOW + DEEP)) * SLANT + reach)
+    block(mut b, 1.0, 0.0, reach - b.x)
+    block(mut b, -1.0, 0.0, b.x + reach - WIDE)
+    block(mut b, 0.0, 1.0, reach - b.y)
+    block(mut b, 0.0, -1.0, b.y + reach - DEEP)
 }
 
 /// Two bodies that touch. The lighter one gives way more, and what one gives, the other gets.
@@ -136,20 +219,57 @@ priv fn meet(mut all: Vec<Body>, i: u64, k: u64) {
     all[k].vy += ny * give * b
 }
 
-/// Moves all bodies on by one moment.
+/// Whether a cell sits in a socket, so that its system has power.
+pub fn has_power(all: Vec<Body>, socket: Spot) -> bool {
+    all.any({ b => is_cell(b.id) && far_from(b, socket) < SEATED })
+}
+
+/// Who steers: the first one who holds on at the helm, while that has power.
+priv fn pilot(all: Vec<Body>) -> Option<u64> {
+    if !has_power(all, HELM) { return .None }
+    for i in 0..all.len() { if all[i].id < SHIP && all[i].push.grab && far_from(all[i], SEAT) < SEAT_REACH { return .Some(i) } }
+    .None
+}
+
+/// Speeds the ship up for `seconds`. There is nothing in space to brake it. Whatever is on board stays behind, until feet, the floor or a
+/// socket take it along.
+priv fn fly(mut all: Vec<Body>, seconds: f64) {
+    let push = REST
+    let hands: u64 = all.len()
+    if pilot(all) is .Some(i) {
+        push = all[i].push
+        hands = i
+    }
+    let to = wanted(push)
+    for i in 0..all.len() {
+        if all[i].id == SHIP {
+            all[i].push = push
+            all[i].vx += to.x * THRUST * seconds
+            all[i].vy += to.y * THRUST * seconds
+        } else {
+            all[i].vx -= to.x * THRUST * seconds
+            all[i].vy -= to.y * THRUST * seconds
+            let is_held = is_cell(all[i].id) && all.any({ b => b.id < SHIP && b.push.grab && far_apart(b, all[i]) <= REACH + CELL_REACH + ARM })
+            go(mut all[i], i == hands, is_held, seconds)
+        }
+    }
+    for i in 0..all.len() {
+        if !is_cell(all[i].id) { continue }
+        for k in 0..all.len() { if k != hands && all[k].id < SHIP && all[k].push.grab { hold(mut all, k, i, seconds) } }
+    }
+}
+
+/// Moves everything on by one moment.
 pub fn step(mut all: Vec<Body>) {
     let part = MOMENT / PARTS.to_f64()
     for _p in 0..PARTS {
-        for b in mut all { go(mut b, part) }
-        for i in 0..all.len() {
-            if all[i].id == CELL { for k in 0..all.len() { if all[k].push.grab { hold(mut all, k, i, part) } } }
-        }
+        fly(mut all, part)
         for b in mut all {
             b.x += b.vx * part
             b.y += b.vy * part
         }
         // Every pair once. That is fine for a room. For hundreds, look only at those in the squares around (see docs/movement.md).
-        for i in 0..all.len() { for k in i + 1..all.len() { meet(mut all, i, k) } }
-        for b in mut all { stay(mut b) }
+        for i in 0..all.len() { for k in i + 1..all.len() { if all[i].id != SHIP && all[k].id != SHIP { meet(mut all, i, k) } } }
+        for b in mut all { if b.id != SHIP { stay(mut b) } }
     }
 }

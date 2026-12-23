@@ -75,6 +75,21 @@ const isStarted = (page) => page.evaluate(() => room.isStarted);
 /** Where the page has everyone, by name. */
 const places = (page) => page.evaluate(() => Object.fromEntries(room.draw(performance.now()).map((one) => [room.people.find((who) => who.id === one.id)?.name, one])));
 
+/** Walks to a place with the keys, as a person would. */
+async function go(page, x, y) {
+  const held = new Set();
+  await until(`someone to get to ${x}, ${y}`, async () => {
+    const me = await page.evaluate(() => room.draw(performance.now()).find((one) => one.id === room.you)), dx = x - me.x, dy = y - me.y;
+    const want = { KeyD: dx > 0.4, KeyA: dx < -0.4, KeyS: dy > 0.4, KeyW: dy < -0.4 };
+    for (const [code, is] of Object.entries(want)) {
+      if (is === held.has(code)) continue;
+      await page.keyboard[is ? "down" : "up"](code);
+      held[is ? "add" : "delete"](code);
+    }
+    return !held.size && Math.hypot(me.vx, me.vy) < 1;
+  });
+}
+
 const tests = {
   async "files and refusals"() {
     const page = await get("/", { "Accept-Encoding": "gzip" });
@@ -179,26 +194,36 @@ const tests = {
     assert.ok(Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
   },
 
-  async "a power cell that one drags, and the others see it"() {
-    const ann = await person("cell", "Ann", "&lag=40"), bob = await person("cell", "Bob");
+  async "carrying a power cell, and steering the ship"() {
+    const ann = await person("ship", "Ann", "&lag=40"), bob = await person("ship", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
-    await wait(1500);
-    const cell = (page) => page.evaluate(() => room.draw(performance.now()).find((one) => one.id === 65_000));
-    // Ann starts to the right of it.
+    await wait(1000);
+    const thing = (page, id) => page.evaluate((id) => room.draw(performance.now()).find((one) => one.id === id), id);
+    // The cell in the gun's socket, from its right side to the door.
+    await go(ann, 11, 8);
+    await go(ann, 11, 3);
+    await go(ann, 5.4, 3);
     await ann.keyboard.down("Space");
-    await ann.keyboard.down("KeyA");
-    await until("Ann to be at the cell", async () => (await places(ann)).Ann.x < (await cell(ann)).x + 1.9);
-    await ann.keyboard.up("KeyA");
-    await ann.keyboard.down("KeyD");
-    const { x } = await cell(ann);
-    await until("Bob to see it come along", async () => (await cell(bob)).x > x + 2);
-    assert.ok(await ann.evaluate(() => document.querySelector(".hint").classList.contains("gone")));
-    await ann.keyboard.up("KeyD");
+    await go(ann, 11, 3);
     await ann.keyboard.up("Space");
-    await wait(2500);
-    const [mine, his] = [await cell(ann), await cell(bob)];
-    assert.ok(Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
+    await wait(2000);
+    const [mine, his] = [await thing(ann, 65_001), await thing(bob, 65_001)];
+    assert.ok(his.x > 6 && Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1, JSON.stringify({ mine, his }));
+    // The helm has power from the start.
+    await go(bob, 18, 9);
+    await go(bob, 28.5, 9);
+    await bob.keyboard.down("Space");
+    await bob.keyboard.down("KeyD");
+    await bob.keyboard.down("KeyS");
+    await wait(700);
+    for (const code of ["KeyD", "KeyS", "Space"]) await bob.keyboard.up(code);
+    await wait(1000);
+    const [from, there] = [await thing(ann, 64_000), await thing(bob, 64_000)];
+    assert.ok(from.vx > 3 && from.vy > 3 && Math.hypot(from.vx - there.vx, from.vy - there.vy) < 0.01, JSON.stringify({ from, there }));
+    // It goes on by itself.
+    await wait(500);
+    assert.ok((await thing(ann, 64_000)).x > from.x + 1);
   },
 
   async "a lost connection, a reload and a copy of the tab"() {
@@ -241,12 +266,12 @@ const tests = {
     const ann = await person("hidden", "Ann"), bob = await person("hidden", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
-    await bob.keyboard.down("KeyW");
-    await until("Bob to move", async () => (await places(ann)).Bob?.vy < -1);
+    await bob.keyboard.down("KeyD");
+    await until("Bob to move", async () => (await places(ann)).Bob?.vx > 1);
     // No more frames, as in a tab that somebody switched away from.
     await bob.evaluate(() => (window.requestAnimationFrame = () => 0));
     await wait(3500);
-    assert.ok(Math.abs((await places(ann)).Bob.vy) < 0.05, "Bob is still pushing");
+    assert.ok(Math.abs((await places(ann)).Bob.vx) < 0.05, "Bob is still pushing");
   },
 
   async "a full room"() {
@@ -257,9 +282,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([3, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([4, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [3, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [4, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
@@ -291,9 +316,9 @@ const tests = {
     await until("Ann to be there", () => page.evaluate(() => room.isStarted));
     await wait(300);
     const from = (await places(page)).Ann;
-    await page.mouse.move(200, 100);
+    await page.mouse.move(380, 359);
     await page.mouse.down();
-    await until("Ann to go up", async () => (await places(page)).Ann.y < from.y - 2);
+    await until("Ann to go right", async () => (await places(page)).Ann.x > from.x + 2);
     await page.mouse.up();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   },

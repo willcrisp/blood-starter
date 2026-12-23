@@ -67,10 +67,10 @@ main:has(.card) { align-content: safe center; gap: clamp(20px, 4vh, 40px); overf
 .lobby i { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--color); box-shadow: var(--raised); }
 .lobby div.row button { flex: 1; }
 
-/* The holding screen */
+/* The ship */
 main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.leave { position: absolute; top: 28px; left: 28px; }
-.hint { position: absolute; bottom: 32px; left: 0; right: 0; padding: 0 16px; color: #d8cfcf; font-size: 13px; text-align: center; text-shadow: 0 1px 3px #000; pointer-events: none; transition: opacity 1s; }
+.leave { position: absolute; top: 10px; left: 12px; }
+.hint { position: absolute; bottom: 12px; left: 0; right: 0; padding: 0 16px; color: #d8cfcf; font-size: 13px; text-align: center; text-shadow: 0 1px 3px #000; pointer-events: none; transition: opacity 1s; }
 .hint.gone { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition: none !important; } }

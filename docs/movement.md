@@ -66,6 +66,9 @@ Then draw it in `web/hold.js`, and raise `VERSION`.
 **How it feels** is mostly in two numbers: `SPEED`, and `GRIP`, how much feet can change it in a second. People start, turn and stop with the same grip, 1 g, so a stop from
 full speed takes a third of a second and a bit over a meter for real. More grip is snappier, less is ice. A ship over empty space has no grip at all, and only a push: that is a different `go`, not a different `beat`.
 
+**A ship that people walk around in**: places on board count from the ship's corner, so when it flies, nobody's place changes. What they feel is that everything on board gets faster the other way, by as much as the ship does (`fly`).
+Feet make up for it, and a loose cell slides. The ship is a body like the others, so it gets the same prediction and smoothing, but is sent exactly, as it can be anywhere.
+
 **Things that people hold** need no owner that somebody has to decide about. Whoever grabs and is near enough pulls with their arms, several at once if they like, and who holds the power cell follows from where
 everyone is (`hold`). So a page knows it as soon as the server does, and a tug of war needs no rule of its own.
 

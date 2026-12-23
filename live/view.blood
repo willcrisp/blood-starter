@@ -188,7 +188,7 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
 }
 
 /// Plays on to `now`, which is when the frame shows, and writes everyone as numbers for drawing: whose it is, x, y, the speed in
-/// both directions, and 1 if they grab.
+/// both directions, what they push to the side and down, from -1 to 1, and 1 if they grab.
 pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     while v.is_started && v.beat.is_due(now) {
         let act = v.beat.act
@@ -202,6 +202,6 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         let b = v.bodies[i]
         v.shown[i].drift.settle(seconds)
         let at = where_shown(b, v.shown[i], passed)
-        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, if b.push.grab { 1.0 } else { 0.0 }] { out.push_u32_le(x.to_f32().to_bits()) }
+        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, (b.push.x.to_f64() - 15.0) / 15.0, (b.push.y.to_f64() - 15.0) / 15.0, if b.push.grab { 1.0 } else { 0.0 }] { out.push_u32_le(x.to_f32().to_bits()) }
     }
 }
