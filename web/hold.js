@@ -879,7 +879,7 @@ export function hold(main, room) {
       c.translate(x, y);
       if (kind === "gate") {
         const cores = space.places.filter((one) => one.isDone).length, open = space.opened;
-        if (open > 0) glow(0, 0, 30 + open * 90, `rgb(255 ${Math.round(66 + open * 160)} ${Math.round(88 + open * 100)} / ${0.2 + open * 0.6})`);
+        if (open > 0) glow(0, 0, 30 + open * 90, `rgb(255 ${Math.round(74 + open * 140)} ${Math.round(38 + open * 130)} / ${0.2 + open * 0.6})`);
         show("gate");
         show("gate-light", open * (0.85 + 0.15 * Math.sin(now / 90)));
         // Each core that came along lights up one of its three sockets
