@@ -1,6 +1,7 @@
 // The ship, everyone in it, and the fight. What moves and how is in `live/space.blood`, and the fight in `live/battle.blood`. This file reads the keys and draws.
 
 import { el } from "./kit.js";
+import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 
 // The same as in live/space.blood and live/battle.blood.
@@ -32,6 +33,8 @@ const PICTURE = { scale: 40, left: 1000, top: 280 }, picture = load("ship.webp")
 /** Where flames come out, `[x, y, half their width]`: from the engines, from the tips of the bow to brake, and from the upper side of the hull. The lower side is the same. */
 const ENGINES = [[-22.9, -0.76, 1.3], [-21.5, 6.67, 1.3], [-21.5, 11.33, 1.3], [-22.9, 18.76, 1.3]], BRAKES = [[70.5, 6.6, 0.4], [70.5, 11.4, 0.4]], SIDES = [[-5.6, -2.3, 0.7], [34, 2.5, 0.7]];
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+/** How many moments the wreck burns before the ending covers it. */
+const ENDING = 25;
 /** How long E still waits for a cell to come near, in milliseconds. */
 const WAIT = 300;
 
@@ -43,6 +46,9 @@ export function hold(main, room) {
   const toDo = new Set(hints);
   const hint = el("p", { class: "hint" }, hints[0]);
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
+  /** How it ended, once it has. The pictures have to be here by then. */
+  let end = null;
+  prepare();
   canvas.focus({ preventScroll: true });
   const c = canvas.getContext("2d");
 
@@ -245,7 +251,7 @@ export function hold(main, room) {
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
     if (narrow > 0.01) drawDark();
     [left, top] = [homeLeft, homeTop];
-    if (space.over > 10) drawEnd(space.hull > 0);
+    if (space.over > ENDING && !end) main.append((end = ending(space.hull > 0 ? { isWon: true, title: "They're gone" } : { isWon: false })));
   }
 
   /** Stars go by as the ship flies, the near ones faster. */
@@ -549,19 +555,6 @@ export function hold(main, room) {
     c.fillStyle = "#7d0f3c";
     c.fillRect(x0, y0, x1 - x0, y1 - y0);
     c.restore();
-  }
-
-  function drawEnd(isWon) {
-    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    c.font = `${Math.min(width / 7, 110)}px Anton, sans-serif`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.lineWidth = 14;
-    c.lineJoin = "round";
-    c.strokeStyle = "#090909";
-    c.strokeText(isWon ? "THEY'RE GONE" : "SHIP LOST", width / 2, height / 2);
-    c.fillStyle = isWon ? "#eadccb" : "#dc1f3a";
-    c.fillText(isWon ? "THEY'RE GONE" : "SHIP LOST", width / 2, height / 2);
   }
 
   /** The legs and the body of a color, as large as they are drawn now, or null until they have come. */

@@ -31,7 +31,7 @@ you a slow connection, with 80 ms more each way: `http://127.0.0.1:7777/?name=An
 - **A lobby.** Anyone can press Start, and that takes everyone along. Who comes later goes right in.
 - **Movement that feels good.** You move at once, bump into others where they really are, and nothing jumps when a guess was wrong.
 - **Coming back.** After a reload or a lost connection you have your place back, for 30 seconds.
-- **One look.** Black cut paper with blood red showing through.
+- **One look.** Worn steel, red paint and warm light in nearly black space.
 
 What it doesn't have, on purpose: a database, accounts, and anything that is kept after everyone left. Rooms are only in memory.
 
@@ -44,7 +44,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | [docs/blood.md](docs/blood.md) | Working in Blood: the commands, and what cost us time |
 | [skills/blood/](skills/blood/SKILL.md) | Blood's own guide to writing Blood |
 | [art/README.md](art/README.md) | Making 3D models and isometric pictures with Baku, a Blender without a window |
-| [docs/look.md](docs/look.md) | The design system: colors, type, paper, and how to add to it |
+| [docs/look.md](docs/look.md) | The design system: colors, type, plates, and how to add to it |
 | [docs/explored.md](docs/explored.md) | What we built and measured before this, and what we would do again |
 | [docs/hosting.md](docs/hosting.md) | Putting an app online with Arcane and Traefik |
 
@@ -61,7 +61,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
-| `web/` | The page: `app.js` picks the screen, `lobby.js` and `hold.js` are the screens, `live.js` moves bytes, `style.css` is the look |
+| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
 | `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
 | `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |
