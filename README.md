@@ -4,7 +4,7 @@ A small, clean start for apps and games that several people are in at the same t
 [Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
 runs around on foot, the moment you press a key, also on a slow connection. The guns on each side, the air pump, the helm and the star map need power, and there are only three
 power cells to drag between them, with the left mouse button held down, or with E to grab and E to let go. Everything else is done with Space held down: at the wheel, one
-steers by a compass, at the star map, one finds the way and tells the one at the wheel, and at one of the six guns, Gatling cannons, the left button shoots until the barrels are too hot.
+steers by a compass, at the star map, one finds the way and tells the one at the wheel, and at one of the six guns, Gatling cannons, the left button shoots until the barrels are too hot. What can be used has a pale ring around it, and shows its key when one is near. On a phone, there is a stick, and one button that comes up next to those things.
 
 **A run** takes about ten minutes. Three cores have to get to the Gate. There are four on the star map, and most have a guard, with NPC written on it, whose shells make holes that let the air out, until someone patches them, and fires, until someone comes with an extinguisher from the supplies. To take a core, the ship has to stop next to it. The
 Cold comes from behind, and breaks the hull of who is too slow. At the Gate, the crew has to hold out for half a minute, and then they are through.
@@ -65,7 +65,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
-| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `live.js` moves bytes, `style.css` is the look |
+| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
 | `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
 | `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |
