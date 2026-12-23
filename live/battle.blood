@@ -13,18 +13,18 @@ const FOE_REACH: f64 = 4.2
 /// How hard it can push itself: a little more than we can, so it is never lost.
 const FOE_THRUST: f64 = 10.0
 
-/// Where to stand to work the gun, and where shells leave it. It is on top of the hull, so they go over the deck.
+/// Where to stand to work the gun, and where shells leave it. It is on the upper side of the hull, and the other ship flies alongside there.
 pub const GUNNER: Spot = Spot { x: 18.5, y: 2.5 }
 pub const MUZZLE: Spot = Spot { x: 19.5, y: -0.8 }
 /// Moments at the start in which the other ship doesn't shoot, so that everyone can get to a place. It is sent as one byte.
 const PEACE: u64 = 250
-/// How fast our gun turns in a second, how far up and down, how many moments it takes to load, and how fast shells are.
+/// Straight out of the side, in radians. How fast our gun turns in a second, how far to each side, how many moments it takes to load, and how fast shells are.
+const OUTWARD: f64 = -1.570_796_326_794_896_6
 const TURN: f64 = 0.7
-const UP: f64 = 0.6
-const DOWN: f64 = 0.9
+const ASIDE: f64 = 0.8
 pub const LOAD: u64 = 45
 const SHELL: f64 = 24.0
-const FOE_SHELL: f64 = 28.0
+const FOE_SHELL: f64 = 20.0
 /// How much slower the ship gets when it shoots, and how much of its speed a shell that hits gives to it.
 const KICK: f64 = 0.3
 const HIT: f64 = 0.08
@@ -68,7 +68,7 @@ pub struct Space {
     pub holes: Vec<Hole>
     /// In the gun room, at the air pump, at the helm and in the hall: 1 is as much as there should be.
     pub air: Vec<f64>
-    /// Which way our gun points, in radians: 0 is ahead, and more is further down.
+    /// Which way our gun points, in radians: 0 is ahead, `OUTWARD` is up, and more is further to the right.
     pub aim: f64
     /// Moments until our gun and theirs can shoot.
     pub load: u64
@@ -92,7 +92,7 @@ pub fn Space.new() -> Space {
     let start = station(0)
     Space {
         bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, GUN.x, GUN.y), resting(SHIP, 0.0, 0.0), resting(FOE, start.x, start.y)], shells: [], holes: []
-        air: [1.0, 1.0, 1.0, 1.0], aim: 0.2, load: LOAD, foe_load: PEACE, volley: false, hull: HULL, foe_hull: FOE_HULL, over: 0, time: 0, shots: 0
+        air: [1.0, 1.0, 1.0, 1.0], aim: OUTWARD - 0.2, load: LOAD, foe_load: PEACE, volley: false, hull: HULL, foe_hull: FOE_HULL, over: 0, time: 0, shots: 0
     }
 }
 
@@ -107,10 +107,10 @@ pub fn room_at(x: f64, y: f64) -> u64 { if x > 21.75 { 2 } else if y < 6.25 { 0 
 /// Whether a place, counted from our ship's corner, is on board.
 priv fn is_aboard(x: f64, y: f64) -> bool { x > 0.0 && x < WIDE && y > 0.0 && y < DEEP && x - y < WIDE - BOW && x + y < WIDE - BOW + DEEP }
 
-/// Where the other ship wants to be, counted from our corner. It sways, so one has to aim.
+/// Where the other ship wants to be, counted from our corner: alongside, as our ship is far longer than its deck. It sways, so one has to aim.
 priv fn station(time: u64) -> Spot {
     let t = time.to_f64() * MOMENT
-    Spot { x: WIDE + 16.0 + 4.0 * (t * 0.23).sin(), y: DEEP / 2.0 + 7.0 * (t * 0.41).sin() }
+    Spot { x: WIDE / 2.0 + 9.0 * (t * 0.41).sin(), y: -25.0 + 3.0 * (t * 0.23).sin() }
 }
 
 /// Our ship gets this much faster at once, and what is on board stays behind.
@@ -140,7 +140,7 @@ priv fn Space.work_gun(mut s: Space, ship: Body) {
     if !has_power(s.bodies, GUN) { return }
     if s.load > 0 { s.load -= 1 }
     let .Some(i) = gunner(s.bodies) else { return }
-    s.aim = std.num.clamp(s.aim + wanted(s.bodies[i].push).y * TURN * MOMENT, -UP, DOWN)
+    s.aim = std.num.clamp(s.aim + wanted(s.bodies[i].push).x * TURN * MOMENT, OUTWARD - ASIDE, OUTWARD + ASIDE)
     if s.load > 0 { return }
     s.load = LOAD
     s.shots += 1
@@ -162,7 +162,7 @@ priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     s.foe_load = if s.volley { 10 } else { 190 - std.num.min(crew, 5) * 15 }
     s.shots += 1
     let to = TARGETS[s.shots * 7 % TARGETS.len()]
-    let from = Spot { x: foe.x - 4.5, y: foe.y }
+    let from = Spot { x: foe.x, y: foe.y + 4.5 }
     let x = ship.x + to.x - from.x
     let y = ship.y + to.y - from.y
     let left = ((x * x + y * y).sqrt() / FOE_SHELL / MOMENT).round().to_u64() + 1

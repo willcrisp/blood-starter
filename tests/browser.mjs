@@ -286,7 +286,7 @@ const tests = {
     const held = new Set();
     await until("a hit on both sides", async () => {
       const foe = await thing(ann, 64_001), { aim, hull, foeHull, holes } = await space(ann), off = Math.atan2(foe.y + 0.8, foe.x - 19.5) - aim;
-      for (const [code, is] of [["KeyS", off > 0.03], ["KeyW", off < -0.03]]) {
+      for (const [code, is] of [["KeyD", off > 0.03], ["KeyA", off < -0.03]]) {
         if (is === held.has(code)) continue;
         await ann.keyboard[is ? "down" : "up"](code);
         held[is ? "add" : "delete"](code);
@@ -354,9 +354,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([6, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([7, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [6, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [7, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

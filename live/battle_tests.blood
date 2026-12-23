@@ -20,8 +20,8 @@ test "the gun: it loads, shoots, kicks and hits, and without power it does nothi
         let ship = s.find(SHIP)
         let x = foe.x - ship.x - MUZZLE.x
         let y = foe.y - ship.y - MUZZLE.y
-        let off = y / x - s.aim.sin() / s.aim.cos()
-        for b in mut s.bodies { if b.id == 1 { b.push.y = if off > 0.03 { 30 } else if off < -0.03 { 0 } else { 15 } } }
+        let off = s.aim.cos() / s.aim.sin() - x / y
+        for b in mut s.bodies { if b.id == 1 { b.push.x = if off > 0.03 { 30 } else if off < -0.03 { 0 } else { 15 } } }
         step(mut s)
         let ours: u64 = 0
         for one in s.shells { if one.is_ours { ours += 1 } }

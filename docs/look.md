@@ -59,6 +59,11 @@ letters, or iPhones zoom in.
 
 WFTL in bone, slanted, with streaks of blood left behind, and "Way Faster Than Light" in Anton below. It is above the first two screens, and never over the game. [art/title.js](../art/title.js) makes it, and the icon of the tab too.
 
+## The ship and the crew
+
+They are not paper: a worn, armored battlecruiser in dark steel and red, with its roof off, and small mechs in the colors of the people. Both are pictures from straight above. What is drawn on top of them (rings, names, holes, shells) stays
+flat and bright, so that one sees at once what matters. Mechs run on their legs and turn to what they do.
+
 ## Models and pictures
 
 Trees, tiles, ships and such are made of the same paper, in 3D, with one camera and one light for all of them. [art/README.md](../art/README.md) says how.
