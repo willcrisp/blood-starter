@@ -214,12 +214,12 @@ priv fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
     }
 }
 
-/// Everyone who holds on near a hole and has no other work patches it.
+/// Everyone who works near a hole, and not at the helm or the gun, patches it.
 priv fn Space.patch(mut s: Space) {
     let at_helm = pilot(s.bodies)
     let at_gun = gunner(s.bodies)
     for i in 0..s.bodies.len() {
-        if !grabs(s.bodies[i]) || at_helm == .Some(i) || at_gun == .Some(i) { continue }
+        if !works(s.bodies[i]) || at_helm == .Some(i) || at_gun == .Some(i) { continue }
         for hole in mut s.holes {
             if hole.left == 0 || far_from(s.bodies[i], Spot { x: hole.x, y: hole.y }) > PATCH_REACH { continue }
             hole.left -= 1

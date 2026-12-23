@@ -128,7 +128,7 @@ pub fn View.start(mut v: View) { if v.online { v.say(.Start) } }
 pub fn View.back(mut v: View) { if v.online { v.say(.Back) } }
 
 /// How we push from now on.
-pub fn View.push(mut v: View, x: u8, y: u8, grab: bool) { v.beat.act = Push { x: std.num.min(x, MOST), y: std.num.min(y, MOST), grab } }
+pub fn View.push(mut v: View, x: u8, y: u8, grab: bool, work: bool) { v.beat.act = Push { x: std.num.min(x, MOST), y: std.num.min(y, MOST), grab, work } }
 
 // ---- Where everyone is ----
 
@@ -202,7 +202,7 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
 pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     while v.is_started && v.beat.is_due(now) {
         let act = v.beat.act
-        if v.beat.says(now) { v.say(.Push { round: v.round, n: v.beat.n, at: v.beat.at, x: act.x, y: act.y, grab: act.grab }) }
+        if v.beat.says(now) { v.say(.Push { round: v.round, n: v.beat.n, at: v.beat.at, x: act.x, y: act.y, grab: act.grab, work: act.work }) }
         v.play(act)
         v.beat.next()
     }
@@ -236,7 +236,7 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         if b.id == FOE { at = at.minus(ship_shown) }
         let x = (b.push.x.to_f64() - 15.0) / 15.0
         let y = (b.push.y.to_f64() - 15.0) / 15.0
-        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, b.breath] { put(mut out, x) }
+        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath] { put(mut out, x) }
     }
 }
 

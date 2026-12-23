@@ -4,7 +4,7 @@ namespace live
 priv fn alone(x: f64, y: f64) -> Space {
     let s = Space.new()
     let one = resting(1, x, y)
-    one.push.grab = true
+    one.push.work = true
     s.bodies.push(one)
     s
 }
@@ -114,7 +114,7 @@ test "a whole fight looks the same after it was packed" (random: u64) {
     r.start()
     let ends: u64 = 0
     for i in 0..4000u64 {
-        for b in mut r.space.bodies { if b.id < SHIP && dice.below(15) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(3) > 0 } } }
+        for b in mut r.space.bodies { if b.id < SHIP && dice.below(15) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(3) > 0, work: dice.below(3) > 0 } } }
         step(mut r.space)
         if r.space.over == 1 { ends = i }
         if i % 10 != 0 { continue }

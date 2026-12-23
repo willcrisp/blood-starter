@@ -37,7 +37,7 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
     for i in 1..4000u64 {
         let now = i.to_f64() * 10.0
         for p in 0..4u64 {
-            if dice.below(60) == 0 { pages[p].push(dice.below(31).to_u8(), dice.below(31).to_u8(), dice.below(2) == 0) }
+            if dice.below(60) == 0 { pages[p].push(dice.below(31).to_u8(), dice.below(31).to_u8(), dice.below(2) == 0, dice.below(2) == 0) }
             for m in down { if m.1 == p && m.0 <= now { assert pages[p].receive(m.2, now) } }
             if i % 2 == 0 {
                 let out = std.bytes.Bytes.new()
@@ -66,7 +66,7 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
         for m in up {
             if m.0 > now { continue }
             let said: Option<ToServer> = decode(m.2)
-            if said is .Some(.Push { round, n, at, x, y, grab }) { r.push(pages[m.1].you, round, n, at, Push { x, y, grab }) }
+            if said is .Some(.Push { round, n, at, x, y, grab, work }) { r.push(pages[m.1].you, round, n, at, Push { x, y, grab, work }) }
         }
         up.retain { m => m.0 > now }
         if i % 5 != 0 { continue }
@@ -101,8 +101,8 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
 test "orders wait for their moment, and what comes too late is done at once" {
     let o: Orders<Push> = Orders.new()
     o.at = 10
-    assert o.take(1, 12, Push { x: 30, y: 15, grab: false }) == ON_TIME + 2
-    assert o.take(2, 7, Push { x: 0, y: 15, grab: false }) == ON_TIME - 3
+    assert o.take(1, 12, Push { x: 30, y: 15, grab: false, work: false }) == ON_TIME + 2
+    assert o.take(2, 7, Push { x: 0, y: 15, grab: false, work: false }) == ON_TIME - 3
     let now = o.due()
     assert now.len() == 1 && now[0].who == 2
     o.next()
@@ -122,7 +122,7 @@ test "nobody gets off the ship or into each other" (random: u64) {
     for i in 0..PEOPLE { assert r.join("p", "$i") is .Some(_) }
     r.start()
     for i in 1..400u64 {
-        for b in mut r.space.bodies { if dice.below(12) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(2) == 0 } } }
+        for b in mut r.space.bodies { if dice.below(12) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(2) == 0, work: dice.below(2) == 0 } } }
         run(mut r.space.bodies)
         for b in r.space.bodies {
             let reach = if is_cell(b.id) { CELL_REACH } else { REACH }
@@ -141,11 +141,11 @@ test "nobody gets off the ship or into each other" (random: u64) {
 }
 
 test "someone runs: soon at full speed and soon at rest, no faster with two keys, and along a wall" {
-    let all: Vec<Body> = [Body { id: 1, x: 10.0, y: 7.5, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false }, breath: 1.0 }]
+    let all: Vec<Body> = [Body { id: 1, x: 10.0, y: 7.5, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: false }, breath: 1.0 }]
     for _i in 0..7u64 { run(mut all) }
     assert (all[0].vx - 11.0).abs() < 0.001 && all[0].vy == 0.0
     // Down as well: as fast as before, and as much down as to the side.
-    all[0].push = Push { x: 30, y: 30, grab: false }
+    all[0].push = Push { x: 30, y: 30, grab: false, work: false }
     for _i in 0..7u64 { run(mut all) }
     assert (all[0].vx - all[0].vy).abs() < 0.001 && ((all[0].vx * all[0].vx + all[0].vy * all[0].vy).sqrt() - 11.0).abs() < 0.001
     // Into the wall below, and on along it.
@@ -159,7 +159,7 @@ test "someone runs: soon at full speed and soon at rest, no faster with two keys
 }
 
 /// Someone in front of the cell, on its left, who grabs it and runs `x`.
-priv fn grabber(id: u64, x: f64, push: u8) -> Body { Body { id, x, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: push, y: 15, grab: true }, breath: 1.0 } }
+priv fn grabber(id: u64, x: f64, push: u8) -> Body { Body { id, x, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: push, y: 15, grab: true, work: false }, breath: 1.0 } }
 priv fn cell_at(x: f64) -> Body { Body { id: CELL, x, y: 9.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 } }
 
 test "the cell: one drags it slowly, two are faster, equals get nowhere, and it slides on when let go" {
@@ -181,8 +181,8 @@ test "the cell: one drags it slowly, two are faster, equals get nowhere, and it 
     assert one[1].x < x
     // Also against the ship, when it speeds up the other way.
     let up: Vec<Body> = [
-        Body { id: 1, x: 12.0, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: true }, breath: 1.0 }, Body { id: CELL, x: 10.4, y: 9.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }
-        Body { id: 2, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: true }, breath: 1.0 }
+        Body { id: 1, x: 12.0, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: true, work: false }, breath: 1.0 }, Body { id: CELL, x: 10.4, y: 9.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }
+        Body { id: 2, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: true }, breath: 1.0 }
         Body { id: CELL + 1, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }
     ]
     for _i in 0..30u64 { run(mut up) }
@@ -192,8 +192,8 @@ test "the cell: one drags it slowly, two are faster, equals get nowhere, and it 
 test "who runs into the one with the cell can knock it loose" {
     // Running along the hall, into the one who holds it.
     let all: Vec<Body> = [
-        Body { id: 1, x: 14.0, y: 8.6, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 15, grab: true }, breath: 1.0 }, Body { id: CELL, x: 14.0, y: 10.2, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }
-        Body { id: 2, x: 8.0, y: 8.4, vx: 11.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false }, breath: 1.0 }
+        Body { id: 1, x: 14.0, y: 8.6, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 15, grab: true, work: false }, breath: 1.0 }, Body { id: CELL, x: 14.0, y: 10.2, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }
+        Body { id: 2, x: 8.0, y: 8.4, vx: 11.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: false }, breath: 1.0 }
     ]
     let is_loose = false
     for _i in 0..40u64 {
@@ -207,7 +207,7 @@ test "who runs into the one with the cell can knock it loose" {
 
 test "the helm: with power, one steers, the ship keeps its speed, loose cells slide and those in a socket stay" {
     let all: Vec<Body> = [
-        Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: true }, breath: 1.0 }, Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }
+        Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: true }, breath: 1.0 }, Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }
         Body { id: CELL + 1, x: 15.0, y: 9.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 }
     ]
     for _i in 0..20u64 { run(mut all) }
@@ -220,7 +220,7 @@ test "the helm: with power, one steers, the ship keeps its speed, loose cells sl
     // Without power, nothing happens at the helm.
     all[1].x = 24.5
     all[1].y = 5.0
-    all[0].push = Push { x: 15, y: 30, grab: true }
+    all[0].push = Push { x: 15, y: 30, grab: false, work: true }
     for _i in 0..5u64 { run(mut all) }
     assert all[3].vy == 0.0 && !has_power(all, HELM)
 }
@@ -238,9 +238,16 @@ test "a cell that comes near a socket goes in, and one person can take it out" {
     for _i in 0..40u64 { run(mut all) }
     assert has_power(all, GUN)
     all[0].x = GUN.x + REACH + CELL_REACH
-    all[0].push = Push { x: 30, y: 15, grab: true }
+    all[0].push = Push { x: 30, y: 15, grab: true, work: false }
     for _i in 0..40u64 { run(mut all) }
     assert !has_power(all, GUN) && all[1].x > GUN.x + 2.0
+    // Hands that work don't hold on to it, so it stays when they leave.
+    all[0].push = Push { x: 30, y: 15, grab: false, work: true }
+    let at = all[1].x
+    all[1].vx = 0.0
+    all[0].vx = 0.0
+    for _i in 0..20u64 { run(mut all) }
+    assert (all[1].x - at).abs() < 0.01
 }
 
 test "a lobby: names, colors, and a full room" {
@@ -265,7 +272,7 @@ test "a place is kept for a while, and a new round forgets the old one" {
     let _ = r.join("Ann", "a")
     let _ = r.join("Bob", "b")
     r.start()
-    r.push(1, 1, 1, 1, Push { x: 30, y: 15, grab: false })
+    r.push(1, 1, 1, 1, Push { x: 30, y: 15, grab: false, work: false })
     for _i in 0..5u64 { r.tick() }
     let x = r.space.bodies[0].x
     r.lose(1, 1000)
@@ -283,8 +290,8 @@ test "a place is kept for a while, and a new round forgets the old one" {
     assert !r.is_started
     r.start()
     // This one is from the first round.
-    r.push(2, 1, 99, 1, Push { x: 0, y: 0, grab: false })
-    r.push(2, 2, 1, 1, Push { x: 30, y: 15, grab: false })
+    r.push(2, 1, 99, 1, Push { x: 0, y: 0, grab: false, work: false })
+    r.push(2, 2, 1, 1, Push { x: 30, y: 15, grab: false, work: false })
     r.tick()
     for b in r.space.bodies { if b.id == 2 { assert b.push.x == 30 } }
 }

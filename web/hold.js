@@ -19,13 +19,14 @@ const LEAST = 14;
 /** How thick the walls are, and how far someone gets with two steps, in units. */
 const WALL = 0.5, STRIDE = 3.4;
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
-const GRABS = new Set(["Space", "KeyE"]);
+/** How long E still waits for a cell to come near, in milliseconds. */
+const WAIT = 300;
 
 export function hold(main, room) {
-  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with the arrow keys." });
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
   // One at a time, until each was done once.
   const isTouch = matchMedia("(pointer: coarse)").matches;
-  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the gun to shoot", "Hold a second finger at a hole to patch it"] : ["WASD, or hold the mouse where you want to go", "Hold Space to grab a power cell", "Hold Space at the wheel to steer", "Hold Space at the gun to shoot, W and S to aim", "Hold Space at a hole to patch it"];
+  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the gun to shoot", "Hold a second finger at a hole to patch it"] : ["Run with WASD", "Hold left click to grab a power cell, or press E", "Hold Space at the wheel to steer", "Hold Space at the gun to shoot, W and S to aim", "Hold Space at a hole to patch it"];
   const toDo = new Set(hints);
   const hint = el("p", { class: "hint" }, hints[0]);
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -34,8 +35,10 @@ export function hold(main, room) {
 
   // ---- Pushing ----
 
-  const held = new Set(), grabs = new Set();
-  let steerer = null, aim = null, me = null;
+  // Left click grabs while it is down, and E until it is pressed again or the cell is lost: `gripAt` is when we last had one. Space works.
+  // On a touch screen, any finger after the first does both.
+  const held = new Set(), fingers = new Set();
+  let steerer = null, aim = null, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
@@ -47,36 +50,52 @@ export function hold(main, room) {
       const [a, b] = [(aim[0] - left) / scale - me.x, (aim[1] - top) / scale - me.y], far = Math.hypot(a, b);
       if (far > 0.25) [x, y] = [a, b].map((to) => (to / far) * Math.min(1, far / 2.5));
     }
-    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), grabs.size > 0);
+    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || fingers.size > 0, isWorking || fingers.size > 0);
   }
   const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
   listen(window, "keydown", (event) => {
-    const keys = event.code in KEYS ? held : GRABS.has(event.code) ? grabs : null;
-    if (!keys || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code in KEYS) held.add(event.code);
+    else if (event.code === "Space") isWorking = true;
+    else if (event.code !== "KeyE") return;
+    else if (!event.repeat) [isGripped, gripAt] = [!isGripped, performance.now()];
     event.preventDefault();
-    keys.add(event.code);
   });
   listen(window, "keyup", (event) => {
     held.delete(event.code);
-    grabs.delete(event.code);
+    if (event.code === "Space") isWorking = false;
   });
   // Keys that go up while another window has them are never heard of.
   listen(window, "blur", () => {
     held.clear();
-    grabs.clear();
+    fingers.clear();
+    isClicked = isWorking = false;
     steerer = aim = null;
   });
   const point = (event) => (aim = [event.offsetX, event.offsetY]);
+  /** A second mouse button comes as a move, so every event says anew whether the left one is down. */
+  function click({ buttons }) {
+    const isDown = (buttons & 1) === 1;
+    // Letting go of the button lets go of the cell, whatever E did before.
+    if (isDown && !isClicked) isGripped = false;
+    isClicked = isDown;
+  }
+  listen(canvas, "contextmenu", (event) => event.preventDefault());
   listen(canvas, "pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
-    // The first finger steers, and any other one grabs.
-    if (steerer !== null && steerer !== event.pointerId) return grabs.add(event.pointerId);
+    if (event.pointerType === "mouse") return click(event);
+    // The first finger steers, and any other one grabs and works.
+    if (steerer !== null && steerer !== event.pointerId) return fingers.add(event.pointerId);
     steerer = event.pointerId;
     point(event);
   });
-  listen(canvas, "pointermove", (event) => event.pointerId === steerer && point(event));
+  listen(canvas, "pointermove", (event) => {
+    if (event.pointerType === "mouse") click(event);
+    else if (event.pointerId === steerer) point(event);
+  });
   for (const type of ["pointerup", "pointercancel"]) listen(canvas, type, (event) => {
-    grabs.delete(event.pointerId);
+    if (event.pointerType === "mouse") return click(event);
+    fingers.delete(event.pointerId);
     if (event.pointerId === steerer) steerer = aim = null;
   });
 
@@ -128,8 +147,8 @@ export function hold(main, room) {
     const cells = all.filter((one) => one.id >= CELL), ship = all.find((one) => one.id === SHIP), foe = all.find((one) => one.id === FOE), space = room.space;
     const powered = SOCKETS.map((socket) => cells.some((cell) => near(cell, socket, SEATED)));
     // As in `pilot` in space.blood.
-    const pilot = powered[2] ? all.find((one) => one.id < SHIP && one.grab && one.breath >= 0 && near(one, SEAT, SEAT_REACH)) : null;
-    const gunner = powered[0] ? all.find((one) => one.id < SHIP && one.grab && one.breath >= 0 && near(one, GUNNER, SEAT_REACH)) : null;
+    const pilot = powered[2] ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, SEAT, SEAT_REACH)) : null;
+    const gunner = powered[0] ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, GUNNER, SEAT_REACH)) : null;
     const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && one !== gunner ? cells.filter((cell) => near(one, cell, REACH + CELL_REACH + ARM)) : []);
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
@@ -140,11 +159,13 @@ export function hold(main, room) {
     isPlaced = Boolean(me);
     if (space && foe) notice(space, foe, now);
     if (me) {
+      if (heldBy(me).length) gripAt = now;
+      else if (now - gripAt > WAIT) isGripped = false;
       if (Math.hypot(me.vx, me.vy) > 3) toDo.delete(hints[0]);
       if (heldBy(me).length) toDo.delete(hints[1]);
       if (me === pilot) toDo.delete(hints[2]);
       if (me === gunner) toDo.delete(hints[3]);
-      if (me.grab && space.holes.some((hole) => near(me, hole, PATCH_REACH) && hole.left < PATCH)) toDo.delete(hints[4]);
+      if (me.work && space.holes.some((hole) => near(me, hole, PATCH_REACH) && hole.left < PATCH)) toDo.delete(hints[4]);
       // A hole is more urgent than anything else, and there is nothing to say about it before.
       const next = space.holes.length && toDo.has(hints[4]) ? hints[4] : [...toDo].find((one) => one !== hints[4]);
       if (next && next !== hint.textContent) hint.textContent = next;

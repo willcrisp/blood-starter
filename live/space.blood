@@ -74,12 +74,13 @@ const SLIP: f64 = 3.5
 /// Each moment is taken in parts, so that nobody jumps through anybody.
 const PARTS: u64 = 2
 
-/// What someone does: a push to the side and down, each from 0 to 30, with 15 for none, and whether their hands hold on to
-/// a cell that is near, or to the helm. A few whole numbers, so that both sides have exactly the same, and it costs three bytes to send.
+/// What someone does: a push to the side and down, each from 0 to 30, with 15 for none, and whether their hands
+/// hold on to a cell that is near (`grab`), and whether they work: steer, shoot or patch, whatever is there to do (`work`). A few whole numbers, so that both sides
+/// have exactly the same, and it costs four bytes to send.
 @derive(Copy, Eq)
-pub struct Push { pub x: u8, pub y: u8, pub grab: bool }
+pub struct Push { pub x: u8, pub y: u8, pub grab: bool, pub work: bool }
 
-pub const REST: Push = Push { x: 15, y: 15, grab: false }
+pub const REST: Push = Push { x: 15, y: 15, grab: false, work: false }
 pub const MOST: u8 = 30
 
 @derive(Copy)
@@ -97,8 +98,9 @@ pub struct Body {
 
 /// Our ship and the other one.
 pub fn is_ship(id: u64) -> bool { id >= SHIP && id < CELL }
-/// Whether someone holds on to something. Who is passed out doesn't.
+/// Whether someone's hands hold on to cells, and whether they work. Who is passed out does neither.
 priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 }
+priv fn works(b: Body) -> bool { b.id < SHIP && b.push.work && b.breath >= 0.0 }
 pub fn is_cell(id: u64) -> bool { id >= CELL }
 priv fn far_from(b: Body, s: Spot) -> f64 { ((b.x - s.x) * (b.x - s.x) + (b.y - s.y) * (b.y - s.y)).sqrt() }
 priv fn far_apart(a: Body, b: Body) -> f64 { far_from(a, Spot { x: b.x, y: b.y }) }
@@ -231,17 +233,17 @@ pub fn has_power(all: Vec<Body>, socket: Spot) -> bool {
     all.any({ b => is_cell(b.id) && far_from(b, socket) < SEATED })
 }
 
-/// Who steers: the first one who holds on at the helm, while that has power.
+/// Who steers: the first one who works at the helm, while that has power.
 priv fn pilot(all: Vec<Body>) -> Option<u64> {
     if !has_power(all, HELM) { return .None }
-    for i in 0..all.len() { if grabs(all[i]) && far_from(all[i], SEAT) < SEAT_REACH { return .Some(i) } }
+    for i in 0..all.len() { if works(all[i]) && far_from(all[i], SEAT) < SEAT_REACH { return .Some(i) } }
     .None
 }
 
 /// Who works the gun, in the same way.
 priv fn gunner(all: Vec<Body>) -> Option<u64> {
     if !has_power(all, GUN) { return .None }
-    for i in 0..all.len() { if grabs(all[i]) && far_from(all[i], GUNNER) < SEAT_REACH { return .Some(i) } }
+    for i in 0..all.len() { if works(all[i]) && far_from(all[i], GUNNER) < SEAT_REACH { return .Some(i) } }
     .None
 }
 

@@ -54,7 +54,7 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
         push_part(mut out, b.vy, SPEEDS)
         out.push_byte(b.push.x)
         out.push_byte(b.push.y)
-        out.push_byte(if b.push.grab { 1 } else { 0 })
+        out.push_byte((if b.push.grab { 1 } else { 0 }) + (if b.push.work { 2 } else { 0 }))
         out.push_byte((b.breath * 100.0 + 100.0).round().to_u8())
     }
 }
@@ -92,7 +92,7 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
         let b = resting(two(bytes, at), part(bytes, at + 2, PLACES) + WIDE / 2.0, part(bytes, at + 4, PLACES) + DEEP / 2.0)
         b.vx = part(bytes, at + 6, SPEEDS)
         b.vy = part(bytes, at + 8, SPEEDS)
-        b.push = Push { x: bytes[at + 10], y: bytes[at + 11], grab: bytes[at + 12] == 1 }
+        b.push = Push { x: bytes[at + 10], y: bytes[at + 11], grab: bytes[at + 12] % 2 == 1, work: bytes[at + 12] >= 2 }
         b.breath = (bytes[at + 13].to_f64() - 100.0) / 100.0
         s.bodies.push(b)
         at += BODY
