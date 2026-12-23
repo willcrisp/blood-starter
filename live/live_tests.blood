@@ -102,7 +102,7 @@ test "orders wait for their moment, and what comes too late is done at once" {
     assert o.all.len() <= FUTURE + 1
 }
 
-test "nobody gets off the sheet or into each other" (random: u64) {
+test "nobody gets out of the box or into each other" (random: u64) {
     let dice = std.rand.seeded(random % 1_000_000)
     let r = Room.new()
     for i in 0..PEOPLE { assert r.join("p", "$i") is .Some(_) }
@@ -119,6 +119,24 @@ test "nobody gets off the sheet or into each other" (random: u64) {
         assert a.vx.abs() < 0.01 && a.vy.abs() < 0.01
         for b in r.bodies { if a.id < b.id { assert ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).sqrt() > REACH * 2.0 - 0.05 } }
     }
+}
+
+test "someone runs: soon at full speed and soon at rest, no faster with two keys, and along a wall" {
+    let all: Vec<Body> = [Body { id: 1, x: 10.0, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15 } }]
+    for _i in 0..7u64 { step(mut all) }
+    assert (all[0].vx - 11.0).abs() < 0.001 && all[0].vy == 0.0
+    // Down as well: as fast as before, and as much down as to the side.
+    all[0].push = Push { x: 30, y: 30 }
+    for _i in 0..7u64 { step(mut all) }
+    assert (all[0].vx - all[0].vy).abs() < 0.001 && ((all[0].vx * all[0].vx + all[0].vy * all[0].vy).sqrt() - 11.0).abs() < 0.001
+    // Into the wall below, and on along it.
+    for _i in 0..24u64 { step(mut all) }
+    let x = all[0].x
+    step(mut all)
+    assert all[0].y == DEEP - REACH && all[0].x > x + 0.2
+    all[0].push = REST
+    for _i in 0..7u64 { step(mut all) }
+    assert all[0].vx == 0.0 && all[0].vy == 0.0
 }
 
 test "a lobby: names, colors, and a full room" {

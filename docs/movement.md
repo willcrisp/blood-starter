@@ -63,8 +63,8 @@ In `live/space.blood`:
 
 Then draw it in `web/hold.js`, and raise `VERSION`.
 
-**How it feels** is mostly in three numbers: `SPEED`, `GRIP` (how soon you get there) and `GLIDE` (how long you go on). More grip is snappier, less is heavier. A
-ship over empty space has no glide at all, and only a push: that is a different `go`, not a different `beat`.
+**How it feels** is mostly in two numbers: `SPEED`, and `GRIP`, how much feet can change it in a second. People start, turn and stop with the same grip, 1 g, so a stop from
+full speed takes a third of a second and a bit over a meter for real. More grip is snappier, less is ice. A ship over empty space has no grip at all, and only a push: that is a different `go`, not a different `beat`.
 
 **NPCs** should not be a surprise either. Two ways worked: let both sides work out what they do as part of `step`, or let the server decide half a second ahead and send it
 along.
