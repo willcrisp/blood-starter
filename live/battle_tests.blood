@@ -3,6 +3,12 @@ namespace live
 /// A new round in which the first of the other ships has found us.
 priv fn found() -> Space {
     let s = Space.new()
+    let i: u64 = 0
+    while s.mission.places[i].kind == .Rocks { i += 1 }
+    let home = home_of(s.mission.places[i])
+    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, home.x, home.y) } }
+    s.mission.guard = i
+    s.foe_hull = FOE_HULL
     s.is_awake = true
     s.foe_load = PEACE
     let at = station(0)
@@ -111,25 +117,59 @@ test "without air one passes out, and comes to in the middle of the ship" {
     assert is_out && is_back
 }
 
-test "the way: a ship that is lost makes room for the next, a yard repairs, and a gate ends it" {
+/// Puts our ship somewhere in space, at rest.
+priv fn Space.put(mut s: Space, x: f64, y: f64) { for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, x, y) } } }
+
+test "a whole run: guards that wait, wake up and go home, cores, the yard, and the last stand at the Gate" (random: u64) {
     let s = Space.new()
+    s.mission = Mission.new(random % 65_536)
     for _i in 0..200u64 { step(mut s) }
     // Nobody comes while we are far away.
-    assert !s.is_awake && s.shells.len() == 0
-    for b in mut s.bodies { if b.id == SHIP { b.x = LAIRS[0].x - 60.0 } }
-    step(mut s)
-    assert s.is_awake
-    s.foe_hull = 0
-    for _i in 0..BURNS + 1 { step(mut s) }
-    assert s.lair == 1 && !s.is_awake && s.foe_hull == FOE_HULL && s.find(FOE).x == LAIRS[1].x
-    s.hull = 5
-    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, YARD.x, YARD.y) } }
-    for _i in 0..100u64 { step(mut s) }
-    assert s.hull == 10 && s.over == 0
-    for b in mut s.bodies { if b.id == SHIP { b.x = GATE.x } }
-    for b in mut s.bodies { if b.id == SHIP { b.y = GATE.y } }
-    for _i in 0..10u64 { step(mut s) }
-    assert s.over == 10 && s.hull == 10
+    assert s.foe_hull == 0 && s.shells.len() == 0
+    for i in 0..GATE {
+        let p = s.mission.places[i]
+        if p.kind == .Yard {
+            let hull = s.hull
+            s.put(p.x, p.y)
+            for _i in 0..60u64 { step(mut s) }
+            assert s.hull == std.num.min(hull + 3, HULL)
+            continue
+        }
+        let cores = s.mission.cores()
+        if cores == CORES { continue }
+        if p.kind != .Rocks {
+            // It sleeps while we look at it from far away.
+            s.put(p.x - 250.0, p.y)
+            for _i in 0..50u64 { step(mut s) }
+            assert s.foe_hull == TOUGH + TOUGHER * cores && !s.is_awake
+            s.put(p.x - 60.0, p.y)
+            step(mut s)
+            assert s.is_awake
+            // Away and back
+            s.put(p.x - HUNT - 60.0, p.y)
+            step(mut s)
+            assert !s.is_awake && s.foe_hull > 0
+        }
+        s.put(p.x, p.y)
+        for _i in 0..=TAKE { step(mut s) }
+        if p.kind != .Rocks { assert s.mission.cores() == cores }
+        assert s.is_awake
+        s.foe_hull = 0
+        s.hull = HULL
+        s.put(p.x, p.y)
+        for _i in 0..=TAKE + BURNS { step(mut s) }
+        assert s.mission.cores() == cores + 1 && s.mission.guard == NOWHERE
+    }
+    let gate = s.mission.places[GATE]
+    for i in 0..OPEN {
+        assert s.over == 0
+        // Holding out: whoever plays this patches and shoots very well.
+        s.put(gate.x, gate.y)
+        s.hull = HULL
+        step(mut s)
+        if i == 10 { assert s.foe_hull == FOE_HULL && s.is_awake }
+    }
+    assert s.over > 0 && s.hull > 0
 }
 
 test "the end: when our ship is gone, nobody shoots, and then everyone is in the lobby again" {
@@ -151,6 +191,10 @@ test "a whole fight looks the same after it was packed" (random: u64) {
     let r = Room.new()
     for i in 0..5u64 { assert r.join("p", "$i") is .Some(_) }
     r.start()
+    let from = found()
+    for b in mut r.space.bodies { if is_ship(b.id) { b = from.find(b.id) } }
+    r.space.mission = from.mission
+    r.space.foe_hull = FOE_HULL
     r.space.is_awake = true
     let ends: u64 = 0
     for i in 0..4000u64 {
@@ -163,6 +207,9 @@ test "a whole fight looks the same after it was packed" (random: u64) {
         let .Some(s) = read_space(out.view_of(), 0) else { assert false }
         assert s.bodies.len() == r.space.bodies.len() && s.shells.len() == r.space.shells.len() && s.holes.len() == r.space.holes.len()
         assert s.hull == r.space.hull && s.time == r.space.time && s.aim == r.space.aim && s.shots == r.space.shots && s.volley == r.space.volley
+        let m = r.space.mission
+        assert s.mission.guard == m.guard && s.mission.cores() == m.cores() && s.mission.at == m.at && s.mission.taken == m.taken && s.mission.opened == m.opened
+        for k in 0..STOPS { assert s.mission.places[k].x == m.places[k].x && s.mission.places[k].kind == m.places[k].kind && s.mission.places[k].is_free == m.places[k].is_free }
         assert s.heat == r.space.heat && s.is_jammed == r.space.is_jammed
         for b in r.space.bodies {
             let same = s.find(b.id)

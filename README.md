@@ -4,8 +4,10 @@ A small, clean start for apps and games that several people are in at the same t
 [Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
 runs around on foot, the moment you press a key, also on a slow connection. The gun, the air pump and the helm need power, and there are only two
 power cells to drag between them, with the left mouse button held down, or with E to grab and E to let go. Everything else is done with Space held down: at the wheel, one
-steers by a compass, at the star map, one finds the way and tells the one at the wheel, and at the gun, a Gatling cannon, the left button shoots until the barrels are too hot. Other ships, with NPC written on them, wait on the
-way to the Gate and shoot back. Their shells make holes that let the air out, until someone patches them.
+steers by a compass, at the star map, one finds the way and tells the one at the wheel, and at the gun, a Gatling cannon, the left button shoots until the barrels are too hot.
+
+**A run** takes about a quarter of an hour. Three cores have to get to the Gate. There are four on the star map, and most have a guard, with NPC written on it, whose shells make holes that let the air out, until someone patches them. To take a core, the ship has to stop next to it. The
+Cold comes from behind, and breaks the hull of who is too slow. At the Gate, the crew has to hold out for half a minute, and then they are through.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
 
@@ -55,6 +57,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 |---|---|
 | `live/` | The rules. No sockets, clocks or files, so all of it can be tested. |
 | `live/space.blood` | What moves, and how. **The first file to change.** |
+| `live/mission.blood` | What a run is about: the map, the cores, the Cold and the Gate, and how long all of that takes |
 | `live/battle.blood` | The fight: the gun, the other ship, shells, holes and air. How hard it is, is in the numbers at its top. |
 | `live/sight.blood` | How all of that is packed, 20 times a second |
 | `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
@@ -62,7 +65,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
-| `web/` | The page: `app.js` picks the screen, `lobby.js` and `hold.js` are the screens, `live.js` moves bytes, `style.css` is the look |
+| `web/` | The page: `app.js` picks the screen, `lobby.js` and `hold.js` are the screens, `mission.js` says what to do, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
 | `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
 | `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |
