@@ -48,9 +48,21 @@ const PICTURES = [["ship.webp", 13, -52, -20], ["deck-0.webp", 40, -4, -8], ["de
 /** The Gatling cannon, pointing right: `art/gun` makes it. The turret, the barrels, and how they glow, which has 8 pictures in a row that are a sixth of a turn together. */
 const GUN = { wide: 672, deep: 304, scale: 80, pictures: ["base", "barrels", "hot"].map((part) => load(`gun-${part}.webp`)) };
 const CAN_PICTURE = { picture: load("extinguisher.webp"), wide: 2 };
-/** Those who come for us, from straight above, with the bow to the right: so many pixels for a unit, the pixel in the middle, and how far they reach to the side. They are as
- * large as `build_of` in live/battle.blood says. */
-const FOES = { raider: { picture: load("foe-raider.webp"), scale: 23.667, at: [894.7, 392.8], deep: 16 } };
+/** Those who come for us, from straight above, with the front to the right: so many pixels for a unit, the pixel that they turn around, and how far they reach to the side. `eye` and `heat` are places
+ * that glow, `[x, y, reach]`. They are as large as `build_of` in live/battle.blood says. */
+const FOES = {
+  raider: { parts: { all: ["raider", 894.7, 392.8] }, scale: 23.667, deep: 16, heat: [-23.97, -10.78, 4.84] },
+  station: { parts: { all: ["sentinel", 616.9, 644] }, scale: 27.41, deep: 24, heat: [-9.42, 0, 4.26] },
+  rocks: { parts: { all: ["maw", 672.7, 509.6] }, scale: 30.392, deep: 17, heat: [0, 0, 3.11] },
+  wreck: { parts: { all: ["tick", 195.1, 214], fed: ["tick-fed", 195.1, 214] }, scale: 57.931, deep: 13 },
+  gate: { parts: { head: ["leviathan-head", 338.4, 283], body0: ["leviathan-body0", 254.4, 327], body1: ["leviathan-body1", 162, 327], body2: ["leviathan-body2", 252.3, 327], body3: ["leviathan-body3", 249.9, 327], tail: ["leviathan-tail", 754, 247] }, scale: 15.63, deep: 20 },
+};
+/** The leviathan from its tail to its head: which part, how far behind the head it follows, and how large it is. */
+const SPINE = [["tail", 141.7, 0.775], ["body0", 127.6, 0.8], ["body3", 113.5, 0.825], ["body0", 99.4, 0.85], ["body3", 85.3, 0.875], ["body0", 71.3, 0.9], ["body3", 57.2, 0.925], ["body2", 43.1, 0.95], ["body1", 29, 0.975], ["body0", 15, 1], ["head", 0, 1]];
+/** How many ticks there are when nobody has shot at them yet, and how many rounds each one takes. */
+const TICKS = 13, TICK_HULL = 9;
+/** The picture of a part, from when it is first needed. */
+const pictureOf = (part) => (part[3] ??= load(`foe-${part[0]}.webp`));
 /** Where flames come out, `[x, y, half their width]`: from the engines, from the tips of the bow to brake, and from the upper side of the hull. The lower side is the same. */
 const ENGINES = [[-46.7, -4, 2.2], [-43.8, 5.17, 2.4], [-43.8, 11, 2.4], [-43.8, 16.83, 2.4], [-46.7, 26, 2.2]], BRAKES = [[206, 7.6, 0.7], [206, 14.4, 0.7]], SIDES = [[-12, -3, 0.9], [138, -3, 0.9]];
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
@@ -257,7 +269,7 @@ export function hold(main, room) {
     }
     drawFlames(ship, now, ratio);
     drawPlaces(ship, space.heading, now);
-    if (space.guard < NOWHERE) drawFoe(foe, space.foeHull, space.places[space.guard].kind);
+    if (space.guard < NOWHERE) drawFoe(foe, space, now);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
     const [whole] = sheets, isNear = scale > wide * 1.2;
@@ -472,24 +484,80 @@ export function hold(main, room) {
     c.globalAlpha = 1;
   }
 
-  /** The other ship. It says that nobody real is in it. */
-  function drawFoe({ x, y, angle }, hull, kind) {
-    const { picture, scale: size, at, deep } = FOES[kind] ?? FOES.raider;
-    if (picture.naturalWidth) {
+  /** How the guard is shown: who it is, where its head was, from the middle of our ship, with the newest first, and how long it has been lost. */
+  let foeShown = { kind: null, trail: [], lostAt: 0 };
+
+  /** Whoever comes for us. It says that nobody real is in it. */
+  function drawFoe({ x, y, angle }, space, now) {
+    const { kind } = space.places[space.guard], foe = FOES[kind] ?? FOES.raider, hull = space.foeHull;
+    if (foeShown.kind !== kind) foeShown = { kind, trail: [], lostAt: 0 };
+    if (hull > 0) foeShown.lostAt = now;
+    const part = (one, px, py, way, size = 1, alpha = 1) => {
+      const picture = pictureOf(one);
+      if (!picture.naturalWidth) return;
+      const unit = foe.scale / size;
       c.save();
-      c.translate(x, y);
-      c.rotate(angle);
+      c.translate(px, py);
+      c.rotate(way);
+      c.globalAlpha = alpha * gone;
       c.imageSmoothingQuality = "high";
-      c.drawImage(picture, -at[0] / size, -at[1] / size, picture.naturalWidth / size, picture.naturalHeight / size);
+      c.drawImage(picture, -one[1] / unit, -one[2] / unit, picture.naturalWidth / unit, picture.naturalHeight / unit);
       c.restore();
+    };
+    // What is lost burns out.
+    const gone = Math.max(0, 1 - Math.max(0, now - foeShown.lostAt - 1200) / 1600);
+    if (kind === "wreck") {
+      const left = Math.max(hull > 0 ? 1 : 0, Math.min(TICKS, Math.ceil(hull / TICK_HULL))), drunk = 1 - space.hull / HULL;
+      for (let i = 0; i < left; i++) {
+        // They swarm around the middle, each on a way of its own, and look at us.
+        const way = i * 2.4 + Math.sin(now / 900 + i * 1.7) * 0.3, far = i ? 3.6 * Math.sqrt(i) + Math.sin(now / 600 + i * 2.1) * 0.9 : 0, [px, py] = [x + Math.cos(way) * far, y + Math.sin(way) * far], look = angle + Math.sin(now / 340 + i * 3) * 0.25;
+        part(foe.parts.all, px, py, look);
+        if (drunk > 0) part(foe.parts.fed, px, py, look, 1, drunk);
+      }
+    } else if (kind === "gate") {
+      drawLeviathan(x, y, angle, foe, part);
+    } else part(foe.parts.all, x, y, angle);
+    c.globalAlpha = 1;
+    if (foe.heat && hull > 0) {
+      const [hx, hy, reach] = foe.heat, [gx, gy] = [x + hx * Math.cos(angle) - hy * Math.sin(angle), y + hx * Math.sin(angle) + hy * Math.cos(angle)], light = c.createRadialGradient(gx, gy, 0, gx, gy, reach * 2.6);
+      ["#ff6a2c55", "#ff4a2622", "#ff4a2600"].forEach((color, i) => light.addColorStop(i / 2, color));
+      c.globalAlpha = 0.8 + 0.2 * Math.sin(now / 420);
+      c.fillStyle = light;
+      c.fillRect(gx - reach * 2.6, gy - reach * 2.6, reach * 5.2, reach * 5.2);
+      c.globalAlpha = 1;
     }
-    const small = Math.max(1.5, 11 / scale);
+    if (hull === 0) return;
+    // Not below the compass
+    const small = Math.max(1.5, 11 / scale), over = Math.max(y - foe.deep - 2, (112 - top) / scale);
     c.font = `${small}px Anton, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#a2a2a2";
-    c.fillText("NPC", x, y - deep - 2.6 - small * 0.7);
-    drawHull(x - 9, y - deep - 2, 18, Math.ceil(hull / 10), FOE_HULL / 10);
+    c.fillText("NPC", x, over - 0.6 - small * 0.7);
+    drawHull(x - 9, over, 18, Math.ceil(hull / 10), FOE_HULL / 10);
+  }
+
+  /** Its head is where the guard is, and the rest of it follows on the way that the head took. */
+  function drawLeviathan(x, y, angle, foe, part) {
+    const { trail } = foeShown;
+    // It swims along with us, so what counts is its way around our ship.
+    const here = [x - WIDE / 2, y - DEEP / 2];
+    if (!trail.length) for (let far = 0; far <= 160; far += 2) trail.push([here[0] - Math.cos(angle) * far, here[1] - Math.sin(angle) * far]);
+    while (Math.hypot(here[0] - trail[0][0], here[1] - trail[0][1]) >= 2) {
+      const far = Math.hypot(here[0] - trail[0][0], here[1] - trail[0][1]);
+      trail.unshift([trail[0][0] + ((here[0] - trail[0][0]) * 2) / far, trail[0][1] + ((here[1] - trail[0][1]) * 2) / far]);
+      if (trail.length > 100) trail.pop();
+    }
+    const first = Math.hypot(here[0] - trail[0][0], here[1] - trail[0][1]);
+    const at = (behind) => {
+      if (behind <= first) return first ? here.map((one, i) => one + ((trail[0][i] - one) * behind) / first) : here;
+      const n = Math.min(trail.length - 2, Math.floor((behind - first) / 2)), rest = (behind - first) / 2 - n;
+      return trail[n].map((one, i) => one + (trail[n + 1][i] - one) * rest);
+    };
+    for (const [name, behind, size] of SPINE) {
+      const [px, py] = at(behind), [ax, ay] = at(Math.max(0, behind - 6)), [bx, by] = at(behind + 6);
+      part(foe.parts[name], px + WIDE / 2, py + DEEP / 2, behind ? Math.atan2(ay - by, ax - bx) : angle, size);
+    }
   }
 
   /** One mark for each hit that a ship still takes. */

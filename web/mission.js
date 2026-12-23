@@ -5,8 +5,8 @@ import { el } from "./kit.js";
 
 /** The same as in live/mission.blood, in units of space. */
 const CORES = 3, NEAR = 45, SLOW = 6, GATE_REACH = 90, NOWHERE = 255;
-/** The brief stays at least this long, in seconds, and then until one runs. */
-const READ = 6;
+/** The brief stays at least this long, in seconds, and then until one runs. But never so long that it hides a fight. */
+const READ = 6, LONGEST = 15;
 
 const onBoard = (space) => space.places.filter((one) => one.isDone).length;
 
@@ -41,7 +41,7 @@ export function mission(main, room) {
     /** Call it for every frame, with what `room.draw` gave, whether we run, and whether we are at a post, where the brief would be in the way. */
     update(space, ship, isRunning, isBusy) {
       began ??= space.seconds;
-      if (isBusy || (isRunning && space.seconds - began > READ)) isRead = true;
+      if (isBusy || space.seconds - began > (isRunning || space.holes.length ? READ : LONGEST)) isRead = true;
       brief.classList.toggle("gone", isRead || space.over > 0);
       const cores = onBoard(space);
       marks.forEach((mark, i) => {

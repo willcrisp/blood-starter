@@ -15,6 +15,8 @@ const PLATES: u64 = 3
 const FOE_THRUST: f64 = 10.0
 const FOE_TURN: f64 = 0.6
 const SIDE: u64 = 700
+/// How fast the leviathan swims around us, in radians a second.
+const AROUND: f64 = 0.09
 
 /// What our guns turn around, outside of the hull, in the order of `GUNNERS`.
 pub const PIVOTS: [Spot; 6] = [Spot { x: 40.0, y: -1.5 }, Spot { x: 71.0, y: -1.5 }, Spot { x: 107.0, y: -1.5 }, Spot { x: 40.0, y: 23.5 }, Spot { x: 69.0, y: 23.5 }, Spot { x: 109.0, y: 23.5 }]
@@ -93,14 +95,19 @@ const TARGETS: [Spot; 14] = [
     Spot { x: 88.0, y: 17.5 }, Spot { x: 33.0, y: 11.0 }, Spot { x: 112.0, y: 3.5 }, Spot { x: 48.0, y: 18.5 }, Spot { x: 137.0, y: 14.0 }, Spot { x: 82.0, y: 11.0 }, Spot { x: 105.0, y: 18.5 }
 ]
 
-/// How large another ship is, from its middle to its ends and to its sides, and where its warm spot is, counted from the middle with the bow to the right.
+/// What a guard is like: `long` and `deep` say how far it reaches from `mid`, which is on the line from its tail to its head, and `heat` is its warm spot, `hot` wide. All of it counts from what it turns
+/// around, with the front to the right. It shoots from `mouth`, `off` is how far from our hull it stays, and `looks` whether it turns to us and doesn't fly alongside. `is_double` ones shoot twice.
 @derive(Copy)
-pub struct Build { pub long: f64, pub deep: f64, pub heat: Spot, pub hot: f64 }
+pub struct Build { pub mid: f64, pub long: f64, pub deep: f64, pub heat: Spot, pub hot: f64, pub mouth: Spot, pub off: f64, pub looks: bool, pub is_double: bool }
 
-/// The same as `FOES` in `web/hold.js`.
+/// The same as `FOES` in `web/hold.js`: a swarm of ticks, a sentinel, a raider, the maw that looked like a rock, and the leviathan.
 priv fn build_of(kind: Kind) -> Build {
     match kind {
-        _ => Build { long: 34.0, deep: 12.0, heat: Spot { x: -23.9, y: -10.8 }, hot: 5.5 }
+        .Wreck => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 22.0, looks: true, is_double: true }
+        .Station => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 36.0, looks: true, is_double: false }
+        .Rocks => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 27.0, looks: true, is_double: true }
+        .Gate => Build { mid: -60.0, long: 82.0, deep: 15.0, heat: Spot { x: -29.0, y: 0.0 }, hot: 5.6, mouth: Spot { x: 16.4, y: 0.0 }, off: 36.0, looks: false, is_double: true }
+        _ => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 30.0, looks: false, is_double: true }
     }
 }
 
@@ -185,11 +192,23 @@ priv fn quick(room: u64) -> f64 { std.num.clamp(150.0 / (ROOMS[room].wide * ROOM
 /// Whether a place, counted from our ship's corner, is on board.
 priv fn is_aboard(x: f64, y: f64) -> bool { x > 0.0 && x < WIDE && y > 0.0 && y < DEEP && x - y < WIDE - BOW && x + y < WIDE - BOW + DEEP }
 
-/// Where the other ship wants to be, counted from our corner: alongside, now on this side and then on the other, `SIDE` moments each. It dives through below us. It also sways, so one has to aim.
-priv fn station(time: u64) -> Spot {
+/// Where a guard wants to be, counted from our corner: alongside, now on this side and then on the other, `SIDE` moments each. It dives through below us. It also sways, so one has to aim.
+/// The leviathan swims around the whole ship instead.
+priv fn station(kind: Kind, time: u64) -> Spot {
     let t = time.to_f64() * MOMENT
+    let far = DEEP / 2.0 + build_of(kind).off
+    if kind == .Gate { return Spot { x: WIDE / 2.0 + 125.0 * (t * AROUND).sin(), y: DEEP / 2.0 - far * (t * AROUND).cos() } }
     let side = if time / SIDE % 2 == 0 { -1.0 } else { 1.0 }
-    Spot { x: WIDE / 2.0 + 34.0 * (t * 0.13).sin(), y: DEEP / 2.0 + side * (DEEP / 2.0 + 30.0 + 3.0 * (t * 0.23).sin()) }
+    Spot { x: WIDE / 2.0 + 34.0 * (t * 0.13).sin(), y: DEEP / 2.0 + side * (far + 3.0 * (t * 0.23).sin()) }
+}
+
+/// Which way it wants to look, as seen from our deck, when it is at `at`.
+priv fn look(kind: Kind, time: u64, at: Spot) -> Spot {
+    if build_of(kind).looks { return Spot { x: std.num.clamp(at.x, 20.0, 130.0) - at.x, y: DEEP / 2.0 - at.y } }
+    if kind != .Gate { return Spot { x: 1.0, y: 0.0 } }
+    let next = station(kind, time + 1)
+    let now = station(kind, time)
+    Spot { x: next.x - now.x, y: next.y - now.y }
 }
 
 /// Whether a place is so far from our ship that nothing hides it.
@@ -262,20 +281,24 @@ priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     if s.foe_load > 0 || !is_beside(to_deck(ship, foe.x, foe.y).y) { return }
     let crew: u64 = 0
     for b in s.bodies { if b.id < SHIP { crew += 1 } }
-    // Always two soon after each other, at different rooms: getting out of the way of one can mean the other.
-    s.volley = !s.volley
-    s.foe_load = if s.volley { 10 } else { 340 - std.num.min(crew, 5) * 20 }
+    // Mostly two soon after each other, at different rooms: getting out of the way of one can mean the other.
+    let build = build_of(s.mission.places[s.mission.guard].kind)
+    s.volley = build.is_double && !s.volley
+    let pause = 340 - std.num.min(crew, 5) * 20
+    s.foe_load = if s.volley { 10 } else if build.is_double { std.num.min(pause, 250) } else { pause / 2 }
     s.shots += 1
     let to = TARGETS[s.time / 10 * 5 % TARGETS.len()]
     let at = to_space(ship, to.x, to.y)
-    let x = at.x - foe.x
-    let y = at.y - foe.y
+    let mouth = turned(build.mouth.x, build.mouth.y, foe.angle)
+    let from = Spot { x: foe.x + mouth.x, y: foe.y + mouth.y }
+    let x = at.x - from.x
+    let y = at.y - from.y
     let left = ((x * x + y * y).sqrt() / FOE_SHELL / MOMENT).round().to_u64() + 1
     let seconds = left.to_f64() * MOMENT
-    s.shells.push(Shell { id: s.shots, x: foe.x, y: foe.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left, is_ours: false })
+    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left, is_ours: false })
 }
 
-priv fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
+pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
     for i in 0..s.shells.len() {
         s.shells[i].x += s.shells[i].vx * MOMENT
         s.shells[i].y += s.shells[i].vy * MOMENT
@@ -289,7 +312,15 @@ priv fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
             let build = build_of(s.mission.places[s.mission.guard].kind)
             let at = turned(x, y, -foe.angle)
             let is_hot = (at.x - build.heat.x) * (at.x - build.heat.x) + (at.y - build.heat.y) * (at.y - build.heat.y) < build.hot * build.hot
-            if !is_hot && (at.x / build.long) * (at.x / build.long) + (at.y / build.deep) * (at.y / build.deep) > 1.0 { continue }
+            let along = (at.x - build.mid) / build.long
+            if !is_hot && along * along + (at.y / build.deep) * (at.y / build.deep) > 1.0 { continue }
+            // One that is on its way to the warm spot goes on to there, over the plates. So it can be hit from both sides.
+            let v = turned(one.vx - foe.vx, one.vy - foe.vy, -foe.angle)
+            let gx = build.heat.x - at.x
+            let gy = build.heat.y - at.y
+            let ahead = (gx * v.x + gy * v.y) / (v.x * v.x + v.y * v.y)
+            let missed = (gx * v.y - gy * v.x).abs() / (v.x * v.x + v.y * v.y).sqrt()
+            if !is_hot && ahead > 0.0 && missed < build.hot { continue }
             s.shells[i].left = 0
             if is_hot || one.id % PLATES == 0 { s.foe_hull -= 1 }
             for b in mut s.bodies {
@@ -450,13 +481,17 @@ priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {
         s.burns += 1
         if s.burns >= BURNS { s.mission.free() }
     } else if s.is_awake {
-        let at = station(s.time)
+        let kind = s.mission.places[s.mission.guard].kind
+        let at = station(kind, s.time)
         s.move_foe(to_space(ship, at.x, at.y), ship.vx, ship.vy)
-        // It turns to fly the same way as we do, on the shorter side.
+        // It turns there on the shorter side.
+        let to = look(kind, s.time, to_deck(ship, foe.x, foe.y))
+        let way = turned(to.x, to.y, ship.angle)
+        let long = std.num.max((way.x * way.x + way.y * way.y).sqrt(), 0.001)
         for b in mut s.bodies {
             if b.id != FOE { continue }
-            let off = turned(1.0, 0.0, ship.angle - b.angle)
-            b.angle += std.num.clamp(if off.x < 0.0 { if off.y < 0.0 { -1.0 } else { 1.0 } } else { off.y }, -FOE_TURN, FOE_TURN) * MOMENT
+            let off = turned(way.x / long, way.y / long, -b.angle)
+            b.angle += std.num.clamp(if off.x < 0.0 { if off.y < 0.0 { -1.0 } else { 1.0 } } else { off.y * 2.0 }, -FOE_TURN, FOE_TURN) * MOMENT
         }
         s.work_foe(ship, foe)
         if far > HUNT { s.is_awake = false }

@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")/.."
 PATH="$HOME/.local/bin:$PATH"
 command -v ba > /dev/null || { echo "Baku isn't installed. Run scripts/get-baku.sh" >&2; exit 1; }
-: "${SHIP:?The .blend that art/cruiser.js saves with open: false}" "${MECH:?The .blend that art/mech/mech.js saves with save: true}"
+: "${SHIP:?The .blend of the long ship with its roof on}" "${MECH:?The .blend that art/mech/mech.js saves with save: true}"
 [ $# -gt 0 ] || set -- ship through cold crew title icon
 
 rm -rf build/page-art
