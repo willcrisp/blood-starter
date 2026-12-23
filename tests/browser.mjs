@@ -281,21 +281,28 @@ const tests = {
     await go(ann, 11, 3);
     await go(ann, 18.5, 2.5);
     await ann.keyboard.down("Space");
-    // She keeps the gun on the other ship, until they hit it and it hits them.
     const space = (page) => page.evaluate(() => (room.draw(performance.now()), room.space));
+    // The gun turns to the mouse.
+    const { aim } = await space(ann);
+    await ann.mouse.move(850, 100);
+    await until("the gun to turn", async () => (await space(ann)).aim > aim + 0.2);
+    await ann.mouse.down();
+    // She keeps it on the other ship with the keys, until they hit it and it hits them, and it is too hot.
     const held = new Set();
+    let wasJammed = false;
     await until("a hit on both sides", async () => {
-      const foe = await thing(ann, 64_001), { aim, hull, foeHull, holes } = await space(ann), off = Math.atan2(foe.y + 0.8, foe.x - 19.5) - aim;
-      for (const [code, is] of [["KeyS", off > 0.03], ["KeyW", off < -0.03]]) {
+      const foe = await thing(ann, 64_001), { aim, hull, foeHull, holes, isJammed } = await space(ann), off = Math.atan2(foe.y + 0.8, foe.x - 19.5) - aim;
+      for (const [code, is] of [["KeyD", off > 0.03], ["KeyA", off < -0.03]]) {
         if (is === held.has(code)) continue;
         await ann.keyboard[is ? "down" : "up"](code);
         held[is ? "add" : "delete"](code);
       }
-      return foeHull < 25 && hull < 20 && holes.length > 0;
+      wasJammed ||= isJammed;
+      return wasJammed && foeHull < 250 && hull < 20 && holes.length > 0;
     }, 30_000);
     await wait(300);
     const [hers, his] = [await space(ann), await space(bob)];
-    assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 1 && his.holes.length > 0, JSON.stringify({ hers, his }));
+    assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 5 && his.holes.length > 0, JSON.stringify({ hers, his }));
   },
 
   async "a lost connection, a reload and a copy of the tab"() {
@@ -354,9 +361,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([6, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([8, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [6, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [8, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

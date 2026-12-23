@@ -5,19 +5,32 @@ import { COLORS } from "./lobby.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 32, DEEP = 18, REACH = 0.9, BOW = 6, CELL = 65_000, CELL_REACH = 0.7, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
-const HULL = 20, FOE_HULL = 25, LOAD = 45, PATCH = 50, PATCH_REACH = 2.2, THIN = 0.25, GUNNER = { x: 18.5, y: 2.5 }, MUZZLE = { x: 19.5, y: -0.8 };
+const HULL = 20, FOE_HULL = 250, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, THIN = 0.25, GUNNER = { x: 18.5, y: 2.5 }, MUZZLE = { x: 19.5, y: -0.8 };
 /** The rooms, in the order of `air`: from where to where. */
 const ROOMS = [[0, 0, 21.75, 6.25], [0, 11.75, 21.75, 18], [21.75, 0, 32, 18], [0, 6.25, 21.75, 11.75]];
-/** What the screen shows if it is large enough: both ships, and some space around them. */
-const VIEW = { left: -3, right: 60, top: -4, bottom: 22 };
-const WALLS = [[0, 6, 9, 0.5], [13, 6, 9, 0.5], [0, 11.5, 9, 0.5], [13, 11.5, 9, 0.5], [21.5, 0, 0.5, 7], [21.5, 11, 0.5, 7]];
-const SEAT = { x: 28.5, y: 9 }, SEAT_REACH = 2.6, SEATED = 0.4;
-const SOCKETS = [{ x: 3.5, y: 3, name: "Gun", at: [11, 3] }, { x: 3.5, y: 15, name: "Air", at: [17, 15] }, { x: 25, y: 13.5, name: "Helm", at: [25.4, 4.6] }];
+/** What the screen shows if it is large enough: the deck for the crew, and both ships for whoever steers. Whoever
+ * shoots sees far, but only what the gun points at: so many radians to each side. */
+const DECK = { left: -4, right: 36, top: -6.2, bottom: 23.5 }, BOTH = { left: -14, right: 50, top: -35, bottom: 24 }, SIGHT = { left: 19.5 - 40, right: 19.5 + 40, top: -52, bottom: 5 }, ARC = 0.24;
+const SEAT = { x: 28.5, y: 9 }, WHEEL = { x: 30.2, y: 9 }, SEAT_REACH = 2.6, SEATED = 0.4;
+const SOCKETS = [{ x: 3.5, y: 3, name: "Gun", at: [11, 4.6] }, { x: 3.5, y: 15, name: "Air", at: [19.1, 15] }, { x: 25, y: 13.5, name: "Helm", at: [25.4, 4.6] }];
 /** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
- * steers or shoots sees all of it. */
+ * steers or shoots sees everything that is theirs to see. */
 const LEAST = 14;
-/** How thick the walls are, and how far someone gets with two steps, in units. */
-const WALL = 0.5, STRIDE = 3.4;
+/** The people are small mechs, seen from above, that look to the right: `art/mech` makes them. For each color there is a sheet of bodies and one of legs, with 8 pictures in
+ * a row, each `cell` pixels wide. So many pixels are a unit, which makes the shoulders as wide as the disc that bumps into things. `stride` is how far one gets with two steps, in units.
+ * For each move: the first picture, and how many there are. */
+const MECH = {
+  cell: 320, scale: 92, stride: 2.5,
+  body: { idle: [0, 1], run: [1, 12], carry: [13, 12], hold: [25, 1], work: [26, 12], down: [38, 1] },
+  legs: { idle: [0, 1], run: [1, 12], work: [13, 1], down: [14, 1] },
+};
+const load = (src) => Object.assign(new Image(), { src });
+/** The sheets, `[legs, body]`, of the colors that were needed so far. */
+const mechs = new Map();
+/** The ship without its roof, from straight above: `art/cruiser.js` makes it. It has 40 pixels for a unit, and the corner of the deck is at this pixel. */
+const PICTURE = { scale: 40, left: 1000, top: 280 }, picture = load("ship.webp");
+/** Where flames come out, `[x, y, half their width]`: from the engines, from the tips of the bow to brake, and from the upper side of the hull. The lower side is the same. */
+const ENGINES = [[-22.9, -0.76, 1.3], [-21.5, 6.67, 1.3], [-21.5, 11.33, 1.3], [-22.9, 18.76, 1.3]], BRAKES = [[70.5, 6.6, 0.4], [70.5, 11.4, 0.4]], SIDES = [[-5.6, -2.3, 0.7], [34, 2.5, 0.7]];
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 /** How long E still waits for a cell to come near, in milliseconds. */
 const WAIT = 300;
@@ -26,7 +39,7 @@ export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
   // One at a time, until each was done once.
   const isTouch = matchMedia("(pointer: coarse)").matches;
-  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the gun to shoot", "Hold a second finger at a hole to patch it"] : ["Run with WASD", "Hold left click to grab a power cell, or press E", "Hold Space at the wheel to steer", "Hold Space at the gun to shoot, W and S to aim", "Hold Space at a hole to patch it"];
+  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the gun to shoot, until it is too hot", "Hold a second finger at a hole to patch it"] : ["Run with WASD", "Hold left click to grab a power cell, or press E", "Hold Space at the wheel to steer", "Hold Space at the gun and left click to shoot, until it is too hot", "Hold Space at a hole to patch it"];
   const toDo = new Set(hints);
   const hint = el("p", { class: "hint" }, hints[0]);
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -38,14 +51,19 @@ export function hold(main, room) {
   // Left click grabs while it is down, and E until it is pressed again or the cell is lost: `gripAt` is when we last had one. Space works.
   // On a touch screen, any finger after the first does both.
   const held = new Set(), fingers = new Set();
-  let steerer = null, aim = null, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
+  let steerer = null, aim = null, mouse = null, isGunner = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
       x += KEYS[code][0];
       y += KEYS[code][1];
     }
-    if (!held.size && aim && me) {
+    const at = aim ?? mouse;
+    if (!held.size && isGunner && at && room.space) {
+      // The gun turns to where the mouse or the finger is.
+      const [a, b] = [(at[0] - left) / scale - MUZZLE.x, (at[1] - top) / scale - MUZZLE.y];
+      if (b < 0) x = (Math.atan2(b, a) - room.space.aim) / 0.12;
+    } else if (!held.size && aim && me) {
       // Towards the finger, and slower when it is near, so that we come to rest there.
       const [a, b] = [(aim[0] - left) / scale - me.x, (aim[1] - top) / scale - me.y], far = Math.hypot(a, b);
       if (far > 0.25) [x, y] = [a, b].map((to) => (to / far) * Math.min(1, far / 2.5));
@@ -55,7 +73,11 @@ export function hold(main, room) {
   const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
   listen(window, "keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code in KEYS) held.add(event.code);
+    if (event.code in KEYS) {
+      held.add(event.code);
+      // Until it moves again.
+      mouse = null;
+    }
     else if (event.code === "Space") isWorking = true;
     else if (event.code !== "KeyE") return;
     else if (!event.repeat) [isGripped, gripAt] = [!isGripped, performance.now()];
@@ -90,8 +112,10 @@ export function hold(main, room) {
     point(event);
   });
   listen(canvas, "pointermove", (event) => {
-    if (event.pointerType === "mouse") click(event);
-    else if (event.pointerId === steerer) point(event);
+    if (event.pointerType === "mouse") {
+      click(event);
+      mouse = [event.offsetX, event.offsetY];
+    } else if (event.pointerId === steerer) point(event);
   });
   for (const type of ["pointerup", "pointercancel"]) listen(canvas, type, (event) => {
     if (event.pointerType === "mouse") return click(event);
@@ -101,19 +125,23 @@ export function hold(main, room) {
 
   // ---- Drawing ----
 
-  /** For each person, which way they face and how far they ran, so that their feet go with the floor. */
+  /** For each person, which way their legs and their body are turned, and how far they ran, so that their feet go with the floor. */
   const gaits = new Map();
-  let fit = 1, width = 0, height = 0, base = 1, scale = 1, left = 0, top = 0, last = 0, frame = 0, isPlaced = false, isResized = true, sheet;
+  let wide = 1, narrow = 0, width = 0, height = 0, base = 1, scale = 1, left = 0, top = 0, last = 0, frame = 0, isPlaced = false, isResized = true, sheets = [], small = new Map();
   const sizes = new ResizeObserver(() => (isResized = true));
   sizes.observe(main);
+  picture.decode().then(() => (isResized = true), () => {});
+  const fit = (view) => Math.min(width / (view.right - view.left), height / (view.bottom - view.top));
   // Only just before a frame is drawn, because a canvas is empty after it gets a new size.
   function resize() {
     isResized = false;
     [width, height] = [main.clientWidth, main.clientHeight];
     [canvas.width, canvas.height] = [width, height].map((pixels) => Math.round(pixels * devicePixelRatio));
-    fit = Math.min(width / (VIEW.right - VIEW.left), height / (VIEW.bottom - VIEW.top));
-    base = scale = Math.max(fit, LEAST);
-    sheet = drawSheet(scale * devicePixelRatio);
+    wide = fit(BOTH);
+    base = scale = Math.max(fit(DECK), LEAST);
+    // For the wide view and for the near one.
+    sheets = picture.naturalWidth ? [wide, base].map((scale) => drawSheet(scale * devicePixelRatio)) : [];
+    small.clear();
     isPlaced = false;
   }
 
@@ -128,10 +156,10 @@ export function hold(main, room) {
       if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
       shake = 1;
     }
-    if (seen && foe && space.foeHull < seen.foeHull) flashes.push({ x: foe.x - 3, y: foe.y, at: now, size: 3.5 });
+    if (seen && foe && space.foeHull < seen.foeHull) flashes.push({ x: foe.x + (Math.random() - 0.5) * 3, y: foe.y + 1 + Math.random() * 2, at: now, size: 1.4 });
     // The one that is lost goes up in flames.
-    const lost = space.over > 0 && (space.hull === 0 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : { x: foe.x, y: foe.y, wide: 10, deep: 8 });
-    if (lost && space.over < 80 && flashes.length < 9) flashes.push({ x: lost.x + (Math.random() - 0.5) * lost.wide, y: lost.y + (Math.random() - 0.5) * lost.deep, at: now + Math.random() * 200, size: 4 });
+    const lost = space.over > 0 && (space.hull === 0 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : { x: foe.x, y: foe.y, wide: 8, deep: 10 });
+    if (lost && space.over < 80 && flashes.length < 12) flashes.push({ x: lost.x + (Math.random() - 0.5) * lost.wide, y: lost.y + (Math.random() - 0.5) * lost.deep, at: now + Math.random() * 200, size: 4 });
     flashes = flashes.filter((one) => now - one.at < 500);
     seen = space;
   }
@@ -152,19 +180,24 @@ export function hold(main, room) {
     const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && one !== gunner ? cells.filter((cell) => near(one, cell, REACH + CELL_REACH + ARM)) : []);
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
-    scale += ((me && (me === pilot || me === gunner) ? fit : Math.max(fit, LEAST)) - scale) * part;
-    const to = [place(width, VIEW.left, VIEW.right, me?.x ?? WIDE / 2), place(height, VIEW.top, VIEW.bottom, me?.y ?? DEEP / 2)];
+    // Everyone sees how it ends.
+    const isNarrow = Boolean(me && me === gunner) && !space?.over, isWide = Boolean(me && me === pilot) || space?.over > 0, view = isNarrow ? SIGHT : isWide ? BOTH : DECK;
+    scale += ((isNarrow ? fit(SIGHT) : isWide ? wide : base) - scale) * part;
+    narrow += ((isNarrow ? 1 : 0) - narrow) * part;
+    const to = [place(width, view.left, view.right, me?.x ?? WIDE / 2), place(height, view.top, view.bottom, me?.y ?? DEEP / 2)];
     left += (to[0] - left) * part;
     top += (to[1] - top) * part;
     isPlaced = Boolean(me);
     if (space && foe) notice(space, foe, now);
     if (me) {
-      if (heldBy(me).length) gripAt = now;
+      isGunner = me === gunner;
+      // At the gun, E is the trigger.
+      if (heldBy(me).length || isGunner) gripAt = now;
       else if (now - gripAt > WAIT) isGripped = false;
       if (Math.hypot(me.vx, me.vy) > 3) toDo.delete(hints[0]);
       if (heldBy(me).length) toDo.delete(hints[1]);
       if (me === pilot) toDo.delete(hints[2]);
-      if (me === gunner) toDo.delete(hints[3]);
+      if (isGunner && space.heat > 0.1) toDo.delete(hints[3]);
       if (me.work && space.holes.some((hole) => near(me, hole, PATCH_REACH) && hole.left < PATCH)) toDo.delete(hints[4]);
       // A hole is more urgent than anything else, and there is nothing to say about it before.
       const next = space.holes.length && toDo.has(hints[4]) ? hints[4] : [...toDo].find((one) => one !== hints[4]);
@@ -186,29 +219,31 @@ export function hold(main, room) {
     drawFlames(ship, now, ratio);
     if (space.foeHull > 0 || space.over < 30) drawFoe(foe, space.foeHull);
     c.setTransform(1, 0, 0, 1, 0, 0);
-    const zoom = scale / base;
+    const sheet = sheets.find((one) => one.scale > scale * ratio * 0.99) ?? sheets.at(-1), zoom = sheet && (scale * ratio) / sheet.scale;
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
-    c.drawImage(sheet.canvas, left * ratio - sheet.room * zoom, top * ratio - sheet.room * zoom, sheet.canvas.width * zoom, sheet.canvas.height * zoom);
+    if (sheet) c.drawImage(sheet.canvas, left * ratio - sheet.left * zoom, top * ratio - sheet.top * zoom, sheet.canvas.width * zoom, sheet.canvas.height * zoom);
     c.globalAlpha = 1;
     c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
     const known = new Map(room.people.map((one) => [one.id, one]));
     for (const id of gaits.keys()) if (!known.has(id)) gaits.delete(id);
     ROOMS.forEach((one, i) => drawThin(one, space.air[i]));
-    drawHull(0, DEEP + 1.1, WIDE - BOW, space.hull, HULL);
+    drawHull(0, DEEP + 3, WIDE - BOW, space.hull, HULL);
     for (const hole of space.holes) drawHole(hole);
     SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i]));
     drawWheel(powered[2], ship);
     if (powered[2] && !pilot) drawSeat(SEAT);
     if (powered[0] && !gunner) drawSeat(GUNNER);
     for (const cell of cells) drawCell(cell);
-    for (const one of all) if (known.has(one.id)) for (const cell of heldBy(one)) drawArms(one, cell, known.get(one.id));
-    if (pilot && known.has(pilot.id)) drawArms(pilot, { x: SEAT.x + 1.5, y: SEAT.y }, known.get(pilot.id));
-    if (gunner && known.has(gunner.id)) drawArms(gunner, { x: GUNNER.x + 0.6, y: 0.2 }, known.get(gunner.id));
-    for (const one of all) if (known.has(one.id)) drawRunner(one, known.get(one.id), seconds);
-    drawGun(space, powered[0], Boolean(gunner));
+    for (const one of all) if (known.has(one.id)) {
+      const cell = heldBy(one)[0], hole = one.work && one.breath >= 0 && space.holes.find((hole) => near(one, hole, PATCH_REACH));
+      const [does, to] = one === pilot ? ["hold", WHEEL] : one === gunner ? ["hold", MUZZLE] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
+      drawRunner(one, known.get(one.id), seconds, does, to);
+    }
+    drawGun(space, powered[0], gunner, seconds, now);
     for (const shell of space.shells) drawShell(shell);
     for (const flash of flashes) drawFlash(flash, now);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
+    if (narrow > 0.01) drawDark();
     [left, top] = [homeLeft, homeTop];
     if (space.over > 10) drawEnd(space.hull > 0);
   }
@@ -234,23 +269,23 @@ export function hold(main, room) {
   /** The engines blow the other way than the ship is pushed. */
   function drawFlames({ px, py }, now, ratio) {
     c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
-    const flame = (x, y, dx, dy, power) => {
+    const flame = ([x, y, half], dx, dy, power) => {
       if (power < 0.05) return;
-      const long = (1.6 + 0.25 * Math.sin(now / 23 + x + y)) * power, [fx, fy] = [x + dx * (WALL + long), y + dy * (WALL + long)];
+      const long = half * (3 + 0.5 * Math.sin(now / 23 + x + y)) * power, [fx, fy] = [x + dx * long, y + dy * long];
       const fire = c.createLinearGradient(x, y, fx, fy);
-      ["#eadccb", "#d9431f", "#dc1f3a00"].forEach((color, i) => fire.addColorStop(0.25 + i * 0.37, color));
+      ["#eadccb", "#d9431f", "#dc1f3a00"].forEach((color, i) => fire.addColorStop(i * 0.5, color));
       c.fillStyle = fire;
       c.beginPath();
-      c.moveTo(x - dy * 0.8, y - dx * 0.8);
+      c.moveTo(x - dy * half, y - dx * half);
       c.lineTo(fx, fy);
-      c.lineTo(x + dy * 0.8, y + dx * 0.8);
+      c.lineTo(x + dy * half, y + dx * half);
       c.fill();
     };
-    for (const y of [4, 14]) flame(0, y, -1, 0, px);
-    for (const y of [7.5, 10.5]) flame(WIDE, y, 1, 0, -px);
-    for (const x of [5, 18]) {
-      flame(x, DEEP, 0, 1, -py);
-      flame(x, 0, 0, -1, py);
+    for (const one of ENGINES) flame(one, -1, 0, px);
+    for (const one of BRAKES) flame(one, 1, 0, -px);
+    for (const one of SIDES) {
+      flame(one, 0, -1, py);
+      flame([one[0], DEEP - one[1], one[2]], 0, 1, -py);
     }
   }
 
@@ -266,13 +301,13 @@ export function hold(main, room) {
     c.font = `${1.6}px Anton, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillStyle = isOn ? "#dc1f3a" : "#3a2c2f";
+    c.fillStyle = isOn ? "#dc1f3a" : "#6a5558";
     c.fillText(name.toUpperCase(), ...at);
   }
 
   /** The wheel in the bow, which leans where the ship is pushed. */
   function drawWheel(isOn, ship) {
-    const x = SEAT.x + 1.7 + (ship?.px ?? 0) * 0.2, y = SEAT.y + (ship?.py ?? 0) * 0.35;
+    const x = WHEEL.x + (ship?.px ?? 0) * 0.2, y = WHEEL.y + (ship?.py ?? 0) * 0.35;
     c.lineWidth = 0.28;
     c.strokeStyle = isOn ? "#eadccb" : "#5a4a4c";
     c.beginPath();
@@ -289,37 +324,133 @@ export function hold(main, room) {
     c.stroke();
   }
 
-  /** Our gun, on top of the hull. Its tip glows when it is loaded, and a line shows where it points while someone works it. */
-  function drawGun({ aim, load }, isOn, isHeld) {
+  /** How our gun is shown: where it points, how far its barrels are turned and how fast, how hot it was, and the smoke that rises from it. */
+  const gun = { aim: null, turned: 0, spin: 0, heat: 0, shotAt: 0, smoke: [] };
+
+  /** Our Gatling cannon, on the upper side of the hull. Its barrels turn while it shoots, and glow the hotter they are. When it is too hot, it smokes until it is cold. */
+  function drawGun({ aim, heat, isJammed }, isOn, gunner, seconds, now) {
+    gun.aim = gun.aim === null ? aim : gun.aim + (aim - gun.aim) * (1 - Math.exp(-25 * seconds));
+    const isTurning = isOn && gunner?.grab && !isJammed;
+    gun.spin += ((isTurning ? 26 : 0) - gun.spin) * (1 - Math.exp(-(isTurning ? 8 : 2) * seconds));
+    gun.turned += gun.spin * seconds;
+    if (heat > gun.heat) gun.shotAt = now;
+    gun.heat = heat;
+    const isShooting = now - gun.shotAt < 90, back = isShooting ? 0.12 * Math.random() : 0;
+    const [tx, ty] = [MUZZLE.x + Math.cos(gun.aim) * (BARREL - 0.4), MUZZLE.y + Math.sin(gun.aim) * (BARREL - 0.4)];
+    if (isJammed && Math.random() < seconds * 22) gun.smoke.push({ x: tx, y: ty, vx: Math.random() * 2 - 1, vy: -1.5 - Math.random() * 2, at: now });
+    gun.smoke = gun.smoke.filter((one) => now - one.at < 1100);
     c.save();
     c.translate(MUZZLE.x, MUZZLE.y);
-    c.rotate(aim);
-    if (isHeld) {
+    c.rotate(gun.aim);
+    if (gunner) {
       c.strokeStyle = "#eadccb50";
       c.lineWidth = 0.1;
       c.setLineDash([0.5, 0.9]);
       c.beginPath();
-      c.moveTo(3, 0);
-      c.lineTo(44, 0);
+      c.moveTo(BARREL + 0.8, 0);
+      c.lineTo(40, 0);
       c.stroke();
       c.setLineDash([]);
     }
-    const back = isOn ? (load / LOAD) ** 3 * 0.7 : 0;
-    c.fillStyle = "#2a0616";
-    c.fillRect(-0.4 - back, -0.45, 3.2, 0.9);
-    c.fillStyle = isOn && load === 0 ? "#eadccb" : isOn ? "#d9431f" : "#5a4a4c";
-    c.fillRect(2.2 - back, -0.45, 0.6, 0.9);
-    c.fillStyle = "#dc1f3a";
-    c.beginPath();
-    c.arc(0, 0, 1, 0, 7);
-    c.fill();
+    c.save();
+    c.translate(-back, 0);
+    // Six barrels around an axis: the ones in front last, and lighter.
+    const barrels = Array.from({ length: 6 }, (_, i) => gun.turned + (i * Math.PI) / 3).map((angle) => ({ y: Math.sin(angle) * 0.42, near: Math.cos(angle) })).sort((a, b) => a.near - b.near);
+    for (const { y, near } of barrels) {
+      const light = 60 + near * 34;
+      c.fillStyle = `rgb(${light} ${light + 4} ${light + 12})`;
+      c.fillRect(0.6, y - 0.13, BARREL - 0.6, 0.26);
+      if (heat < 0.05) continue;
+      // From the muzzle back
+      const glow = c.createLinearGradient(BARREL, 0, BARREL - 3.2 * heat, 0);
+      glow.addColorStop(0, heat > 0.75 ? "#ffe2b8" : "#ff6a2c");
+      glow.addColorStop(0.45, "#e0341f");
+      glow.addColorStop(1, "#dc1f3a00");
+      c.globalAlpha = Math.min(1, heat * 1.3) * (0.75 + near * 0.25);
+      c.fillStyle = glow;
+      c.fillRect(0.6, y - 0.13, BARREL - 0.6, 0.26);
+      c.globalAlpha = 1;
+    }
+    c.fillStyle = "#24272d";
+    for (const x of [1.7, 3.3]) c.fillRect(x, -0.62, 0.28, 1.24);
+    if (isShooting) {
+      const long = 1 + Math.random() * 0.9, fire = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
+      ["#fff", "#ffc27a", "#d9431f00"].forEach((color, i) => fire.addColorStop(i / 2, color));
+      c.fillStyle = fire;
+      c.beginPath();
+      for (const [x, y] of [[0, -0.35], [long * 0.45, -0.5], [long, 0], [long * 0.45, 0.5], [0, 0.35]]) c.lineTo(BARREL + x, y);
+      c.fill();
+    }
     c.restore();
+    const steel = c.createLinearGradient(0, -1.4, 0, 1.4);
+    ["#7b8089", "#3b3f47", "#17191d"].forEach((color, i) => steel.addColorStop(i / 2, color));
+    // An armored turret, with a red plate on top
+    const plate = (size, fill) => {
+      c.fillStyle = fill;
+      c.beginPath();
+      for (const [x, y] of [[-1, -0.6], [-0.5, -1], [0.6, -0.85], [1, -0.4], [1, 0.4], [0.6, 0.85], [-0.5, 1], [-1, 0.6]]) c.lineTo(x * size, y * size);
+      c.fill();
+    };
+    plate(1.5, "#0c0d10");
+    plate(1.4, steel);
+    plate(0.8, isOn ? "#a3182c" : "#4a3a3e");
+    c.restore();
+    for (const { x, y, vx, vy, at } of gun.smoke) {
+      const age = (now - at) / 1100;
+      c.globalAlpha = 0.3 * (1 - age);
+      c.fillStyle = "#cfd2d8";
+      c.beginPath();
+      c.arc(x + vx * age, y + vy * age, 0.3 + age * 0.9, 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    if (heat < 0.02) return;
+    // How hot it is, around the turret: full is too hot.
+    c.lineWidth = 0.22;
+    c.lineCap = "butt";
+    c.strokeStyle = isJammed ? (now % 400 < 200 ? "#ff4258" : "#7d0f3c") : heat > 0.7 ? "#ff6a2c" : "#eadccb";
+    c.beginPath();
+    c.arc(MUZZLE.x, MUZZLE.y, 1.9, -Math.PI / 2, -Math.PI / 2 + heat * Math.PI * 2);
+    c.stroke();
   }
 
-  /** The other ship. It says that nobody real is in it. */
+  const dark = document.createElement("canvas");
+  /** All that the gunner doesn't see: everything but a cone in front of the gun, and a little around it. It is drawn small, which makes its edges soft. */
+  function drawDark() {
+    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, x = (left + MUZZLE.x * scale) * part, y = (top + MUZZLE.y * scale) * part;
+    [dark.width, dark.height] = [width, height].map((long) => Math.ceil(long * part));
+    d.fillStyle = "#050406";
+    d.fillRect(0, 0, dark.width, dark.height);
+    d.globalCompositeOperation = "destination-out";
+    const far = 60 * unit, light = d.createRadialGradient(x, y, 0, x, y, far);
+    [[0, "#000"], [0.7, "#000"], [1, "#0000"]].forEach((stop) => light.addColorStop(...stop));
+    d.fillStyle = light;
+    for (let i = 0; i < 8; i++) {
+      const aside = ARC * (0.8 + i * 0.05);
+      d.globalAlpha = 0.35;
+      d.beginPath();
+      d.moveTo(x, y);
+      d.arc(x, y, far, gun.aim - aside, gun.aim + aside);
+      d.fill();
+    }
+    const near = d.createRadialGradient(x, y, 2 * unit, x, y, 6 * unit);
+    near.addColorStop(0, "#000");
+    near.addColorStop(1, "#0000");
+    d.globalAlpha = 1;
+    d.fillStyle = near;
+    d.fillRect(0, 0, dark.width, dark.height);
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    c.globalAlpha = narrow * 0.95;
+    c.imageSmoothingEnabled = true;
+    c.drawImage(dark, 0, 0, width, height);
+    c.globalAlpha = 1;
+  }
+
+  /** The other ship, with its nose towards us. It says that nobody real is in it. */
   function drawFoe({ x, y }, hull) {
     c.save();
     c.translate(x, y);
+    c.rotate(-Math.PI / 2);
     const body = c.createLinearGradient(-5, -4, 5, 4);
     ["#5a4a4c", "#241a1c", "#0c0b0b"].forEach((color, i) => body.addColorStop(i / 2, color));
     c.fillStyle = body;
@@ -335,13 +466,14 @@ export function hold(main, room) {
     c.beginPath();
     c.arc(-2.2, 0, 0.6, 0, 7);
     c.fill();
+    c.rotate(Math.PI / 2);
     c.font = "1.5px Anton, sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#a2a2a2";
-    c.fillText("NPC", 1.2, 0.1);
+    c.fillText("NPC", 0, -1.6);
     c.restore();
-    drawHull(x - 5, y + 5.4, 10, hull, FOE_HULL);
+    drawHull(x - 5, y - 6.2, 10, Math.ceil(hull / 10), FOE_HULL / 10);
   }
 
   /** One mark for each hit that a ship still takes. */
@@ -355,15 +487,15 @@ export function hold(main, room) {
 
   /** A shell and its trail. Where one of theirs goes off, a ring closes in, so that one can get away. */
   function drawShell({ x, y, vx, vy, left, ours }) {
-    const trail = c.createLinearGradient(x, y, x - vx * 0.12, y - vy * 0.12);
+    const long = ours ? 0.05 : 0.12, trail = c.createLinearGradient(x, y, x - vx * long, y - vy * long);
     trail.addColorStop(0, ours ? "#eadccb" : "#ff4258");
     trail.addColorStop(1, "#ff425800");
     c.strokeStyle = trail;
-    c.lineWidth = 0.5;
+    c.lineWidth = ours ? 0.22 : 0.5;
     c.lineCap = "round";
     c.beginPath();
     c.moveTo(x, y);
-    c.lineTo(x - vx * 0.12, y - vy * 0.12);
+    c.lineTo(x - vx * long, y - vy * long);
     c.stroke();
     if (ours) return;
     c.strokeStyle = "#ff4258";
@@ -432,42 +564,55 @@ export function hold(main, room) {
     c.fillText(isWon ? "THEY'RE GONE" : "SHIP LOST", width / 2, height / 2);
   }
 
-  /** Someone from above: two feet that step as fast as the floor goes by, and a disc of paper over them that catches the light. */
-  function drawRunner({ id, x, y, vx, vy, breath }, { color, here }, seconds) {
-    c.globalAlpha = here && breath >= 0 ? 1 : 0.35;
-    const speed = Math.hypot(vx, vy), gait = gaits.get(id) ?? { angle: Math.PI / 2, far: 0 };
+  /** The legs and the body of a color, as large as they are drawn now, or null until they have come. */
+  function mechOf(color) {
+    if (!mechs.has(color)) mechs.set(color, ["legs", "body"].map((part) => load(`mech-${part}-${color}.webp`)));
+    const pictures = mechs.get(color), size = scale > wide * 1.01 ? base : wide, key = `${color} ${size}`;
+    if (!pictures.every((one) => one.complete && one.naturalWidth)) return null;
+    if (!small.has(key)) small.set(key, pictures.map((one) => shrink(one, Math.min(1, (size * devicePixelRatio) / MECH.scale))));
+    return small.get(key);
+  }
+
+  /** The short way round, a bit of it in each frame. */
+  const turn = (from, to, part) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
+
+  /** Someone from above. The legs go where they run, as fast as the floor goes by, and the body looks at what they do (`does`, at the place `to`). */
+  function drawRunner({ id, x, y, vx, vy, breath }, { color, here }, seconds, does, to) {
+    const speed = Math.hypot(vx, vy), isRunning = speed > 0.5, part = 1 - Math.exp(-14 * seconds);
+    const gait = gaits.get(id) ?? { legs: Math.PI / 2, body: Math.PI / 2, far: 0, worked: 0 };
     gaits.set(id, gait);
-    gait.far += speed * seconds;
-    if (speed > 0.5) {
-      // The short way round.
-      const turn = Math.atan2(vy, vx) - gait.angle;
-      gait.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-14 * seconds));
+    const way = isRunning ? Math.atan2(vy, vx) : gait.body, look = to ? Math.atan2(to.y - y, to.x - x) : way;
+    // Who pulls something runs backwards.
+    const isBack = isRunning && Math.cos(way - look) < -0.2;
+    if (breath >= 0) {
+      gait.body = turn(gait.body, look, part);
+      gait.legs = turn(gait.legs, isBack ? way + Math.PI : way, part);
+      gait.far += speed * seconds * (isBack ? -1 : 1);
+      gait.worked += seconds;
     }
-    const swing = Math.sin((gait.far / STRIDE) * Math.PI * 2) * Math.min(1, speed / 5) * 0.75;
-    c.save();
-    c.translate(x, y);
-    c.rotate(gait.angle);
-    c.fillStyle = "#f2f2f2";
-    for (const side of [-1, 1]) {
-      c.beginPath();
-      c.ellipse(0.2 + side * swing, side * 0.42, 0.42, 0.24, 0, 0, 7);
-      c.fill();
-    }
-    c.restore();
-    const disc = (dx, dy, reach, fill) => {
-      c.fillStyle = fill;
-      c.beginPath();
-      c.arc(x + dx, y + dy, reach, 0, 7);
-      c.fill();
-    };
-    disc(0, 0.2, REACH * 1.05, "#0005");
-    disc(0, 0.1, REACH, "#000a");
-    disc(0, 0, REACH, COLORS[color]);
-    c.lineWidth = 0.05;
-    c.strokeStyle = "#ffffff80";
+    const step = gait.far / MECH.stride, move = breath < 0 ? "down" : does === "carry" && !isRunning ? "hold" : does ?? (isRunning ? "run" : "idle");
+    const pose = { legs: breath < 0 ? "down" : isRunning ? "run" : does ? "work" : "idle", body: move };
+    c.globalAlpha = here ? 1 : 0.35;
+    c.fillStyle = "#0006";
     c.beginPath();
-    c.arc(x, y, REACH - 0.03, Math.PI * 1.1, Math.PI * 1.9);
-    c.stroke();
+    c.arc(x + 0.08, y + 0.15, REACH, 0, 7);
+    c.fill();
+    const sheets = mechOf(color);
+    if (sheets) ["legs", "body"].forEach((layer, i) => {
+      const [first, count] = MECH[layer][pose[layer]], round = layer === "body" && move === "work" ? gait.worked : step;
+      const at = first + Math.floor((round - Math.floor(round)) * count), cell = sheets[i].width / 8, wide = MECH.cell / MECH.scale;
+      c.save();
+      c.translate(x, y);
+      c.rotate(gait[layer]);
+      c.drawImage(sheets[i], (at % 8) * cell, Math.floor(at / 8) * cell, cell, cell, -wide / 2, -wide / 2, wide, wide);
+      c.restore();
+    });
+    else {
+      c.fillStyle = COLORS[color];
+      c.beginPath();
+      c.arc(x, y, REACH, 0, 7);
+      c.fill();
+    }
     c.globalAlpha = 1;
     if (breath >= 0.99) return;
     // What is left of their breath, or how soon they come to
@@ -493,22 +638,6 @@ export function hold(main, room) {
     disc(CELL_REACH, "#2a0616");
     disc(CELL_REACH * 0.8, "#d9431f");
     disc(CELL_REACH * 0.5, "#eadccb");
-  }
-
-  /** Two arms, from the shoulders to the sides of the cell. */
-  function drawArms({ x, y }, cell, { color, here }) {
-    const far = Math.hypot(cell.x - x, cell.y - y) || 1, nx = (cell.x - x) / far, ny = (cell.y - y) / far;
-    c.globalAlpha = here ? 1 : 0.35;
-    c.strokeStyle = COLORS[color];
-    c.lineWidth = 0.3;
-    c.lineCap = "round";
-    for (const side of [-0.6, 0.6]) {
-      c.beginPath();
-      c.moveTo(x - ny * side, y + nx * side);
-      c.lineTo(cell.x - ny * side - nx * 0.15, cell.y + nx * side - ny * 0.15);
-      c.stroke();
-    }
-    c.globalAlpha = 1;
   }
 
   function drawName({ x, y }, { name, here }) {
@@ -543,43 +672,17 @@ const STARS = (() => {
   return Array.from({ length: 130 }, () => ({ x: dice(), y: dice(), depth: 0.12 + dice() ** 3 * 0.6 }));
 })();
 
-/** The ship, once for each size: a black floor with faint lines, so that one sees how fast one goes, and red walls that throw a shadow on it. */
-function drawSheet(scale) {
-  const canvas = document.createElement("canvas"), c = canvas.getContext("2d"), room = Math.ceil(WALL * scale + 16 * devicePixelRatio);
-  [canvas.width, canvas.height] = [WIDE, DEEP].map((long) => Math.ceil(long * scale) + room * 2);
-  c.translate(room, room);
-  c.scale(scale, scale);
-  const hull = new Path2D();
-  for (const [x, y] of [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]]) hull.lineTo(x, y);
-  hull.closePath();
-  const red = c.createLinearGradient(0, 0, WIDE, DEEP);
-  ["#d9431f", "#dc1f3a", "#7d0f3c", "#4a0a26"].forEach((color, i) => red.addColorStop(i / 3, color));
-  c.lineWidth = WALL * 2;
-  c.strokeStyle = red;
-  c.stroke(hull);
-  const black = c.createRadialGradient(WIDE * 0.7, 0, 0, WIDE * 0.7, 0, WIDE * 0.8);
-  black.addColorStop(0, "#1d1518");
-  black.addColorStop(1, "#0c0b0b");
-  c.fillStyle = black;
-  c.fill(hull);
-  c.save();
-  c.clip(hull);
-  c.fillStyle = "#ffffff0b";
-  const line = devicePixelRatio / scale;
-  for (let i = 2; i < WIDE; i += 2) c.fillRect(i, 0, line, DEEP);
-  for (let i = 2; i < DEEP; i += 2) c.fillRect(0, i, WIDE, line);
-  // Every wall throws a shadow down and to the right, as the light comes from above.
-  const shade = (dy) => {
-    [c.shadowColor, c.shadowBlur, c.shadowOffsetX, c.shadowOffsetY] = ["#000d", 0.5 * scale, 0.12 * scale, dy * scale];
-  };
-  shade(0.3);
-  c.fillStyle = red;
-  // Everything but the ship, of which only the shadow gets in.
-  const outside = new Path2D();
-  outside.rect(-9, -9, WIDE + 18, DEEP + 18);
-  outside.addPath(hull);
-  c.fill(outside, "evenodd");
-  for (const wall of WALLS) c.fillRect(...wall);
-  c.restore();
-  return { canvas, room };
+/** A picture at `part` of its size. Making a large one much smaller in every frame would flicker. */
+function shrink(picture, part) {
+  const canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+  [canvas.width, canvas.height] = [picture.naturalWidth, picture.naturalHeight].map((long) => Math.round(long * part));
+  c.imageSmoothingQuality = "high";
+  c.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/** The ship, once for each size, but never larger than its picture is. */
+function drawSheet(wanted) {
+  const scale = Math.min(wanted, PICTURE.scale), part = scale / PICTURE.scale;
+  return { canvas: shrink(picture, part), scale, left: PICTURE.left * part, top: PICTURE.top * part };
 }

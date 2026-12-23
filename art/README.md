@@ -95,6 +95,14 @@ There is no `.ps1` for it yet. What we learned about `ba.fluid.solve`, all of it
 - `sequence_dir` has to be inside `--root`. Take a frame out of it with `ba.fluid.load_sequence_frame`.
 - `ba.image.save` writes WebP, but not with `raw`.
 
+## The ship and the crew
+
+These two are seen from straight above, so they don't go through `iso.js` or `scripts/art.sh`. Both are for Baku 0.7.5 with a graphics card (they were rendered with Eevee on Windows), as `script.run` with `params.out` for where to write.
+
+- `cruiser.js` makes the battlecruiser with its roof off (`open: true`), around the deck exactly as it is in `live/space.blood`. The page has it as `web/ship.webp`, with 40 pixels for a unit and the corner of the deck at pixel 1000, 280. **If a wall, a socket or a seat moves there, render it again.**
+- `mech/mech.js` makes the crew's mech and all its moves, and `mech/sheets.py` paints them in each of the `COLORS` and puts them into sheets: `web/mech-body-N.webp` and `web/mech-legs-N.webp`. `glb.py` makes a rigged `.glb` with the same moves.
+- The mech is our own design. The numbers that the page needs are in `PICTURE` and `MECH` in `web/hold.js`.
+
 ## What makes them fit together
 
 All of it is in `iso.js`. Change it there, never for one piece, and then render everything again.
