@@ -1,0 +1,290 @@
+/// The fight: our gun, the other ship, shells, the holes they make, and the air that gets out through them.
+///
+/// `Space` is everything there is in a round. `step` is one moment of it, and like all of `space.blood`, it gives the same on the
+/// server and on every page. So the other ship is no surprise either: what it does follows from the number of the moment and of its shots.
+namespace live
+
+/// Hits that our ship and the other one take.
+pub const HULL: u64 = 20
+pub const FOE_HULL: u64 = 25
+/// The other ship has this number, and is hit this near to its middle.
+pub const FOE: u64 = 64_001
+const FOE_REACH: f64 = 4.2
+/// How hard it can push itself: a little more than we can, so it is never lost.
+const FOE_THRUST: f64 = 10.0
+
+/// Where to stand to work the gun, and where shells leave it. It is on top of the hull, so they go over the deck.
+pub const GUNNER: Spot = Spot { x: 18.5, y: 2.5 }
+pub const MUZZLE: Spot = Spot { x: 19.5, y: -0.8 }
+/// Moments at the start in which the other ship doesn't shoot, so that everyone can get to a place. It is sent as one byte.
+const PEACE: u64 = 250
+/// How fast our gun turns in a second, how far up and down, how many moments it takes to load, and how fast shells are.
+const TURN: f64 = 0.7
+const UP: f64 = 0.6
+const DOWN: f64 = 0.9
+pub const LOAD: u64 = 45
+const SHELL: f64 = 24.0
+const FOE_SHELL: f64 = 28.0
+/// How much slower the ship gets when it shoots, and how much of its speed a shell that hits gives to it.
+const KICK: f64 = 0.3
+const HIT: f64 = 0.08
+/// How far from a hit it throws people and cells, and how fast at most.
+const BLAST: f64 = 5.0
+const THROW: f64 = 13.0
+
+/// How many moments it takes one person to patch a hole, and from how far.
+pub const PATCH: u64 = 50
+pub const PATCH_REACH: f64 = 2.2
+const HOLES: u64 = 16
+/// How much of a room's air is gone in a second through a hole, how fast it evens out through a door, and what the pump gives to each room.
+const LEAK: f64 = 0.08
+const DOOR: f64 = 0.25
+const PUMP: f64 = 0.05
+/// How hard the air pulls towards a hole.
+const DRAFT: f64 = 16.0
+/// With less air than this, breath runs out: from 1 to 0 in this many seconds. Then someone lies there for `OUT` seconds.
+pub const THIN: f64 = 0.25
+const BREATH: f64 = 10.0
+const OUT: f64 = 5.0
+
+/// What the other ship aims at, one after the other. All rooms get their share.
+const TARGETS: [Spot; 10] = [
+    Spot { x: 26.0, y: 6.0 }, Spot { x: 7.0, y: 14.0 }, Spot { x: 16.0, y: 9.0 }, Spot { x: 16.0, y: 3.5 }, Spot { x: 17.0, y: 15.0 }
+    Spot { x: 5.0, y: 9.0 }, Spot { x: 28.0, y: 10.5 }, Spot { x: 7.0, y: 3.5 }, Spot { x: 11.0, y: 15.0 }, Spot { x: 24.5, y: 10.0 }
+]
+
+/// A shell in space. Theirs goes off after `left` moments, wherever it is then.
+@derive(Copy)
+pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool }
+
+/// A hole in the floor, and how many moments of patching it still takes.
+@derive(Copy)
+pub struct Hole { pub x: f64, pub y: f64, pub left: u64 }
+
+pub struct Space {
+    /// The crew, the power cells and the two ships.
+    pub bodies: Vec<Body>
+    pub shells: Vec<Shell>
+    pub holes: Vec<Hole>
+    /// In the gun room, at the air pump, at the helm and in the hall: 1 is as much as there should be.
+    pub air: Vec<f64>
+    /// Which way our gun points, in radians: 0 is ahead, and more is further down.
+    pub aim: f64
+    /// Moments until our gun and theirs can shoot.
+    pub load: u64
+    pub foe_load: u64
+    /// Whether their second shell is still to come.
+    pub volley: bool
+    /// Hits that are left.
+    pub hull: u64
+    pub foe_hull: u64
+    /// Moments since one of the ships came apart, or 0.
+    pub over: u64
+    /// Moments since the start, and shots by anyone.
+    pub time: u64
+    pub shots: u64
+}
+
+/// Something that rests at a place on board, or a ship.
+pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0 } }
+
+pub fn Space.new() -> Space {
+    let start = station(0)
+    Space {
+        bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, GUN.x, GUN.y), resting(SHIP, 0.0, 0.0), resting(FOE, start.x, start.y)], shells: [], holes: []
+        air: [1.0, 1.0, 1.0, 1.0], aim: 0.2, load: LOAD, foe_load: PEACE, volley: false, hull: HULL, foe_hull: FOE_HULL, over: 0, time: 0, shots: 0
+    }
+}
+
+pub fn Space.find(s: Space, id: u64) -> Body {
+    for b in s.bodies { if b.id == id { return b } }
+    resting(id, 0.0, 0.0)
+}
+
+/// Which of the rooms in `air` a place on board is in.
+pub fn room_at(x: f64, y: f64) -> u64 { if x > 21.75 { 2 } else if y < 6.25 { 0 } else if y > 11.75 { 1 } else { 3 } }
+
+/// Whether a place, counted from our ship's corner, is on board.
+priv fn is_aboard(x: f64, y: f64) -> bool { x > 0.0 && x < WIDE && y > 0.0 && y < DEEP && x - y < WIDE - BOW && x + y < WIDE - BOW + DEEP }
+
+/// Where the other ship wants to be, counted from our corner. It sways, so one has to aim.
+priv fn station(time: u64) -> Spot {
+    let t = time.to_f64() * MOMENT
+    Spot { x: WIDE + 16.0 + 4.0 * (t * 0.23).sin(), y: DEEP / 2.0 + 7.0 * (t * 0.41).sin() }
+}
+
+/// Our ship gets this much faster at once, and what is on board stays behind.
+priv fn Space.shove(mut s: Space, x: f64, y: f64) {
+    for b in mut s.bodies {
+        if b.id == FOE { continue }
+        let way = if b.id == SHIP { 1.0 } else { -1.0 }
+        b.vx += x * way
+        b.vy += y * way
+    }
+}
+
+priv fn Space.move_foe(mut s: Space, ship: Body) {
+    let to = station(s.time)
+    for b in mut s.bodies {
+        if b.id != FOE { continue }
+        let x = (to.x - (b.x - ship.x)) * 1.5 - (b.vx - ship.vx) * 2.2
+        let y = (to.y - (b.y - ship.y)) * 1.5 - (b.vy - ship.vy) * 2.2
+        let part = std.num.min(1.0, FOE_THRUST / std.num.max((x * x + y * y).sqrt(), 0.001)) * MOMENT
+        b.vx += x * part
+        b.vy += y * part
+    }
+}
+
+/// Our gun loads while it has power, and shoots by itself as soon as it is loaded and someone holds it.
+priv fn Space.work_gun(mut s: Space, ship: Body) {
+    if !has_power(s.bodies, GUN) { return }
+    if s.load > 0 { s.load -= 1 }
+    let .Some(i) = gunner(s.bodies) else { return }
+    s.aim = std.num.clamp(s.aim + wanted(s.bodies[i].push).y * TURN * MOMENT, -UP, DOWN)
+    if s.load > 0 { return }
+    s.load = LOAD
+    s.shots += 1
+    let x = s.aim.cos()
+    let y = s.aim.sin()
+    s.shells.push(Shell { id: s.shots, x: ship.x + MUZZLE.x + x * 2.0, y: ship.y + MUZZLE.y + y * 2.0, vx: ship.vx + x * SHELL, vy: ship.vy + y * SHELL, left: 100, is_ours: true })
+    s.shove(-x * KICK, -y * KICK)
+}
+
+/// The other ship shoots at one place on board after another, less often when we are few. It counts on us going on as we do now, so it
+/// misses when we don't.
+priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
+    if s.foe_load > 0 { s.foe_load -= 1 }
+    if s.foe_load > 0 { return }
+    let crew: u64 = 0
+    for b in s.bodies { if b.id < SHIP { crew += 1 } }
+    // Always two soon after each other, at different rooms: getting out of the way of one can mean the other.
+    s.volley = !s.volley
+    s.foe_load = if s.volley { 10 } else { 190 - std.num.min(crew, 5) * 15 }
+    s.shots += 1
+    let to = TARGETS[s.shots * 7 % TARGETS.len()]
+    let from = Spot { x: foe.x - 4.5, y: foe.y }
+    let x = ship.x + to.x - from.x
+    let y = ship.y + to.y - from.y
+    let left = ((x * x + y * y).sqrt() / FOE_SHELL / MOMENT).round().to_u64() + 1
+    let seconds = left.to_f64() * MOMENT
+    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left, is_ours: false })
+}
+
+priv fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
+    for i in 0..s.shells.len() {
+        s.shells[i].x += s.shells[i].vx * MOMENT
+        s.shells[i].y += s.shells[i].vy * MOMENT
+        s.shells[i].left -= 1
+        let one = s.shells[i]
+        if one.is_ours {
+            // Where the ship is at the end of this moment, as the shell is there already.
+            let x = one.x - foe.x - foe.vx * MOMENT
+            let y = one.y - foe.y - foe.vy * MOMENT
+            if s.foe_hull == 0 || x * x + y * y > FOE_REACH * FOE_REACH { continue }
+            s.shells[i].left = 0
+            s.foe_hull -= 1
+            for b in mut s.bodies {
+                if b.id != FOE { continue }
+                b.vx += (one.vx - foe.vx) * HIT
+                b.vy += (one.vy - foe.vy) * HIT
+            }
+        } else if one.left == 0 {
+            s.burst(one.x - ship.x - ship.vx * MOMENT, one.y - ship.y - ship.vy * MOMENT, one.vx - ship.vx, one.vy - ship.vy)
+        }
+    }
+    s.shells.retain { one => one.left > 0 }
+}
+
+/// A shell goes off at a place that is counted from our corner. When we got out of its way, nothing happens.
+priv fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
+    if !is_aboard(x, y) || s.hull == 0 { return }
+    s.hull -= 1
+    if s.holes.len() < HOLES { s.holes.push(Hole { x, y, left: PATCH }) }
+    s.shove(vx * HIT, vy * HIT)
+    for b in mut s.bodies {
+        if is_ship(b.id) { continue }
+        let dx = b.x - x
+        let dy = b.y - y
+        let far = std.num.max((dx * dx + dy * dy).sqrt(), 0.1)
+        // Walls hold it back.
+        if far >= BLAST || room_at(b.x, b.y) != room_at(x, y) { continue }
+        let speed = THROW * (1.0 - far / BLAST) / weight_of(b) / far
+        b.vx += dx * speed
+        b.vy += dy * speed
+    }
+}
+
+/// Everyone who holds on near a hole and has no other work patches it.
+priv fn Space.patch(mut s: Space) {
+    let at_helm = pilot(s.bodies)
+    let at_gun = gunner(s.bodies)
+    for i in 0..s.bodies.len() {
+        if !grabs(s.bodies[i]) || at_helm == .Some(i) || at_gun == .Some(i) { continue }
+        for hole in mut s.holes {
+            if hole.left == 0 || far_from(s.bodies[i], Spot { x: hole.x, y: hole.y }) > PATCH_REACH { continue }
+            hole.left -= 1
+            break
+        }
+    }
+    s.holes.retain { hole => hole.left > 0 }
+}
+
+priv fn Space.breathe(mut s: Space) {
+    for hole in s.holes { s.air[room_at(hole.x, hole.y)] -= LEAK * MOMENT }
+    for i in 0..3u64 {
+        let flow = (s.air[i] - s.air[3]) * DOOR * MOMENT
+        s.air[i] -= flow
+        s.air[3] += flow
+    }
+    let more = if has_power(s.bodies, AIR) { PUMP * MOMENT } else { 0.0 }
+    for i in 0..4u64 { s.air[i] = std.num.clamp(s.air[i] + more, 0.0, 1.0) }
+    for b in mut s.bodies {
+        if is_ship(b.id) { continue }
+        let at = room_at(b.x, b.y)
+        for hole in s.holes {
+            if room_at(hole.x, hole.y) != at { continue }
+            let x = hole.x - b.x
+            let y = hole.y - b.y
+            let far = (x * x + y * y).sqrt()
+            if far < 0.3 { continue }
+            let pull = DRAFT * s.air[at] * std.num.min(1.0, 1.5 / far) * MOMENT / far
+            b.vx += x * pull
+            b.vy += y * pull
+        }
+        if is_cell(b.id) { continue }
+        if b.breath < 0.0 {
+            b.breath += MOMENT / OUT
+            // They come to in the middle of the ship.
+            if b.breath >= 0.0 {
+                b.x = 11.0
+                b.y = 9.0
+                b.vx = 0.0
+                b.vy = 0.0
+                b.breath = 0.4
+            }
+        } else if s.air[at] < THIN {
+            b.breath -= MOMENT / BREATH
+            if b.breath < 0.0 { b.breath = -1.0 }
+        } else {
+            b.breath = std.num.min(b.breath + MOMENT / 3.0, 1.0)
+        }
+    }
+}
+
+/// Moves everything on by one moment.
+pub fn step(mut s: Space) {
+    s.time += 1
+    let ship = s.find(SHIP)
+    let foe = s.find(FOE)
+    if s.hull == 0 || s.foe_hull == 0 {
+        s.over += 1
+    } else {
+        s.move_foe(ship)
+        s.work_gun(ship)
+        s.work_foe(ship, foe)
+    }
+    s.move_shells(ship, foe)
+    s.patch()
+    s.breathe()
+    run(mut s.bodies)
+}

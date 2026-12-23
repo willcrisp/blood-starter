@@ -98,12 +98,24 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0);
   }
 
-  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab }]`, also the power cells and the ship. Call it for every frame, because it also moves them. `now` is when the frame
-   * shows, which `requestAnimationFrame` says. With `performance.now()`, everything would tremble. */
+  /** The fight as `draw` last had it: `{ aim, load, hull, foeHull, over, air: [gun, pump, helm, hall], holes: [{ x, y, left }], shells: [{ id, x, y,
+   * vx, vy, left, ours }] }` (see `Space` in `live/battle.blood`). */
+  space = null;
+
+  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, breath }]`, also the power cells and both ships. Call it for every frame, because it also
+   * moves them. `now` is when the frame shows, which `requestAnimationFrame` says. With `performance.now()`, everything would tremble. */
   draw(now) {
     const bytes = this.#take(blood.live_draw(this.#room, now)), n = new Float32Array(bytes.buffer), all = [];
     this.#post();
-    for (let i = 0; i < n.length; i += 8) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1 });
+    if (!n.length) return all;
+    // The same order as in `View.draw`
+    const [aim, load, hull, foeHull, over, a, b, c, d, holes, shells] = n;
+    let i = 11;
+    const next = (count, names) => Array.from({ length: count }, () => Object.fromEntries(names.map((name) => [name, n[i++]])));
+    this.space = { aim, load, hull, foeHull, over, air: [a, b, c, d] };
+    this.space.holes = next(holes, ["x", "y", "left"]);
+    this.space.shells = next(shells, ["id", "x", "y", "vx", "vy", "left", "ours"]);
+    for (; i < n.length; i += 9) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1, breath: n[i + 8] });
     return all;
   }
 

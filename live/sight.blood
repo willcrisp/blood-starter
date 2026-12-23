@@ -1,0 +1,108 @@
+/// How `Space` is packed for `ToPage.Sight`, 20 times a second. `push_space` writes it and `read_space` reads it, so change them together.
+namespace live
+
+/// How a place and a speed on board are sent: in steps of 1/1600, as far as 20 from the middle, and of 1/800, up to 40.
+const PLACES: f64 = 1600.0
+const SPEEDS: f64 = 800.0
+/// How many bytes everything takes that is always there, and then each hole, shell and body.
+const ALWAYS: u64 = 94
+const HOLE_BYTES: u64 = 5
+const SHELL_BYTES: u64 = 36
+const BODY: u64 = 14
+
+priv fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
+priv fn part(bytes: [u8], at: u64, scale: f64) -> f64 { (two(bytes, at).to_f64() - 32_768.0) / scale }
+
+/// What is out in space can be anywhere and as fast as it likes, so it goes exactly.
+priv fn push_exact(mut out: std.bytes.Bytes, x: f64) { out.push_u64_le(x.to_bits()) }
+
+priv fn exact(bytes: [u8], at: u64) -> f64 {
+    let bits: u64 = 0
+    for i in 0..8u64 { bits = bits | (bytes[at + i].to_u64() << (i * 8)) }
+    std.f64.from_bits(bits)
+}
+
+priv fn push_byte_of(mut out: std.bytes.Bytes, n: u64) { out.push_byte(std.num.min(n, 255).to_u8()) }
+
+pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
+    for id in [SHIP, FOE] { for b in s.bodies { if b.id == id { for x in [b.x, b.y, b.vx, b.vy] { push_exact(mut out, x) } } } }
+    push_exact(mut out, s.aim)
+    for x in s.air { out.push_u16_le((x * 65_535.0).round().to_u16()) }
+    for n in [s.load, s.foe_load, s.hull, s.foe_hull, s.over] { push_byte_of(mut out, n) }
+    out.push_u32_le(s.time.to_u32())
+    out.push_u16_le((s.shots % 65_536).to_u16())
+    push_byte_of(mut out, if s.volley { 1 } else { 0 })
+    push_byte_of(mut out, s.holes.len())
+    push_byte_of(mut out, s.shells.len())
+    for hole in s.holes {
+        push_part(mut out, hole.x - WIDE / 2.0, PLACES)
+        push_part(mut out, hole.y - DEEP / 2.0, PLACES)
+        push_byte_of(mut out, hole.left)
+    }
+    for one in s.shells {
+        out.push_u16_le((one.id % 65_536).to_u16())
+        for x in [one.x, one.y, one.vx, one.vy] { push_exact(mut out, x) }
+        push_byte_of(mut out, one.left)
+        out.push_byte(if one.is_ours { 1 } else { 0 })
+    }
+    for b in s.bodies {
+        if is_ship(b.id) { continue }
+        out.push_u16_le(b.id.to_u16())
+        push_part(mut out, b.x - WIDE / 2.0, PLACES)
+        push_part(mut out, b.y - DEEP / 2.0, PLACES)
+        push_part(mut out, b.vx, SPEEDS)
+        push_part(mut out, b.vy, SPEEDS)
+        out.push_byte(b.push.x)
+        out.push_byte(b.push.y)
+        out.push_byte(if b.push.grab { 1 } else { 0 })
+        out.push_byte((b.breath * 100.0 + 100.0).round().to_u8())
+    }
+}
+
+priv fn is_sound(x: f64) -> bool { x.is_finite() && x.abs() < 1.0e12 }
+
+/// Reads it from byte `i` on, or nothing if it makes no sense.
+pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
+    if bytes.len() < i + ALWAYS { return .None }
+    let holes = bytes[i + 92].to_u64()
+    let shells = bytes[i + 93].to_u64()
+    let from = i + ALWAYS + holes * HOLE_BYTES + shells * SHELL_BYTES
+    if bytes.len() < from || (bytes.len() - from) % BODY != 0 { return .None }
+    let s = Space {
+        bodies: [], shells: [], holes: [], air: [], aim: exact(bytes, i + 64), load: bytes[i + 80].to_u64(), foe_load: bytes[i + 81].to_u64(), hull: bytes[i + 82].to_u64()
+        foe_hull: bytes[i + 83].to_u64(), over: bytes[i + 84].to_u64(), time: two(bytes, i + 85) + two(bytes, i + 87) * 65_536, shots: two(bytes, i + 89), volley: bytes[i + 91] == 1
+    }
+    if !is_sound(s.aim) { return .None }
+    for k in 0..4u64 { s.air.push(two(bytes, i + 72 + k * 2).to_f64() / 65_535.0) }
+    for k in 0..holes {
+        let at = i + ALWAYS + k * HOLE_BYTES
+        s.holes.push(Hole { x: part(bytes, at, PLACES) + WIDE / 2.0, y: part(bytes, at + 2, PLACES) + DEEP / 2.0, left: std.num.max(bytes[at + 4].to_u64(), 1) })
+    }
+    for k in 0..shells {
+        let at = i + ALWAYS + holes * HOLE_BYTES + k * SHELL_BYTES
+        let one = Shell {
+            id: two(bytes, at), x: exact(bytes, at + 2), y: exact(bytes, at + 10), vx: exact(bytes, at + 18), vy: exact(bytes, at + 26)
+            left: std.num.max(bytes[at + 34].to_u64(), 1), is_ours: bytes[at + 35] == 1
+        }
+        if !is_sound(one.x) || !is_sound(one.y) || !is_sound(one.vx) || !is_sound(one.vy) { return .None }
+        s.shells.push(one)
+    }
+    let at = from
+    while at < bytes.len() {
+        let b = resting(two(bytes, at), part(bytes, at + 2, PLACES) + WIDE / 2.0, part(bytes, at + 4, PLACES) + DEEP / 2.0)
+        b.vx = part(bytes, at + 6, SPEEDS)
+        b.vy = part(bytes, at + 8, SPEEDS)
+        b.push = Push { x: bytes[at + 10], y: bytes[at + 11], grab: bytes[at + 12] == 1 }
+        b.breath = (bytes[at + 13].to_f64() - 100.0) / 100.0
+        s.bodies.push(b)
+        at += BODY
+    }
+    for k in 0..2u64 {
+        let b = resting(SHIP + k, exact(bytes, i + k * 32), exact(bytes, i + k * 32 + 8))
+        b.vx = exact(bytes, i + k * 32 + 16)
+        b.vy = exact(bytes, i + k * 32 + 24)
+        if !is_sound(b.x) || !is_sound(b.y) || !is_sound(b.vx) || !is_sound(b.vy) { return .None }
+        s.bodies.push(b)
+    }
+    .Some(move s)
+}

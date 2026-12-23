@@ -57,9 +57,9 @@ Break one of these and it still seems to work, until somebody has a slow connect
 In `live/space.blood`:
 
 1. **`Push`**, what someone does: a few small whole numbers. Whole, so that both sides have exactly the same. For a ship that could be `{ gas, turn }`.
-2. **`Body`**, what moves. If you add something that `step` goes by, such as an angle, add it in `Room.sight` and `read_bodies` as well. `Drift` has a third
+2. **`Body`**, what moves. If you add something that `step` goes by, such as an angle, add it in `live/sight.blood` as well. `Drift` has a third
    direction for it. Send speeds exactly enough: they are played on for several moments.
-3. **`step`**, one moment. Take fast things in parts (`PARTS`), or they go through each other.
+3. **`run`**, one moment. Take fast things in parts (`PARTS`), or they go through each other.
 
 Then draw it in `web/hold.js`, and raise `VERSION`.
 
@@ -72,7 +72,7 @@ Feet make up for it, and a loose cell slides. The ship is a body like the others
 **Things that people hold** need no owner that somebody has to decide about. Whoever grabs and is near enough pulls with their arms, several at once if they like, and who holds the power cell follows from where
 everyone is (`hold`). So a page knows it as soon as the server does, and a tug of war needs no rule of its own.
 
-**NPCs** should not be a surprise either. Two ways worked: let both sides work out what they do as part of `step`, or let the server decide half a second ahead and send it
+**NPCs** should not be a surprise either. Two ways worked: let both sides work out what they do as part of `step`, as the other ship does here (it goes by the number of the moment and of its shots), or let the server decide half a second ahead and send it
 along.
 
 **Things that start or end**, such as a countdown, go by the number of a moment. Then they are over on the page when you can move.
