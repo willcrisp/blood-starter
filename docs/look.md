@@ -64,6 +64,8 @@ WFTL in bone, slanted, with streaks of blood left behind, and "Way Faster Than L
 They are not paper: a worn, armored battlecruiser in dark steel and red, with its roof off, and small mechs in the colors of the people. Both are pictures from straight above. What is drawn on top of them (rings, names, holes, shells) stays
 flat and bright, so that one sees at once what matters. Mechs run on their legs and turn to what they do.
 
+Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. What someone else would need to know, they have to be told.
+
 ## Models and pictures
 
 Trees, tiles, ships and such are made of the same paper, in 3D, with one camera and one light for all of them. [art/README.md](../art/README.md) says how.

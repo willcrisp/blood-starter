@@ -217,7 +217,7 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         ship_shown = where_shown(ship, v.shown[i], passed)
     }
     let s = v.space
-    for x in [s.aim, s.load.to_f64(), s.hull.to_f64(), s.foe_hull.to_f64(), s.over.to_f64(), s.air[0], s.air[1], s.air[2], s.air[3], s.holes.len().to_f64(), s.shells.len().to_f64()] {
+    for x in [s.aim, s.heat.to_f64() / HOT.to_f64(), if s.is_jammed { 1.0 } else { 0.0 }, s.hull.to_f64(), s.foe_hull.to_f64(), s.over.to_f64(), s.air[0], s.air[1], s.air[2], s.air[3], s.holes.len().to_f64(), s.shells.len().to_f64()] {
         put(mut out, x)
     }
     for hole in s.holes { for x in [hole.x, hole.y, hole.left.to_f64()] { put(mut out, x) } }

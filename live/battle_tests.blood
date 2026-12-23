@@ -9,11 +9,14 @@ priv fn alone(x: f64, y: f64) -> Space {
     s
 }
 
-test "the gun: it loads, shoots, kicks and hits, and without power it does nothing" {
+test "the gun: it shoots while one grabs, hits, gets too hot and cools down, and without power it does nothing" {
     let s = alone(GUNNER.x, GUNNER.y)
     let hits = false
     let shots: u64 = 0
-    let was: u64 = 0
+    let jams: u64 = 0
+    for _i in 0..60u64 { step(mut s) }
+    assert s.shots == 0
+    for b in mut s.bodies { if b.id == 1 { b.push.grab = true } }
     for _i in 0..600u64 {
         // A gunner who aims at where the other ship is.
         let foe = s.find(FOE)
@@ -22,19 +25,23 @@ test "the gun: it loads, shoots, kicks and hits, and without power it does nothi
         let y = foe.y - ship.y - MUZZLE.y
         let off = s.aim.cos() / s.aim.sin() - x / y
         for b in mut s.bodies { if b.id == 1 { b.push.x = if off > 0.03 { 30 } else if off < -0.03 { 0 } else { 15 } } }
-        step(mut s)
+        let was_jammed = s.is_jammed
         let ours: u64 = 0
-        for one in s.shells { if one.is_ours { ours += 1 } }
-        if ours > was { shots += 1 }
-        was = ours
+        for one in s.shells { if one.is_ours && one.left == RANGE - 1 { ours += 1 } }
+        shots += ours
+        step(mut s)
+        if s.is_jammed && !was_jammed { jams += 1 }
         if s.foe_hull < FOE_HULL { hits = true }
     }
-    assert hits && shots >= 5
+    assert hits && shots >= 100 && shots <= 170 && jams >= 3
     let dark = alone(GUNNER.x, GUNNER.y)
-    for b in mut dark.bodies { if b.id == CELL + 1 { b.x = 11.0 } }
+    for b in mut dark.bodies {
+        if b.id == CELL + 1 { b.x = 11.0 }
+        if b.id == 1 { b.push.grab = true }
+    }
     dark.foe_load = 200
     for _i in 0..150u64 { step(mut dark) }
-    assert dark.shells.len() == 0 && dark.load == LOAD
+    assert dark.shells.len() == 0 && dark.heat == 0
 }
 
 test "their shells hit a ship that goes on as it does, and miss one that turns away" {
@@ -123,6 +130,7 @@ test "a whole fight looks the same after it was packed" (random: u64) {
         let .Some(s) = read_space(out.view_of(), 0) else { assert false }
         assert s.bodies.len() == r.space.bodies.len() && s.shells.len() == r.space.shells.len() && s.holes.len() == r.space.holes.len()
         assert s.hull == r.space.hull && s.time == r.space.time && s.aim == r.space.aim && s.shots == r.space.shots && s.volley == r.space.volley
+        assert s.heat == r.space.heat && s.is_jammed == r.space.is_jammed
         for b in r.space.bodies {
             let same = s.find(b.id)
             assert (same.x - b.x).abs() < 0.01 && (same.y - b.y).abs() < 0.01 && (same.breath - b.breath).abs() < 0.01
