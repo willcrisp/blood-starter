@@ -56,8 +56,9 @@ main:not(:has(canvas))::before { content: ""; position: fixed; z-index: 0; inset
 main:not(:has(canvas))::after { content: ""; position: fixed; z-index: 0; inset: 0; background: linear-gradient(#06060788, #06060700 30%, #06060700 60%, #060607 95%); pointer-events: none; transition: background-color .8s; }
 main:has(.lobby)::after { background-color: #060607b8; }
 /* And below the name of the game, so that it can be read. */
-main:has(#name)::before { background-position-y: 68%; }
-main:has(#name)::after { background-image: linear-gradient(#060607 22%, #060607a0 42%, #06060700 56%, #06060700 70%, #060607 98%); }
+main:has(#name)::before { background-position-y: 96%; }
+@media (orientation: portrait) { main:has(#name)::before { background-position-y: 52%; } }
+main:has(#name)::after { background-image: linear-gradient(#060607d0 20%, #06060790 42%, #06060700 56%, #06060700 74%, #060607); }
 main > * { z-index: 1; }
 @keyframes drift { from { transform: translate(-1.2%, 1%); } to { transform: translate(1.2%, -1%); } }
 #state { position: fixed; z-index: 2; top: 20px; left: 50%; translate: -50%; padding: 5px 14px; background: #0a0a0ce0; font-size: 14px; font-weight: 600; }
@@ -125,7 +126,7 @@ main > * { z-index: 1; }
 /* No light left on it, and frost that grows in from the edges */
 .ending.lost::after { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(75% 75% at 50% 45%, #0000 55%, #7fc0ff26 85%, #bfe9ff4d); animation: appear 5s both; }
 .ending.lost .shout { color: var(--pale); }
-.ending.lost img { filter: brightness(1.5); animation: sink 9s ease-out both; }
+.ending.lost img { width: min(max(80vw, 620px), 122dvh); filter: brightness(1.2); animation: sink 9s ease-out both; }
 @keyframes sink { from { transform: translate(-50%, -56%) rotate(-3deg); } to { transform: translate(-50%, -48%) rotate(2deg); } }
 @keyframes appear { from { opacity: 0; } }
 

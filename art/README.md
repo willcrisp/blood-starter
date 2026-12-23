@@ -101,7 +101,7 @@ SHIP=ship.blend MECH=mech.blend scripts/page-art.sh               # all of them,
 SHIP=ship.blend MECH=mech.blend scripts/page-art.sh crew title    # only these
 ```
 
-`cruiser.js` with `open: false` saves the ship, and `mech/mech.js` with `save: true` the mech. When either one changes, render these again.
+The ship is the long one, the Cinder, as a `.blend` with its roof on and the mesh called `cinder`. `mech/mech.js` with `save: true` saves the mech. When either one changes, render these again.
 
 ## The ship and the crew
 

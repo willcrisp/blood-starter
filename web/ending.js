@@ -2,7 +2,7 @@
 
 import { el } from "./kit.js";
 
-const PICTURES = { won: ["through.webp", 1335, 752], lost: ["cold.webp", 1841, 782] };
+const PICTURES = { won: ["through.webp", 1245, 694], lost: ["cold.webp", 1396, 849] };
 
 /** Gets the pictures before anyone needs them, because an ending only lasts for some seconds. */
 export const prepare = () => Object.values(PICTURES).map(([src]) => Object.assign(new Image(), { src }));
