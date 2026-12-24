@@ -18,8 +18,6 @@ const HULL = 20, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THI
 const isCell = ({ id }) => id >= CELL && id < CAN, isCan = ({ id }) => id >= CAN && id < CRATE, isCrate = ({ id }) => id >= CRATE, reachOf = (it) => (isCrate(it) ? CRATE_REACH : isCan(it) ? CAN_REACH : CELL_REACH);
 /** The rooms, in the order of `air`: from where to where, and which of the `SOCKETS` gives them light. The hall, the supplies and the airlock always have some. */
 const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 76.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1], [76.5, 0, 84.5, 7]];
-/** How much the floor of each of the `ROOMS` rings when someone runs on it, from 0 to 1: most in the engine room, and hardly in the supplies, at the star map and at the helm. */
-const RINGS = [0.45, 1, 0.15, 0.6, 0.6, 0.05, 0.6, 0.6, 0.6, 0.15, 0.6, 0.8];
 /** How far one hears someone else's steps, what hands do, the guns, holes and fires, and the blast of the star, in units. */
 const HEARS = { step: 16, hands: 22, gun: 60, charge: 30, engine: 22, trouble: 16, blast: 300 };
 /** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
@@ -1899,7 +1897,7 @@ export function hold(main, room, { leave }) {
     gait.sinceStep = 0;
     gait.stepAt = now;
     const [loud, side] = from({ x, y }, HEARS.step);
-    play(step, id === room.you ? 0.8 : loud, side, RINGS[roomAt({ x, y })], isHeavy);
+    play(step, id === room.you ? 0.8 : loud, side, isHeavy);
   }
 
   /** Someone from above. The legs go where they run, as fast as the floor goes by, and the body looks at what they do (`does`, at the place `to`). */

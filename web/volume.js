@@ -1,7 +1,7 @@
 // How loud the game is: a button in the corner, on every screen, that opens a slider. Each browser remembers its own.
 
 import { el } from "./kit.js";
-import { play, setVolume, step } from "./sound.js";
+import { play, setVolume, take } from "./sound.js";
 
 /** The speaker, and what stands next to it: two waves, one or a cross. */
 const SPEAKER = "M4 9.5v5h3.5L12 19V5L7.5 9.5z", LOUD = "M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.3a8 8 0 0 1 0 11.4", SOFT = "M15.5 9a4.2 4.2 0 0 1 0 6", OFF = "M15.5 9.5l5 5M20.5 9.5l-5 5";
@@ -28,7 +28,7 @@ export function volume() {
     change();
     localStorage.setItem("volume", slider.value);
     // So that one hears how loud that is.
-    play(step, 1);
+    play(take, 1);
   });
   // The arrow keys move the slider here, and not the mech.
   slider.addEventListener("keydown", (event) => {
