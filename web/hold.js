@@ -30,7 +30,7 @@ const CANNON = { x: 66, y: 11, stand: { x: 66, y: 11 }, barrel: 9 }, STAIRS = { 
 const SHOTS = 3, RELOAD = 1, canReload = ({ shots }) => shots > 0 && shots < SHOTS;
 const isOnStairs = ({ id, x, y }) => id < SHIP && x > STAIRS.x && x < STAIRS.x + STAIRS.wide && y > STAIRS.y && y < STAIRS.y + STAIRS.deep;
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
-const BOTH = { left: -52, right: 214, top: -74, bottom: 92 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
+const BOTH = { left: -74, right: 214, top: -74, bottom: 92 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
 /** Whoever shoots sees far, but only what the gun points at: so many radians to each side. */
 const sightOf = ({ x, y, isUpper, barrel }) => (barrel ? { left: x - 88, right: x + 88, top: y - 76, bottom: y + 76 } : { left: x - 56, right: x + 56, top: isUpper ? -74 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 74 }), ARC = 0.34, CANNON_ARC = 0.42;
 /** Where to stand for the star map, and its desk, which is in the picture. */
@@ -119,6 +119,17 @@ const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRig
 const ENDING = 25;
 /** How long E still waits for a cell to come near, in milliseconds. */
 const WAIT = 300;
+
+/** How many puffs a flame of an engine has at a time. */
+const PUFFS = 26;
+/** Soft round lights to paint flames with. */
+const glows = Object.fromEntries(Object.entries({ blue: "#2f6bff", pale: "#bfe0ff", white: "#ffe2b8", yellow: "#ff8a3a", ember: "#e03a18" }).map(([name, color]) => {
+  const canvas = el("canvas", { width: 64, height: 64 }), c = canvas.getContext("2d"), light = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, part] of [[0, "ff"], [0.3, "b0"], [0.6, "48"], [0.85, "0c"], [1, "00"]]) light.addColorStop(at, color + part);
+  c.fillStyle = light;
+  c.fillRect(0, 0, 64, 64);
+  return [name, canvas];
+}));
 
 export function hold(main, room, { leave }) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop." });
@@ -453,7 +464,8 @@ export function hold(main, room, { leave }) {
     }
     drawGlare(ship, space, now, false);
     if (isAwaited(space) && !space.over) drawBeacon(ship, space, now);
-    drawFlames(ship, now, ratio);
+    burn(ship, space, seconds);
+    drawFlames(now, ratio);
     drawPlaces(ship, space.heading, now);
     if (space.guard < NOWHERE) drawFoe(foe, space, now);
     if (space.swarm.length) pests.draw(space, onDeck(space.nests[space.nest], ship, space.heading), now);
@@ -582,6 +594,7 @@ export function hold(main, room, { leave }) {
       hum: [me ? heat * (0.5 + 0.5 * from(REACTOR, 60)[0]) : 0],
       // From the stern or the bow, wherever the star is now
       roar: [Math.min(1, Math.max(0, 1 - gap / HEARS.blast)) ** 1.5, outside ? (Math.cos(Math.atan2(space.star.y - outside.y, space.star.x - outside.x) - space.heading)) * 0.7 : 0],
+      ...thrust(),
       leak: nearestOf(space.holes, HEARS.trouble),
       fire: nearestOf(space.fires, HEARS.trouble),
       engine: [...from(REACTOR, HEARS.engine), 0.94 + 0.16 * heat],
@@ -590,6 +603,12 @@ export function hold(main, room, { leave }) {
       flame: nearestOf(GUNS.filter((_, i) => barrels[i].isBurning), HEARS.gun),
       spray: nearestOf(crew.filter(sprayed), HEARS.trouble),
     });
+  }
+  /** Through the steel, the engines are heard all over the ship, louder and clearer near the stern. Whoever steers hears them as from outside. The third number is how clear, in cents. */
+  function thrust() {
+    if (!me) return {};
+    const isPilot = me.work && Math.hypot(me.x - SEAT.x, me.y - SEAT.y) < SEAT_REACH, close = Math.max(isPilot ? 0.7 : 0, 1 - Math.max(0, me.x) / WIDE), much = Math.max(burns.ahead, burns.brakes * 0.5, (burns.left + burns.right) * 0.3);
+    return { thrust: [much ** 0.7 * (0.35 + 0.65 * close), burns.brakes > burns.ahead ? 0.5 : -0.5 * Math.min(1, me.x / 20), 5700 * much * (0.35 + 0.5 * close)] };
   }
   const heard = { sockets: SOCKETS.map(() => ({ isOn: undefined, at: 0 })), hands: new Map() };
 
@@ -657,29 +676,63 @@ export function hold(main, room, { leave }) {
   }
   let heat = 0.35;
 
-  /** The engines blow the other way than the ship is pushed. */
-  function drawFlames({ px, py, vx, vy }, now, ratio) {
-    c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
-    const flame = ([x, y, half], dx, dy, power) => {
-      if (power < 0.05) return;
-      const long = half * (3 + 0.5 * Math.sin(now / 23 + x + y)) * power, [fx, fy] = [x + dx * long, y + dy * long];
-      const fire = c.createLinearGradient(x, y, fx, fy);
-      ["#eadccb", "#d9431f", "#dc1f3a00"].forEach((color, i) => fire.addColorStop(i * 0.5, color));
-      c.fillStyle = fire;
-      c.beginPath();
-      c.moveTo(x - dy * half, y - dx * half);
-      c.lineTo(fx, fy);
-      c.lineTo(x + dy * half, y + dx * half);
-      c.fill();
-    };
+  /** How much each of the engines burns, from 0 to 1. A flame starts at once, but it takes a moment until it is as large as it gets. */
+  const burns = { ahead: 0, brakes: 0, left: 0, right: 0 };
+  function burn({ px, py, vx, vy }, space, seconds) {
     // `px` is how it is turned, and `py` how it is slowed down. The engines never go out while it flies.
-    for (const one of ENGINES) flame(one, -1, 0, Math.max(-py, (Math.hypot(vx, vy) / CRUISE) * 0.35));
-    for (const one of BRAKES) flame(one, 1, 0, py);
+    const speed = Math.hypot(vx, vy);
+    const wanted = space.hull === 0 ? {} : { ahead: Math.max(-py, Math.min(1, speed / CRUISE) * 0.25), brakes: py, left: -px, right: px };
+    for (const name of Object.keys(burns)) {
+      const to = Math.max(0, wanted[name] ?? 0);
+      burns[name] += (to - burns[name]) * (1 - Math.exp(-seconds / (name === "ahead" ? (to > burns[name] ? 0.4 : 0.55) : 0.12)));
+    }
+  }
+
+  function drawFlames(now, ratio) {
+    c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
+    for (const one of ENGINES) drawPlume(one, Math.PI, burns.ahead, 12, now);
+    for (const one of BRAKES) drawPlume(one, 0, burns.brakes, 7, now);
     // The first is aft, and the second at the bow.
     SIDES.forEach((one, i) => {
-      flame(one, 0, -1, i ? px : -px);
-      flame([one[0], DEEP - one[1], one[2]], 0, 1, i ? -px : px);
+      drawPlume(one, -Math.PI / 2, i ? burns.right : burns.left, 5, now);
+      drawPlume([one[0], DEEP - one[1], one[2]], Math.PI / 2, i ? burns.left : burns.right, 5, now);
     });
+  }
+
+  /** The flame of an engine: longer, wider and whiter the more it burns, up to `most` times as long as the engine is wide to one side. It is made of puffs that fly out of it, blue where it is hottest,
+   * then white and ember, and of a blue core, which gets bright spots in a row when it burns hard, as with real ones. */
+  function drawPlume([x, y, half], way, power, most, now) {
+    // Hardly ever on the screen for whoever isn't at the helm
+    const reach = half * most * 1.3, [sx, sy] = [left + x * scale, top + y * scale];
+    if (power < 0.03 || sx + reach * scale < 0 || sy + reach * scale < 0 || sx - reach * scale > width || sy - reach * scale > height) return;
+    const time = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now, own = x * 7.3 + y * 3.1;
+    const flicker = 1 + 0.05 * Math.sin(time / 31 + own) + 0.04 * Math.sin(time / 13 + own * 2), long = half * (1.2 + (most - 1.2) * power) * flicker, wide = half * (0.75 + 0.45 * power);
+    /** A soft spot of light along the flame, `far` from the engine. */
+    const spot = (color, far, off, long, wide, strong) => {
+      c.globalAlpha = Math.min(1, strong);
+      c.drawImage(glows[color], far - long, off - wide, long * 2, wide * 2);
+    };
+    c.save();
+    c.translate(x, y);
+    c.rotate(way);
+    c.globalCompositeOperation = "lighter";
+    // Its light on everything around
+    spot("ember", long * 0.3, 0, long * 0.95, wide * 2.6, 0.12 + 0.2 * power);
+    for (let i = 0; i < PUFFS; i++) {
+      // Each flies out again and again, a little to another side each time.
+      const turn = time / (420 - 160 * power) + i / PUFFS + ((i * 0.618) % 1) * 0.05, part = turn % 1, dice = Math.sin(Math.floor(turn) * 12.9 + i * 78.2 + own) * 43758.5, side = (dice - Math.floor(dice)) * 2 - 1;
+      // It gets wider as it leaves, and then runs out into a point.
+      const body = wide * (0.75 + 0.9 * part) * (1 - part ** 3), color = part < 0.25 ? "white" : part < 0.6 ? "yellow" : "ember";
+      spot(color, part * long, side * body * 0.5, long * 0.13 + half * 0.35, body * 0.72, (1 - part) ** 1.1 * (0.32 + 0.3 * power));
+    }
+    // The core lies over the fire, or everything there would only be white.
+    c.globalCompositeOperation = "source-over";
+    const core = long * (0.18 + 0.12 * power);
+    spot("blue", core * 0.7, 0, core * 1.1, wide * 0.56, 0.45 + 0.35 * power);
+    spot("blue", core * 0.6, 0, core, wide * 0.42, 0.6 + 0.4 * power);
+    spot("pale", core * 0.15, 0, core * 0.55, wide * 0.26, 0.9);
+    for (let i = 1; i < 4; i++) spot("pale", core * (0.15 + i * 0.42), 0, half * 0.55, wide * (0.3 - 0.05 * i), (power - 0.4) * (1.5 - 0.3 * i));
+    c.restore();
   }
 
   /** One of `SIGNS` with its middle at a place, `size` units large. */

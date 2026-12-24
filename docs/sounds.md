@@ -11,6 +11,7 @@ All of them are CC0 1.0, which means that anyone may use them for anything and n
 | `sound-boom.mp3` | A tank shoots, a little lower | ["Tank Shots" by qubodup](https://freesound.org/s/239135/), from a video of the US Army | `tank.mp3` |
 | `sound-bolt-1.mp3` to `sound-bolt-3.mp3` | A Tesla coil at a show: the strike, and the buzz after it | ["high-voltage-discharge-1.wav" by follytowers](https://freesound.org/s/415960/) | `tesla.mp3` |
 | `sound-flame.mp3` | A burner that melts asphalt, 4 seconds that go round | ["FLAME_THROWER.wav" by Guialgarve](https://freesound.org/s/572395/) | `flame.mp3` |
+| `sound-thrust.mp3` | The Space Shuttle takes off, 9 seconds that go round | ["shuttlelaunch.wav" by klangfabrik](https://freesound.org/s/220127/), from recordings of NASA | `shuttle.mp3` |
 
 They were cut from the MP3 that Freesound plays on its pages, because the originals need an account. To cut them again, save those under the names on the right in one folder, and run `scripts/sounds.sh FOLDER`. It needs FFmpeg.
 

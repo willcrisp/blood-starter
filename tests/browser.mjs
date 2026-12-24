@@ -630,9 +630,23 @@ const tests = {
     // The helm has power from the start.
     await toHelm(bob);
     await bob.keyboard.press("KeyE");
+    await wait(1500);
+    /** How many pixels are bright red and bright blue behind the engines. */
+    const fire = () => bob.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
+      const canvas = document.querySelector("main canvas"), { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width * 0.08, canvas.height), sum = [0, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 200) sum[0]++;
+        // Not the violet of the blast, which has more red than green in it
+        if (data[i + 2] > 150 && data[i + 2] > data[i] + 30 && data[i + 1] > data[i]) sum[1]++;
+      }
+      done(sum);
+    })));
+    const dark = await fire();
     await bob.keyboard.down("KeyW");
     await bob.keyboard.down("KeyD");
     await wait(1700);
+    const lit = await fire();
+    assert.ok(lit[0] > dark[0] + 100 && lit[1] > dark[1] + 50, JSON.stringify({ dark, lit }));
     // Too fast to take a core.
     assert.match(await pace(bob), /^[12]\.\d km\/s$/);
     for (const code of ["KeyW", "KeyD"]) await bob.keyboard.up(code);
@@ -781,6 +795,7 @@ const tests = {
     // What goes round has to be long enough for it.
     assert.ok(all.find((one) => one.name === "flame").long > 4.2);
     assert.ok(all.find((one) => one.name === "gatling").long > 2.91);
+    assert.ok(all.find((one) => one.name === "thrust").long > 9.2);
     assert.ok(all.find((one) => one.name === "charge").long > 1.04);
     assert.ok(all.find((one) => one.name === "engine").long > 10.81);
   },
