@@ -1,4 +1,4 @@
-// The sounds of the game. The guns are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
+// The sounds of the game. The guns and the engines are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
 // hull may startle. A browser only lets a page be heard after somebody touched it or pressed a key.
 
 let context = null;
@@ -95,7 +95,7 @@ function puff(on, to, at, { type = "bandpass", from, till = from, Q = 1, loud, l
 }
 
 /** The recordings, from `web/sound-NAME.mp3`. docs/sounds.md says where they are from. */
-export const CLIPS = ["gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame"];
+export const CLIPS = ["gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "engines", "rattle"];
 const clips = new Map();
 let loading = null;
 /** Loads the recordings. Until one is there, its sound is made of noise and waves, as all others are. */
@@ -234,7 +234,7 @@ function cracks(on) {
   return sound;
 }
 
-/** Each gives what makes it, how loud it is at most, and how many seconds it takes to come and go, or nothing when it can't be heard yet. */
+/** Each gives what makes it, how loud it is at most, how many seconds it takes to come and go, and the filter that opens as it gets `clear`, if it has one. Or nothing when it can't be heard yet. */
 const LOOPS = {
   /** The engines, far away in the steel: two low waves that beat slowly against each other, and air in the pipes. */
   hum(on, to) {
@@ -274,6 +274,22 @@ const LOOPS = {
     roar.connect(to);
     return [[roar], 0.15, 0.015];
   },
+  /** The engines burn: a rocket, dull through the steel when they only just burn or are far away, and with all of its fire when they push. */
+  engines(on, to) {
+    const buffer = clips.get("engines");
+    if (!buffer) return null;
+    const fire = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 9.2 }), dull = new BiquadFilterNode(on, { type: "lowpass", frequency: DULL, Q: 0.3 });
+    fire.connect(dull).connect(to);
+    return [[fire], 0.3, 0.1, dull];
+  },
+  /** What is loose on board shakes along when the ship gets faster. Two of it, neither as fast as it was recorded, so it is heavier, and hardly ever the same again. */
+  rattle(on, to) {
+    const buffer = clips.get("rattle");
+    if (!buffer) return null;
+    const all = [0.71, 0.87].map((playbackRate) => new AudioBufferSourceNode(on, { buffer, playbackRate, loop: true, loopStart: 0.2, loopEnd: 5.2 }));
+    for (const one of all) one.connect(to);
+    return [all, 0.1, 0.15];
+  },
   /** A flamethrower: a low roar with air in it. */
   flame(on, to) {
     const buffer = clips.get("flame");
@@ -296,27 +312,31 @@ const LOOPS = {
   },
 };
 
-/** Puts one of the `LOOPS` into `on`, where it is silent until its `set(loud, side)` is called. */
+/** How high the engines sound when they are as dull as can be, and when nothing is in the way, in Hz. */
+const DULL = 260, CLEAR = 7000;
+
+/** Puts one of the `LOOPS` into `on`, where it is silent until its `set(loud, side, clear)` is called. */
 export function loop(on, name) {
   const level = new GainNode(on, { gain: 0 }), pan = new StereoPannerNode(on), made = LOOPS[name](on, level);
   if (!made) return null;
-  const [sources, most, slow = 0.12] = made;
+  const [sources, most, slow = 0.12, filter] = made;
   level.connect(pan).connect(out(on));
   for (const one of sources) one.start();
-  let was = [0, 0];
+  let was = [0, 0, 0];
   return {
-    set(loud, side = 0) {
-      if (Math.abs(loud - was[0]) < 0.01 && Math.abs(side - was[1]) < 0.02 && (loud || !was[0])) return;
-      was = [loud, side];
+    set(loud, side = 0, clear = 0) {
+      if (Math.abs(loud - was[0]) < 0.01 && Math.abs(side - was[1]) < 0.02 && Math.abs(clear - was[2]) < 0.01 && (loud || !was[0])) return;
+      was = [loud, side, clear];
       // Never at once, or it clicks.
       level.gain.setTargetAtTime(Math.min(1, loud) * most, on.currentTime, slow);
       pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, side)) * 0.6, on.currentTime, 0.12);
+      filter?.frequency.setTargetAtTime(DULL * (CLEAR / DULL) ** Math.min(1, clear), on.currentTime, slow);
     },
   };
 }
 
 const loops = new Map();
-/** How loud each of the `LOOPS` is from now on, `{ name: [loud, side] }`. Those that aren't named are silent. */
+/** How loud each of the `LOOPS` is from now on, `{ name: [loud, side, clear] }`. Those that aren't named are silent. */
 export function keep(wanted) {
   if (context?.state !== "running") return;
   for (const name of Object.keys(LOOPS)) {

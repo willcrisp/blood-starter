@@ -44,5 +44,8 @@ around() {
 around flame flame.mp3 2 4 1 "highpass=f=40"
 # The Gatling: 76 rounds in a second, so it goes round where the rounds after the end fall on those at the beginning. `echo` is how it stops.
 around gatling cram.mp3 0.69 2.70505 0.05 "highpass=f=45,lowpass=f=9000"
+# The engines: the Space Shuttle on its way up, long enough that nobody hears it go round. And loose steel that shakes along with them, evened out so that no single knock stands out.
+around engines shuttle.mp3 26 9 2 "highpass=f=35,lowpass=f=9000"
+around rattle rattle.mp3 2.2 5 1 "highpass=f=250,lowpass=f=5000,acompressor=threshold=0.02:ratio=5:attack=2:release=80:makeup=4"
 cut echo cram.mp3 3.4 2.2 1 1.7 "highpass=f=45,lowpass=f=9000"
 ls -l web/sound-*.mp3
