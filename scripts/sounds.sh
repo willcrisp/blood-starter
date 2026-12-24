@@ -5,11 +5,11 @@ set -eu
 from=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
 
-# cut NAME FILE START LONG PITCH FADE MORE CURVE: one voice, higher or lower by PITCH, that dies away in the last FADE seconds and is as loud at its peak as all others.
+# cut NAME FILE START LONG PITCH FADE MORE: one voice, higher or lower by PITCH, that dies away in the last FADE seconds and is as loud at its peak as all others.
 cut() {
   out="web/sound-$1.mp3" raw=$(mktemp --suffix=.wav)
   start=$(awk "BEGIN { print $4 - $6 }")
-  ffmpeg -v error -y -ss "$3" -i "$from/$2" -af "aformat=channel_layouts=mono,aresample=44100,asetrate=44100*$5,aresample=44100,$7,atrim=0:$4,afade=in:d=0.001,afade=out:st=$start:d=$6:curve=${8:-tri}" "$raw"
+  ffmpeg -v error -y -ss "$3" -i "$from/$2" -af "aformat=channel_layouts=mono,aresample=44100,asetrate=44100*$5,aresample=44100,$7,atrim=0:$4,afade=in:d=0.001,afade=out:st=$start:d=$6" "$raw"
   save "$raw" "$out"
 }
 
@@ -20,14 +20,29 @@ save() {
   rm "$1"
 }
 
-# The Gatling. It dies away fast, because the next round comes after a tenth of a second or less, and one should hear each.
-cut shot 50cal.mp3 0.022 0.16 0.85 0.158 "highpass=f=45,lowpass=f=7000" cub
 cut rail railgun.mp3 0.02 1.9 0.9 1.5 "highpass=f=35"
-# Sparks an octave lower, or they are only a hiss.
-cut bolt-1 sparks.mp3 0.924 0.5 0.5 0.3 "highpass=f=120,lowpass=f=9000"
-cut bolt-2 sparks.mp3 5.512 0.5 0.5 0.3 "highpass=f=120,lowpass=f=9000"
-# The flamethrower goes round after 4 seconds. The end runs into the beginning, and there is a little more on both sides, because players of MP3 may add silence there.
-raw=$(mktemp --suffix=.wav)
-ffmpeg -v error -y -i "$from/flame.mp3" -filter_complex "aformat=channel_layouts=mono,aresample=44100,highpass=f=40,asplit[a][b];[a]atrim=2:7,asetpts=PTS-STARTPTS[one];[b]atrim=2:3,asetpts=PTS-STARTPTS,afade=in:d=1:curve=qsin,adelay=4000[start];[one]afade=out:st=4:d=1:curve=qsin[end];[end][start]amix=2:normalize=0,atrim=1:5,asetpts=PTS-STARTPTS,asplit=3[x][y][z];[x]atrim=3.8:4,asetpts=PTS-STARTPTS[w];[z]atrim=0:0.2[v];[w][y][v]concat=n=3:v=0:a=1" "$raw"
-save "$raw" web/sound-flame.mp3
+# The main cannon: one shot, that rolls away.
+cut boom tank.mp3 8.56 2.3 0.85 1.9 "highpass=f=30"
+# Lightning: a strike of a Tesla coil and the buzz after it, which is made louder, or one would only hear the strike.
+n=1
+for start in 17.305 13.105 37.825; do
+  cut "bolt-$n" tesla.mp3 $start 0.6 0.9 0.4 "highpass=f=90,lowpass=f=7500,acompressor=threshold=0.05:ratio=2.5:attack=4:release=60"
+  n=$((n + 1))
+done
+
+# around NAME FILE START LONG CROSS MORE: goes round after LONG seconds. What comes after its end runs into its beginning for CROSS seconds, and there are 0.2 seconds more of it on both sides, because
+# players of MP3 may add silence there.
+around() {
+  one=$(mktemp --suffix=.wav) two=$(mktemp --suffix=.wav)
+  end=$(awk "BEGIN { print $3 + $4 }")
+  same="aformat=channel_layouts=mono,aresample=44100,$6"
+  ffmpeg -v error -y -ss "$end" -t "$5" -i "$from/$2" -ss "$3" -t "$4" -i "$from/$2" -filter_complex "[0]$same,apad=whole_dur=$5[after];[1]$same[all];[after][all]acrossfade=d=$5:c1=qsin:c2=qsin" "$one"
+  ffmpeg -v error -y -stream_loop 2 -i "$one" -af "atrim=$(awk "BEGIN { print $4 - 0.2 }"):$(awk "BEGIN { print 2 * $4 + 0.2 }"),asetpts=PTS-STARTPTS" "$two"
+  rm "$one"
+  save "$two" "web/sound-$1.mp3"
+}
+around flame flame.mp3 2 4 1 "highpass=f=40"
+# The Gatling: 76 rounds in a second, so it goes round where the rounds after the end fall on those at the beginning. `echo` is how it stops.
+around gatling cram.mp3 0.69 2.70505 0.05 "highpass=f=45,lowpass=f=9000"
+cut echo cram.mp3 3.4 2.2 1 1.7 "highpass=f=45,lowpass=f=9000"
 ls -l web/sound-*.mp3

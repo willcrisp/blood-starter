@@ -127,10 +127,10 @@ Nobody has to be told how it works, because it shows:
 |---|---|
 | `step`, `take`, `drop` | Feet, and hands that close or let go |
 | `power`, `door` | A cell sits in its socket or leaves it, and a door slides |
-| `shot`, `rail`, `bolt`, `hit` | A round of the Gatling, a shot of the rail gun, lightning, and something that breaks the hull |
+| `rail`, `bolt`, `boom`, `echo`, `hit` | A shot of the rail gun, a strike of lightning like that of a Tesla coil, the main cannon, a Gatling that stops, and something that breaks the hull |
 | `charged` | The rail gun is full. Only whoever stands at it hears it |
 | `built`, `held` | The workshop has made something, and the shields stopped a shell |
-| `hum`, `leak`, `fire`, `spray`, `flame`, `roar` | As long as they last: the ship, a hole, a fire, an extinguisher, a flamethrower, and the blast once it is near |
+| `hum`, `leak`, `fire`, `spray`, `gatling`, `flame`, `roar` | As long as they last: the ship, a hole, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a flamethrower, and the blast once it is near |
 
 ## Colors of the page
 

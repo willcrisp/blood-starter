@@ -671,6 +671,7 @@ const tests = {
     for (const { name, kind, long } of all) assert.ok(kind === "audio/mpeg" && long > 0.1, `${name}: ${kind}, ${long} s`);
     // What goes round has to be long enough for it.
     assert.ok(all.find((one) => one.name === "flame").long > 4.2);
+    assert.ok(all.find((one) => one.name === "gatling").long > 2.91);
   },
 
   async "the volume, with a finger and with keys, is remembered"() {
@@ -811,7 +812,9 @@ const tests = {
     assert.equal(await heat(), 0, "it shoots by itself");
     await finger("touchStart", 2, x + 50, y + 50);
     await until("the gun to get hot", async () => (await heat()) > 0.1);
+    assert.equal(await sounds(page, "echo"), 0);
     await finger("touchEnd", 2);
+    await until("it to be heard as it stops", async () => (await sounds(page, "echo")) === 1);
     // With the stick, it turns the way that the thumb goes.
     const aim = () => page.evaluate(() => room.space.guns[1].aim), before = await aim();
     await finger("touchStart", 1, 100, 600);
