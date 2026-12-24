@@ -24,7 +24,7 @@ export function mission(main, room) {
   const brief = el("p", { class: "brief" }, el("b", { class: "shout" }, room.goal), el("span", {}, "The Cold is right behind you."));
   const marks = Array.from({ length: CORES }, () => el("i", {})), line = el("p", { class: "now", role: "status" });
   main.append(el("section", { class: "cores", ariaLabel: "Cores on board" }, ...marks), line, brief);
-  let began = null, isRead = false, cleared = 0, clearedAt = -Infinity;
+  let began = null, isRead = false, cleared = 0, clearedAt = -Infinity, clearingAt = 0;
 
   /** What there is to do where we are, or nothing. */
   function advice(space, ship, cores) {
@@ -52,8 +52,9 @@ export function mission(main, room) {
       brief.classList.toggle("gone", isRead || space.over > 0);
       // Who comes on board later has not cleared anything.
       const now = space.nests.filter((one) => one.isCleared).length;
-      if (now > cleared && space.seconds - began > 0.5) clearedAt = space.seconds;
-      cleared = now;
+      if (now <= cleared || space.seconds - began < 0.5) [cleared, clearingAt] = [now, space.seconds];
+      // A page can be wrong about the last shot for a moment, so it waits a bit before it says so.
+      else if (space.seconds - clearingAt > 0.3) [cleared, clearedAt] = [now, space.seconds];
       const cores = onBoard(space);
       marks.forEach((mark, i) => {
         mark.classList.toggle("full", i < cores);
