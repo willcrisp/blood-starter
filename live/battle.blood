@@ -9,8 +9,6 @@ pub const HULL: u64 = 20
 pub const FOE_HULL: u64 = 85
 /// The other ship has this number.
 pub const FOE: u64 = 64_001
-/// Where it is warm is where it hurts: every round that hits there counts, and of those that hit elsewhere, only one in so many.
-const PLATES: u64 = 3
 /// How hard it can push itself: a little more than we can, so it is never lost.
 const FOE_THRUST: f64 = 10.0
 const FOE_TURN: f64 = 0.6
@@ -38,17 +36,14 @@ const BURNS: u64 = 60
 const OUTWARD: f64 = -1.570_796_326_794_896_6
 const TURN: f64 = 1.2
 const ASIDE: f64 = 0.8
-/// They are Gatling cannons: whoever works it shoots while they also grab. The barrels take `SPIN` moments to get going, and then a round leaves every `LOAD` moments, from `BARREL` ahead.
-const SPIN: u64 = 8
-const LOAD: u64 = 2
+/// Shots leave from `BARREL` ahead. The Gatling's rounds are as fast as `SHELL`. What else each make of gun can do is in `guns.blood`.
 const BARREL: f64 = 4.0
 const SHELL: f64 = 50.0
 /// How far apart the rounds go, in radians, and after how many moments they are gone.
 const SPREAD: f64 = 0.02
 const RANGE: u64 = 18
-/// Each round makes it hotter by `HEAT`. At `HOT` it is jammed until it is all cold again, which takes longer than when one stops before. It is sent as one byte.
+/// Shooting makes a gun hotter. At `HOT` it is jammed until it is all cold again, which takes longer than when one stops before. It is sent as one byte.
 pub const HOT: u64 = 200
-const HEAT: u64 = 5
 const COOL: u64 = 3
 const COOL_JAMMED: u64 = 2
 const FOE_SHELL: f64 = 20.0
@@ -127,9 +122,9 @@ priv fn build_of(kind: Kind) -> Build {
     }
 }
 
-/// A shell in space. Theirs goes off after `left` moments, wherever it is then.
+/// A shell in space. Theirs goes off after `left` moments, wherever it is then. `step` is how much damage one of ours does (see `round_damage`).
 @derive(Copy)
-pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool }
+pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub step: u64 }
 
 /// A hole in the floor, and how many moments of patching it still takes.
 @derive(Copy)
@@ -137,10 +132,6 @@ pub struct Hole { pub x: f64, pub y: f64, pub left: u64 }
 
 @derive(Copy)
 pub struct Fire { pub x: f64, pub y: f64, pub size: u64 }
-
-/// One of our guns: which way it points, in radians, with 0 ahead and more clockwise, how hot it is, up to `HOT`, whether it has to cool down first, and the moments until it can shoot.
-@derive(Copy)
-pub struct Gun { pub aim: f64, pub heat: u64, pub is_jammed: bool, pub load: u64 }
 
 pub struct Space {
     /// The crew, the power cells, the extinguishers and the two ships.
@@ -165,6 +156,10 @@ pub struct Space {
     /// Hits that are left.
     pub hull: u64
     pub foe_hull: u64
+    /// What was done to it that doesn't make a whole hit yet, in hundredths.
+    pub chip: u64
+    /// Bolts and shots that have just been, for the page to draw.
+    pub sparks: Vec<Spark>
     /// What was built into our ship.
     pub fit: Fit
     /// Where to go, and what is done. The other ship is the guard from there.
@@ -185,11 +180,11 @@ pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 
 pub fn Space.new() -> Space {
     let s = Space {
         bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, UPPER.x, UPPER.y), resting(CELL + 2, CHART.x, CHART.y), resting(SHIP, 0.0, 0.0), resting(FOE, 0.0, -1000.0)], shells: [], holes: [], fires: [], air: [], guns: []
-        foe_load: PEACE, volley: false, swarm: [], nest: NOWHERE, is_roused: false, dive_in: 0, hull: HULL, foe_hull: 0, fit: Fit.new(), mission: Mission.new(0), is_awake: false, burns: 0, over: 0, time: 0, shots: 0
+        foe_load: PEACE, volley: false, swarm: [], nest: NOWHERE, is_roused: false, dive_in: 0, hull: HULL, foe_hull: 0, chip: 0, sparks: [], fit: Fit.new(), mission: Mission.new(0), is_awake: false, burns: 0, over: 0, time: 0, shots: 0
     }
     for i in 0..CANS { s.bodies.push(resting(CAN + i, RACK[i].x, RACK[i].y)) }
     for _r in ROOMS { s.air.push(1.0) }
-    for k in 0..GUNNERS.len() { s.guns.push(Gun { aim: outward(k), heat: 0, is_jammed: false, load: SPIN }) }
+    for k in 0..GUNNERS.len() { s.guns.push(Gun.new(outward(k))) }
     s
 }
 
@@ -239,7 +234,7 @@ priv fn look(kind: Kind, time: u64, at: Spot) -> Spot {
 priv fn is_beside(y: f64) -> bool { y < -14.0 || y > DEEP + 14.0 }
 
 /// Our ship gets this much faster at once, as seen on board, and what is on board stays behind.
-priv fn Space.shove(mut s: Space, x: f64, y: f64) {
+pub fn Space.shove(mut s: Space, x: f64, y: f64) {
     for b in mut s.bodies {
         if b.id == FOE { continue }
         let by = if b.id == SHIP { turned(x, y, b.angle) } else { Spot { x: -x, y: -y } }
@@ -259,43 +254,6 @@ priv fn Space.move_foe(mut s: Space, to: Spot, vx: f64, vy: f64) {
         b.vx += x * part
         b.vy += y * part
     }
-}
-
-/// Whoever works a gun turns it, and shoots while they also grab, until it is too hot. Whenever nobody shoots, it cools down.
-priv fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
-    let is_shooting = false
-    let gun = s.guns[k]
-    if gunner(s.bodies, k) is .Some(i) {
-        // To the right is to the right on both sides of the ship.
-        let turn = wanted(s.bodies[i].push).x * TURN * MOMENT
-        gun.aim = std.num.clamp(gun.aim + (if k < UPPER_GUNS { turn } else { -turn }), outward(k) - ASIDE, outward(k) + ASIDE)
-        is_shooting = s.bodies[i].push.grab && !gun.is_jammed
-    }
-    if !is_shooting {
-        gun.load = SPIN
-        gun.heat -= std.num.min(gun.heat, if gun.is_jammed { COOL_JAMMED } else { COOL })
-        if gun.heat == 0 { gun.is_jammed = false }
-        s.guns[k] = gun
-        return
-    }
-    gun.load -= std.num.min(gun.load, 1)
-    let is_off = gun.load == 0
-    if is_off {
-        gun.load = LOAD
-        gun.heat = std.num.min(gun.heat + HEAT, HOT)
-        if gun.heat == HOT { gun.is_jammed = true }
-    }
-    s.guns[k] = gun
-    if !is_off { return }
-    s.shots += 1
-    // Always another way, but the same on both sides.
-    let way = gun.aim + ((s.shots * 7 % 11).to_f64() - 5.0) / 5.0 * SPREAD
-    let x = way.cos()
-    let y = way.sin()
-    let from = to_space(ship, PIVOTS[k].x + x * BARREL, PIVOTS[k].y + y * BARREL)
-    let v = turned(x * SHELL, y * SHELL, ship.angle)
-    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: RANGE, is_ours: true })
-    s.shove(-x * KICK, -y * KICK)
 }
 
 /// The other ship shoots at one place on board after another, less often when we are few. It counts on us going on as we do now, so it
@@ -320,11 +278,13 @@ priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     let y = at.y - from.y
     let left = ((x * x + y * y).sqrt() / FOE_SHELL / MOMENT).round().to_u64() + 1
     let seconds = left.to_f64() * MOMENT
-    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left, is_ours: false })
+    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left, is_ours: false, step: 0 })
 }
 
 pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
     for i in 0..s.shells.len() {
+        // Lightning has burst it.
+        if s.shells[i].left == 0 { continue }
         s.shells[i].x += s.shells[i].vx * MOMENT
         s.shells[i].y += s.shells[i].vy * MOMENT
         s.shells[i].left -= 1
@@ -332,7 +292,7 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
         if one.is_ours {
             // The small ones are at the end of this moment already.
             if s.nearest_small(one.x, one.y, SMALL_REACH) is .Some(k) {
-                s.hurt(k, 1)
+                s.hurt(k, round_hits(one.step))
                 s.shells[i].left = 0
                 continue
             }
@@ -353,7 +313,7 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
             let missed = (gx * v.y - gy * v.x).abs() / (v.x * v.x + v.y * v.y).sqrt()
             if !is_hot && ahead > 0.0 && missed < build.hot { continue }
             s.shells[i].left = 0
-            if is_hot || one.id % PLATES == 0 { s.foe_hull -= 1 }
+            s.wound(round_damage(one.step, is_hot))
             for b in mut s.bodies {
                 if b.id != FOE { continue }
                 b.vx += (one.vx - foe.vx) * ROUND_HIT
@@ -408,7 +368,7 @@ priv fn Space.fit_out(mut s: Space) {
     let before = s.bodies.len()
     s.bodies.retain { b => !(is_crate(b.id) && is_on_belt(b) && b.x > BELT_END && (b.y - BELT.y - BELT.deep / 2.0).abs() < 0.8) }
     s.fit.crates += before - s.bodies.len()
-    if builder(s.bodies) is .Some(i) { s.fit.build(s.bodies[i].push.pick.to_u64()) }
+    if builder(s.bodies) is .Some(i) { s.build(s.bodies[i].push.pick.to_u64()) }
     s.fit.charge_up(has_power(s.bodies, SHIELD))
 }
 
@@ -539,6 +499,7 @@ priv fn Space.breathe(mut s: Space) {
 /// Puts another ship somewhere in space, asleep until we are near. There is only ever one at a time.
 pub fn Space.bring_foe(mut s: Space, at: Spot, hull: u64) {
     s.foe_hull = hull
+    s.chip = 0
     s.is_awake = false
     s.burns = 0
     for b in mut s.bodies { if b.id == FOE { b = resting(FOE, at.x, at.y) } }
@@ -616,12 +577,13 @@ priv fn Space.go_on(mut s: Space, ship: Body) -> bool {
 /// Moves everything on by one moment.
 pub fn step(mut s: Space) {
     s.time += 1
+    s.sparks.retain { one => one.time + SPARKLE > s.time }
     let ship = s.find(SHIP)
     let foe = s.find(FOE)
     if s.hull == 0 || s.over > 0 || s.go_on(ship) {
         s.over += 1
     } else {
-        for k in 0..s.guns.len() { s.work_gun(ship, k) }
+        for k in 0..s.guns.len() { s.work_gun(ship, foe, k) }
         s.meet_foe(ship, foe)
     }
     s.move_swarm(ship)

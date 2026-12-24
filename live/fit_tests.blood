@@ -136,7 +136,7 @@ test "shields: they need a cell, take time to charge, and stop as many shells as
     let hull = s.hull
     for i in 0..3u64 {
         // Straight down to the middle of the deck
-        s.shells.push(Shell { id: 900 + i, x: 0.0, y: -40.0, vx: 0.0, vy: 20.0, left: 40, is_ours: false })
+        s.shells.push(Shell { id: 900 + i, x: 0.0, y: -40.0, vx: 0.0, vy: 20.0, left: 40, is_ours: false, step: 0 })
         for _k in 0..45u64 { step(mut s) }
         assert s.hull == if i < 2 { hull } else { hull - 1 }
     }

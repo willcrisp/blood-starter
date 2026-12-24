@@ -5,12 +5,12 @@ import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
-import { built, door as slide, drop, held as stopped, hit, keep, play, power, shot, step, take } from "./sound.js";
+import { bolt, built, charged, door as slide, drop, held as stopped, hit, keep, play, power, rail, shot, step, take } from "./sound.js";
 import { BELT as ROCKS, starMap } from "./starmap.js";
 import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
-import { BARS, workshop } from "./workshop.js";
+import { BARS, MAKES, valuesOf, workshop } from "./workshop.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0.7, CAN = 65_100, CAN_REACH = 0.5, CRATE = 65_200, CRATE_REACH = 0.8, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
@@ -27,7 +27,7 @@ const GUNS = [[40, -1.5, 40, 3], [71, -1.5, 71, 3], [107, -1.5, 107, 3], [40, 23
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
 const BOTH = { left: -52, right: 214, top: -72, bottom: 78 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
 /** Whoever shoots sees far, but only what the gun points at: so many radians to each side. */
-const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.24;
+const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.34;
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
@@ -69,6 +69,8 @@ const mechs = new Map();
 const PICTURES = [["ship.webp", 13, -52, -20], ["deck-0.webp", 40, -4, -8], ["deck-1.webp", 40, 49, -8], ["deck-2.webp", 40, 102, -8]].map(([src, scale, x, y]) => ({ picture: load(src), scale, x, y }));
 /** The Gatling cannon, pointing right: `art/gun` makes it. The turret, the barrels, and how they glow, which has 8 pictures in a row that are a sixth of a turn together. */
 const GUN = { wide: 672, deep: 304, scale: 80, pictures: ["base", "barrels", "hot"].map((part) => load(`gun-${part}.webp`)) };
+/** The other makes of guns, by their number in `MAKES`, just as large. */
+const OTHERS = [null, "rail", "lightning", "flame"].map((name) => name && load(`gun-${name}.webp`)), RAIL = 1, LIGHTNING = 2, FLAMES = 3;
 /** The sliding doors to the engine room and to the helm: the middle of each, and how far it goes to both sides. They open by themselves and stop nobody, so only the page knows of them. The picture has
  * both halves, shut, with 80 pixels for a unit. `opens` is how near somebody has to be, and `hears` how far one hears it. */
 const DOORS = [{ x: 11.5, y: 11, half: 3.5 }, { x: 118.5, y: 11, half: 3 }], DOOR = { picture: load("door.webp"), scale: 80, wide: 1, half: 3.5, opens: 5, hears: 30 };
@@ -100,7 +102,7 @@ const WAIT = 300;
 export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", fire: "Fire! Get an extinguisher from the supplies", build: "W and S to choose, E to build, Space to leave", loot: "Crates in the airlock. Bring them to the workshop" };
+  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", fire: "Fire! Get an extinguisher from the supplies", rail: "Hold to charge, let go to shoot", build: "WASD to choose, E to build, Space to leave", loot: "Crates in the airlock. Bring them to the workshop" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -132,7 +134,7 @@ export function hold(main, room) {
     onleave: () => (job = null),
   });
   /** What we just chose in the workshop. It is said for a moment, so that it can't get lost between two. */
-  let wish = 0, wishedAt = 0, wasPushed = 0;
+  let wish = 0, wishedAt = 0, wasPushed = [0, 0];
   const bench = workshop(main, (pick) => ([wish, wishedAt] = [pick, performance.now()]));
   function push() {
     let x = 0, y = 0;
@@ -145,9 +147,9 @@ export function hold(main, room) {
     // At the star map one stands still, and the keys go from place to place.
     if (isNavigator) x = y = 0;
     else if (isBuilder) {
-      // With the stick, one bar each time that it is pushed.
-      const to = Math.abs(thumb.y) > 0.6 ? Math.sign(thumb.y) : 0;
-      if (thumb.isTouch && to && to !== wasPushed) bench.move(to);
+      // With the stick, one step each time that it is pushed.
+      const isAside = Math.abs(thumb.x) > Math.abs(thumb.y), far = isAside ? thumb.x : thumb.y, to = Math.abs(far) > 0.6 ? [isAside ? Math.sign(far) : 0, isAside ? 0 : Math.sign(far)] : [0, 0];
+      if (thumb.isTouch && String(to) !== String(wasPushed)) bench.move(...to);
       wasPushed = to;
       x = y = 0;
     }
@@ -165,7 +167,7 @@ export function hold(main, room) {
     if (event.code in KEYS) {
       held.add(event.code);
       if (isNavigator && !event.repeat) map.turn(KEYS[event.code][0] + KEYS[event.code][1]);
-      if (isBuilder && !event.repeat) bench.move(KEYS[event.code][0] + KEYS[event.code][1]);
+      if (isBuilder && !event.repeat) bench.move(...KEYS[event.code]);
       // Until it moves again.
       mouse = null;
     }
@@ -275,7 +277,7 @@ export function hold(main, room) {
       play(stopped, 0.8, from(one, 60)[1]);
     }
     // One more step of something. Only who stands near hears it, and who is far away sees the ship get better.
-    if (seen && BARS.some(([name]) => space.fit[name] > seen.fit[name])) play(built, ...from(BENCH, 40));
+    if (seen && (BARS.some(([name]) => space.fit[name] > seen.fit[name]) || space.guns.some((gun, i) => gun.make !== seen.guns[i].make || gun.steps.some((step, k) => step > seen.guns[i].steps[k])))) play(built, ...from(BENCH, 40));
     if (seen && space.fit.crates > seen.fit.crates) beltAt = now;
     if (seen && space.fit.crates > seen.fit.crates) play(power, ...from(BELT, HEARS.hands), true);
     if (seen && space.fit.made !== seen.fit.made && space.seconds > 1) {
@@ -284,6 +286,11 @@ export function hold(main, room) {
     }
     // Our rounds that are gone before their time have hit.
     for (const one of seen?.shells ?? []) if (one.ours && one.left > 0.12 && !space.shells.some(({ id }) => id === one.id)) flashes.push({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: space.foeHull < seen.foeHull ? 2.6 : 1.1 });
+    // The shot of a rail gun goes on through the guard, so the flash is where it passed the middle of it.
+    for (const { isRail, age, x, y, toX, toY } of space.sparks) if (isRail && age < 0.12 && seen && space.foeHull < seen.foeHull) {
+      const long = Math.hypot(toX - x, toY - y), far = ((foe.x - x) * (toX - x) + (foe.y - y) * (toY - y)) / long;
+      flashes.push({ x: x + ((toX - x) / long) * far, y: y + ((toY - y) / long) * far, at: now, size: 7 });
+    }
     // Whichever is lost goes up in flames.
     const lost = space.hull === 0 && space.over < 80 ? { x: WIDE / 2, y: DEEP / 2, wide: WIDE, deep: DEEP } : space.foeHull === 0 && space.guard < NOWHERE ? { x: foe.x, y: foe.y, wide: 40, deep: 16 } : null;
     if (lost && flashes.length < 12) flashes.push({ x: lost.x + (Math.random() - 0.5) * lost.wide, y: lost.y + (Math.random() - 0.5) * lost.deep, at: now + Math.random() * 200, size: 4 });
@@ -361,18 +368,18 @@ export function hold(main, room) {
       if (isMoving) toDo.delete("run");
       if (lastPost && !post) toDo.delete(lastPost);
       lastPost = post;
-      if (gun && space.guns[GUNS.indexOf(gun)].heat > 0.1) toDo.delete("gun");
+      if (gun && space.guns[GUNS.indexOf(gun)].heat > 0.1) toDo.delete(space.guns[GUNS.indexOf(gun)].make === RAIL ? "rail" : "gun");
       if (mine.some(isCan)) toDo.delete("fire");
       if (loose.some(isOnBelt) || space.fit.crates) toDo.delete("loot");
       if (lastHeld && !mine.length) toDo.delete("drop");
       lastHeld = mine.length;
       // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
-      const next = space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("loot") && loose.some(isCrate) ? "loot" : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
+      const next = space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("loot") && loose.some(isCrate) ? "loot" : gun && space.guns[GUNS.indexOf(gun)].make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
       if (next && hints[next] !== hint.textContent) hint.textContent = hints[next];
       hint.classList.toggle("gone", !next);
     }
 
-    if (space) bench.update(space.fit, isBuilder && Boolean(me));
+    if (space) bench.update(space, isBuilder && Boolean(me));
     const ratio = devicePixelRatio;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
@@ -432,6 +439,7 @@ export function hold(main, room) {
     GUNS.forEach((gun, i) => drawGun(gun, space.guns[i], barrels[i], powered[gun.isUpper ? 0 : 1], gunners[i], seconds, now));
     drawShield(space.fit, now);
     for (const shell of space.shells) drawShell(shell);
+    for (const spark of space.sparks) spark.isRail ? drawBeam(spark) : drawBolt(spark, now);
     for (const flash of flashes) drawFlash(flash, now);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
     if (offer && !thumb.isTouch && !me?.work) drawKey(offer);
@@ -505,6 +513,7 @@ export function hold(main, room) {
       roar: [Math.min(1, Math.max(0, 1 - gap / HEARS.blast)) ** 1.5, outside ? (Math.cos(Math.atan2(space.star.y - outside.y, space.star.x - outside.x) - space.heading)) * 0.7 : 0],
       leak: nearestOf(space.holes, HEARS.trouble),
       fire: nearestOf(space.fires, HEARS.trouble),
+      flame: nearestOf(GUNS.filter((_, i) => barrels[i].isBurning), HEARS.gun),
       spray: nearestOf(crew.filter(sprayed), HEARS.trouble),
     });
   }
@@ -703,28 +712,46 @@ export function hold(main, room) {
     c.setTransform(devicePixelRatio * scale, 0, 0, devicePixelRatio * scale, left * devicePixelRatio, top * devicePixelRatio);
   }
 
-  /** How each gun is shown: where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
-  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, shotAt: 0, smoke: [] }));
+  /** How each gun is shown: its make, where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
+  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isBurning: false, flames: [] }));
   /** The one that we had last, for the dark around it while it goes away. */
   let lastGun = GUNS[0];
 
-  /** One of our Gatling cannons. Its barrels turn while it shoots, and glow the hotter they are. When it is too hot, it smokes until it is cold. */
-  function drawGun(gun, { aim, heat, isJammed }, shown, isOn, gunner, seconds, now) {
+  /** One of our guns. The barrels of a Gatling turn while it shoots, and glow the hotter they are. When a gun is too hot, it smokes until it is cold. */
+  function drawGun(gun, one, shown, isOn, gunner, seconds, now) {
+    const { aim, heat, isJammed, load, make } = one, values = valuesOf(one), pulls = Boolean(isOn && gunner?.grab && !isJammed), wasLoad = shown.load;
     shown.aim = shown.aim === null ? aim : shown.aim + (aim - shown.aim) * (1 - Math.exp(-25 * seconds));
-    const isTurning = isOn && gunner?.grab && !isJammed;
+    const isTurning = pulls && !make;
     shown.spin += ((isTurning ? 170 : 0) - shown.spin) * (1 - Math.exp(-(isTurning ? 8 : 2) * seconds));
     // With more than 3 pictures at once, they would seem to turn the other way.
     shown.turned += Math.min(3, shown.spin * seconds);
-    if (heat > shown.heat) shown.shotAt = now;
-    shown.heat = heat;
-    const isShooting = now - shown.shotAt < 90, back = isShooting ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
+    // Lightning loads again after each bolt, and the rail gun is hot after each shot.
+    const isShot = shown.make === make && (make === RAIL ? heat > shown.heat + 0.5 : make === LIGHTNING ? load > wasLoad + 0.5 : heat > shown.heat);
+    if (isShot) shown.shotAt = now;
+    if (isShot && make === RAIL) play(rail, ...from(gun, HEARS.gun * 2));
+    if (isShot && make === LIGHTNING) play(bolt, ...from(gun, HEARS.gun));
+    const full = make === RAIL ? Math.min(1, load / (values[1] * 20)) : 0;
+    if (full === 1 && wasLoad < load) play(charged, ...from(gun, 6));
+    Object.assign(shown, { heat, load, make, isBurning: pulls && make === FLAMES });
+    drawFlame(gun, shown, values, seconds, now);
+    const isShooting = !make && now - shown.shotAt < 90, back = isShooting ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
     const [tx, ty] = [gun.x + Math.cos(shown.aim) * (BARREL - 0.4), gun.y + Math.sin(shown.aim) * (BARREL - 0.4)];
     if (isJammed && Math.random() < seconds * 22) shown.smoke.push({ x: tx, y: ty, vx: Math.random() * 2 - 1, vy: out * (1.5 + Math.random() * 2), at: now });
     shown.smoke = shown.smoke.filter((one) => now - one.at < 1100);
     c.save();
     c.translate(gun.x, gun.y);
     c.rotate(shown.aim);
-    if (gunner) {
+    if (gunner && make === FLAMES) {
+      c.strokeStyle = "#eadccb40";
+      c.lineWidth = 0.1;
+      c.setLineDash([0.5, 0.9]);
+      c.beginPath();
+      c.moveTo(BARREL + 1, 0);
+      c.arc(BARREL, 0, values[1], -values[2] / 2, values[2] / 2);
+      c.closePath();
+      c.stroke();
+      c.setLineDash([]);
+    } else if (gunner) {
       c.strokeStyle = "#eadccb50";
       c.lineWidth = 0.1;
       c.setLineDash([0.5, 0.9]);
@@ -735,7 +762,11 @@ export function hold(main, room) {
       c.setLineDash([]);
     }
     const at = Math.floor(shown.turned) % 8, [wide, deep] = [GUN.wide / GUN.scale, GUN.deep / GUN.scale];
-    GUN.pictures.forEach((picture, i) => {
+    if (make && OTHERS[make].naturalWidth) {
+      c.drawImage(OTHERS[make], -wide / 2 - (make === RAIL ? 0.35 * Math.max(0, 1 - (now - shown.shotAt) / 260) : 0), -deep / 2, wide, deep);
+      (make === RAIL ? glowRail : make === LIGHTNING ? glowCoil : glowNozzle)(make === RAIL ? full : pulls ? 1 : 0, heat, now);
+    }
+    if (!make) GUN.pictures.forEach((picture, i) => {
       if (!picture.naturalWidth || (i === 2 && heat < 0.02)) return;
       // What is too hot blinks until it has cooled down.
       c.globalAlpha = i < 2 ? 1 : isJammed && now % 400 < 200 ? heat * 0.45 : heat;
@@ -762,10 +793,148 @@ export function hold(main, room) {
     c.globalAlpha = 1;
   }
 
+  /** Between the rails: the more it is charged, the whiter and longer, and when it is full, it trembles. After a shot they are red for a moment. */
+  function glowRail(full, heat, now) {
+    const strong = Math.max(full, heat * 0.5);
+    if (strong < 0.02) return;
+    c.globalCompositeOperation = "lighter";
+    const long = 0.4 + 3.3 * Math.max(full, heat > 0.02 ? 1 : 0), light = c.createLinearGradient(0.4, 0, 0.4 + long, 0), high = 0.16 + (full === 1 ? 0.08 * Math.sin(now / 24) : 0);
+    light.addColorStop(0, "#ff4a2600");
+    light.addColorStop(0.5, full > 0.6 ? "#ffb05a" : "#ff4a26");
+    light.addColorStop(1, full > 0.9 ? "#fff" : "#ffe2b8");
+    c.fillStyle = light;
+    c.globalAlpha = strong;
+    c.fillRect(0.4, -high, long, high * 2);
+    c.globalAlpha = strong * 0.35;
+    c.fillRect(0.4, -high * 3, long, high * 6);
+    // The four coils behind it
+    for (const [x, y] of [[-1.29, -0.34], [-0.56, -0.34], [-1.29, 0.34], [-0.56, 0.34]]) halo(x, y, 0.5, full > 0.9 ? "#ffe2b8" : "#ff6a2c", strong);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+  }
+
+  /** Small bolts between the tips of the fork and over the coil, always some, and many while it shoots. */
+  function glowCoil(isBusy, heat, now) {
+    c.globalCompositeOperation = "lighter";
+    halo(3.7, 0, 0.9, "#7fc0ff", 0.25 + 0.6 * isBusy);
+    c.strokeStyle = "#dff3ff";
+    c.lineWidth = 0.05;
+    c.globalAlpha = 0.5 + 0.5 * isBusy;
+    if (isBusy || Math.sin(now / 210) + Math.sin(now / 77) > 1.1) jag(3.95, -0.36, 3.95, 0.36, 0.22);
+    if (isBusy) for (const x of [1.05, 1.8, 2.5]) jag(x, -0.45, x + 0.4, 0.45, 0.2);
+    halo(-0.25, 0, 1.2, "#ff4a26", heat * 0.8);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+  }
+
+  /** The pilot light in the nozzle, and its slits, which glow while it burns and the hotter it is. */
+  function glowNozzle(isBusy, heat, now) {
+    c.globalCompositeOperation = "lighter";
+    halo(3.75, 0, 0.5 + 0.1 * Math.sin(now / 60), "#ff6a2c", 0.45 + 0.5 * isBusy);
+    halo(2.2, 0, 1.1, "#ff4a26", Math.max(heat, 0.3 * isBusy));
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+  }
+
+  /** A soft light, on whatever is there. */
+  function halo(x, y, reach, color, alpha) {
+    if (alpha < 0.02) return;
+    const light = c.createRadialGradient(x, y, 0, x, y, reach);
+    light.addColorStop(0, color);
+    light.addColorStop(1, `${color}00`);
+    c.globalAlpha = Math.min(1, alpha);
+    c.fillStyle = light;
+    c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+  }
+
+  /** A line that goes from one place to another in jerks, up to `far` to each side, another one each time. */
+  function jag(x, y, toX, toY, far) {
+    const long = Math.hypot(toX - x, toY - y) || 1, count = Math.max(3, Math.round(long / Math.max(0.3, far * 1.6))), [ax, ay] = [-(toY - y) / long, (toX - x) / long];
+    c.beginPath();
+    c.moveTo(x, y);
+    for (let i = 1; i < count; i++) {
+      const part = i / count, off = (Math.random() * 2 - 1) * far;
+      c.lineTo(x + (toX - x) * part + ax * off, y + (toY - y) * part + ay * off);
+    }
+    c.lineTo(toX, toY);
+    c.stroke();
+  }
+
+  /** How long the page draws a bolt and a beam, in seconds. */
+  const GLIMPSE = { bolt: 0.28, beam: 0.4 };
+  /** Lightning, from the gun to the first and from there on. It trembles and is gone. */
+  function drawBolt({ age, x, y, toX, toY }) {
+    // Bright until just before it is gone
+    const left = Math.sqrt(Math.max(0, 1 - age / GLIMPSE.bolt));
+    if (left <= 0) return;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.lineJoin = "round";
+    for (const [wide, color, alpha] of [[1.3, "#3f7fd0", 0.25], [0.45, "#7fc0ff", 0.7], [0.16, "#fff", 1]]) {
+      c.strokeStyle = color;
+      c.lineWidth = wide * (0.5 + 0.5 * left);
+      c.globalAlpha = alpha * left;
+      jag(x, y, toX, toY, 0.8);
+    }
+    halo(toX, toY, 3.2, "#7fc0ff", 0.9 * left);
+    halo(toX, toY, 1.1, "#ffffff", left);
+    c.restore();
+  }
+
+  /** The shot of a rail gun: a line of white heat as wide as what it hits, that gets thin and red. */
+  function drawBeam({ age, x, y, toX, toY }) {
+    const left = 1 - age / GLIMPSE.beam;
+    if (left <= 0) return;
+    const gun = GUNS.reduce((best, one) => (Math.hypot(one.x - x, one.y - y) < Math.hypot(best.x - x, best.y - y) ? one : best)), wide = valuesOf(room.space.guns[GUNS.indexOf(gun)])[2];
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.lineCap = "round";
+    for (const [part, color, alpha] of [[1, "#ff4a26", 0.3], [0.45, "#ffb05a", 0.6], [0.16, "#fff", 1]]) {
+      c.strokeStyle = color;
+      c.lineWidth = Math.max(0.12, wide * part * left ** 1.5);
+      c.globalAlpha = alpha * left;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(toX, toY);
+      c.stroke();
+    }
+    halo(x, y, 3.5, "#ffb05a", left);
+    c.restore();
+  }
+
+  /** The flames of a gun: puffs that fly as far as it reaches, whiter near the nozzle and redder far away. They are only for the eye, `scorch` in live/guns.blood goes by the cone. */
+  function drawFlame(gun, shown, [, reach, wide], seconds, now) {
+    const LONG = 480;
+    if (shown.isBurning) for (let n = seconds * 170; n > 0; n--) if (n >= 1 || Math.random() < n) shown.flames.push({ way: shown.aim + (Math.random() + Math.random() - 1) * wide * 0.5, far: reach * (0.75 + Math.random() * 0.25), at: now - Math.random() * seconds * 1000, turn: Math.random() * 6 });
+    shown.flames = shown.flames.filter(({ at }) => now - at < LONG);
+    if (!shown.flames.length) return;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    for (const { way, far, at, turn } of shown.flames) {
+      const part = (now - at) / LONG, long = BARREL + far * (1 - (1 - part) ** 1.4), size = 0.75 + far * (wide * 0.3 + 0.05) * part, x = gun.x + Math.cos(way) * long, y = gun.y + Math.sin(way) * long + Math.sin(turn + part * 5) * 0.3 * part;
+      halo(x, y, size, part < 0.22 ? "#ffe2b8" : part < 0.5 ? "#ff9a4a" : part < 0.78 ? "#ff4a26" : "#8a1a14", 0.42 * (1 - part ** 3));
+    }
+    // Where it comes out, it is one jet.
+    if (shown.isBurning) {
+      const long = reach * (0.3 + 0.06 * Math.random()), jet = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
+      ["#fff", "#ffe2b8", "#ff9a4a80", "#ff4a2600"].forEach((color, i) => jet.addColorStop(i / 3, color));
+      c.globalAlpha = 0.85;
+      c.translate(gun.x, gun.y);
+      c.rotate(shown.aim);
+      c.fillStyle = jet;
+      c.beginPath();
+      c.moveTo(BARREL - 0.3, -0.35);
+      c.quadraticCurveTo(BARREL + long * 0.6, -long * wide * 0.35, BARREL + long, 0);
+      c.quadraticCurveTo(BARREL + long * 0.6, long * wide * 0.35, BARREL - 0.3, 0.35);
+      c.fill();
+    }
+    c.restore();
+  }
+
   const dark = document.createElement("canvas");
   /** All that the gunner doesn't see: everything but a cone in front of the gun, and a little around it. It is drawn small, which makes its edges soft. */
   function drawDark() {
-    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, { aim } = barrels[GUNS.indexOf(lastGun)], x = (left + lastGun.x * scale) * part, y = (top + lastGun.y * scale) * part;
+    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, k = GUNS.indexOf(lastGun), { aim } = barrels[k], wide = room.space.guns[k].make === FLAMES ? valuesOf(room.space.guns[k])[2] * 0.6 : 0, x = (left + lastGun.x * scale) * part, y = (top + lastGun.y * scale) * part;
     [dark.width, dark.height] = [width, height].map((long) => Math.ceil(long * part));
     d.fillStyle = "#050406";
     d.fillRect(0, 0, dark.width, dark.height);
@@ -774,7 +943,7 @@ export function hold(main, room) {
     [[0, "#000"], [0.7, "#000"], [1, "#0000"]].forEach((stop) => light.addColorStop(...stop));
     d.fillStyle = light;
     for (let i = 0; i < 8; i++) {
-      const aside = ARC * (0.8 + i * 0.05);
+      const aside = Math.max(ARC, wide) * (0.8 + i * 0.05);
       d.globalAlpha = 0.35;
       d.beginPath();
       d.moveTo(x, y);
