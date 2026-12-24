@@ -1,7 +1,8 @@
-// The Gatling cannon, seen from straight above, in the battlecruiser's materials. Without power it is dark, so it has no lamps. Written in units of the ship, as in live/space.blood; it points along x, around 0, 0.
-// Renders the turret, 8 frames of the barrels, and 8 frames of how hot they are. pack.py makes the pictures of the game from those.
+// Our guns, seen from straight above, in the battlecruiser's materials. Without power it is dark, so it has no lamps. Written in units of the ship, as in live/space.blood; it points along x, around 0, 0.
+// `params.make` says which. For the 'gatling', it renders the turret, 8 frames of the barrels, and 8 frames of how hot they are. The 'rail', the 'lightning' and the 'flame' gun have one picture each, as they don't spin:
+// what glows on them is drawn by the page. pack.py makes the pictures of the game from those.
 // Its mark is a split bow with a great gun lying between the two halves.
-const { out, width = 1920, height = 1080, samples = 64, name = 'cruiser', engine = 'BLENDER_EEVEE', open = true, scale = 48, views = ['game', 'inside'] } = params;
+const { out, width = 1920, height = 1080, samples = 64, name = 'cruiser', engine = 'BLENDER_EEVEE', open = true, scale = 48, views = ['game', 'inside'], make = 'gatling' } = params;
 await ba.session.reset({ width, height, fps: 24 });
 for (const ob of Array.from(D.objects)) D.objects.remove(ob);
 const scene = C.scene;
@@ -182,6 +183,8 @@ for (const s of [1, -1]) {
   slab(1.02, side([[0.62, 0.86], [0.76, 0.86], [0.92, 1.26], [0.78, 1.26]]), 0.03, 'bone', 0.012); slab(1.02, side([[0.88, 0.88], [1.02, 0.9], [1.14, 1.16], [1.02, 1.22]]), 0.03, 'bone', 0.012);
   for (const x of [-1.2, -1.04]) bx(x, s * 0.9, 0.08, 0.1, 0.86, 0.02, 'bare', 0.01);
 }
+let base, spin = null;
+if (make === 'gatling') {
 // The breech: a motor, with ribs to cool it, and a collar that holds the barrels
 pipe([-0.5, 0, AXIS], [1.0, 0, AXIS], [[0, 0.46], [0.06, 0.54], [0.94, 0.54], [1, 0.5]], 'dark', 20);
 for (let i = 0; i < 6; i++) pipe([-0.34 + i * 0.17, 0, AXIS], [-0.26 + i * 0.17, 0, AXIS], [[0, 0.57], [0.15, 0.61], [0.85, 0.61], [1, 0.57]], 'gun', 20);
@@ -192,7 +195,7 @@ bx(0.32, 0, 1.0, 0.2, 1.5, 0.12, 'hull', 0.03, 0.04); for (const x of [0.02, 0.3
 disc(-1.02, 0, 0.6, 0.62, 0.5, 'dark', 0.06, 24); disc(-1.02, 0, 0.5, 1.12, 0.07, 'red', 0.04, 8); disc(-1.02, 0, 0.2, 1.19, 0.05, 'bare', 0.03, 8);
 for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * 2 * PI; disc(-1.02 + 0.36 * cos(a), 0.36 * sin(a), 0.045, 1.185, 0.02, 'pit', 0.005, 8); }
 for (let i = 0; i < 9; i++) { const t = i / 8, x = -0.86 + t * 0.92, y = 0.56 + 0.13 * sin(t * PI), a = 0.13 * PI * cos(t * PI) / 0.92, z = 1.08 + 0.12 * t, d = [-sin(a) * 0.12, cos(a) * 0.12]; pipe([x - d[0], y - d[1], z], [x + d[0], y + d[1], z], [[0, 0.045], [0.68, 0.045], [0.75, 0.03], [1, 0.012]], i % 4 === 3 ? 'red' : 'bone', 8); }
-const base = finish('gun-base');
+base = finish('gun-base');
 
 // What spins: six barrels on a shaft, and three clamps. Built around x, so that it can turn
 const barrels = (key, dark) => {
@@ -206,7 +209,51 @@ const clamp = (x0, x1, r, key) => {
   for (let i = 0; i < SIDES; i++) { const a = (i / SIDES) * 2 * PI, m = (x0 + x1) / 2; pipe([m, (r - 0.05) * cos(a), (r - 0.05) * sin(a)], [m, (r + 0.045) * cos(a), (r + 0.045) * sin(a)], [[0, 0.06], [0.8, 0.06], [1, 0.045]], 'edge', 8); }
 };
 barrels('bare', 'pit'); clamp(1.6, 1.84, 0.62, 'dark'); clamp(2.5, 2.72, 0.61, 'red'); clamp(3.34, 3.56, 0.6, 'dark');
-const spin = finish('gun-barrels'); spin.location = [0, 0, AXIS * U];
+spin = finish('gun-barrels'); spin.location = [0, 0, AXIS * U];
+} else {
+  if (make === 'rail') {
+    // Two long rails with a gap between them, held apart by clamps. The page lights the gap while it charges
+    for (const s of [1, -1]) {
+      const side = (p) => (s > 0 ? p : mirror(p));
+      slab(0.62, side([[-0.7, 0.16], [3.9, 0.16], [4.05, 0.24], [4.05, 0.44], [3.8, 0.58], [-0.7, 0.58]]), 0.62, 'bare', 0.07);
+      slab(1.22, side([[0.2, 0.26], [3.5, 0.26], [3.62, 0.34], [3.5, 0.46], [0.2, 0.46]]), 0.05, 'dark', 0.02);
+      for (let i = 0; i < 9; i++) bx(1.55 + i * 0.22, s * 0.36, 0.07, 0.14, 1.26, 0.03, 'edge', 0.008);
+      slab(0.62, side([[3.72, 0.14], [4.08, 0.2], [4.08, 0.5], [3.86, 0.64], [3.72, 0.64]]), 0.68, 'red', 0.05);
+    }
+    bx(1.7, 0, 4.2, 0.3, 0.5, 0.12, 'well', 0.01);
+    for (const [x, key] of [[1.4, 'red'], [2.3, 'dark'], [3.2, 'dark']]) { for (const s of [1, -1]) { bx(x, s * 0.52, 0.34, 0.36, 0.56, 0.86, key, 0.07, 0.06); disc(x, s * 0.56, 0.07, 1.42, 0.04, 'edge', 0.01, 6); } bx(x, 0, 0.16, 0.8, 1.3, 0.1, 'gun', 0.03); }
+    // What stores the charge: four fat cells at the back, tied together
+    for (const [x, y] of [[-1.16, 0.34], [-1.16, -0.34], [-0.42, 0.34], [-0.42, -0.34]]) { disc(x, y, 0.34, 0.66, 0.6, 'dark', 0.05, 20); disc(x, y, 0.25, 1.26, 0.05, 'gun', 0.02, 20); disc(x, y, 0.1, 1.31, 0.05, 'bone', 0.02, 8); }
+    bx(-0.79, 0, 1.1, 0.12, 1.3, 0.07, 'cable', 0.02); bx(0.3, 0, 0.3, 1.1, 0.7, 0.72, 'hull', 0.06, 0.08); bx(0.3, 0, 0.12, 0.8, 1.42, 0.03, 'bone', 0.01);
+  } else if (make === 'lightning') {
+    // A large coil at the back, bowls of bone that keep the charge in, and a fork that lets it go
+    pipe([-1.35, 0, AXIS], [0.75, 0, AXIS], [[0, 0.5], [0.05, 0.6], [0.95, 0.6], [1, 0.5]], 'dark', 24);
+    for (let i = 0; i < 11; i++) pipe([-1.2 + i * 0.165, 0, AXIS], [-1.08 + i * 0.165, 0, AXIS], [[0, 0.6], [0.25, 0.68], [0.75, 0.68], [1, 0.6]], i % 5 === 4 ? 'bare' : 'cable', 24);
+    bx(-0.4, 0, 1.7, 0.16, 1.6, 0.1, 'hull', 0.03, 0.03);
+    pipe([0.7, 0, AXIS], [3.1, 0, AXIS], [[0, 0.24], [1, 0.16]], 'gun', 16);
+    for (let i = 0; i < 6; i++) { const x = 0.95 + i * 0.36, q = 0.62 - i * 0.055; pipe([x, 0, AXIS], [x + 0.24, 0, AXIS], [[0, q * 0.55], [0.35, q], [0.6, q], [1, q * 0.45]], i === 2 ? 'red' : 'bone', 24); }
+    pipe([3.05, 0, AXIS], [3.3, 0, AXIS], [[0, 0.2], [0.3, 0.3], [0.8, 0.3], [1, 0.2]], 'bare', 16);
+    for (const s of [1, -1]) { pipe([3.18, s * 0.16, AXIS], [3.42, s * 0.52, AXIS], [[0, 0.1], [1, 0.09]], 'bare', 10); pipe([3.4, s * 0.52, AXIS], [4.02, s * 0.36, AXIS], [[0, 0.1], [0.8, 0.07], [1, 0.02]], 'edge', 10); }
+    pipe([3.25, 0, AXIS], [3.72, 0, AXIS], [[0, 0.09], [0.8, 0.07], [1, 0.02]], 'edge', 10);
+    for (const s of [1, -1]) for (let i = 0; i < 4; i++) disc(-1.05 + i * 0.4, s * 0.68, 0.06, 0.7, 0.3, 'edge', 0.02, 8);
+  } else {
+    // Two tanks, a thick pipe under a shield with holes, and a wide mouth that is black with soot
+    for (const s of [1, -1]) {
+      pipe([-1.62, s * 0.38, AXIS], [0.28, s * 0.38, AXIS], [[0, 0.1], [0.04, 0.24], [0.12, 0.35], [0.88, 0.35], [0.96, 0.24], [1, 0.1]], 'red', 24);
+      for (const x of [-1.2, -0.24]) pipe([x, s * 0.38, AXIS], [x + 0.12, s * 0.38, AXIS], [[0, 0.36], [0.1, 0.375], [0.9, 0.375], [1, 0.36]], x < -1 ? 'bone' : 'dark', 24);
+      pipe([0.24, s * 0.38, AXIS], [0.86, s * 0.2, AXIS], [[0, 0.1], [1, 0.1]], 'cable', 12);
+      pipe([0.8, s * 0.52, AXIS - 0.1], [3.3, s * 0.36, AXIS - 0.1], [[0, 0.06], [1, 0.05]], 'edge', 8);
+    }
+    pipe([0.7, 0, AXIS], [1.15, 0, AXIS], [[0, 0.4], [0.15, 0.56], [0.85, 0.56], [1, 0.4]], 'bare', 20);
+    pipe([1.1, 0, AXIS], [3.1, 0, AXIS], [[0, 0.36], [1, 0.36]], 'dark', 24);
+    for (let i = 0; i < 6; i++) for (const y of [0.17, -0.17, 0]) disc(1.36 + i * 0.3 + (y ? 0 : 0.15), y, 0.07, 1.27 + (y ? 0 : 0.04), 0.02, 'well', 0.002, 12);
+    pipe([2.98, 0, AXIS], [3.16, 0, AXIS], [[0, 0.42], [0.2, 0.47], [0.8, 0.47], [1, 0.42]], 'red', 24);
+    pipe([3.14, 0, AXIS], [4.02, 0, AXIS], [[0, 0.36], [0.3, 0.42], [0.92, 0.66], [1, 0.64]], 'gun', 28, 'well');
+    pipe([3.78, 0, AXIS], [3.88, 0, AXIS], [[0, 0.61], [0.2, 0.65], [0.8, 0.67], [1, 0.65]], 'pit', 28);
+    for (const s of [1, -1]) bx(3.5, s * 0.55, 0.7, 0.1, 0.8, 0.16, 'bare', 0.03);
+  }
+  base = finish(`gun-${make}`);
+}
 
 // ---------- the light
 scene.render.engine = engine; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = 0.35; scene.view_settings.look = 'AgX - Medium High Contrast';
@@ -220,6 +267,7 @@ scene.render.film_transparent = true;
 if ((params.part ?? "all") !== "barrels" && params.part !== "hot") await ba.session.save({ path: `${out}/gun.blend` });
 const size = { width: round(HALF[0] * 2 * scale), height: round(HALF[1] * 2 * scale) };
 const shoot = (file) => ba.render.frame({ path: `${out}/${file}.png`, ...size, samples, engine, device: 'CPU', attach: 'none' });
+if (make !== 'gatling') { await shoot(make); return { faces: base.data.polygons.length }; }
 const part = params.part ?? 'all', turn = (i) => { spin.rotation_euler = [(i / FRAMES) * (2 * PI / SIDES), 0, 0]; };
 const frames = params.frames ?? [...Array(FRAMES).keys()];
 if (part === 'all' || part === 'base') { spin.visible_camera = false; await shoot('base'); spin.visible_camera = true; }

@@ -1,10 +1,13 @@
-# Makes the game's pictures of the gun from what gun.js rendered: python3 pack.py FROM TO
+# Makes the game's pictures of the guns from what gun.js rendered: python3 pack.py FROM TO. With names of other guns after that, such as rail, only those
 import json, sys
 import numpy as np
 from PIL import Image, ImageFilter
 src, out = sys.argv[1:3]
 W, H, N, SCALE = 672, 304, 8, 80
 small = lambda name: Image.open(f'{src}/{name}.png').convert('RGBa').resize((W, H), Image.LANCZOS).convert('RGBA')
+if sys.argv[3:]:
+    for name in sys.argv[3:]: small(name).save(f'{out}/gun-{name}.webp', quality=92, method=6)
+    sys.exit()
 small('base').save(f'{out}/gun-base.webp', quality=92, method=6)
 # How a hot barrel looks, from cool to white
 AT = [0, .2, .45, .7, .88, 1]

@@ -3,7 +3,7 @@
 import { el } from "./kit.js";
 
 /** The same as in live/battle.blood and live/mission.blood: how many rounds a guard takes, how many more for each core on board, and for one on the straight way. */
-const TOUGH = 40, TOUGHER = 15, HARDER = 45, CORES = 3, NOWHERE = 255;
+const TOUGH = 40, TOUGHER = 15, HARDER = 75, CORES = 3, NOWHERE = 255;
 /** Who guards each kind of place, as in docs/world.md. */
 const NAMES = { wreck: "Ticks", station: "Sentinel", raider: "Raider", rocks: "Maw", gate: "Leviathan" };
 

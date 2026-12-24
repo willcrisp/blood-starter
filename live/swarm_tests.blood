@@ -145,7 +145,7 @@ test "our rounds hit them, and with the last one gone, the salvage is ours" {
     for k in 0..n * TICK_HITS {
         let one = s.swarm[0]
         assert s.nearest_small(one.x + 0.5, one.y, SMALL_REACH) == .Some(0) && s.nearest_small(one.x, one.y - 900.0, 100.0) == .None
-        s.shells.push(Shell { id: k, x: one.x, y: one.y, vx: one.vx, vy: one.vy, left: RANGE, is_ours: true })
+        s.shells.push(Shell { id: k, x: one.x, y: one.y, vx: one.vx, vy: one.vy, left: RANGE, is_ours: true, step: 0 })
         step(mut s)
         assert s.shells.len() == 0
     }

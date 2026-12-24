@@ -50,6 +50,8 @@ Each family has a color of its own, and a shape that can be told from the others
 - **Each room has a floor of its own,** always dark: greenish for the air, rusty for the engine room, brown for the guns, dusty for the supplies, blue for the star map, the helm and the airlock. They are worn where people run, and dirty where they don't.
 - **The airlock is the one room with a door to the outside.** Its hatch is in the hull, with a lamp on each side. When loot comes in, it opens, and the air goes out in a gust of white.
 - **The workshop has the belt and the machine at its end,** red with warm slits, in the corner of a gun room. Crates are iron with red straps, and never look like the tan boxes along the walls, which are only there to be looked at.
+- **Our guns are one family:** the same turret, and one large shape on it that says what it is, also when it is small: a bundle of barrels, two rails, a stack of white rings with a fork, two tanks and a wide nozzle. A rail gun gets whiter between its rails as it charges, and its shot is a line of white heat. Lightning is pale. Flames are ember, white where they come out.
+- **The panel in the workshop is a screen:** the ship from above, with each gun as it is now. What a crate would change is in the color of heat, next to what it is now, and red if it gets worse. It is the one place with numbers.
 - **Clutter is along the walls,** low and dull, and tells who lives there. The middle of a room stays free.
 - **The engine room has the largest warm light on board,** the reactor, whitest in the middle. The game adds its glow, which grows while the engines push. Everything hot in there leads to it.
 - **Doors slide open by themselves** when somebody comes near, to the engine room and to the helm, and never stop anyone. They are heard, *shh*, and louder from nearby.
@@ -123,9 +125,10 @@ Nobody has to be told how it works, because it shows:
 |---|---|
 | `step`, `take`, `drop` | Feet, and hands that close or let go |
 | `power`, `door` | A cell sits in its socket or leaves it, and a door slides |
-| `shot`, `hit` | A round leaves one of our guns, and something breaks the hull |
+| `shot`, `rail`, `bolt`, `hit` | A round of the Gatling, a shot of the rail gun, lightning, and something that breaks the hull |
+| `charged` | The rail gun is full. Only whoever stands at it hears it |
 | `built`, `held` | The workshop has made something, and the shields stopped a shell |
-| `hum`, `leak`, `fire`, `spray`, `roar` | As long as they last: the ship, a hole, a fire, an extinguisher, and the blast once it is near |
+| `hum`, `leak`, `fire`, `spray`, `flame`, `roar` | As long as they last: the ship, a hole, a fire, an extinguisher, a flamethrower, and the blast once it is near |
 
 ## Colors of the page
 
