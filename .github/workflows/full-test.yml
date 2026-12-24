@@ -4,7 +4,6 @@ name: Full test
 
 on:
   workflow_dispatch:
-  push: # Only to try it, before the merge
 
 permissions:
   contents: read
