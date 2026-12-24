@@ -135,6 +135,25 @@ main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-a
 .leave { position: absolute; z-index: 1; top: 10px; left: 12px; }
 .hint { position: absolute; bottom: 12px; left: 0; right: 0; padding: 0 16px; color: #d8cfcf; font-size: 13px; text-align: center; text-shadow: 0 1px 3px #000; pointer-events: none; transition: opacity 1s; }
 .hint.gone { opacity: 0; }
+/* Below the compass and the line of the mission, where no thumb is */
+.touch .hint { top: 136px; bottom: auto; font-weight: 600; }
+
+/* The thumb controls: a stick that jumps to the finger, and one button for what is near. Only for fingers. */
+main:not(.touch) :is(.stick, .pad) { display: none; }
+.stick { position: absolute; top: 0; left: 0; width: 0; height: 0; translate: 92px calc(100dvh - 118px); pointer-events: none; opacity: .5; }
+.stick.held { opacity: 1; }
+.stick.gone { display: none; }
+.stick::before { content: ""; position: absolute; inset: -60px; border: 2px solid #eadccb90; border-radius: 50%; background: radial-gradient(#0b0c0f60 40%, #0b0c0fa0); }
+.stick i { position: absolute; inset: -27px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #fff, #d8d0c2 40%, #8b867c); box-shadow: 0 2px 8px #000a; }
+.pad { --corner: 29.3%; --cut: polygon(var(--corner) 0, calc(100% - var(--corner)) 0, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0 calc(100% - var(--corner)), 0 var(--corner)); position: absolute; right: 22px; bottom: 58px; display: grid; justify-items: center; align-content: center; gap: 2px; width: 104px; height: 104px; padding: 0; font: 17px/1.1 Anton, Impact, sans-serif; text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: scale .14s, opacity .14s; }
+.pad svg { width: 40px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.pad:not(.main) { color: var(--quiet); }
+.pad.gone { scale: .6; opacity: 0; pointer-events: none; }
+.pad:active:not(:disabled) { translate: 0; scale: .93; }
+.pad.away { --fill: var(--plate); right: 37px; bottom: 176px; width: 74px; height: 74px; color: var(--ink); background: var(--edge); font-size: 13px; }
+.pad.away svg { width: 24px; }
+/* On its side, there is no room above it */
+@media (max-height: 480px) { .pad { bottom: 40px; } .pad.away { right: 138px; bottom: 40px; } .pad.away:has(+ .use.gone) { right: 14px; } .stick { translate: 92px calc(100dvh - 104px); } }
 
 /* The mission: what to do, large at the start, and then only the cores in a corner */
 .brief { position: absolute; top: 16%; left: 0; right: 0; padding: 56px 16px; background: linear-gradient(#0000, #050507d8 30% 70%, #0000); text-align: center; pointer-events: none; text-shadow: 0 2px 0 #000, 0 0 24px #000, 0 0 60px #000; transition: opacity .8s; }
