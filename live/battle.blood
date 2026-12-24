@@ -26,7 +26,7 @@ const HUNT: f64 = 360.0
 /// How many rounds the first one takes, and how many more for each core that we have on board. All of them together with three are `FOE_HULL`.
 const TOUGH: u64 = 40
 const TOUGHER: u64 = 15
-/// And how many more for one on the straight way (`Place.is_hard`).
+/// And how many more for one on the straight way (`Place.is_hard`), which also shoots nearly twice as often.
 const HARDER: u64 = 75
 /// What the warmth of a core that comes on board gives back: hits, and air in every room. So nobody starts the next fight without any.
 const WARMTH: u64 = 6
@@ -269,6 +269,8 @@ priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     s.volley = build.is_double && !s.volley && !is_pair
     let pause = 340 - std.num.min(crew, 5) * 20
     s.foe_load = if s.volley { 10 } else if build.is_double || is_pair { std.num.min(pause, 250) } else { pause / 2 }
+    // The tough ones hardly wait.
+    if s.mission.places[s.mission.guard].is_hard && !s.volley { s.foe_load = s.foe_load * 11 / 20 }
     s.shots += 1
     let to = TARGETS[s.time / 10 * 5 % TARGETS.len()]
     let at = to_space(ship, to.x, to.y)
