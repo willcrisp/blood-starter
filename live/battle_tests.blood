@@ -84,9 +84,40 @@ test "their shells hit a ship that goes on as it does, and miss one that turns a
         for b in mut away.bodies { if b.id == SHIP && i > 0 { b.vy += 80.0 * MOMENT } }
         step(mut away)
     }
-    assert still.hull == HULL - 2 && still.holes.len() == 1 && still.fires.len() == 1 && still.shells.len() == 0
+    assert still.hull == HULL - 2 && still.holes.len() + still.fires.len() == 2 && still.shells.len() == 0
     assert few.hull == HULL - 1 && few.shells.len() == 0
     assert away.hull == HULL && away.holes.len() == 0
+}
+
+test "their shells go off on the outside of the ship, and now and then a fire starts inside" {
+    let holes: u64 = 0
+    let fires: u64 = 0
+    for k in 0..STOPS {
+        if k == 2 { continue }
+        let s = found_at(k)
+        for _i in 0..4000u64 {
+            let ship = s.find(SHIP)
+            let before = s.shells.clone()
+            let hull = s.hull
+            step(mut s)
+            for one in before {
+                // None is ever inside.
+                if !one.is_ours { assert !is_in_hull(to_deck(ship, one.x, one.y)) }
+            }
+            if s.hull < hull {
+                holes += s.holes.len()
+                fires += s.fires.len()
+                for one in s.holes { assert one.y < 4.0 || one.y > DEEP - 4.0 || one.x < 4.0 || one.x > WIDE - 9.0 }
+                for one in s.fires { assert is_aboard(one.x, one.y) }
+            }
+            s.hull = HULL
+            s.holes = []
+            s.fires = []
+            for x in mut s.air { x = 1.0 }
+        }
+    }
+    // About one in three.
+    assert holes > 60 && fires * 5 > holes && fires < holes
 }
 
 test "a hole empties its room, and the others through the doors, until someone patches it" {

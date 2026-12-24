@@ -30,7 +30,7 @@ const isOnStairs = ({ id, x, y }) => id < SHIP && x > STAIRS.x && x < STAIRS.x +
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
 const BOTH = { left: -74, right: 214, top: -74, bottom: 92 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
 /** Whoever shoots sees far, but only what the gun points at: so many radians to each side. */
-const sightOf = ({ x, y, isUpper, barrel }) => (barrel ? { left: x - 88, right: x + 88, top: y - 76, bottom: y + 76 } : { left: x - 56, right: x + 56, top: isUpper ? -74 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 74 }), ARC = 0.34, CANNON_ARC = 0.42;
+const sightOf = ({ x, y, isUpper, barrel }) => (barrel ? { left: x - 88, right: x + 88, top: y - 76, bottom: y + 76 } : { left: x - 56, right: x + 56, top: isUpper ? -74 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 74 }), ARC = 0.39, CANNON_ARC = 0.48;
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
@@ -92,6 +92,12 @@ const FOES = {
 };
 /** How far below us something is that wants to get under the ship, from 0 to 1, as `depth` in live/battle.blood says. The two numbers are the ends of the hull. */
 const depthOf = ({ sinks: [up, down] }, x, y) => Math.max(0, Math.min(1, (up - Math.hypot(Math.max(-50 - x, x - 210, 0), Math.max(-y, y - DEEP, 0))) / (up - down)));
+/** Whether a place is inside of our hull, `is_in_hull` in live/battle.blood, and where one of their shells will hit that, `[x, y, seconds]`, or null if it flies past. */
+const isInHull = (x, y) => x >= -50 && x <= 210 && Math.abs(y - DEEP / 2) < (x < WIDE ? 12.5 : 12.5 - (8.5 * (x - WIDE)) / 60);
+function landingOf({ x, y, vx, vy, left }) {
+  for (let t = 0; t <= left; t += 0.02) if (isInHull(x + vx * t, y + vy * t)) return [x + vx * t, y + vy * t, t];
+  return null;
+}
 /** All the way down, it looks so large, and so much of it is lost in the dark. */
 const SUNK = { size: 0.5, dark: 0.78 };
 /** The leviathan from its tail to its head: which part, how far behind the head it follows, and how large it is. */
@@ -317,10 +323,11 @@ export function hold(main, room, { leave }) {
   let hatchAt = -Infinity, beltAt = -Infinity, strikes = [];
   function notice(space, foe, now) {
     if (seen && space.hull < seen.hull) {
-      const hole = space.holes.at(-1);
-      if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
+      // Their shells go off on the hull. For a mine, it is where the new hole is.
+      const at = seen.shells.filter((one) => !one.ours && !space.shells.some(({ id }) => id === one.id)).map(landingOf).filter(Boolean), hole = space.holes.at(-1), spots = at.length ? at.map(([x, y]) => ({ x, y })) : hole ? [hole] : [];
+      for (const { x, y } of spots) flashes.push({ x, y, at: now, size: 6 });
       shake = 1;
-      play(hit, 0.7, hole ? from(hole, 60)[1] : 0);
+      play(hit, 0.7, spots.length ? from(spots[0], 60)[1] : 0);
     } else if (seen && space.holes.length > seen.holes.length) {
       // A tick has bitten through: a hole, but no blow
       const hole = space.holes.at(-1), [loud, side] = from(hole, 60);
@@ -1168,7 +1175,7 @@ export function hold(main, room, { leave }) {
   const dark = document.createElement("canvas");
   /** All that the gunner doesn't see: everything but a cone in front of the gun, and a little around it. It is drawn small, which makes its edges soft. */
   function drawDark() {
-    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, k = GUNS.indexOf(lastGun), isCannon = k < 0, { aim } = isCannon ? cannonShown : barrels[k], wide = isCannon ? CANNON_ARC : room.space.guns[k].make === FLAMES ? valuesOf(room.space.guns[k])[2] * 0.6 : 0, x = (left + lastGun.x * scale) * part, y = (top + lastGun.y * scale) * part;
+    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, k = GUNS.indexOf(lastGun), isCannon = k < 0, { aim } = isCannon ? cannonShown : barrels[k], wide = isCannon ? CANNON_ARC : room.space.guns[k].make === FLAMES ? valuesOf(room.space.guns[k])[2] * 0.69 : 0, x = (left + lastGun.x * scale) * part, y = (top + lastGun.y * scale) * part;
     [dark.width, dark.height] = [width, height].map((long) => Math.ceil(long * part));
     d.fillStyle = "#050406";
     d.fillRect(0, 0, dark.width, dark.height);
@@ -1273,7 +1280,7 @@ export function hold(main, room, { leave }) {
     }
   }
 
-  /** A shell and its trail. Where one of theirs goes off, a ring closes in, so that one can get away. */
+  /** A shell and its trail. Where one of theirs will hit the hull, a ring closes in, so that one can get away. */
   function drawShell({ x, y, vx, vy, left, ours, isBig }) {
     if (isBig) {
       c.save();
@@ -1291,12 +1298,14 @@ export function hold(main, room, { leave }) {
     c.moveTo(x, y);
     c.lineTo(x - vx * long, y - vy * long);
     c.stroke();
-    if (ours) return;
+    const landing = ours ? null : landingOf({ x, y, vx, vy, left });
+    if (!landing) return;
+    const [toX, toY, soon] = landing;
     c.strokeStyle = "#ff4258";
     c.lineWidth = 0.12;
-    for (const reach of [0.5, 0.5 + left * 2]) {
+    for (const reach of [0.5, 0.5 + soon * 2]) {
       c.beginPath();
-      c.arc(x + vx * left, y + vy * left, reach, 0, 7);
+      c.arc(toX, toY, reach, 0, 7);
       c.stroke();
     }
   }
