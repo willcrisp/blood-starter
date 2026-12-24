@@ -224,7 +224,7 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     for x in [s.hull.to_f64(), s.foe_hull.to_f64(), s.mission.guard.to_f64(), s.over.to_f64(), ship.angle, s.time.to_f64() * MOMENT, cold_at(s.time), s.mission.at.to_f64(), s.mission.taken.to_f64() / TAKE.to_f64(), s.mission.opened.to_f64() / OPEN.to_f64(), s.holes.len().to_f64(), s.fires.len().to_f64(), s.shells.len().to_f64(), if s.is_awake { 1.0 } else { 0.0 }, s.mission.trail.len().to_f64()] { put(mut out, x) }
     for gun in s.guns { for x in [gun.aim, gun.heat.to_f64() / HOT.to_f64(), if gun.is_jammed { 1.0 } else { 0.0 }] { put(mut out, x) } }
     for x in s.air { put(mut out, x) }
-    for p in s.mission.places { for x in [p.x, p.y, number_of(p.kind), if p.is_done { 1.0 } else { 0.0 }, if p.is_free { 1.0 } else { 0.0 }, if p.is_known { 1.0 } else { 0.0 }] { put(mut out, x) } }
+    for p in s.mission.places { for x in [p.x, p.y, number_of(p.kind), if p.is_done { 1.0 } else { 0.0 }, if p.is_free { 1.0 } else { 0.0 }, if p.is_known { 1.0 } else { 0.0 }, if p.is_hard { 1.0 } else { 0.0 }] { put(mut out, x) } }
     for mark in s.mission.trail { for x in [mark.x, mark.y] { put(mut out, x) } }
     for hole in s.holes { for x in [hole.x, hole.y, hole.left.to_f64()] { put(mut out, x) } }
     for one in s.fires { for x in [one.x, one.y, one.size.to_f64() / FULL.to_f64()] { put(mut out, x) } }
@@ -251,6 +251,6 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
 }
 
 /// The place of a kind in `KINDS` in `web/live.js`.
-priv fn number_of(kind: Kind) -> f64 { match kind { .Wreck => 0.0, .Station => 1.0, .Raider => 2.0, .Rocks => 3.0, .Yard => 4.0, .Gate => 5.0 } }
+priv fn number_of(kind: Kind) -> f64 { match kind { .Wreck => 0.0, .Station => 1.0, .Raider => 2.0, .Rocks => 3.0, .Yard => 4.0, .Barge => 5.0, .Gate => 6.0 } }
 
 priv fn put(mut out: std.bytes.Bytes, x: f64) { out.push_u32_le(x.to_f32().to_bits()) }

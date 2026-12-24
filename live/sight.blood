@@ -8,7 +8,7 @@ const SPEEDS: f64 = 800.0
 const SHIPS: u64 = 96
 const GUN: u64 = 11
 const ONCE: u64 = 184
-const ALWAYS: u64 = 210
+const ALWAYS: u64 = 213
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
@@ -42,9 +42,8 @@ priv fn push_mission(mut out: std.bytes.Bytes, m: Mission) {
         bit *= 2
     }
     out.push_u16_le(m.seed.to_u16())
-    for n in [done, free, m.at, m.taken] { push_byte_of(mut out, n) }
-    out.push_u16_le(m.opened.to_u16())
-    for n in [known, m.trail.len()] { push_byte_of(mut out, n) }
+    for n in [done, free, known, m.opened] { out.push_u16_le(n.to_u16()) }
+    for n in [m.at, m.taken, m.trail.len()] { push_byte_of(mut out, n) }
 }
 
 pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
@@ -101,9 +100,9 @@ priv fn is_sound(x: f64) -> bool { x.is_finite() && x.abs() < 1.0e12 }
 
 priv fn read_mission(bytes: [u8], i: u64, guard: u64) -> Mission {
     let m = Mission.new(two(bytes, i))
-    let done = bytes[i + 2].to_u64()
-    let free = bytes[i + 3].to_u64()
-    let known = bytes[i + 8].to_u64()
+    let done = two(bytes, i + 2)
+    let free = two(bytes, i + 4)
+    let known = two(bytes, i + 6)
     for p in mut m.places {
         p.is_done = done % 2 == 1
         p.is_free = free % 2 == 1
@@ -113,9 +112,9 @@ priv fn read_mission(bytes: [u8], i: u64, guard: u64) -> Mission {
         known = known / 2
     }
     m.guard = guard
-    m.at = bytes[i + 4].to_u64()
-    m.taken = bytes[i + 5].to_u64()
-    m.opened = two(bytes, i + 6)
+    m.at = bytes[i + 10].to_u64()
+    m.taken = bytes[i + 11].to_u64()
+    m.opened = two(bytes, i + 8)
     m
 }
 
@@ -126,7 +125,7 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let holes = bytes[once + 13].to_u64()
     let fires = bytes[once + 14].to_u64()
     let shells = bytes[once + 15].to_u64()
-    let marks = bytes[once + 25].to_u64()
+    let marks = bytes[once + 28].to_u64()
     let trail = i + ALWAYS + (holes + fires) * HOLE_BYTES + shells * SHELL_BYTES
     let from = trail + marks * MARK
     if bytes.len() < from || (bytes.len() - from) % BODY != 0 { return .None }

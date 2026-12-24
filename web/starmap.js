@@ -2,10 +2,12 @@
 // What the radar has seen follows from `trail` and `isKnown` in `live/mission.blood`, so everyone's map is the same, also of those who come later.
 
 /** `RADAR` in live/mission.blood, and from where to where the map goes, in units of space. */
-const RADAR = 480, MAP = { left: -360, right: 3480, top: -660, bottom: 660 };
+const RADAR = 480, MAP = { left: -360, right: 5340, top: -960, bottom: 960 };
 const PALE = "191 233 255", GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / 3), NOWHERE = 255;
 /** How places are called, and their color. */
-const NAMES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"] };
+const NAMES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], barge: ["BARGE", "#ffc46a"], gate: ["GATE", "#eadccb"] };
+/** Where a tougher guard is, which one can also feel from afar: larger and hotter than the others. */
+const HARD = "#ff4258", HOTTER = 1.6;
 /** How far from the truth a warmth seems to be at most, in units of space, and how much of that is left for each unit until the radar has it. */
 const VAGUE = 130, CLEARING = 0.35;
 /** So many milliseconds the radar takes to go round, and the ring around something new to fade. */
@@ -170,9 +172,9 @@ export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three 
         return { x: place.x + Math.cos(way) * off, y: place.y + Math.sin(way) * off, blur: off / VAGUE };
       };
       // What has nothing left is only a shadow of itself, and nobody has to find it. The Cold puts the lights out.
-      const places = space.places.filter((place) => !place.isDone && (place.x > space.coldX || place === gate)).sort((a, b) => a.x - b.x).map((place) => {
+      const places = space.places.filter((place) => (!place.isDone || place.kind === "yard") && (place.x > space.coldX || place === gate)).sort((a, b) => a.x - b.x).map((place) => {
         const [name, color] = place.isKnown ? NAMES[place.kind] : ["SIGNAL", "#d9774f"];
-        return { ...place, ...(place.isKnown ? {} : hint(place)), name, color };
+        return { ...place, ...(place.isKnown ? {} : hint(place)), name, color: place.isHard ? HARD : color };
       });
       // With all the cores on board, there is one way left, so it is the first to be shown.
       if (cores >= 3 && !wasAwaited) picked = places.findIndex((place) => place.kind === "gate");
@@ -181,7 +183,7 @@ export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three 
         const far = places.map((place) => Math.hypot(on(place)[0] - at[0], on(place)[1] - at[1]));
         picked = far.indexOf(Math.min(...far));
       }
-      const to = places[((picked % places.length) + places.length) % places.length], [tx, ty] = on(to), [sx, sy] = on(ship), reach = RADAR * one, large = Math.min(64, Math.max(30, one * 230)), vague = (blur) => (20 + blur * 16) * Math.min(1, Math.max(0.55, one * 4));
+      const to = places[((picked % places.length) + places.length) % places.length], [tx, ty] = on(to), [sx, sy] = on(ship), reach = RADAR * one, large = Math.min(64, Math.max(30, one * 230)), vague = ({ blur, isHard }) => (20 + blur * 16) * (isHard ? HOTTER : 1) * Math.min(1, Math.max(0.55, one * 4));
 
       drawPanel(x0 - 4, y0 - 4, wide + 8, all + 8);
       c.save();
@@ -246,11 +248,11 @@ export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three 
       c.stroke();
       c.setLineDash([]);
 
-      for (const place of space.places) {
-        const isNew = !news.has(place.kind);
+      for (const [i, place] of space.places.entries()) {
+        const isNew = !news.has(i);
         // Whoever opens the map for the first time isn't told that all of it is new.
-        if (place.isKnown && isNew) news.set(place.kind, news.size ? now : -Infinity);
-        const age = now - (news.get(place.kind) ?? now), [x, y] = on(place), isCold = place.x <= space.coldX;
+        if (place.isKnown && isNew) news.set(i, news.size ? now : -Infinity);
+        const age = now - (news.get(i) ?? now), [x, y] = on(place), isCold = place.x <= space.coldX;
         if (!place.isKnown || place.kind === "gate" || isCold) continue;
         const picture = pictureOf(place.kind, large * ratio);
         c.globalAlpha = Math.min(1, age / 500) * (place.isDone ? 0.4 : 1);
@@ -260,7 +262,7 @@ export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three 
       }
 
       // The way to the one that is picked
-      const away = Math.hypot(tx - sx, ty - sy), edge = to.kind === "gate" || to.isKnown ? large * 0.62 : vague(to.blur);
+      const away = Math.hypot(tx - sx, ty - sy), edge = to.kind === "gate" || to.isKnown ? large * 0.62 : vague(to);
       if (away > edge + 20) {
         c.globalAlpha = 0.75;
         c.lineWidth = 1.5;
@@ -276,19 +278,20 @@ export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three 
         if (place.kind === "gate") drawGate(x, y, large, cores, now);
         else if (!place.isKnown) {
           // Something warm, and nobody knows what
-          const far = vague(place.blur);
+          const far = vague(place);
           for (let k = 0; k < 3; k++) {
             const way = now / (5200 + k * 1700) + place.x + k * 2.1, off = far * 0.3;
-            glow(x + Math.cos(way) * off, y + Math.sin(way * 1.3) * off, far * (0.95 + 0.12 * Math.sin(now / 1300 + k * 2 + place.x)), "rgb(255 130 70 / 0.2)", "rgb(217 74 36 / 0.13)");
+            glow(x + Math.cos(way) * off, y + Math.sin(way * 1.3) * off, far * (0.95 + 0.12 * Math.sin(now / 1300 + k * 2 + place.x)), ...(place.isHard ? ["rgb(255 200 150 / 0.42)", "rgb(255 66 60 / 0.2)"] : ["rgb(255 130 70 / 0.2)", "rgb(217 74 36 / 0.13)"]));
           }
           if (isPicked) {
             c.setLineDash([3, 5]);
-            ring(x, y, far, 1.2, "#d9774f");
+            ring(x, y, far, 1.2, place.color);
             c.setLineDash([]);
           }
         } else {
           // The one warm light that says there is something to get
-          if (place.kind !== "yard") glow(x, y, large * 0.24, "rgb(255 226 184 / 1)", "rgb(255 106 44 / 0.6)");
+          if (place.kind === "barge") glow(x, y, large * 0.2, "rgb(255 236 200 / 0.9)", "rgb(255 196 106 / 0.45)");
+          else if (place.kind !== "yard") glow(x, y, large * (place.isHard ? 0.34 : 0.24), "rgb(255 226 184 / 1)", place.isHard ? "rgb(255 66 60 / 0.65)" : "rgb(255 106 44 / 0.6)");
           else glow(x, y, large * 0.24, "rgb(191 233 255 / 0.9)", "rgb(127 192 255 / 0.4)");
           if (isPicked) ring(x, y, large * 0.62, 1.2, place.color);
         }

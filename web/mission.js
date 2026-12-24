@@ -11,12 +11,10 @@ const GATE_SEEN = 260;
 /** The brief stays at least this long, in seconds, and then until one runs. But never so long that it hides a fight. */
 const READ = 6, LONGEST = 15;
 
-const onBoard = (space) => space.places.filter((one) => one.isDone).length;
-
 /** The line below the ending: how far they got, and how long it took. */
 export function verdict(space) {
   // `over` counts the moments since then.
-  const seconds = Math.max(0, Math.round(space.seconds - space.over / 20)), cores = onBoard(space);
+  const seconds = Math.max(0, Math.round(space.seconds - space.over / 20)), cores = space.cores;
   return `${cores} ${cores === 1 ? "core" : "cores"} in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
@@ -32,10 +30,12 @@ export function mission(main, room) {
     if (cores >= CORES && far(gate) < GATE_REACH) return speed < SLOW ? "Hold on, the Gate is opening" : "Stop here, the Gate is opening";
     if (cores >= CORES && space.opened > 0) return "Back into the Gate";
     if (cores >= CORES && far(gate) < GATE_SEEN) return "Stop inside the Gate";
-    const here = space.places.find((one) => one !== gate && !one.isDone && far(one) < NEAR * 1.6);
+    const here = space.places.find((one) => one !== gate && (!one.isDone || one.kind === "yard") && far(one) < NEAR * 1.6);
     if (here && here.x > space.coldX && (here.isFree || here.kind === "rocks")) {
-      if (far(here) < NEAR && speed < SLOW) return here.kind === "yard" ? "The yard repairs the ship" : "Taking the core";
-      return here.kind === "yard" ? "Stop here for repairs" : "Stop here for the core";
+      const isHere = far(here) < NEAR && speed < SLOW;
+      if (here.kind === "yard") return isHere ? "The yard repairs the ship" : "Stop here for repairs";
+      if (here.kind === "barge") return isHere ? "Taking the crates" : "Stop here for the crates";
+      return isHere ? "Taking the core" : "Stop here for the core";
     }
     if (cores < CORES && far(gate) < GATE_SEEN) return `The Gate needs ${CORES - cores} more ${CORES - cores === 1 ? "core" : "cores"}`;
     if (ship.x < space.coldX) return "The Cold is breaking the hull";
@@ -49,7 +49,7 @@ export function mission(main, room) {
       began ??= space.seconds;
       if (isBusy || space.seconds - began > (isRunning || space.holes.length ? READ : LONGEST)) isRead = true;
       brief.classList.toggle("gone", isRead || space.over > 0);
-      const cores = onBoard(space);
+      const cores = space.cores;
       marks.forEach((mark, i) => {
         mark.classList.toggle("full", i < cores);
         mark.style.setProperty("--full", i === cores ? space.taken : 0);

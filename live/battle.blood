@@ -26,6 +26,8 @@ const HUNT: f64 = 360.0
 /// How many rounds the first one takes, and how many more for each core that we have on board. All of them together with three are `FOE_HULL`.
 const TOUGH: u64 = 40
 const TOUGHER: u64 = 15
+/// And how many more for one on the straight way (`Place.is_hard`).
+const HARDER: u64 = 45
 /// What the warmth of a core that comes on board gives back: hits, and air in every room. So nobody starts the next fight without any.
 const WARMTH: u64 = 6
 const FRESH: f64 = 0.8
@@ -509,7 +511,7 @@ priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {
 priv fn Space.go_on(mut s: Space, ship: Body) -> bool {
     let news = s.mission.step(ship.x, ship.y, (ship.vx * ship.vx + ship.vy * ship.vy).sqrt(), s.time)
     if news.leaves { s.foe_hull = 0 }
-    if news.comes < STOPS { s.bring_foe(home_of(s.mission.places[news.comes]), TOUGH + TOUGHER * std.num.min(s.mission.cores(), CORES)) }
+    if news.comes < STOPS { s.bring_foe(home_of(s.mission.places[news.comes]), TOUGH + TOUGHER * std.num.min(s.mission.cores(), CORES) + (if s.mission.places[news.comes].is_hard { HARDER } else { 0 })) }
     if news.is_taken {
         s.hull = std.num.min(s.hull + WARMTH, HULL)
         for i in 0..s.air.len() { s.air[i] = std.num.min(s.air[i] + FRESH, 1.0) }

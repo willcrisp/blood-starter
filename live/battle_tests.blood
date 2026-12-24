@@ -208,12 +208,12 @@ test "a whole run: guards that wait, wake up and go home, cores, the yard, and t
             continue
         }
         let cores = s.mission.cores()
-        if cores == CORES { continue }
+        if cores == CORES || !has_core(p.kind) { continue }
         if p.kind != .Rocks {
             // It sleeps while we look at it from far away.
             s.put(p.x - 250.0, p.y)
             for _i in 0..50u64 { step(mut s) }
-            assert s.foe_hull == TOUGH + TOUGHER * cores && !s.is_awake
+            assert s.foe_hull == TOUGH + TOUGHER * cores + (if p.is_hard { HARDER } else { 0 }) && !s.is_awake
             s.put(p.x - 60.0, p.y)
             step(mut s)
             assert s.is_awake

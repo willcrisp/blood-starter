@@ -4,10 +4,12 @@
 /// gone. The whole map follows from one number (`seed`), so only that is sent, with what was done since. No clock and no dice in here either.
 namespace live
 
-/// How many cores the Gate needs. There is one more than that to find.
+/// How many cores the Gate needs. There are seven to find.
 pub const CORES: u64 = 3
-/// How far it is from one column of places to the next, in units of space. This decides how long a run takes.
+/// Places are given in legs, and this is how long one is, in units of space. This decides how long a run takes.
 const LEG: f64 = 800.0
+/// How far to the side of the straight way the other two are, in legs.
+const OUT_THERE: f64 = 0.95
 /// So near to a place, and no faster than `SLOW`, the crew takes its core, in `TAKE` moments, or gets the ship repaired, by one hit every `REPAIR` moments.
 pub const NEAR: f64 = 45.0
 const SLOW: f64 = 6.0
@@ -23,7 +25,7 @@ const LET_GO: f64 = 450.0
 pub const RADAR: f64 = 480.0
 /// The ship leaves a mark on the star map where there is none within this distance, and never more than `MARKS`. That is more than fit into a run.
 const APART: f64 = 200.0
-pub const MARKS: u64 = 100
+pub const MARKS: u64 = 200
 /// The Cold starts this far behind the ship, and flies so many units in a second. The ship is three times as fast, but has to stop. A crew that knows what to do needs 7 or 8 minutes to get through, and the Cold is at the Gate after 15, so that a first run can work out.
 /// In it, the hull cracks every `FROST` moments.
 const BEHIND: f64 = 1400.0
@@ -31,10 +33,10 @@ const COLD: f64 = 5.0
 const FROST: u64 = 100
 
 /// What a place is. Whoever guards a core wants its warmth: ticks in a wreck, a sentinel at a station, raiders with a core in their hold,
-/// and one rock among others that isn't a rock. It wakes up when the core is gone. Nobody is at the yard, which repairs the hull, and at the Gate, a leviathan
+/// and one rock among others that isn't a rock. It wakes up when the core is gone. Nobody is at the yard, which repairs the hull, or at a barge, which has crates on it. At the Gate, a leviathan
 /// comes for all the cores.
 @derive(Copy, Eq)
-pub enum Kind { Wreck, Station, Raider, Rocks, Yard, Gate }
+pub enum Kind { Wreck, Station, Raider, Rocks, Yard, Barge, Gate }
 
 /// A place in space. At the start, the bow points to the right, and that is where the Gate is.
 @derive(Copy)
@@ -42,7 +44,11 @@ pub struct Place {
     pub x: f64
     pub y: f64
     pub kind: Kind
-    /// Whether its core is on board, and whether its guard is gone.
+    /// Whether its guard is much tougher than others. They are on the straight way to the Gate.
+    pub is_hard: bool
+    /// How many crates there are: with its guard, or for whoever stops there.
+    pub crates: u64
+    /// Whether its core or its crates are on board, and whether its guard is gone.
     pub is_done: bool
     pub is_free: bool
     /// Whether the radar has seen it. Until then, the star map only has a faint warmth there. Everyone knows where the Gate is.
@@ -50,8 +56,8 @@ pub struct Place {
 }
 
 /// The Gate is the last of the places. `NOWHERE` is none of them.
-pub const STOPS: u64 = 6
-pub const GATE: u64 = 5
+pub const STOPS: u64 = 13
+pub const GATE: u64 = 12
 pub const NOWHERE: u64 = 255
 
 pub struct Mission {
@@ -73,8 +79,9 @@ pub struct Mission {
 pub struct News {
     /// The place whose guard comes now, or `NOWHERE`.
     pub comes: u64
-    /// Whether a core came on board.
+    /// Whether a core came on board, and how many crates did.
     pub is_taken: bool
+    pub crates: u64
     /// Whether the guard that was there gives up.
     pub leaves: bool
     pub is_repaired: bool
@@ -91,14 +98,20 @@ priv fn pick(seed: u64, n: u64, below: u64) -> u64 {
     x / 64 % below
 }
 
-/// A place in a column, on one side. It is up to a sixth of a leg off, so that no two maps have the same headings.
-priv fn place(seed: u64, n: u64, column: f64, side: f64, kind: Kind) -> Place {
-    let x = (pick(seed, 20 + n, 101).to_f64() - 50.0) / 300.0
-    let y = (pick(seed, 40 + n, 101).to_f64() - 50.0) / 300.0
-    Place { x: (column + x) * LEG, y: (side + y) * LEG, kind, is_done: false, is_free: kind == .Yard, is_known: kind == .Gate }
+/// A place on the map, in legs. It is up to an eighth of a leg off, so that no two maps have the same headings.
+priv fn place(seed: u64, n: u64, along: f64, side: f64, kind: Kind, is_hard: bool, crates: u64) -> Place {
+    let x = (pick(seed, 20 + n, 101).to_f64() - 50.0) / 400.0
+    let y = (pick(seed, 40 + n, 101).to_f64() - 50.0) / 400.0
+    Place { x: (along + x) * LEG, y: (side + y) * LEG, kind, is_hard, crates, is_done: false, is_free: kind == .Yard || kind == .Barge, is_known: kind == .Gate }
 }
 
-/// One core on the way, one across from the yard, two across from each other, and then the Gate. So there is a choice, and every detour costs time.
+/// How many crates a guard has in its hold, a tough one that lives on the straight way, and a barge.
+const CARGO: u64 = 3
+const POOR: u64 = 1
+const BARGE: u64 = 2
+
+/// One core that everyone comes past, and then three ways to the Gate, with two cores on each. The straight one is short, but its guards are tough and have little on board. The other two go far around it, with
+/// weaker guards that have more, barges, and a yard, so whoever takes a detour is much stronger at the end. Nobody has to stay on one of them: they are near enough to each other to change over.
 pub fn Mission.new(seed: u64) -> Mission {
     let kinds: Vec<Kind> = [.Wreck, .Station, .Raider, .Rocks]
     for i in 0..3u64 {
@@ -107,18 +120,25 @@ pub fn Mission.new(seed: u64) -> Mission {
         kinds[k] = kinds[i]
         kinds[i] = other
     }
-    let up = if pick(seed, 4, 2) == 0 { -0.45 } else { 0.45 }
+    let up = if pick(seed, 4, 2) == 0 { -OUT_THERE } else { OUT_THERE }
+    // Each of the ways has two other kinds of guards than the first one.
     let places: Vec<Place> = [
-        place(seed, 0, 0.9, up * 0.5, kinds[0]), place(seed, 1, 1.8, up, kinds[1]), place(seed, 2, 2.1, -up, .Yard)
-        place(seed, 3, 2.9, 0.5, kinds[2]), place(seed, 4, 2.9, -0.5, kinds[3]), place(seed, 5, 3.9, 0.0, .Gate)
+        place(seed, 0, 0.9, up * 0.25, kinds[0], false, CARGO - 1)
+        place(seed, 1, 2.5, 0.0, kinds[1], true, POOR), place(seed, 2, 4.4, 0.0, kinds[3], true, POOR)
+        place(seed, 3, 2.0, up, kinds[3], false, CARGO), place(seed, 4, 3.0, up, .Barge, false, BARGE), place(seed, 5, 4.0, up, kinds[2], false, CARGO), place(seed, 6, 5.0, up, .Yard, false, 1)
+        place(seed, 7, 1.7, -up, .Barge, false, BARGE), place(seed, 8, 2.6, -up, .Yard, false, 1), place(seed, 9, 3.6, -up, kinds[2], false, CARGO), place(seed, 10, 4.5, -up, .Barge, false, BARGE), place(seed, 11, 5.3, -up, kinds[1], false, CARGO)
+        place(seed, 12, 6.2, 0.0, .Gate, false, 0)
     ]
     Mission { seed, places: move places, guard: NOWHERE, at: NOWHERE, taken: 0, opened: 0, trail: [] }
 }
 
+/// Whether there is a core at a place, on board or not.
+pub fn has_core(kind: Kind) -> bool { kind != .Yard && kind != .Barge && kind != .Gate }
+
 /// How many cores are on board.
 pub fn Mission.cores(m: Mission) -> u64 {
     let n: u64 = 0
-    for p in m.places { if p.is_done { n += 1 } }
+    for p in m.places { if p.is_done && has_core(p.kind) { n += 1 } }
     n
 }
 
@@ -144,7 +164,7 @@ priv fn Mission.look(mut m: Mission, x: f64, y: f64) {
 
 /// One moment, with the ship at a place in space.
 pub fn Mission.step(mut m: Mission, x: f64, y: f64, speed: f64, time: u64) -> News {
-    let news = News { comes: NOWHERE, is_taken: false, leaves: false, is_repaired: false, is_cracked: x < cold_at(time) && time % FROST == 0, is_through: false }
+    let news = News { comes: NOWHERE, is_taken: false, crates: 0, leaves: false, is_repaired: false, is_cracked: x < cold_at(time) && time % FROST == 0, is_through: false }
     m.look(x, y)
     if m.guard < STOPS && way_to(m.places[m.guard], x, y) > LET_GO {
         m.guard = NOWHERE
@@ -162,7 +182,12 @@ pub fn Mission.step(mut m: Mission, x: f64, y: f64, speed: f64, time: u64) -> Ne
             continue
         }
         if p.kind == .Yard {
-            if far < NEAR && speed < SLOW && time % REPAIR == 0 { news.is_repaired = true }
+            if far < NEAR && speed < SLOW && time % REPAIR == 0 {
+                news.is_repaired = true
+                // Its crates come at once, and it goes on repairing.
+                if !p.is_done { news.crates = p.crates }
+                m.places[i].is_done = true
+            }
             continue
         }
         if p.is_done { continue }
@@ -174,7 +199,7 @@ pub fn Mission.step(mut m: Mission, x: f64, y: f64, speed: f64, time: u64) -> Ne
             m.taken = if m.at == i { m.taken + 1 } else { 1 }
             if m.taken < TAKE { continue }
             m.places[i].is_done = true
-            news.is_taken = true
+            if p.kind == .Barge { news.crates = p.crates } else { news.is_taken = true }
             at = NOWHERE
             if is_quiet && m.guard == NOWHERE { news.comes = i }
         }
