@@ -377,7 +377,7 @@ const tests = {
     await ann.mouse.up();
   },
 
-  async "carrying a power cell with E, and not with Space"() {
+  async "carrying a power cell with E, while Space does nothing"() {
     const ann = await person("toggle", "Ann", "&lag=40");
     await ann.click("text=Start");
     await toCell(ann);
@@ -397,6 +397,59 @@ const tests = {
     await ann.keyboard.press("KeyE");
     await wait(600);
     assert.equal((await places(ann)).Ann.grab, false);
+  },
+
+  async "E begins at a gun, the star map and the helm, and E or walking away stops"() {
+    const ann = await person("begin", "Ann", "&lag=150");
+    await ann.click("text=Start");
+    const isAt = async () => (await places(ann)).Ann.work, begin = async () => {
+      await ann.keyboard.press("KeyE");
+      await until("Ann to begin", isAt);
+      // Longer than anything waits: nobody has to hold it down.
+      await wait(700);
+      assert.ok(await isAt(), "it stopped by itself");
+    };
+    // And then another frame or two, so that the page has seen it too.
+    const stops = async () => {
+      await until("Ann to stop", async () => !(await isAt()), 1000);
+      await wait(200);
+    };
+    await go(ann, 62.5, 10);
+    await go(ann, 62.5, 3);
+    await go(ann, 71, 3);
+    await ann.keyboard.down("Space");
+    await wait(300);
+    assert.ok(!(await isAt()), "Space began");
+    await ann.keyboard.up("Space");
+    await begin();
+    await ann.keyboard.press("KeyE");
+    await stops();
+    // To the side turns the gun, towards the wall does nothing, and away from it is a walk.
+    await begin();
+    for (const key of ["KeyD", "KeyA", "KeyW"]) await ann.keyboard.press(key, { delay: 100 });
+    await wait(400);
+    assert.ok(await isAt(), "turning the gun left it");
+    await go(ann, 71, 4.8);
+    assert.ok(!(await isAt()), "she walked away and is still at it");
+    await go(ann, 62.5, 5);
+    await go(ann, 62.5, 11.8);
+    await toMap(ann);
+    await begin();
+    await ann.keyboard.press("KeyD");
+    await wait(400);
+    assert.ok(await isAt(), "choosing a place left the map");
+    await go(ann, 87, 16.8);
+    assert.ok(!(await isAt()), "she walked away from the map and is still at it");
+    // At the helm all the keys fly the ship, so there only E stops.
+    await go(ann, 89.5, 12);
+    await toHelm(ann);
+    await begin();
+    for (const key of ["KeyW", "KeyD", "KeyS"]) await ann.keyboard.press(key, { delay: 100 });
+    await wait(400);
+    assert.ok(await isAt(), "steering left the helm");
+    await ann.keyboard.press("KeyE");
+    await stops();
+    await go(ann, 137, 11);
   },
 
   async "up the stairs to the main cannon, which shoots, and down again"() {
@@ -419,7 +472,7 @@ const tests = {
     await go(ann, 66, 11);
     assert.ok(!(await places(ann)).Bob.isUp && Math.abs((await places(bob)).Bob.x - x) < 0.1, "Bob was pushed");
     // The mouse is straight below, and the cannon points ahead.
-    await ann.keyboard.down("Space");
+    await ann.keyboard.press("KeyE");
     await wait(1200);
     await ann.mouse.move(450, 650);
     await until("the cannon to turn there, for both", async () => (await cannon(ann)).aim > 1.4 && (await cannon(bob)).aim > 1.4);
@@ -445,7 +498,7 @@ const tests = {
     await until("three, one after the other", () => booms(6));
     assert.ok((await cannon(ann)).shots === 0 && (await cannon(ann)).load > 0.8);
     await ann.mouse.up();
-    await ann.keyboard.up("Space");
+    // Walking away is enough to leave it.
     await go(ann, 68, 8.55);
     await go(ann, 80, 8.55);
     assert.equal((await places(ann)).Ann.isUp, false);
@@ -510,17 +563,17 @@ const tests = {
     await until("the sounds of it", async () => (await sounds(ann, "power")) > 0);
     // One press begins, and the next one down is the turning.
     await go(ann, 49, 19);
-    await ann.keyboard.press("Space");
+    await ann.keyboard.press("KeyE");
     await until("the panel", () => panel.count());
     await ann.keyboard.press("KeyS");
     await ann.keyboard.press("KeyW");
-    await ann.keyboard.press("KeyE");
+    await ann.keyboard.press("Enter");
     await until("faster engines, for both", async () => (await fit(ann)).speed === 1 && (await fit(bob)).speed === 1);
     assert.equal((await fit(ann)).crates, crates - 1);
     // To the side is the first gun, up from there what it is, and to the side again the rail gun. The other five stay as they are.
     for (const key of ["KeyD", "KeyW", "KeyD"]) await ann.keyboard.press(key);
     await until("what it would change", async () => /100.*35.*33%.*100%.*110 m/.test(await panel.locator(".facts").textContent()));
-    await ann.keyboard.press("KeyE");
+    await ann.keyboard.press("Enter");
     const makes = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.guns.map(({ make }) => make).join("")));
     await until("one rail gun, for both", async () => (await makes(ann)) === "100000" && (await makes(bob)) === "100000");
     // The shields with the mouse, until there is nothing left to spend: the first click only picks them.
@@ -531,7 +584,7 @@ const tests = {
       await wait(500);
     }
     assert.deepEqual([(await fit(bob)).shield, (await fit(bob)).crates], [Math.min(2, crates - 2), Math.max(0, crates - 4)]);
-    await ann.keyboard.press("Space");
+    await ann.keyboard.press("KeyE");
     await until("the panel to go", async () => !(await panel.count()));
     await go(ann, 48.5, 14);
     // One hears it charge for as long as the button is down, and then the shot.
@@ -563,13 +616,13 @@ const tests = {
     await until("Bob to be there", () => isStarted(bob));
     // The helm has power from the start.
     await toHelm(bob);
-    await bob.keyboard.down("Space");
+    await bob.keyboard.press("KeyE");
     await bob.keyboard.down("KeyW");
     await bob.keyboard.down("KeyD");
     await wait(1700);
     // Too fast to take a core.
     assert.match(await pace(bob), /^[12]\.\d km\/s$/);
-    for (const code of ["KeyW", "KeyD", "Space"]) await bob.keyboard.up(code);
+    for (const code of ["KeyW", "KeyD"]) await bob.keyboard.up(code);
     await wait(2000);
     const heading = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.heading));
     const [from, there] = [await thing(ann, 64_000), await thing(bob, 64_000)], [hers, his] = [await heading(ann), await heading(bob)];
@@ -578,7 +631,7 @@ const tests = {
     assert.ok(from.vx > 3 && Math.abs(Math.atan2(from.vy, from.vx) - hers) < 0.02 && Math.hypot(from.vx - there.vx, from.vy - there.vy) < 0.01, JSON.stringify({ from, there, hers }));
     // Who reads the map stands still, and the keys are for the map.
     await toMap(ann);
-    await ann.keyboard.down("Space");
+    await ann.keyboard.press("KeyE");
     await wait(300);
     const before = (await places(ann)).Ann;
     await ann.keyboard.down("KeyD");
@@ -595,8 +648,8 @@ const tests = {
     await go(ann, 71, 3);
     // Bob flies to the first place, where someone guards a core, or wakes up when it is gone. That takes most of a minute.
     await toHelm(bob);
-    await bob.keyboard.down("Space");
-    await ann.keyboard.down("Space");
+    await bob.keyboard.press("KeyE");
+    await ann.keyboard.press("KeyE");
     const space = (page) => page.evaluate(() => (room.draw(performance.now()), room.space));
     // Who is after them, as everyone sees it: nobody yet.
     const danger = (page) => page.evaluate(() => (document.querySelector(".threat.gone") ? null : { name: document.querySelector(".threat b").textContent, left: parseFloat(document.querySelector(".threat i").style.width) }));
@@ -650,7 +703,7 @@ const tests = {
     // The way there can take as long as the brief stays by itself, so both of them get it again first.
     for (const page of [ann, bob]) await page.reload();
     for (const page of [ann, bob]) await until("the brief again", async () => (await isRead(page)) === false);
-    await ann.keyboard.down("Space");
+    await ann.keyboard.press("KeyE");
     await until("the brief to go", () => isRead(ann), 4000);
     assert.equal(await isRead(bob), false);
   },

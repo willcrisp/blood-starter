@@ -107,9 +107,9 @@ const ENDING = 25;
 const WAIT = 300;
 
 export function hold(main, room) {
-  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for all three, R to reload", fire: "Fire! Get an extinguisher from the supplies", rail: "Hold to charge, let go to shoot", build: "WASD to choose, E to build, Space to leave", loot: "Crates in the airlock. Bring them to the workshop" };
+  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn, E to leave", map: "A and D go from place to place, E to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for all three, R to reload", fire: "Fire! Get an extinguisher from the supplies", rail: "Hold to charge, let go to shoot", build: "WASD to choose, Enter to build, E to leave", loot: "Crates in the airlock. Bring them to the workshop" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -124,21 +124,24 @@ export function hold(main, room) {
 
   // ---- Pushing ----
 
-  // Left click grabs while it is down, and E until it is pressed again or the cell is lost: `gripAt` is when we last had one. Space works.
-  // On a touch screen, there is a stick, and one button for whatever is near (`offer`). There, `job` is what we are at, until it is done or we leave: nobody has to hold it down.
+  // E uses whatever is near (`offer`), and pressed again, it stops. Nobody has to hold it down. On a touch screen, there is a stick, and one button that does the same.
+  // `job` is what we are at, until it is done or we leave. What E took stays in our hands (`isGripped`) until E lets go or it is lost: `gripAt` is when we last had it. Left click grabs while it is down.
   const held = new Set();
-  let aim = null, mouse = null, myGun = null, isNavigator = false, isBuilder = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
+  let aim = null, mouse = null, myGun = null, isNavigator = false, isBuilder = false, me = null, isClicked = false, isGripped = false, gripAt = 0;
   let job = null, offer = null, takenFrom = null;
+  function use(kind) {
+    if (kind === "take" || kind === "drop") {
+      [isGripped, gripAt] = [kind === "take", performance.now()];
+      // The socket that it comes out of must not get it back at once.
+      takenFrom = SOCKETS.find((socket) => offer && Math.hypot(offer.at.x - socket.x, offer.at.y - socket.y) < 0.9) ?? null;
+    } else if (kind !== "power" && !job) job = { kind, at: performance.now() };
+  }
   const thumb = thumbs(main, {
     onuse(kind) {
       isTrigger = kind === "shoot";
       if (isTrigger) shoot();
       if (isBuilder && kind === "build") bench.build();
-      else if (kind === "take" || kind === "drop") {
-        [isGripped, gripAt] = [kind === "take", performance.now()];
-        // The socket that it comes out of must not get it back at once.
-        takenFrom = SOCKETS.find((socket) => offer && Math.hypot(offer.at.x - socket.x, offer.at.y - socket.y) < 0.9) ?? null;
-      } else if (kind !== "power" && !job) job = { kind, at: performance.now() };
+      else use(kind);
     },
     onleave: () => (job = null),
     onreload: reload,
@@ -154,6 +157,8 @@ export function hold(main, room) {
     shootTo = null;
     [wish, wishedAt] = [RELOAD, performance.now()];
   }
+  /** Whether a key walks away from where we are, because nothing there needs it: from the wall that a gun or the star map is at, and up or down from the cannon. */
+  const isAway = (down) => down !== 0 && (isNavigator ? down < 0 : myGun === CANNON || (myGun && down > 0 === myGun.isUpper));
   /** What we just chose in the workshop. It is said for a moment, so that it can't get lost between two. */
   let wish = 0, wishedAt = 0, wasPushed = [0, 0];
   const bench = workshop(main, (pick) => ([wish, wishedAt] = [pick, performance.now()]));
@@ -187,40 +192,38 @@ export function hold(main, room) {
       if (b * side < 0) x = (side * (Math.atan2(b, a) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
     }
     if (myGun !== CANNON || !(room.space?.cannon.shots > shootTo)) shootTo = null;
-    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || shootTo !== null || Boolean(myGun && job && thumb.isDown && (isTrigger || myGun !== CANNON)), isWorking || job !== null, performance.now() - wishedAt < 300 ? wish : 0);
+    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || shootTo !== null || Boolean(myGun && job && thumb.isDown && (isTrigger || myGun !== CANNON)), job !== null, performance.now() - wishedAt < 300 ? wish : 0);
   }
   const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
   listen(window, "keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code in KEYS || event.code === "Space" || event.code === "KeyE") thumb.isTouch = false;
+    if (event.code in KEYS || event.code === "KeyE") thumb.isTouch = false;
     if (event.code in KEYS) {
       held.add(event.code);
-      if (isNavigator && !event.repeat) map.turn(KEYS[event.code][0] + KEYS[event.code][1]);
+      if (!event.repeat && isAway(KEYS[event.code][1])) job = null;
+      else if (isNavigator && !event.repeat) map.turn(KEYS[event.code][0] + KEYS[event.code][1]);
       if (isBuilder && !event.repeat) bench.move(...KEYS[event.code]);
       // Until it moves again.
       mouse = null;
     }
-    else if (isBuilder && (event.code === "KeyE" || event.code === "Enter")) event.repeat || bench.build();
-    else if (event.code === "Space") {
-      // In the workshop nobody has to hold it: once to begin, and once more to leave.
-      if (!event.repeat && isBuilder) job = null;
-      else if (!event.repeat && offer?.kind !== "spray" && offer?.kind !== "patch" && me && Math.hypot(me.x - BENCH.x, me.y - BENCH.y) < SEAT_REACH) job = { kind: "build", at: performance.now() };
-      isWorking = !isBuilder;
-    }
+    else if (isBuilder && event.code === "Enter") event.repeat || bench.build();
     else if (isBuilder && event.code === "Escape") job = null;
+    else if (event.code === "KeyE") {
+      if (event.repeat) return;
+      if (job) job = null;
+      // With nothing there yet, hands still wait a moment for a cell.
+      else use(offer?.kind ?? "take");
+    }
     else if (event.code === "KeyR" && myGun === CANNON) reload();
-    else if (event.code !== "KeyE") return;
-    else if (!event.repeat) [isGripped, gripAt] = [!isGripped, performance.now()];
+    // Space does nothing, and must not press a button of the page either.
+    else if (event.code !== "Space") return;
     event.preventDefault();
   });
-  listen(window, "keyup", (event) => {
-    held.delete(event.code);
-    if (event.code === "Space") isWorking = false;
-  });
+  listen(window, "keyup", (event) => held.delete(event.code));
   // Keys that go up while another window has them are never heard of.
   listen(window, "blur", () => {
     held.clear();
-    isClicked = isWorking = thumb.isDown = false;
+    isClicked = thumb.isDown = false;
     aim = null;
     thumb.release();
   });
@@ -378,11 +381,10 @@ export function hold(main, room) {
       isNavigator = powered[4] && me.work && me.breath >= 0 && near(me, NAVIGATOR, SEAT_REACH);
       isBuilder = me === builder && !space.over;
       const mine = heldBy(me), post = me === pilot ? "steer" : gun === CANNON ? "cannon" : gun ? "gun" : isNavigator ? "map" : isBuilder ? "build" : null, isMoving = Math.hypot(me.vx, me.vy) > 3;
-      // At the gun, E is the trigger.
-      if (mine.length || gun) gripAt = now;
+      if (mine.length) gripAt = now;
       else if (now - gripAt > WAIT) isGripped = false;
       const hole = space.holes.find((hole) => !me.isUp && near(me, hole, PATCH_REACH)), fire = me.breath >= 0 && mine.some(isCan) ? space.fires.find((fire) => near(me, fire, SPRAY_REACH) && roomAt(fire) === roomAt(me)) : undefined;
-      // What the button began ends by itself: when it is done, when we are not there any more, or when the power is gone.
+      // What E or the button began ends by itself: when it is done, when we are not there any more, or when the power is gone.
       if (job) {
         if (job.kind === "patch" ? hole && !post : job.kind === "spray" ? fire && !post : post === job.kind) job.at = now;
         else if (post || now - job.at > WAIT) job = null;
@@ -392,7 +394,7 @@ export function hold(main, room) {
         if (takenFrom && !near(cell, takenFrom, 2)) takenFrom = null;
         if (SOCKETS.some((socket) => socket !== takenFrom && near(cell, socket, 0.9))) isGripped = false;
       }
-      // What there is to do here. Space goes to a post before anything else, so the button does too.
+      // What there is to do here, for E and the button.
       const nearest = (all, reach) => all.filter((one) => near(me, one, reach(one))).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
       const place = nearest(posts.filter((one) => !one.by && one.isUp === me.isUp), () => SEAT_REACH), it = nearest(loose.filter((one) => !me.isUp && !isOnBelt(one)), (one) => REACH + reachOf(one) + ARM);
       const closer = place?.isOn && it && Math.hypot(it.x - me.x, it.y - me.y) < Math.hypot(place.stand.x - me.x, place.stand.y - me.y);
@@ -855,7 +857,7 @@ export function hold(main, room) {
   /** The key for what is near, above it, with one word. On a phone, the button says it. */
   function drawKey({ kind, at }) {
     if (kind === "drop" && (isClicked || !toDo.has("drop"))) return;
-    const key = kind === "take" || kind === "drop" ? "E" : kind === "power" ? "" : kind === "reload" ? "R" : "SPACE", word = WORDS[kind].toUpperCase();
+    const key = kind === "power" ? "" : kind === "reload" ? "R" : "E", word = WORDS[kind].toUpperCase();
     const x = Math.round(left + at.x * scale), y = Math.round(top + (at.y - 1.6) * scale - 20);
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     c.font = '15px Anton, sans-serif';
