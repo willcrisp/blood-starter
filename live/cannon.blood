@@ -25,8 +25,13 @@ const LOFT: [Wall; 5] = [
 /// What the cannon turns around, which is also where to stand. How fast it turns in a second: a gun at the side takes less than half as long for the same.
 pub const CANNON: Spot = Spot { x: 66.0, y: 11.0 }
 const CANNON_TURN: f64 = 0.5
-/// Moments between two shots. It loads by itself, also when nobody is there. Sent as one byte.
-pub const CANNON_LOAD: u64 = 120
+/// It has so many shots, with `CANNON_GAP` moments from one to the next. After the last one, or when whoever is there asks for it, it takes `CANNON_LOAD` moments to get all of them back, and can't shoot
+/// before. It goes on loading by itself when nobody is there. Each of them is sent as one byte.
+pub const CANNON_SHOTS: u64 = 3
+const CANNON_GAP: u64 = 11
+pub const CANNON_LOAD: u64 = 180
+/// What `Push.pick` says at the cannon to load before it is empty.
+const RELOAD: u8 = 1
 /// What a shot does, in hundredths of a hit. Armor doesn't matter. Small ones that are within `BURST` of where it goes off are hit as well.
 const CANNON_DAMAGE: u64 = 1600
 const BURST: f64 = 9.0
@@ -37,11 +42,14 @@ const CANNON_RANGE: u64 = 30
 pub const BIG: u64 = 4
 const CANNON_KICK: f64 = 0.8
 
-/// Which way it points, as `Gun.aim`, but all around, and the moments until it can shoot.
+/// Which way it points, as `Gun.aim`, but all around, the shots that it has left, and the moments until it can shoot. Without shots, it is loading.
 @derive(Copy)
-pub struct Cannon { pub aim: f64, pub load: u64 }
+pub struct Cannon { pub aim: f64, pub shots: u64, pub load: u64 }
 
-pub fn Cannon.new() -> Cannon { Cannon { aim: 0.0, load: 0 } }
+pub fn Cannon.new() -> Cannon { Cannon { aim: 0.0, shots: CANNON_SHOTS, load: 0 } }
+
+/// How much of the loading is still to do, up to 1, and 0 when it has shots.
+pub fn Cannon.to_load(c: Cannon) -> f64 { if c.shots > 0 { 0.0 } else { c.load.to_f64() / CANNON_LOAD.to_f64() } }
 
 pub fn is_on_stairs(b: Body) -> bool { b.id < SHIP && b.x > STAIRS.x && b.x < STAIRS.x + STAIRS.wide && b.y > STAIRS.y && b.y < STAIRS.y + STAIRS.deep }
 
@@ -74,13 +82,19 @@ pub fn cannoneer(all: Vec<Body>) -> Option<u64> {
     .None
 }
 
-/// Whoever is at the cannon turns it, to the right with a push to the right, and shoots while they also grab.
+/// Whoever is at the cannon turns it, to the right with a push to the right, shoots while they also grab, and loads when they pick `RELOAD`.
 pub fn Space.work_cannon(mut s: Space, ship: Body) {
     s.cannon.load -= std.num.min(s.cannon.load, 1)
+    if s.cannon.load == 0 && s.cannon.shots == 0 { s.cannon.shots = CANNON_SHOTS }
     let .Some(i) = cannoneer(s.bodies) else { return }
     s.cannon.aim += wanted(s.bodies[i].push).x * CANNON_TURN * MOMENT
+    if s.bodies[i].push.pick == RELOAD && s.cannon.shots > 0 && s.cannon.shots < CANNON_SHOTS {
+        s.cannon.shots = 0
+        s.cannon.load = CANNON_LOAD
+    }
     if !s.bodies[i].push.grab || s.cannon.load > 0 { return }
-    s.cannon.load = CANNON_LOAD
+    s.cannon.shots -= 1
+    s.cannon.load = if s.cannon.shots > 0 { CANNON_GAP } else { CANNON_LOAD }
     s.shots += 1
     let x = s.cannon.aim.cos()
     let y = s.cannon.aim.sin()

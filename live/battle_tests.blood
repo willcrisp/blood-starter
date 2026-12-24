@@ -342,7 +342,7 @@ test "a whole fight looks the same after it was packed" (random: u64) {
         push_space(mut out, r.space)
         let .Some(s) = read_space(out.view_of(), 0) else { assert false }
         assert s.bodies.len() == r.space.bodies.len() && s.shells.len() == r.space.shells.len() && s.holes.len() == r.space.holes.len()
-        assert s.cannon.aim == r.space.cannon.aim && s.cannon.load == r.space.cannon.load && s.hull == r.space.hull && s.time == r.space.time && s.shots == r.space.shots && s.volley == r.space.volley
+        assert s.cannon.aim == r.space.cannon.aim && s.cannon.load == r.space.cannon.load && s.cannon.shots == r.space.cannon.shots && s.hull == r.space.hull && s.time == r.space.time && s.shots == r.space.shots && s.volley == r.space.volley
         assert s.fires.len() == r.space.fires.len()
         for k in 0..s.guns.len() { assert s.guns[k].aim == r.space.guns[k].aim && s.guns[k].heat == r.space.guns[k].heat && s.guns[k].is_jammed == r.space.guns[k].is_jammed && s.guns[k].load == r.space.guns[k].load && s.guns[k].make == r.space.guns[k].make && s.guns[k].steps == r.space.guns[k].steps }
         assert s.foe_hull == r.space.foe_hull && s.chip == r.space.chip && s.fit.crates == r.space.fit.crates
