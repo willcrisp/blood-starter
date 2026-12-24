@@ -33,7 +33,7 @@ const FEW: u64 = 6
 const MORE: u64 = 4
 pub const SMALLS: u64 = 18
 /// A crew this small meets only half of them, and has half as much time again between two that come at the hull.
-const PAIR: u64 = 2
+pub const PAIR: u64 = 2
 /// They are there when the ship is this near to the salvage, come when it is nearer than `ROUSE`, let go when it is further than `CALM`, and are forgotten a bit after that.
 const THERE: f64 = 400.0
 const ROUSE: f64 = 170.0
@@ -156,7 +156,7 @@ priv fn Space.meet_nest(mut s: Space, ship: Body) {
 priv fn Space.has_guard(s: Space) -> bool { s.is_awake && s.mission.guard < STOPS && s.foe_hull > 0 }
 
 /// How many people are on board.
-priv fn Space.crew(s: Space) -> u64 {
+pub fn Space.crew(s: Space) -> u64 {
     let n: u64 = 0
     for b in s.bodies { if b.id < SHIP { n += 1 } }
     n
