@@ -62,6 +62,7 @@ Each family has a color of its own, and a shape that can be told from the others
 |---|---|
 | Our shells | Bone, with a thin trail |
 | Theirs | `#ff4258`, with a thicker trail |
+| A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember |
 | A hole | Black with a torn edge of ember |
 | No air | The room gets darker and frost grows in from the walls. It blinks when one can no longer breathe |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
@@ -94,6 +95,7 @@ Each post has a view of its own: the crew sees the deck, who steers sees the spa
 - **The radar** is a very thin pale circle around the ship, with a mark for every 30 degrees and a weak light that goes round. Where it goes, it uncovers.
 - **Warmth is felt from afar,** but not what it is: each place, also the yard, is the same dull red smudge, a bit off from where it really is, and clearer as we come near. It is only called `SIGNAL`.
 - **What the radar finds** gets its picture and its name, and one pale ring that spreads and fades. Guards come soon after that, but not at once.
+- **Salvage** shows only once the radar has found it: half as warm as a place, with a few specks around it. It is gone from the map when nothing is left.
 - **What lies around a place** is uncovered bit by bit: the belt of stones around the rocks, the same stones that one sees outside, and splinters around the wreck.
 - **The Gate** is always there, since everyone knows about it.
 

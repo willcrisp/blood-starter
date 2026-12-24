@@ -9,12 +9,17 @@ const SHIPS: u64 = 96
 const GUN: u64 = 11
 const ONCE: u64 = 186
 const FITTED: u64 = 215
-const ALWAYS: u64 = 221
+const SWARM: u64 = 221
+const ALWAYS: u64 = 228
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
-/// A mark of `Mission.trail`, in whole units of space. They come between the shells and the bodies.
+/// A mark of `Mission.trail`, in whole units of space. They come after the shells, and then the swarm and the bodies.
 const MARK: u64 = 4
+/// One of a swarm: where it is from our ship and how fast it flies along with it, in steps of 1/64 and 1/512, so as far as 512 and up to 64.
+const SMALL_BYTES: u64 = 11
+const NEAR_SHIP: f64 = 64.0
+const FLYING: f64 = 512.0
 
 priv fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
 priv fn part(bytes: [u8], at: u64, scale: f64) -> f64 { (two(bytes, at).to_f64() - 32_768.0) / scale }
@@ -73,13 +78,22 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     for n in [s.foe_load, s.hull, s.foe_hull, s.over] { push_byte_of(mut out, n) }
     out.push_u32_le(s.time.to_u32())
     out.push_u16_le((s.shots % 65_536).to_u16())
-    push_byte_of(mut out, (if s.volley { 1 } else { 0 }) + (if s.is_awake { 2 } else { 0 }))
+    push_byte_of(mut out, (if s.volley { 1 } else { 0 }) + (if s.is_awake { 2 } else { 0 }) + (if s.is_roused { 4 } else { 0 }))
     for n in [s.mission.guard, s.burns] { push_byte_of(mut out, n) }
     push_byte_of(mut out, s.holes.len())
     push_byte_of(mut out, s.fires.len())
     push_byte_of(mut out, s.shells.len())
     push_mission(mut out, s.mission)
     push_fit(mut out, s.fit)
+    // One bit for each salvage, so there can be up to 16.
+    let cleared: u64 = 0
+    let known: u64 = 0
+    for k in 0..NESTS {
+        if s.mission.nests[k].is_cleared { cleared += (1u64 << k) }
+        if s.mission.nests[k].is_known { known += (1u64 << k) }
+    }
+    for n in [s.swarm.len(), s.nest, s.dive_in] { push_byte_of(mut out, n) }
+    for n in [cleared, known] { out.push_u16_le(n.to_u16()) }
     for hole in s.holes {
         push_part(mut out, hole.x - WIDE / 2.0, PLACES)
         push_part(mut out, hole.y - DEEP / 2.0, PLACES)
@@ -99,6 +113,14 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     for mark in s.mission.trail {
         push_part(mut out, mark.x, 1.0)
         push_part(mut out, mark.y, 1.0)
+    }
+    let ship = s.find(SHIP)
+    for one in s.swarm {
+        push_part(mut out, one.x - ship.x, NEAR_SHIP)
+        push_part(mut out, one.y - ship.y, NEAR_SHIP)
+        push_part(mut out, one.vx - ship.vx, FLYING)
+        push_part(mut out, one.vy - ship.vy, FLYING)
+        for n in [one.id, one.hits + (match one.does { .Fly => 0, .Dive => 64, .Digest => 128 }), one.left] { push_byte_of(mut out, n) }
     }
     for b in s.bodies {
         if is_ship(b.id) { continue }
@@ -143,13 +165,22 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let holes = bytes[once + 13].to_u64()
     let fires = bytes[once + 14].to_u64()
     let shells = bytes[once + 15].to_u64()
+    let swarm = bytes[i + SWARM].to_u64()
+    let nest = bytes[i + SWARM + 1].to_u64()
+    if swarm > SMALLS || (swarm > 0 && nest >= NESTS) { return .None }
     let marks = bytes[once + 28].to_u64()
     let trail = i + ALWAYS + (holes + fires) * HOLE_BYTES + shells * SHELL_BYTES
-    let from = trail + marks * MARK
+    let small = trail + marks * MARK
+    let from = small + swarm * SMALL_BYTES
     if bytes.len() < from || (bytes.len() - from) % BODY != 0 { return .None }
     let s = Space {
         bodies: [], shells: [], holes: [], fires: [], air: [], guns: [], foe_load: bytes[once].to_u64(), hull: bytes[once + 1].to_u64(), foe_hull: bytes[once + 2].to_u64(), over: bytes[once + 3].to_u64()
         time: two(bytes, once + 4) + two(bytes, once + 6) * 65_536, shots: two(bytes, once + 8), volley: bytes[once + 10] % 2 == 1, is_awake: bytes[once + 10] / 2 % 2 == 1, mission: read_mission(bytes, once + 16, bytes[once + 11].to_u64()), burns: bytes[once + 12].to_u64(), fit: read_fit(bytes, i + FITTED)
+        swarm: [], nest, is_roused: bytes[once + 10] / 4 % 2 == 1, dive_in: bytes[i + SWARM + 2].to_u64()
+    }
+    for k in 0..NESTS {
+        s.mission.nests[k].is_cleared = (two(bytes, i + SWARM + 3) >> k) % 2 == 1
+        s.mission.nests[k].is_known = (two(bytes, i + SWARM + 5) >> k) % 2 == 1
     }
     for k in 0..GUNNERS.len() {
         let at = i + SHIPS + k * GUN
@@ -194,6 +225,15 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
         b.spin = exact(bytes, i + k * 48 + 40)
         if !is_sound(b.angle) || !is_sound(b.spin) || !is_sound(b.x) || !is_sound(b.y) || !is_sound(b.vx) || !is_sound(b.vy) { return .None }
         s.bodies.push(b)
+    }
+    let ship = s.find(SHIP)
+    for k in 0..swarm {
+        let at = small + k * SMALL_BYTES
+        let does = bytes[at + 9].to_u64()
+        s.swarm.push(Small {
+            id: bytes[at + 8].to_u64(), x: ship.x + part(bytes, at, NEAR_SHIP), y: ship.y + part(bytes, at + 2, NEAR_SHIP), vx: ship.vx + part(bytes, at + 4, FLYING), vy: ship.vy + part(bytes, at + 6, FLYING)
+            hits: does % 64, does: if does >= 128 { .Digest } else if does >= 64 { .Dive } else { .Fly }, left: bytes[at + 10].to_u64()
+        })
     }
     .Some(move s)
 }

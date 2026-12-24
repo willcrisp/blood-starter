@@ -45,6 +45,8 @@ export async function join(code, { name, pass, lag = 0 }) {
 
 /** The kinds of places, in the order of `number_of` in `live/view.blood`, and how many places there are. */
 const KINDS = ["wreck", "station", "raider", "rocks", "yard", "barge", "gate"], PLACES = 13;
+/** The same for `Flock` and `Does` in `live/swarm.blood`, and how much salvage there is. */
+const FLOCKS = ["ticks", "mines"], DOES = ["fly", "dive", "digest"], NESTS = 8;
 
 class Room {
   /** Everyone here, also you: `{ id, name, color, here }`. `here` is false while someone's connection is gone. */
@@ -104,7 +106,7 @@ class Room {
   }
 
   /** The fight as `draw` last had it: `{ hull, foeHull, guard, isAwake, over, heading, seconds, star: { x, y }, blast, at, taken, opened, fit: { speed, turning, brakes, foam, shield, crates, made, up, charge }, guns: [{ aim, heat, isJammed }], air: [one for each room], places: [{ x, y, kind, isDone, isFree, isKnown, isHard }], cores, trail: [{ x, y }], holes: [{ x, y, left }], fires: [{ x, y, size }], shells: [{ id, x, y,
-   * vx, vy, left, ours }] }` (see `Space` in `live/battle.blood`, `Fit` in `live/fit.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, `cores` is how many are on board, `isHard` are the places with a tougher guard, `isAwake` says that the guard is after us, `taken` and `opened` go up to 1, `trail` is where the ship has been, and `blast` how far the blast has come from the `star`. */
+   * vx, vy, left, ours }], nests: [{ x, y, flock, isCleared, isKnown }], nest, isRoused, swarm: [{ id, x, y, vx, vy, hits, does }] }` (see `Space` in `live/battle.blood`, `Fit` in `live/fit.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, `cores` is how many are on board, `isHard` are the places with a tougher guard, `isAwake` says that the guard is after us, `taken` and `opened` go up to 1, `trail` is where the ship has been, and `blast` how far the blast has come from the `star`. */
   space = null;
 
   /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, angle }]`, also the power cells and both ships. Call it for every frame, because it also
@@ -114,16 +116,19 @@ class Room {
     this.#post();
     if (!n.length) return all;
     // The same order as in `View.draw`
-    const [hull, foeHull, guard, over, heading, seconds, starX, starY, blast, at, taken, opened, holes, fires, shells, isAwake, marks] = n;
-    let i = 17;
+    const [hull, foeHull, guard, over, heading, seconds, starX, starY, blast, at, taken, opened, holes, fires, shells, isAwake, marks, swarm, nest, isRoused] = n;
+    let i = 20;
     const next = (count, names) => Array.from({ length: count }, () => Object.fromEntries(names.map((name) => [name, n[i++]])));
     this.space = { hull, foeHull, guard, isAwake: isAwake === 1, over, heading, seconds, star: { x: starX, y: starY }, blast, at, taken, opened, fit: next(1, ["speed", "turning", "brakes", "foam", "shield", "crates", "made", "up", "charge"])[0], guns: next(6, ["aim", "heat", "isJammed"]), air: next(12, ["air"]).map(({ air }) => air) };
     this.space.places = next(PLACES, ["x", "y", "kind", "isDone", "isFree", "isKnown", "isHard"]).map((one) => ({ ...one, kind: KINDS[one.kind], isDone: one.isDone === 1, isFree: one.isFree === 1, isKnown: one.isKnown === 1, isHard: one.isHard === 1 }));
     this.space.cores = this.space.places.filter(({ kind, isDone }) => isDone && kind !== "yard" && kind !== "barge").length;
+    this.space.nests = next(NESTS, ["x", "y", "flock", "isCleared", "isKnown"]).map((one) => ({ ...one, flock: FLOCKS[one.flock], isCleared: one.isCleared === 1, isKnown: one.isKnown === 1 }));
     this.space.trail = next(marks, ["x", "y"]);
     this.space.holes = next(holes, ["x", "y", "left"]);
     this.space.fires = next(fires, ["x", "y", "size"]);
     this.space.shells = next(shells, ["id", "x", "y", "vx", "vy", "left", "ours"]);
+    this.space.swarm = next(swarm, ["id", "x", "y", "vx", "vy", "hits", "does"]).map((one) => ({ ...one, does: DOES[one.does] }));
+    Object.assign(this.space, { nest, isRoused: isRoused === 1 });
     for (; i < n.length; i += 11) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1, work: n[i + 8] === 1, breath: n[i + 9], angle: n[i + 10] });
     return all;
   }

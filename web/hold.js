@@ -7,6 +7,7 @@ import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
 import { built, door as slide, drop, held as stopped, hit, keep, play, power, shot, step, take } from "./sound.js";
 import { BELT as ROCKS, starMap } from "./starmap.js";
+import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
 import { BARS, workshop } from "./workshop.js";
@@ -109,7 +110,7 @@ export function hold(main, room) {
   paintBlast();
   const goal = mission(main, room), danger = threat(main);
   canvas.focus({ preventScroll: true });
-  const c = canvas.getContext("2d");
+  const c = canvas.getContext("2d"), pests = swarm(c);
   const map = starMap(c, { pictures, drawPanel, say, degrees: (angle) => degrees(angle), three: (n) => three(n) });
 
   // ---- Pushing ----
@@ -259,7 +260,14 @@ export function hold(main, room) {
       if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
       shake = 1;
       play(hit, 0.7, hole ? from(hole, 60)[1] : 0);
+    } else if (seen && space.holes.length > seen.holes.length) {
+      // A tick has bitten through: a hole, but no blow
+      const hole = space.holes.at(-1), [loud, side] = from(hole, 60);
+      flashes.push({ x: hole.x, y: hole.y, at: now, size: 2.4 });
+      play(hit, 0.35 * loud, side);
     }
+    // Small ones that are gone
+    for (const one of seen?.swarm ?? []) if (space.nest === seen.nest || !space.swarm.length) if (!space.swarm.some(({ id }) => id === one.id) && Math.abs(one.x - WIDE / 2) < 200) flashes.push({ x: one.x, y: one.y, at: now, size: 3.4 });
     if (seen) for (const one of space.shells) if (one.ours && !seen.shells.some(({ id }) => id === one.id)) play(shot, ...from(one, HEARS.gun));
     if (seen && space.fit.up < seen.fit.up) for (const one of seen.shells) if (!one.ours && !space.shells.some(({ id }) => id === one.id)) {
       const way = Math.atan2((one.y - DEEP / 2) / SHIELD.wide, (one.x - SHIELD.x) / SHIELD.long);
@@ -381,6 +389,7 @@ export function hold(main, room) {
     drawFlames(ship, now, ratio);
     drawPlaces(ship, space.heading, now);
     if (space.guard < NOWHERE) drawFoe(foe, space, now);
+    if (space.swarm.length) pests.draw(space, onDeck(space.nests[space.nest], ship, space.heading), now);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
     const [whole] = sheets, isNear = scale > wide * 1.2;
@@ -435,6 +444,12 @@ export function hold(main, room) {
     if (space.over) return;
     if (me && me === pilot) drawCompass(ship, space, now);
     else if (isNavigator) drawMap(ship, foe, space, now);
+  }
+
+  /** Where a place in space is on our deck, or would be if that went on. */
+  function onDeck({ x, y }, ship, heading) {
+    const [dx, dy, sin, cos] = [x - ship.x, y - ship.y, Math.sin(heading), Math.cos(heading)];
+    return { x: WIDE / 2 + dx * cos + dy * sin, y: DEEP / 2 - dx * sin + dy * cos };
   }
 
   /** Stars go by as the ship flies, the near ones faster. */
@@ -889,8 +904,10 @@ export function hold(main, room) {
       for (let i = 0; i < 14; i++) c.lineTo(x + Math.cos((i / 7) * Math.PI) * reach * (i % 2 ? 0.62 : 1), y + Math.sin((i / 7) * Math.PI) * reach * (i % 2 ? 0.62 : 1));
       c.fill();
     };
-    jagged(1.15, "#d9431f");
-    jagged(0.9, "#000");
+    // The more there is left to patch, the larger it is. A tick's bite starts small.
+    const large = 0.6 + 0.4 * (left / PATCH);
+    jagged(1.15 * large, "#d9431f");
+    jagged(0.9 * large, "#000");
     if (left >= PATCH) return;
     c.strokeStyle = "#eadccb";
     c.lineWidth = 0.22;
@@ -1092,6 +1109,13 @@ export function hold(main, room) {
       c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     };
     for (const { kind, x, y } of space.places) if (kind === "rocks") drawStones(x, y, ship);
+    for (const it of space.nests) {
+      if (Math.hypot(it.x - ship.x, it.y - ship.y) > 260) continue;
+      c.save();
+      c.translate(it.x, it.y);
+      pests.drawSalvage(it, gapTo(space, it) <= 0, now);
+      c.restore();
+    }
     space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
       const isBurnt = gapTo(space, { x, y }) <= 0, isLit = !isDone && !isBurnt, isCargo = kind === "barge";

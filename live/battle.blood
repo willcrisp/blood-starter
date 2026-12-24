@@ -66,7 +66,7 @@ const THROW: f64 = 13.0
 pub const PATCH: u64 = 50
 pub const PATCH_REACH: f64 = 2.2
 const HOLES: u64 = 16
-/// How much of a room's air is gone in a second through a hole, how fast it evens out through a door, and what the pump gives to each room.
+/// How much of a room's air is gone in a second through a hole that nobody has patched yet, how fast it evens out through a door, and what the pump gives to each room.
 const LEAK: f64 = 0.08
 const DOOR: f64 = 0.25
 const PUMP: f64 = 0.05
@@ -156,6 +156,12 @@ pub struct Space {
     pub foe_load: u64
     /// Whether their second shell is still to come.
     pub volley: bool
+    /// The small ones that are there now, and the salvage that they sit around: one of `Mission.nests`, or `NOWHERE`.
+    pub swarm: Vec<Small>
+    pub nest: u64
+    /// Whether they are after us, and the moments until the next one comes at the hull.
+    pub is_roused: bool
+    pub dive_in: u64
     /// Hits that are left.
     pub hull: u64
     pub foe_hull: u64
@@ -179,7 +185,7 @@ pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 
 pub fn Space.new() -> Space {
     let s = Space {
         bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, UPPER.x, UPPER.y), resting(CELL + 2, CHART.x, CHART.y), resting(SHIP, 0.0, 0.0), resting(FOE, 0.0, -1000.0)], shells: [], holes: [], fires: [], air: [], guns: []
-        foe_load: PEACE, volley: false, hull: HULL, foe_hull: 0, fit: Fit.new(), mission: Mission.new(0), is_awake: false, burns: 0, over: 0, time: 0, shots: 0
+        foe_load: PEACE, volley: false, swarm: [], nest: NOWHERE, is_roused: false, dive_in: 0, hull: HULL, foe_hull: 0, fit: Fit.new(), mission: Mission.new(0), is_awake: false, burns: 0, over: 0, time: 0, shots: 0
     }
     for i in 0..CANS { s.bodies.push(resting(CAN + i, RACK[i].x, RACK[i].y)) }
     for _r in ROOMS { s.air.push(1.0) }
@@ -324,6 +330,12 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
         s.shells[i].left -= 1
         let one = s.shells[i]
         if one.is_ours {
+            // The small ones are at the end of this moment already.
+            if s.nearest_small(one.x, one.y, SMALL_REACH) is .Some(k) {
+                s.hurt(k, 1)
+                s.shells[i].left = 0
+                continue
+            }
             // Where the ship is at the end of this moment, as the shell is there already.
             let x = one.x - foe.x - foe.vx * MOMENT
             let y = one.y - foe.y - foe.vy * MOMENT
@@ -400,7 +412,7 @@ priv fn Space.fit_out(mut s: Space) {
 }
 
 /// A shell goes off at a place that is counted from our corner. When we got out of its way, nothing happens. It makes two holes for each fire.
-priv fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
+pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
     if !is_aboard(x, y) || s.hull == 0 { return }
     s.hull -= 1
     let at = beside_reactor(x, y)
@@ -479,7 +491,7 @@ priv fn Space.patch(mut s: Space) {
 priv fn Space.breathe(mut s: Space) {
     for hole in s.holes {
         let at = room_at(hole.x, hole.y)
-        s.air[at] -= LEAK * quick(at) * MOMENT
+        s.air[at] -= LEAK * hole.left.to_f64() / PATCH.to_f64() * quick(at) * MOMENT
     }
     // The hall is the first room, and all the doors go there.
     for i in 1..s.air.len() {
@@ -604,7 +616,9 @@ pub fn step(mut s: Space) {
         for k in 0..s.guns.len() { s.work_gun(ship, k) }
         s.meet_foe(ship, foe)
     }
+    s.move_swarm(ship)
     s.move_shells(ship, foe)
+    s.sweep_swarm()
     s.burn()
     s.patch()
     s.breathe()

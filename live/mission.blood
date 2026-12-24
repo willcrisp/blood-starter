@@ -66,6 +66,8 @@ pub struct Mission {
     /// Up to 65535.
     pub seed: u64
     pub places: Vec<Place>
+    /// Salvage between them, with a swarm around it (`swarm.blood`).
+    pub nests: Vec<Nest>
     /// The place whose guard is there now, or `NOWHERE`.
     pub guard: u64
     /// The place where the crew is taking a core, or `NOWHERE`, and for how many moments. `opened` is the same for the Gate.
@@ -107,6 +109,13 @@ priv fn place(seed: u64, n: u64, along: f64, side: f64, kind: Kind, is_hard: boo
     Place { x: (along + x) * LEG, y: (side + y) * LEG, kind, is_hard, crates, is_done: false, is_free: kind == .Yard || kind == .Barge, is_known: kind == .Gate }
 }
 
+/// Salvage in a column, on one side. It hardly moves from there, so that it is never near a guard.
+priv fn nest(seed: u64, n: u64, column: f64, side: f64, flock: Flock) -> Nest {
+    let x = (pick(seed, 70 + n, 101).to_f64() - 50.0) / 1000.0
+    let y = (pick(seed, 80 + n, 101).to_f64() - 50.0) / 1000.0
+    Nest { x: (column + x) * LEG, y: (side + y) * LEG, flock, is_cleared: false, is_known: false }
+}
+
 /// How many crates a guard has in its hold, a tough one that lives on the straight way, and a barge.
 const CARGO: u64 = 3
 const POOR: u64 = 1
@@ -131,7 +140,8 @@ pub fn Mission.new(seed: u64) -> Mission {
         place(seed, 7, 1.7, -up, .Barge, false, BARGE), place(seed, 8, 2.6, -up, .Yard, false, 1), place(seed, 9, 3.6, -up, kinds[2], false, CARGO), place(seed, 10, 4.5, -up, .Barge, false, BARGE), place(seed, 11, 5.3, -up, kinds[1], false, CARGO)
         place(seed, 12, 6.2, 0.0, .Gate, false, 0)
     ]
-    Mission { seed, places: move places, guard: NOWHERE, at: NOWHERE, taken: 0, opened: 0, trail: [] }
+    let nests = nests_of(seed, up, places)
+    Mission { seed, places: move places, nests: move nests, guard: NOWHERE, at: NOWHERE, taken: 0, opened: 0, trail: [] }
 }
 
 /// Whether there is a core at a place, on board or not.
