@@ -4,7 +4,8 @@
 import { el } from "./kit.js";
 
 /** The same as in live/mission.blood, in units of space. */
-const CORES = 3, NEAR = 45, SLOW = 6, GATE_REACH = 90, NOWHERE = 255;
+export const SLOW = 6;
+const CORES = 3, NEAR = 45, GATE_REACH = 90, NOWHERE = 255;
 /** The brief stays at least this long, in seconds, and then until one runs. But never so long that it hides a fight. */
 const READ = 6, LONGEST = 15;
 

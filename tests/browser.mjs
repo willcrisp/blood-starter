@@ -75,6 +75,20 @@ const isStarted = (page) => page.evaluate(() => room.isStarted);
 /** Where the page has everyone, by name. */
 const places = (page) => page.evaluate(() => Object.fromEntries(room.draw(performance.now()).map((one) => [room.people.find((who) => who.id === one.id)?.name, one])));
 
+/** How fast the ship is, as who steers reads it below the compass, such as "1.2 km/s". */
+const pace = (page) => page.evaluate(() => new Promise((done) => {
+  const canvas = CanvasRenderingContext2D.prototype, write = canvas.fillText;
+  let number = "";
+  canvas.fillText = function (text, ...where) {
+    if (/^k?m\/s$/.test(text)) {
+      canvas.fillText = write;
+      done(`${number} ${text}`);
+    }
+    number = text;
+    return write.call(this, text, ...where);
+  };
+}));
+
 /** Someone or something on board or in space, by its number. */
 const thing = (page, id) => page.evaluate((id) => room.draw(performance.now()).find((one) => one.id === id), id);
 
@@ -350,6 +364,8 @@ const tests = {
     await bob.keyboard.down("KeyW");
     await bob.keyboard.down("KeyD");
     await wait(1700);
+    // Too fast to take a core.
+    assert.match(await pace(bob), /^[12]\.\d km\/s$/);
     for (const code of ["KeyW", "KeyD", "Space"]) await bob.keyboard.up(code);
     await wait(2000);
     const heading = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.heading));
@@ -653,9 +669,13 @@ const tests = {
     await finger("touchMove", 1, 100, 660);
     await until("the bow to go down", async () => (await ship()).heading > heading + 0.1);
     assert.ok(Math.hypot((await ship()).vx, (await ship()).vy) < 1, "turning made it faster");
+    assert.equal(await pace(page), "0 m/s");
     await finger("touchMove", 1, 160, 600);
     await until("the ship to fly", async () => Math.hypot((await ship()).vx, (await ship()).vy) > 5);
+    await until("the most it can do", async () => (await pace(page)) === "2.6 km/s");
     await finger("touchMove", 1, 40, 600);
+    await until("the ship to go back", async () => /^\u2212\d+ m\/s$/.test(await pace(page)));
+    await finger("touchMove", 1, 160, 600);
     await until("the ship to stop", async () => Math.hypot((await ship()).vx, (await ship()).vy) < 1);
     await finger("touchEnd", 1);
   },
