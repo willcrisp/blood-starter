@@ -63,6 +63,8 @@ Three families, and everything belongs to one of them. The same blast drives all
 
 All of them are leftovers of the same fleet, built of the same plates as the Cinder, with the lights off. A place that still has something to give has one warm light on.
 
+Most of them are off the straight way to the Gate, because everyone who was in a hurry went along it, and what is left there was too tough to take. So the straight way is short, hard and poor, and going around pays.
+
 | | What it is | Who is there |
 |---|---|---|
 | **Wreck** | A ship like the Cinder, broken in two | The Hungry, curled up around the core |
@@ -70,6 +72,7 @@ All of them are leftovers of the same fleet, built of the same plates as the Cin
 | **Raider** | Raiders with a core in their hold | They are, and they won't share |
 | **Quiet rocks** | A core drifting among rocks, and nobody around | One of the rocks isn't one. It wakes up when the warmth is taken away |
 | **Yard** | An old repair dock that still works. Its arms are slow and friendly | Nobody. The one place to breathe |
+| **Barge** | A flat freighter that drifts with its crates still strapped on | Nobody on board, but salvage has come loose from some, and a swarm with it |
 | **Salvage** | A cargo pod that broke open, with one warm light still on | A swarm: ticks, or mines. More of them, the more cores we carry |
 | **Gate** | A broken ring, far larger than the Cinder, with three empty sockets. Each lights up when a core goes in, and then the whole ring, from red to white | A leviathan, at the end |
 
@@ -77,7 +80,7 @@ All of them are leftovers of the same fleet, built of the same plates as the Cin
 
 There are few, and they are plain. Say what to do, in as few words as a shout across a loud room.
 
-- Use: *core, cell, Gate, yard, hull, air, gun, helm, crate, workshop, shields, the blast*. A cell runs the ship, a core is what you came for. Never mix them up.
+- Use: *core, cell, Gate, yard, barge, hull, air, gun, helm, crate, workshop, shields, the blast*. A cell runs the ship, a core is what you came for. Never mix them up.
 - The brief is one line, such as **Bring 3 cores to the Gate**. Then the reason, if there has to be one: **A star blew up. Outrun it.**
 - Endings are one line too: **You're through** or **Burnt out**.
 - No ranks, no dates, no lore to read, no made-up units, and nothing that sounds like a manual.

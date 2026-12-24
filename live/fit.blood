@@ -27,14 +27,12 @@ pub struct Fit {
     pub crates: u64
     /// How many ever came on board, up to 99, so that each has a number of its own.
     pub made: u64
-    /// Whether the yard has given us one.
-    pub is_yard_done: bool
     /// How many shells the shields stop now, and for how many moments they have been charging for the next one.
     pub up: u64
     pub charge: u64
 }
 
-pub fn Fit.new() -> Fit { Fit { speed: 0, turning: 0, brakes: 0, foam: 0, shield: 0, crates: 0, made: 0, is_yard_done: false, up: 0, charge: 0 } }
+pub fn Fit.new() -> Fit { Fit { speed: 0, turning: 0, brakes: 0, foam: 0, shield: 0, crates: 0, made: 0, up: 0, charge: 0 } }
 
 /// How fast the ship flies at most, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes take away in one.
 pub fn Fit.cruise(f: Fit) -> f64 { CRUISE + 4.0 * f.speed.to_f64() }

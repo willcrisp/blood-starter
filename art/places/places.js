@@ -353,7 +353,7 @@ both((s) => {
 
 // ---------- the places
 /** How far each picture goes from the middle, in units: half its width and half its height. */
-const HALF = { gate: [74, 74], station: [34, 34], yard: [33, 30], wreck: [48, 30], raider: [22, 20], arm: [15, 5] };
+const HALF = { gate: [74, 74], station: [34, 34], yard: [33, 30], wreck: [48, 30], raider: [22, 20], arm: [15, 5], barge: [31, 18] };
 const DEG = PI / 180;
 const paint = (o) => (rnd() < o ? 'red' : pick(['hull', 'hull', 'hull', 'dark', 'bare']));
 
@@ -496,6 +496,35 @@ const make = {
     });
     thing('mast', () => { truss([26, -26.5], [32, -28.5], 1.4, 0, 'gun', 0.16); });
     bits(4, 6, 24, 3, 6, 0.4, 2.4);
+  },
+  /** An old freighter without anybody on board: a cab, a long keel, and boxes on both sides of it, some of them gone. Whoever stops next to it gets what is left. */
+  barge() {
+    thing('keel', () => {
+      slab(-2, [[-24, -2.6], [19, -2.6], [21, -1.6], [21, 1.6], [19, 2.6], [-24, 2.6]], 2.4, 'dark', 0.3);
+      truss([-23, 0], [20, 0], 3.2, 0.9); for (const s of [-1, 1]) pipe([-23, s * 2.2, 0.7], [19, s * 2.2, 0.7], 0.3, s > 0 ? 'cable' : 'gun', 7);
+      // Ribs that the boxes stand on
+      for (let x = -20; x < 18; x += 6.4) for (const s of [-1, 1]) { slab(-1.8, [[x - 0.5, s * 2], [x + 0.5, s * 2], [x + 0.35, s * 11.6], [x - 0.35, s * 11.6]], 1.2, 'gun', 0.08); box(x, s * 11.8, 1.3, 0.7, -1.8, 2, 'bare', { cut: 0.15 }); }
+    });
+    // Containers: iron with red straps, as the crates that come on board
+    const load = (x, y, key, turn = 0, z = -0.6) => thing('box', () => {
+      slab(0, rect(5.7, 7.6, 0.35), 2.6, 'dark', 0.12); slab(2.6, rect(5.3, 7.2, 0.3), 0.3, key, 0.08);
+      for (let i = 0; i < 6; i++) box(-2.1 + i * 0.84, 0, 0.3, 6.4, 2.9, 0.12, 'pit', { inset: 0 });
+      for (const q of [-2.1, 2.1]) box(0, q, 5.9, 0.75, 2.9, 0.22, key === 'red' ? 'bone' : 'red', { inset: 0.04 });
+      box(0, 0, 1.5, 1.2, 2.9, 0.4, 'gun', { cut: 0.2 });
+    }, { x, y, z, turn });
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { if ((i === 2 && s > 0) || (i === 4 && s < 0) || (i === 5 && s > 0)) continue; load(-16.8 + i * 6.4, s * 7, pick(['hull', 'hull', 'bare', 'rust', 'red', 'ochre']), between(-0.03, 0.03)); }
+    // One has come loose
+    load(12, 12.4, 'hull', 0.7, -3);
+    thing('cab', () => {
+      slab(-2.2, [[19, -5], [25, -5], [29, -2.4], [29, 2.4], [25, 5], [19, 5]], 3.6, 'dark', 0.5);
+      slab(1.4, [[19.6, -4.3], [24.6, -4.3], [25.6, -3.6], [25.6, -0.4], [19.6, -0.4]], 0.7, 'red', 0.15); slab(1.4, [[19.6, 4.3], [24.6, 4.3], [25.6, 3.6], [25.6, 0.4], [19.6, 0.4]], 0.7, 'hull', 0.15);
+      slab(1.4, [[26.1, -3], [28.4, -1.8], [28.4, 1.8], [26.1, 3]], 0.25, 'window', 0.1); detail(22.4, -2.4, 2.1, 2.4); detail(22.4, 2.4, 2.1, 2.4); disc(21, 0, 1.1, 2, 0.5, 'bare', { n: 8 });
+    });
+    thing('engines', () => {
+      slab(-2.2, [[-29, -6], [-22.6, -7], [-21.4, -4], [-21.4, 4], [-22.6, 7], [-29, 6]], 3.4, 'dark', 0.4);
+      for (const s of [-1, 0, 1]) { box(-25.4, s * 4, 5.4, 3.2, 1.2, 0.8, s ? 'hull' : 'red', { cut: 0.5, inset: 0.15 }); detail(-25, s * 4, 2, 1.9); pipe([-28.4, s * 4, -0.4], [-30.6, s * 4, -0.4], [[0, 1.1], [0.6, 1.5], [1, 1.35]], 'gun', 14, 'well'); }
+    });
+    bits(16, 4, 4, 6, 24); bits(6, 8, 8, 2, 8);
   },
   /** One arm of the yard, that reaches to the right. It turns around the middle of the picture, at its shoulder. */
   arm() {

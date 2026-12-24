@@ -80,7 +80,7 @@ c.drawImage(picture, sx - ax, sy - ay, width, height);
 
 ## The places on the way
 
-`places/places.js` makes the Gate, the station, the yard with its arms, the wreck, the raiders' camp and the rocks, and `places/pack.py` cuts them out. Copied to `web/` as `place-*.webp` (`raider-camp` as `place-raider`), they have 16 pixels for a unit and the middle of the place in the
+`places/places.js` makes the Gate, the station, the yard with its arms, the barge, the wreck, the raiders' camp and the rocks, and `places/pack.py` cuts them out. Copied to `web/` as `place-*.webp` (`raider-camp` as `place-raider`), they have 16 pixels for a unit and the middle of the place in the
 middle of the picture. No warm light is in them, because the game draws that and puts it out. For each place, with layer `body`, and for `gate vein`, `yard lamp` and `arm lamp`:
 
 ```sh

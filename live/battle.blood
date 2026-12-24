@@ -26,6 +26,8 @@ const HUNT: f64 = 360.0
 /// How many rounds the first one takes, and how many more for each core that we have on board. All of them together with three are `FOE_HULL`.
 const TOUGH: u64 = 40
 const TOUGHER: u64 = 15
+/// And how many more for one on the straight way (`Place.is_hard`), which also shoots nearly twice as often.
+const HARDER: u64 = 75
 /// What the warmth of a core that comes on board gives back: hits, and air in every room. So nobody starts the next fight without any.
 const WARMTH: u64 = 6
 const FRESH: f64 = 0.8
@@ -86,10 +88,8 @@ pub const SPRAY_REACH: f64 = 5.0
 /// Where the extinguishers are kept.
 const RACK: [Spot; 2] = [Spot { x: 88.0, y: 2.0 }, Spot { x: 93.0, y: 2.0 }]
 
-/// Where crates come to rest in the airlock, one after another, and how many the first guard leaves that is beaten. Each one after it leaves one more, up to `LOOT_MOST`.
+/// Where crates come to rest in the airlock, one after another. How many there are is in `Place.crates`.
 const ARRIVALS: [Spot; 4] = [Spot { x: 79.5, y: 2.2 }, Spot { x: 82.3, y: 2.4 }, Spot { x: 78.8, y: 4.6 }, Spot { x: 81.4, y: 4.8 }]
-const LOOT: u64 = 2
-const LOOT_MOST: u64 = 4
 /// What is on board at the start, and with one or two people, who have fewer hands for everything.
 const FIRST: u64 = 1
 const FIRST_FEW: u64 = 3
@@ -257,19 +257,21 @@ priv fn Space.move_foe(mut s: Space, to: Spot, vx: f64, vy: f64) {
     }
 }
 
-/// The other ship shoots at one place on board after another, less often when we are few. It counts on us going on as we do now, so it
+/// The other ship shoots at one place on board after another, about half as often at a crew of one or two, who can't shoot and mend at once. It counts on us going on as we do now, so it
 /// misses when we don't.
 priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     if s.foe_load > 0 { s.foe_load -= 1 }
     // Not from below us.
     if s.foe_load > 0 || !is_beside(to_deck(ship, foe.x, foe.y).y) { return }
-    let crew: u64 = 0
-    for b in s.bodies { if b.id < SHIP { crew += 1 } }
+    let crew = s.crew()
+    let is_pair = crew <= PAIR
     // Mostly two soon after each other, at different rooms: getting out of the way of one can mean the other.
     let build = build_of(s.mission.places[s.mission.guard].kind)
-    s.volley = build.is_double && !s.volley
+    s.volley = build.is_double && !s.volley && !is_pair
     let pause = 340 - std.num.min(crew, 5) * 20
-    s.foe_load = if s.volley { 10 } else if build.is_double { std.num.min(pause, 250) } else { pause / 2 }
+    s.foe_load = if s.volley { 10 } else if build.is_double || is_pair { std.num.min(pause, 250) } else { pause / 2 }
+    // The tough ones hardly wait.
+    if s.mission.places[s.mission.guard].is_hard && !s.volley { s.foe_load = s.foe_load * 11 / 20 }
     s.shots += 1
     let to = TARGETS[s.time / 10 * 5 % TARGETS.len()]
     let at = to_space(ship, to.x, to.y)
@@ -382,7 +384,7 @@ pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
     if !is_aboard(x, y) || s.hull == 0 { return }
     s.hull -= 1
     let at = beside_reactor(x, y)
-    if s.hull % 3 == 0 { s.kindle(at.x, at.y) } else if s.holes.len() < HOLES { s.holes.push(Hole { x: at.x, y: at.y, left: PATCH }) }
+    if s.hull % 3 == 0 { s.kindle(at.x, at.y) } else { s.tear(at.x, at.y, PATCH) }
     s.shove(vx * HIT, vy * HIT)
     for b in mut s.bodies {
         if is_ship(b.id) || b.is_up { continue }
@@ -395,6 +397,25 @@ pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
         b.vx += dx * speed
         b.vy += dy * speed
     }
+}
+
+/// A new hole, that takes so many moments to patch.
+pub fn Space.tear(mut s: Space, x: f64, y: f64, left: u64) {
+    if s.holes.len() >= HOLES { return }
+    let at = in_reach(x, y)
+    s.holes.push(Hole { x: at.x, y: at.y, left })
+}
+
+/// The same place, or when nobody's hands get there, because it is behind boxes or in a corner, the nearest one that they do.
+priv fn in_reach(x: f64, y: f64) -> Spot {
+    // Whoever is on the stairs is soon above everything, so what is under them is reached from the hall.
+    let me = resting(1, x, if is_under_stairs(x, y) { CORNER.y + REACH } else { y })
+    // Out of one wall can be into the next.
+    for _i in 0..4u64 { stay(mut me) }
+    let far = far_from(me, Spot { x, y })
+    let near = PATCH_REACH - 0.3
+    if far <= near { return Spot { x, y } }
+    Spot { x: me.x + (x - me.x) / far * near, y: me.y + (y - me.y) / far * near }
 }
 
 /// A new fire, unless there is one already.
@@ -528,10 +549,8 @@ priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {
     if s.foe_hull == 0 {
         s.burns += 1
         if s.burns >= BURNS {
-            let beaten: u64 = 0
-            for p in s.mission.places { if p.is_free && p.kind != .Yard { beaten += 1 } }
+            s.load(s.mission.places[s.mission.guard].crates)
             s.mission.free()
-            s.load(std.num.min(LOOT + beaten, LOOT_MOST))
         }
     } else if s.is_awake {
         let kind = s.mission.places[s.mission.guard].kind
@@ -561,18 +580,13 @@ priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {
 priv fn Space.go_on(mut s: Space, ship: Body) -> bool {
     let news = s.mission.step(ship.x, ship.y, (ship.vx * ship.vx + ship.vy * ship.vy).sqrt(), s.time)
     if news.leaves { s.foe_hull = 0 }
-    if news.comes < STOPS { s.bring_foe(home_of(s.mission.places[news.comes]), TOUGH + TOUGHER * std.num.min(s.mission.cores(), CORES)) }
+    if news.comes < STOPS { s.bring_foe(home_of(s.mission.places[news.comes]), TOUGH + TOUGHER * std.num.min(s.mission.cores(), CORES) + (if s.mission.places[news.comes].is_hard { HARDER } else { 0 })) }
     if news.is_taken {
         s.hull = std.num.min(s.hull + WARMTH, HULL)
         for i in 0..s.air.len() { s.air[i] = std.num.min(s.air[i] + FRESH, 1.0) }
     }
-    if news.is_repaired {
-        s.hull = std.num.min(s.hull + 1, HULL)
-        if !s.fit.is_yard_done {
-            s.fit.is_yard_done = true
-            s.load(1)
-        }
-    }
+    if news.is_repaired { s.hull = std.num.min(s.hull + 1, HULL) }
+    s.load(news.crates)
     if news.is_cracked {
         let at = TARGETS[s.time / 100 % TARGETS.len()]
         s.burst(at.x, at.y, 0.0, 0.0)

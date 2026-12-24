@@ -56,6 +56,9 @@ priv fn stay_off_stairs(mut b: Body) {
     if x > y && x - y < CUT * 2.0 && x > 0.0 - CUT && y > 0.0 - CUT * 2.0 { block(mut b, SLANT, SLANT, reach_of(b) - (x + y) * SLANT) }
 }
 
+/// Whether a place in the hall has the stairs over it, or the narrow gap behind them.
+priv fn is_under_stairs(x: f64, y: f64) -> bool { x > STAIRS.x - 0.3 && x < STAIRS.x + STAIRS.wide && y > STAIRS.y - 0.5 && y < CORNER.y }
+
 /// Whether two can't touch: one is above the other, or they squeeze past each other on the stairs, which are too narrow for two.
 priv fn is_past(a: Body, b: Body) -> bool { a.is_up != b.is_up || is_on_stairs(a) || is_on_stairs(b) }
 

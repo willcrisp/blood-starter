@@ -36,7 +36,7 @@ const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
 const NEAR = 45, GATE_REACH = 90, CORES = 3, NOWHERE = 255;
 /** The Gate is the last of the places. Its three sockets are this far from its middle, the first one at the top. It wakes up as soon as there is a core for each of them on board. */
-const gateOf = ({ places }) => places.at(-1), coresOf = ({ places }) => places.filter((one) => one.isDone).length, isAwaited = (space) => coresOf(space) >= CORES;
+const gateOf = ({ places }) => places.at(-1), isAwaited = ({ cores }) => cores >= CORES;
 const GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / CORES), GATE_RING = 60;
 const SEAT = { x: 143, y: 11 }, WHEEL = { x: 145.5, y: 11 }, SEAT_REACH = 2.6, SEATED = 0.4;
 /** The reactor in the engine room, `REACTOR` in live/space.blood, and how far its light goes. The rest of it is in the picture. */
@@ -61,7 +61,7 @@ const load = (src) => Object.assign(new Image(), { src });
 /** The turret from outside, pointing right, and the room in it, without its roof: so many pixels for a unit, and where its corner is. */
 const TURRET = { picture: load("gun-cannon.webp"), scale: 60 }, LOFT = { picture: load("loft.webp"), scale: 40, x: 59, y: 4 };
 /** The places, by their `kind`, from straight above and without any light in them: `art/places` makes them. So many of their pixels are a unit. `YARD_ARMS` is where the arms of the yard are, and at which angle. */
-const pictures = Object.fromEntries(["gate", "gate-light", "yard", "yard-light", "yard-arm", "yard-arm-light", "station", "wreck", "raider", "rocks"].map((name) => [name, load(`place-${name}.webp`)]));
+const pictures = Object.fromEntries(["gate", "gate-light", "yard", "yard-light", "yard-arm", "yard-arm-light", "station", "wreck", "raider", "rocks", "barge"].map((name) => [name, load(`place-${name}.webp`)]));
 const PLACE_SCALE = 16, YARD_ARMS = [[-11, -19.2, 1.2], [12, -19.2, 1.9], [-3, 19.2, -1.9], [17, 19.2, -1.75]];
 /** What sleeps among the rocks: how it is drawn there, and where from the middle of the place, as in `home_of` in `live/battle.blood`. */
 const SLEEPER = { picture: load("maw-asleep.webp"), scale: 30.367, origin: [675.9, 485.1], x: 28, y: 15 };
@@ -1359,7 +1359,7 @@ export function hold(main, room) {
   function drawMap(ship, foe, space, now) {
     const [fx, fy] = [foe.x - WIDE / 2, foe.y - DEEP / 2], [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)];
     // On a phone on its side, the button to leave is next to it.
-    map.draw(ship, { x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos }, space, coresOf(space), aim ?? mouse, now, { width, height, beside: thumb.isTouch && height < 480 ? 102 : 0 });
+    map.draw(ship, { x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos }, space, space.cores, aim ?? mouse, now, { width, height, beside: thumb.isTouch && height < 480 ? 102 : 0 });
   }
 
   // ---- What is out there ----
@@ -1416,6 +1416,7 @@ export function hold(main, room) {
       c.fillStyle = light;
       c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     };
+    for (const { kind, x, y } of space.places) if (kind === "rocks") drawStones(x, y, ship);
     for (const it of space.nests) {
       if (Math.hypot(it.x - ship.x, it.y - ship.y) > 260) continue;
       c.save();
@@ -1423,11 +1424,9 @@ export function hold(main, room) {
       pests.drawSalvage(it, gapTo(space, it) <= 0, now);
       c.restore();
     }
-    const rocks = space.places.find(({ kind }) => kind === "rocks");
-    drawStones(rocks.x, rocks.y, ship);
     space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
-      const isBurnt = gapTo(space, { x, y }) <= 0, isLit = !isDone && !isBurnt;
+      const isBurnt = gapTo(space, { x, y }) <= 0, isLit = !isDone && !isBurnt, isCargo = kind === "barge";
       c.save();
       c.translate(x, y);
       if (kind === "gate") {
@@ -1454,10 +1453,10 @@ export function hold(main, room) {
         c.drawImage(picture, -origin[0], -origin[1]);
         c.restore();
       }
-      if (isLit && kind !== "yard" && kind !== "gate") glow(0, 0, 10 + Math.sin(now / 400), "#ff6a2c");
+      if (isLit && kind !== "yard" && kind !== "gate") glow(0, 0, (isCargo ? 6 : 10) + Math.sin(now / 400), isCargo ? "#ffc46a" : "#ff6a2c");
       if (kind !== "gate" && (isLit || kind === "yard")) {
-        // How near to come, and how much of the core is on board
-        ring(NEAR, 0.4, kind === "yard" ? "#7fc0ff60" : "#ff6a2c60", [2, 3]);
+        // How near to come, and how much of what is there is on board
+        ring(NEAR, 0.4, kind === "yard" ? "#7fc0ff60" : isCargo ? "#ffc46a60" : "#ff6a2c60", [2, 3]);
         if (space.at === i && space.taken > 0) {
           c.lineWidth = 1.4;
           c.strokeStyle = "#ffe2b8";
@@ -1492,7 +1491,7 @@ export function hold(main, room) {
   /** The Gate, around 0, 0. Its sockets show how many cores it still needs. With all of them on board, it glows a little and has the outline of our ship in its middle, turned as we are: that is where to stop.
    * Then light runs once around the ring, from the top, and when it is all lit, we are through. `far` is how far away we are. */
   function drawGate(far, space, now, { show, glow, ring }) {
-    const cores = coresOf(space), open = space.opened, isAwake = cores >= CORES, isIn = isAwake && far < GATE_REACH, breath = 0.5 + 0.5 * Math.sin(now / 700), top = -Math.PI / 2, end = top + open * Math.PI * 2;
+    const cores = space.cores, open = space.opened, isAwake = cores >= CORES, isIn = isAwake && far < GATE_REACH, breath = 0.5 + 0.5 * Math.sin(now / 700), top = -Math.PI / 2, end = top + open * Math.PI * 2;
     if (isAwake) glow(0, 0, 40 + open * 80, `rgb(255 ${Math.round(74 + open * 140)} ${Math.round(38 + open * 130)} / ${0.15 + open * 0.6})`);
     show("gate");
     if (isAwake) show("gate-light", 0.12 + 0.1 * breath);
