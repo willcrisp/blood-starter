@@ -39,7 +39,7 @@ If your names are different, change them in `compose.yaml`.
 This one has all of it.
 
 - **`Dockerfile`**: builds in one stage and runs in a small second one. The app has to listen on `0.0.0.0`, not `127.0.0.1`.
-- **`.github/workflows/check.yml`**: tests, builds, tries the image, and publishes it from `main`. It needs `permissions: packages: write`, and no secret of your own.
+- **`.github/workflows/check.yml`**: quick tests on every push. On `main` also the browser tests, on four machines, and then it builds, tries and publishes the image. It needs `permissions: packages: write`, and no secret of your own.
 - **`compose.yaml`**: the image and the labels for Traefik.
 - **`.env.example`**: which settings there are. Never commit the real `.env`.
 

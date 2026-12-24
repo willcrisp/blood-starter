@@ -1,6 +1,6 @@
 // Runs the real server with real browsers: several people in one room, and what can go wrong between them. Needs a build
 // (scripts/build.sh) and Playwright. `node tests/browser.mjs WORDS` only runs the tests with those words in their name (put more words in quotes), and with another PORT
-// several of them can run at once.
+// several of them can run at once. PART=2/4 runs the second of four parts, which GitHub does on four machines.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -1016,9 +1016,12 @@ const tests = {
   },
 };
 
+const [part, parts] = (process.env.PART ?? "1/1").split("/").map(Number);
+assert.ok(part >= 1 && part <= parts, "PART is a number of a part and how many there are, such as 2/4");
 let failed = 0;
 await start();
-for (const [name, test] of Object.entries(tests)) {
+for (const [index, [name, test]] of Object.entries(tests).entries()) {
+  if (index % parts !== part - 1) continue;
   if (only.length && !only.some((words) => name.includes(words))) continue;
   const began = Date.now();
   try {
