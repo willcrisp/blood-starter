@@ -1625,8 +1625,8 @@ export function hold(main, room) {
 }
 
 /** The edge of the deck, and which of the `ROOMS` a place is in. */
-/** A crate that is halfway over the edge is on it too, and out of everyone's hands. */
-const isOnBelt = ({ id, x, y }) => id >= CRATE && x > BELT.x - 0.4 && x < BELT.x + BELT.wide && y > BELT.y - 0.4 && y < BELT.y + BELT.deep + 0.4;
+/** A crate that is almost there is on it too, and out of everyone's hands. */
+const isOnBelt = ({ id, x, y }) => id >= CRATE && x > BELT.x - 1.2 && x < BELT.x + BELT.wide && y > BELT.y - 1.2 && y < BELT.y + BELT.deep + 1.2;
 const BOARD = [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]];
 const roomAt = ({ x, y }) => ROOMS.findIndex(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1);
 

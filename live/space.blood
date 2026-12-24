@@ -122,7 +122,8 @@ pub const BENCH: Spot = Spot { x: 49.0, y: 19.0 }
 pub const BELT: Wall = Wall { x: 50.8, y: 17.0, wide: 4.2, deep: 2.2 }
 pub const BELT_END: f64 = 53.6
 const BELT_SPEED: f64 = 3.0
-const EDGE: f64 = 0.4
+/// How near is near enough. Whoever stands on the belt has put down what they bring, also when it is still beside it.
+const EDGE: f64 = 1.2
 /// One weighs as much as two people, and the floor slows it down by this much in a second while it slides.
 const CELL_WEIGHT: f64 = 2.0
 const SLIDE: f64 = 5.0
@@ -206,7 +207,6 @@ priv fn wanted(push: Push) -> Spot {
     Spot { x: x / long, y: y / long }
 }
 
-/// A crate that is halfway over the edge is on it too.
 pub fn is_on_belt(b: Body) -> bool { b.x > BELT.x - EDGE && b.y > BELT.y - EDGE && b.y < BELT.y + BELT.deep + EDGE && b.x < BELT.x + BELT.wide }
 /// What hands can take
 priv fn is_free(b: Body) -> bool { is_loose(b.id) && !(is_crate(b.id) && is_on_belt(b)) }

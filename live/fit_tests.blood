@@ -196,3 +196,12 @@ test "what was built is sent" (random: u64) {
     assert a.speed == b.speed && a.turning == b.turning && a.brakes == b.brakes && a.foam == b.foam && a.shield == b.shield
     assert a.crates == b.crates && a.made == b.made && a.is_yard_done == b.is_yard_done && a.up == b.up && a.charge == b.charge
 }
+
+test "the belt: a crate that is only beside it goes in too, wherever that is" {
+    for i in 0..12u64 {
+        let s = Space.new()
+        s.bodies.push(resting(CRATE, 50.0 + 0.35 * i.to_f64(), if i % 2 == 0 { 16.3 } else { 20.2 }))
+        for _k in 0..120u64 { step(mut s) }
+        assert s.fit.crates == 1 && crates_in(s) == 0
+    }
+}

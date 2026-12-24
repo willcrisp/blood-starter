@@ -393,7 +393,7 @@ pub fn Space.stock(mut s: Space, crew: u64) {
 /// The workshop: crates go into the ship at the end of the belt, whoever is at the bench spends them, and the shields charge.
 priv fn Space.fit_out(mut s: Space) {
     let before = s.bodies.len()
-    s.bodies.retain { b => !(is_crate(b.id) && is_on_belt(b) && b.x > BELT_END) }
+    s.bodies.retain { b => !(is_crate(b.id) && is_on_belt(b) && b.x > BELT_END && (b.y - BELT.y - BELT.deep / 2.0).abs() < 0.8) }
     s.fit.crates += before - s.bodies.len()
     if builder(s.bodies) is .Some(i) { s.fit.build(s.bodies[i].push.pick.to_u64()) }
     s.fit.charge_up(has_power(s.bodies, SHIELD))
