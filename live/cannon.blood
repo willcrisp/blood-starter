@@ -43,7 +43,7 @@ pub const BIG: u64 = 4
 const CANNON_KICK: f64 = 0.8
 
 /// Which way it points, as `Gun.aim`, but all around, the shots that it has left, and the moments until it can shoot. Without shots, it is loading.
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Cannon { pub aim: f64, pub shots: u64, pub load: u64 }
 
 pub fn Cannon.new() -> Cannon { Cannon { aim: 0.0, shots: CANNON_SHOTS, load: 0 } }

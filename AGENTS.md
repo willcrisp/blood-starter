@@ -13,6 +13,7 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
   reload themselves.
 - `step` in `live/battle.blood`, and all it calls, must give the same on both sides: no dice and no clock in it. What it goes by has to be in `Space` and `Body`, and those in
   `push_space` and `read_space` in `live/sight.blood`. Change them together.
+- A new field in `Space`, or in anything in it, needs a default (`pub foam: u64 = 0`), so that runs that an older version saved can go on. `live/save.blood` says more.
 - `live/beat.blood` is the only clock, replay and smoothing there is. Don't write another one. If something is missing, add it there, and keep
   it free of what your game is about.
 - Never apply what someone did when the message comes. `Orders.take` it, so that it happens in the same moment as on their page.

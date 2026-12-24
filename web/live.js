@@ -49,7 +49,7 @@ const KINDS = ["wreck", "station", "raider", "rocks", "yard", "barge", "gate"], 
 const FLOCKS = ["ticks", "mines"], DOES = ["fly", "dive", "digest"], NESTS = 8;
 
 class Room {
-  /** Everyone here, also you: `{ id, name, color, here }`. `here` is false while someone's connection is gone. */
+  /** Everyone here, also you: `{ id, name, color, here }`. `here` is false while someone's connection is gone or their page is hidden. */
   people = [];
   /** Your id in `people`. */
   you = 0;
@@ -69,6 +69,8 @@ class Room {
   #tries = 0;
   #timer = 0;
   #retry = 0;
+  /** What to do once the connection is gone, if we wanted to go. */
+  #left = null;
 
   constructor(code, name, pass, lag) {
     this.#room = lend([code, name, pass].map((text) => encoder.encode(text)), blood.live_open);
@@ -89,15 +91,20 @@ class Room {
     this.#work();
   }
 
-  /** Takes everyone to the holding screen, and back to the lobby. */
+  /** Takes everyone to the holding screen. */
   start() {
     blood.live_start(this.#room);
     this.#work();
   }
 
-  back() {
-    blood.live_back(this.#room);
-    this.#work();
+  /** Only you go, and the others play on. Resolves once the server knows, or when it takes too long. */
+  leave() {
+    return new Promise((done) => {
+      this.#left = done;
+      setTimeout(done, 1000);
+      blood.live_leave(this.#room);
+      this.#work();
+    });
   }
 
   /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to a cell that is near, and with `work` you steer, shoot or patch, whatever is there to do. `pick` is what we choose in the workshop (see web/workshop.js). */
@@ -140,7 +147,7 @@ class Room {
   }
 
   #wake = () => {
-    if (document.hidden || this.sorry) return;
+    if (document.hidden || this.sorry || this.#left) return;
     if (!this.#socket) this.#connect();
     else this.#work();
   };
@@ -182,6 +189,7 @@ class Room {
 
   #lost() {
     this.#drop();
+    if (this.#left) return this.#left();
     if (this.sorry) return;
     // Everyone loses the server at the same moment, so they shouldn't all come back at the same one.
     const pause = Math.min(250 * 2 ** this.#tries++, 5000) * (0.5 + Math.random());

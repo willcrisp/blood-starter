@@ -23,6 +23,7 @@ RUN scripts/build.sh
 FROM debian:trixie-slim
 COPY --from=build /src/build/server /app/server
 COPY --from=build /src/build/web /app/web
-ENV ADDRESS=0.0.0.0:7777 WEB=/app/web
+# Runs are saved in /data. Without a volume there, they are gone with the container.
+ENV ADDRESS=0.0.0.0:7777 WEB=/app/web DATA=/data
 EXPOSE 7777
 CMD ["/app/server"]

@@ -34,10 +34,10 @@ you a slow connection, with 80 ms more each way: `http://127.0.0.1:7777/?name=An
 - **Joining by link or code.** The six letters after the `#` are the room, and the lobby has a box to type them in. A name is asked for once, and nobody signs in.
 - **A lobby.** Anyone can press Start, and that takes everyone along. Who comes later goes right in.
 - **Movement that feels good.** You move at once, bump into others where they really are, and nothing jumps when a guess was wrong.
-- **Coming back.** After a reload or a lost connection you have your place back, for 30 seconds.
+- **Coming back.** A run goes on when someone drops out, and they can always come back to it: by themselves after a reload or a lost connection, with the link, or with Rejoin in the lobby. When everyone is gone, it stands still, and waits for a day.
 - **One world.** Old warships in the dark, chipped red paint, and warm light where something is alive.
 
-What it doesn't have, on purpose: a database, accounts, and anything that is kept after everyone left. Rooms are only in memory.
+What it doesn't have, on purpose: a database, accounts, and anything that is kept for long. Lobbies are only in memory. Runs are also saved in the folder `DATA`, so that an update doesn't end them, and forgotten once they are over.
 
 ## The guides
 
@@ -69,6 +69,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/sight.blood` | How all of that is packed, 20 times a second |
 | `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
 | `live/room.blood`, `live/view.blood` | A room on the server, and what one page knows of it |
+| `live/save.blood` | A run as text, so that it goes on after an update of the server |
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
@@ -83,4 +84,4 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 2. Change `live/space.blood`: what someone does, what moves, and how. [docs/movement.md](docs/movement.md) says what to watch out for.
 3. Draw it in `web/hold.js`.
 
-Settings are environment variables: `ADDRESS` (`127.0.0.1:7777`), `WEB` (`build/web`), and `DEV=1` to read the files in `WEB` again at every request.
+Settings are environment variables: `ADDRESS` (`127.0.0.1:7777`), `WEB` (`build/web`), `DATA` (a folder for runs that are going on; without it, none are saved), and `DEV=1` to read the files in `WEB` again at every request.

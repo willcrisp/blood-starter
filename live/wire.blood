@@ -5,7 +5,7 @@
 /// still open from before reload themselves instead of misreading.
 namespace live
 
-pub const VERSION: u8 = 24
+pub const VERSION: u8 = 25
 
 /// The most bytes one message to the server may take.
 pub const MESSAGE_BYTES: u64 = 4096
@@ -16,9 +16,10 @@ pub enum ToServer {
     /// losing the connection.
     Hello { room: str, name: str, pass: str }
     Rename(str)
-    /// Everyone goes from the lobby to the holding screen, and back.
+    /// Everyone goes from the lobby to the holding screen.
     Start
-    Back
+    /// Only we go, and the others play on. The server hangs up.
+    Leave
     /// How we push from moment `at` on (see `space.blood`). `n` counts what we do in this `round`.
     Push { round: u64, n: u64, at: u64, x: u8, y: u8, grab: bool, work: bool, pick: u8 }
     /// Keeps the connection open, and tells the page that it still works.
@@ -47,7 +48,7 @@ pub struct Person {
     pub name: str
     /// One of `COLORS` colors, that nobody else has as long as there are enough.
     pub color: u8
-    /// False while their connection is gone and they may still come back.
+    /// False while their connection is gone or their page is hidden, and they may still come back.
     pub is_here: bool
 }
 

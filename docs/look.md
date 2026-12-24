@@ -167,6 +167,7 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `button`, `button.main`, `button.link` | A button, the warm one, and one that hardly shows. One `.main` on a screen |
 | `.shout` | Large letters in worn paint. The filter is slow, so never on something that moves |
 | `.crew` | Everyone in the lobby, as their mech with their name below. Who is new drops in |
+| `.back` | The way back to a run that is still there, above the crew in the lobby. While it shows, Rejoin is the warm button, and Start isn't |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
 | `--stars` | A few stars, as a background |
 

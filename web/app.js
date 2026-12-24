@@ -18,12 +18,27 @@ if (!codeOf()) history.replaceState(null, "", `#${random("abcdefghkmnprstuvwxyz"
 const code = codeOf();
 addEventListener("hashchange", () => location.reload());
 
-// Gives back our place after a reload or a lost connection. Each tab is someone of its own.
-const pass = sessionStorage.getItem("pass") ?? random("abcdefghijklmnopqrstuvwxyz012345", 24);
-sessionStorage.setItem("pass", pass);
-
 // A name in the address is only for this tab.
 const given = settings.get("name");
+
+// The last run we were in, `{ code, pass }`, also for when this tab is closed. The lobby offers the way back to it.
+const last = {
+  key: `game${given ? ` of ${given}` : ""}`,
+  get: () => JSON.parse(localStorage.getItem(last.key)),
+  set: (game) => localStorage.setItem(last.key, JSON.stringify(game)),
+  forget: () => localStorage.removeItem(last.key),
+};
+
+// Gives back our place after a reload or a lost connection. Each tab is someone of its own, and holds a lock as long as it is open. So a new
+// tab can tell that the one before is closed, and be the same person in the same run.
+const lockOf = (pass) => `pass ${pass}`;
+const isFree = async (pass) => (await navigator.locks?.request(lockOf(pass), { ifAvailable: true }, Boolean)) ?? false;
+let pass = sessionStorage.getItem("pass") ?? random("abcdefghijklmnopqrstuvwxyz012345", 24);
+const before = last.get();
+if (before?.code === code && before.pass !== pass && (await isFree(before.pass))) pass = before.pass;
+sessionStorage.setItem("pass", pass);
+navigator.locks?.request(lockOf(pass), () => new Promise(() => {}));
+
 const name = given || localStorage.getItem("name") || (await askName(main));
 if (!given) localStorage.setItem("name", name);
 
@@ -39,10 +54,22 @@ function show(next) {
   if (next !== shown) {
     screen?.stop?.();
     main.replaceChildren();
-    screen = next(main, room, { code, rename });
+    screen = next(main, room, { code, rename, leave, last, rejoin });
     shown = next;
   }
   screen.update?.();
+}
+
+/** To a lobby of our own, which has the way back. */
+async function leave() {
+  await room.leave();
+  location.href = location.pathname + location.search;
+}
+
+/** Back to the last run, as who we were there. The page starts again when the address changes. */
+function rejoin({ code, pass }) {
+  sessionStorage.setItem("pass", pass);
+  location.hash = code;
 }
 
 async function rename() {
@@ -62,6 +89,11 @@ const sorry = (main, room) => {
 };
 
 function change() {
+  // Once we have heard how the room is
+  if (room.online && room.people.length) {
+    if (room.isStarted) last.set({ code, pass });
+    else if (last.get()?.code === code) last.forget();
+  }
   if (room.sorry) show(sorry);
   // Until we know which one it is, there is nothing to show but that we are connecting.
   else if (room.you) show(room.isStarted ? hold : lobby);

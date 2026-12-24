@@ -15,6 +15,9 @@ services:
       - traefik.http.routers.starter.tls=true
       - traefik.http.routers.starter.tls.certresolver=letsencrypt
       - traefik.http.services.starter.loadbalancer.server.port=7777
+    # The runs that are going on, so that they survive an update
+    volumes:
+      - starter-data:/data
     networks:
       - traefik-public
 
@@ -22,3 +25,6 @@ networks:
   traefik-public:
     external: true
     name: traefik-public
+
+volumes:
+  starter-data:

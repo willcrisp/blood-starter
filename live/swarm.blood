@@ -6,22 +6,22 @@
 /// All damage goes through `Space.hurt`, and `Space.nearest_small` finds one. Like all of `step`, this has no clock and no dice.
 namespace live
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub enum Flock { Ticks, Mines }
 
 /// Salvage, and who sits around it. It `is_known` once our radar has reached it.
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Nest { pub x: f64, pub y: f64, pub flock: Flock, pub is_cleared: bool, pub is_known: bool }
 
 /// How many there are on the map, up to 16. To have more, or to have them somewhere else, change this, `nests_of`, and `NESTS` in `web/live.js`.
 pub const NESTS: u64 = 8
 
 /// What a small one does: it flies along with the others, comes at the hull, or has just bitten and keeps away.
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub enum Does { Fly, Dive, Digest }
 
 /// One of them, in space. `left` is for how many more moments it digests.
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Small { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hits: u64, pub does: Does, pub left: u64 }
 
 /// How many rounds each takes, and how far from its middle they hit, in units.

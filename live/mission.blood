@@ -39,11 +39,11 @@ const CRACK: u64 = 100
 /// What a place is. Whoever guards a core wants its warmth: ticks in a wreck, a sentinel at a station, raiders with a core in their hold,
 /// and one rock among others that isn't a rock. It wakes up when the core is gone. Nobody is at the yard, which repairs the hull, or at a barge, which has crates on it. At the Gate, a leviathan
 /// comes for all the cores.
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub enum Kind { Wreck, Station, Raider, Rocks, Yard, Barge, Gate }
 
 /// A place in space. At the start, the bow points to the right, and that is where the Gate is.
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Place {
     pub x: f64
     pub y: f64
@@ -64,6 +64,7 @@ pub const STOPS: u64 = 13
 pub const GATE: u64 = 12
 pub const NOWHERE: u64 = 255
 
+@derive(std.Json)
 pub struct Mission {
     /// Up to 65535.
     pub seed: u64
