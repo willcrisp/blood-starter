@@ -90,6 +90,7 @@ Each post has a view of its own: the crew sees the deck, who steers sees the spa
 - **Small feet.** Each mech is heard as it runs, one foot of the two, lighter or duller with the floor of the room (`RINGS` in `web/hold.js`), and lower when it carries something. Those of others are heard only from nearby.
 - **From where it is.** Everything gets quieter with distance and comes from its side.
 - **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, no music, and nothing from outside but what hits the hull.
+- **Mixed for the middle** of the volume slider (`web/volume.js`), where it starts. Whoever wants more or less has room both ways.
 
 | Sound | When |
 |---|---|

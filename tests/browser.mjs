@@ -478,6 +478,28 @@ const tests = {
     assert.equal(await sounds(bob, "step"), bobs);
   },
 
+  async "the volume, with a finger and with keys, is remembered"() {
+    const { page } = await phone("volume"), slider = page.locator(".volume input");
+    assert.equal(await slider.isVisible(), false);
+    await page.tap(".volume button");
+    const { x, y, width, height } = await slider.boundingBox();
+    await page.touchscreen.tap(x + width - 4, y + height / 2);
+    assert.equal(await slider.inputValue(), "100");
+    assert.ok((await sounds(page, "step")) > 0);
+    // The arrow keys are for the slider while it has the focus, and then for the ship again.
+    const before = (await places(page)).Ann;
+    await slider.focus();
+    for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowLeft");
+    assert.equal(await slider.inputValue(), "0");
+    await wait(200);
+    assert.ok(Math.abs((await places(page)).Ann.x - before.x) < 0.1);
+    await page.touchscreen.tap(200, 500);
+    assert.equal(await slider.isVisible(), false);
+    await page.reload();
+    await until("the page to be back", () => page.evaluate(() => window.room?.isStarted));
+    assert.equal(await slider.inputValue(), "0");
+  },
+
   async "a lost connection, a reload and a copy of the tab"() {
     const ann = await person("lost", "Ann"), bob = await person("lost", "Bob");
     await ann.click("text=Start");

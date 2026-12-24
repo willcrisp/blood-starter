@@ -32,16 +32,25 @@ function hiss(on) {
   return hisses.get(on);
 }
 
+/** What someone set, from 0 to 1. In the middle, everything is as loud as it was made, and at 1 it is 9 dB louder. */
+let volume = 0.5;
+const strength = () => 2.83 * volume ** 1.5;
+export function setVolume(part) {
+  volume = part;
+  // Not at once, or it clicks.
+  outs.get(context)?.level.gain.setTargetAtTime(strength(), context.currentTime, 0.03);
+}
+
 const outs = new WeakMap();
-/** Where every sound goes. When many come together, they are held down, so that nothing ever gets loud. */
+/** Where every sound goes. When many come together, they are held down, so that nothing ever gets loud, and at the end nothing gets so loud that it breaks. */
 export function out(on) {
   if (!outs.has(on)) {
-    const all = new DynamicsCompressorNode(on, { threshold: -20, knee: 12, ratio: 6, attack: 0.004, release: 0.2 });
-    // It also makes everything louder, which this takes back.
-    all.connect(new GainNode(on, { gain: 0.65 })).connect(on.destination);
-    outs.set(on, all);
+    const all = new DynamicsCompressorNode(on, { threshold: -20, knee: 12, ratio: 6, attack: 0.004, release: 0.2 }), level = new GainNode(on, { gain: strength() }), end = new DynamicsCompressorNode(on, { threshold: -4, knee: 0, ratio: 20, attack: 0.001, release: 0.1 });
+    // Both also make everything louder, which this takes back.
+    all.connect(new GainNode(on, { gain: 0.5 })).connect(level).connect(end).connect(on.destination);
+    outs.set(on, { all, level });
   }
-  return outs.get(on);
+  return outs.get(on).all;
 }
 
 /** A place for one sound, which goes away `long` seconds after `at`. */
