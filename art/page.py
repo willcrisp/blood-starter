@@ -20,7 +20,7 @@ def save(image, name, quality=84):
     print(name, image.size, (web / f"{name}.webp").stat().st_size // 1024, "KB")
 
 
-for name, to in [("ship", "cinder"), ("through", "through"), ("cold", "cold"), ("title", "title")]:
+for name, to in [("ship", "cinder"), ("through", "through"), ("lost", "lost"), ("title", "title")]:
     if (out / f"{name}.png").exists():
         image = read(name)
         save(image.crop(box(image)), to)

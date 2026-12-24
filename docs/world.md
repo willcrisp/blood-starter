@@ -6,7 +6,7 @@ It is a fun game with friends, not a space simulator. The players should be able
 
 ## In one breath
 
-**Space is going cold. You have the last warm ship, everything out there wants your heat, and three hot cores will light the Gate that gets you out.**
+**A star blew up, and its blast is right behind you. Everything out there runs from it too and wants your heat, and three hot cores will light the Gate that gets you out.**
 
 ## One idea: heat
 
@@ -14,13 +14,14 @@ Everything follows from it, and when something new is needed, ask what it does a
 
 - Heat is **power**: the cells that the crew drags around, and the cores that they came for.
 - Heat is **trouble**: guns that fire too long, fires on the deck.
-- Heat is **what everyone is after**. Nobody out there is evil. They are cold.
+- Heat is **what everyone is after**, because it is what gets one away from here. Nobody out there is evil. They are running too.
+- Too much heat at once is **the blast**. It is the one light that nobody wants.
 
 ## What happened
 
-Ships once went way faster than light, from Gate to Gate, and each jump took a little warmth out of space. Nobody noticed, for a long time. Then the stars began to go out, and the Gates with them.
+Ships once went way faster than light, from Gate to Gate, and the Gates drank from the star in the middle of it all. Nobody noticed what that did to it, for a long time. Then it blew up.
 
-Behind the last ships comes **the Cold**: not a creature and not a storm, just the place where nothing is warm any more. It doesn't hurry, and it doesn't stop. That is why nobody can stay anywhere.
+Behind the last ships comes **the blast**: a ring of burning gas that grows from where the star was, and leaves nothing. It doesn't hurry, and it doesn't stop. That is why nobody can stay anywhere, and only a Gate is fast enough.
 
 ## The crew
 
@@ -31,30 +32,30 @@ They are brave, clumsy and in each other's way. Their frames are painted by hand
 
 ## The ship
 
-**The Cinder**: what is left of a great fire. A battlecruiser built for four hundred, with a handful on board, so there is always more to do than there are hands. It is old, patched and far too big, with six guns and power for half of what it has. It is the
+**The Cinder**: burnt once already, and still flying. A battlecruiser built for four hundred, with a handful on board, so there is always more to do than there are hands. It is old, patched and far too big, with six guns and power for half of what it has. It is the
 warmest thing for a long way, and it shows from afar.
 
 **The workshop** still works. It was made to build a fleet's worth of parts, and takes whatever is put on its belt. **Crates** are what guards leave behind: plates and coils of the same old fleet. What is built from them holds for one run.
 
 ## Who else is out there
 
-Three families, and everything belongs to one of them. All of them were drawn by the same warmth.
+Three families, and everything belongs to one of them. The same blast drives all of them this way, and the same warmth draws them.
 
 | | Who they are | What they want | How they behave |
 |---|---|---|---|
-| **Raiders** | People like you, on ships put together from other ships | Your cells and cores | They circle, shoot, and run away when it goes badly |
+| **Raiders** | People like you, on ships put together from other ships | Your cells and cores, to get away themselves | They circle, shoot, and run away when it goes badly |
 | **Sentinels** | Machines of the old fleet, from the same yard as the Cinder. No one told them that it is over | To guard what they were told to guard: cores, wrecks, the Gate | They stand still until you come too close. Slow, exact, and they never give up. Mines are the smallest of them, and lie around what is worth having until somebody comes for it |
-| **The Hungry** | Animals of the deep dark, that lived on starlight. There isn't enough of it now | To get warm | They come to what is hottest. Ticks come in swarms, bite through the hull and drink, some lie still and look like rocks, and leviathans are what ticks are afraid of |
+| **The Hungry** | Animals of the deep dark, that lived on the light of the star. Now it is gone, and they flee from what is left of it | To eat | They come to what is hottest. Ticks come in swarms, bite through the hull and drink, some lie still and look like rocks, and leviathans are what ticks are afraid of |
 
 **What glows is what counts.** The warm light in a thing is its engine, its heart or its last meal, so it is where to shoot, and what there is to win. It is true for the Cinder too, and that is why they all come.
 
 ## A run
 
 1. The crew needs three **cores**: small pieces of a star, that once drove the Gates. A cell keeps a ship alive, but only cores open a Gate.
-2. The last ones are out there in what is left of the fleet, and someone is always warming themselves at them. That is why cores have guards.
-3. The Cold comes from behind. In it, steel gets as brittle as glass, and the hull breaks bit by bit.
-4. Three cores in one place are the warmest thing left in this part of space. While the Gate wakes up, the largest of the Hungry comes for them.
-5. The Gate opens, and you are through: way faster than light. Every jump makes it a little colder behind you. Nobody says so on the screen.
+2. The last ones are out there in what is left of the fleet, and someone else has always found them first. That is why cores have guards.
+3. The blast comes from behind. In it, steel glows and tears, and the hull breaks bit by bit.
+4. Three cores in one place are the best meal left in this part of space. While the Gate wakes up, the largest of the Hungry comes for them.
+5. The Gate opens, and you are through: way faster than light. Somewhere, another star pays for it. Nobody says so on the screen.
 
 ## Places
 
@@ -74,8 +75,8 @@ All of them are leftovers of the same fleet, built of the same plates as the Cin
 
 There are few, and they are plain. Say what to do, in as few words as a shout across a loud room.
 
-- Use: *core, cell, Gate, yard, hull, air, gun, helm, crate, workshop, shields, the Cold*. A cell runs the ship, a core is what you came for. Never mix them up.
-- The brief is one line, such as **Bring 3 cores to the Gate**. Then the reason, if there has to be one: **The Cold is behind you.**
-- Endings are one line too: **You're through** or **Gone cold**.
+- Use: *core, cell, Gate, yard, hull, air, gun, helm, crate, workshop, shields, the blast*. A cell runs the ship, a core is what you came for. Never mix them up.
+- The brief is one line, such as **Bring 3 cores to the Gate**. Then the reason, if there has to be one: **A star blew up. Outrun it.**
+- Endings are one line too: **You're through** or **Burnt out**.
 - No ranks, no dates, no lore to read, no made-up units, and nothing that sounds like a manual.
 - Whoever is not a real person says `NPC`.

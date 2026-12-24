@@ -1,6 +1,7 @@
 // What this is about, in as few words as possible: the brief at the start, and then only the cores in a corner, with a line when there is something to do right now.
 // The rules are in `live/mission.blood`.
 
+import { gapTo } from "./blast.js";
 import { el } from "./kit.js";
 
 /** The same as in live/mission.blood, in units of space. */
@@ -21,7 +22,7 @@ export function verdict(space) {
 }
 
 export function mission(main, room) {
-  const brief = el("p", { class: "brief" }, el("b", { class: "shout" }, room.goal), el("span", {}, "The Cold is right behind you."));
+  const brief = el("p", { class: "brief" }, el("b", { class: "shout" }, room.goal), el("span", {}, "A star blew up. Outrun it."));
   const marks = Array.from({ length: CORES }, () => el("i", {})), line = el("p", { class: "now", role: "status" });
   main.append(el("section", { class: "cores", ariaLabel: "Cores on board" }, ...marks), line, brief);
   let began = null, isRead = false, cleared = 0, clearedAt = -Infinity, clearingAt = 0;
@@ -34,12 +35,12 @@ export function mission(main, room) {
     if (cores >= CORES && far(gate) < GATE_SEEN) return "Stop inside the Gate";
     if (space.seconds - clearedAt < 4) return "Salvage: air, and a crate in the airlock";
     const here = space.places.find((one) => one !== gate && !one.isDone && far(one) < NEAR * 1.6);
-    if (here && here.x > space.coldX && (here.isFree || here.kind === "rocks")) {
+    if (here && gapTo(space, here) > 0 && (here.isFree || here.kind === "rocks")) {
       if (far(here) < NEAR && speed < SLOW) return here.kind === "yard" ? "The yard repairs the ship" : "Taking the core";
       return here.kind === "yard" ? "Stop here for repairs" : "Stop here for the core";
     }
     if (cores < CORES && far(gate) < GATE_SEEN) return `The Gate needs ${CORES - cores} more ${CORES - cores === 1 ? "core" : "cores"}`;
-    if (ship.x < space.coldX) return "The Cold is breaking the hull";
+    if (gapTo(space, ship) < 0) return "The blast is breaking the hull";
     if (cores >= CORES && space.guard === NOWHERE) return "To the Gate";
     return "";
   }

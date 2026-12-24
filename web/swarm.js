@@ -55,11 +55,11 @@ export function swarm(c) {
       }
     },
     /** Salvage, around 0, 0 in space, with the one warm light that says that there is something to get, as long as it is there. */
-    drawSalvage({ x, isCleared }, coldX, now) {
+    drawSalvage({ x, isCleared }, isBurnt, now) {
       c.save();
       c.rotate(x);
       show(SALVAGE, SALVAGE.picture, isCleared ? 0.45 : 1);
-      if (!isCleared && x > coldX) glow(...SALVAGE.light, 8 + Math.sin(now / 400), ["#ffe2b8", "#ff6a2c70", "#d9431f00"]);
+      if (!isCleared && !isBurnt) glow(...SALVAGE.light, 8 + Math.sin(now / 400), ["#ffe2b8", "#ff6a2c70", "#d9431f00"]);
       c.restore();
     },
   };

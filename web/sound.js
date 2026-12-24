@@ -190,6 +190,15 @@ const LOOPS = {
     pops.connect(soft).connect(to);
     return [[pops], 0.4];
   },
+  /** The blast of the star, once it is near: it comes through the hull, very low, and rolls. */
+  roar(on, to) {
+    const deep = new BiquadFilterNode(on, { type: "lowpass", frequency: 130, Q: 0.4 }), roll = new GainNode(on, { gain: 0.7 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true, playbackRate: 0.6 });
+    const waves = [0.23, 0.61].map((frequency) => new OscillatorNode(on, { frequency })), much = new GainNode(on, { gain: 0.16 });
+    for (const wave of waves) wave.connect(much);
+    much.connect(roll.gain);
+    noise.connect(deep).connect(roll).connect(to);
+    return [[noise, ...waves], 0.6];
+  },
   /** The extinguisher. */
   spray(on, to) {
     const wide = new BiquadFilterNode(on, { type: "bandpass", frequency: 1500, Q: 0.5 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true });

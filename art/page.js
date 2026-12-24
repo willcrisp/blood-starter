@@ -32,7 +32,7 @@ function stage(strong = 1, soft = 0.1) {
 const eye = () => D.objects.get('eye');
 const shoot = (name, width, height) => ba.render.frame({ path: `${out}/${name}.png`, width: round(width * scale), height: round(height * scale), samples, engine: 'CYCLES', device: 'CPU', film_transparent: true, attach: 'none' });
 
-if (what === 'ship' || what === 'through' || what === 'cold') {
+if (what === 'ship' || what === 'through' || what === 'lost') {
   await ba.session.open({ path: ship });
   stage();
   const whole = D.objects.get('cinder'), { vertices, polygons } = whole.data, co = new Float32Array(vertices.length * 3);
@@ -54,12 +54,16 @@ if (what === 'ship' || what === 'through' || what === 'cold') {
     look([-0.85, -0.26, 0.17], [-0.17, 0, 0], 40);
     await shoot('through', 1920, 1080);
   } else {
-    // No light on, broken in two, and only a pale one on its edges
+    // No light on, broken in two, with embers where it broke, and the light of the star that blew up on it
     for (const name of ['window', 'white', 'drive', 'core', 'signal']) { skin(name).get('Emission Strength').default_value = 0; skin(name).get('Base Color').default_value = [0.01, 0.012, 0.015, 1]; }
-    sun([-9, 16, 6], '#bfe9ff', 4.5, 0.05); sun([4, -8, 10], '#8fb4ff', 1.1);
-    const faces = Array.from(polygons, (p) => ({ v: Array.from(p.vertices), m: p.material_index })), mats = Array.from(whole.data.materials);
+    sun([-9, 16, 6], '#d9a8ff', 9, 0.05); sun([4, -8, 10], '#a070ff', 1.1);
+    const ember = D.materials.new('ember'); ember.use_nodes = true;
+    const burns = ember.node_tree.nodes.get('Principled BSDF').inputs; burns.get('Base Color').default_value = [0.02, 0.01, 0.01, 1]; burns.get('Emission Color').default_value = [...linear('#ff4a26'), 1]; burns.get('Emission Strength').default_value = 2.5;
+    const faces = Array.from(polygons, (p) => ({ v: Array.from(p.vertices), m: p.material_index })), mats = [...Array.from(whole.data.materials), ember];
     // Where it broke isn't straight
-    const isFore = ({ v }) => { let x = 0, y = 0, z = 0; for (const i of v) { x += co[i * 3] / v.length; y += co[i * 3 + 1] / v.length; z += co[i * 3 + 2] / v.length; } return x > stern + long * 0.52 + 2.6 * sin(y * 0.8) + 1.8 * sin(z * 1.4 + y); };
+    const from = ({ v }) => { let x = 0, y = 0, z = 0; for (const i of v) { x += co[i * 3] / v.length; y += co[i * 3 + 1] / v.length; z += co[i * 3 + 2] / v.length; } return x - (stern + long * 0.52 + 2.6 * sin(y * 0.8) + 1.8 * sin(z * 1.4 + y)); };
+    const isFore = (f) => from(f) > 0;
+    for (const f of faces) if (Math.abs(from(f)) < 0.7) f.m = mats.length - 1;
     const half = (name, some) => {
       const ids = new Map(), points = [], list = some.map(({ v }) => v.map((i) => { if (!ids.has(i)) { ids.set(i, points.length); points.push([co[i * 3], co[i * 3 + 1], co[i * 3 + 2]]); } return ids.get(i); }));
       const mesh = D.meshes.new(name); mesh.from_pydata(points, [], list); for (const m of mats) mesh.materials.append(m); mesh.polygons.foreach_set('material_index', some.map(({ m }) => m)); mesh.update();
@@ -70,7 +74,7 @@ if (what === 'ship' || what === 'through' || what === 'cold') {
     fore.location = [13, -3, -4]; fore.rotation_euler = [0.22, 0.06, -0.05];
     aft.location = [-4, 0.5, 0.5]; aft.rotation_euler = [-0.18, -0.06, 0.08];
     look([0.95, -0.62, 0.34], [0.12, 0, -0.06], 38);
-    await shoot('cold', 1920, 1080);
+    await shoot('lost', 1920, 1080);
   }
 }
 

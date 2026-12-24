@@ -134,8 +134,8 @@ priv fn Space.meet_nest(mut s: Space, ship: Body) {
     }
     for k in 0..NESTS {
         let it = s.mission.nests[k]
-        // The Cold takes what nobody came for.
-        if it.is_cleared || it.x < cold_at(s.time) || far_from(ship, Spot { x: it.x, y: it.y }) > THERE { continue }
+        // The blast takes what nobody came for.
+        if it.is_cleared || is_burnt(it.x, it.y, s.time) || far_from(ship, Spot { x: it.x, y: it.y }) > THERE { continue }
         s.nest = k
         for i in 0..how_many(it.flock, s.mission.cores(), s.crew()) {
             let at = around(it, i, s.time)

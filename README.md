@@ -8,8 +8,8 @@ steers by a compass and the speed below it, at the star map, one finds the way a
 
 **The ship gets better during a run.** Whoever beats a guard gets its cargo: the hatch of the airlock opens, and crates come in. Someone has to drag them to the workshop and onto the belt, which takes them into the ship. At the console next to it, each crate buys one step: speed, turning, brakes, foam that puts out fires by itself, or shields, which stop a shell for each step and need a cell. All of it lasts one run. A crew of one or two starts with three crates, a larger one with one.
 
-**A run** takes about ten minutes. Three cores have to get to the Gate. There are four out there, which the star map only knows as faint signals until the ship's radar reaches them, and most have a guard, whose name and strength everyone on board sees at the top of the screen, with NPC next to it, and whose shells make holes that let the air out, until someone patches them, and fires, until someone comes with an extinguisher from the supplies. To take a core, the ship has to stop next to it. The
-Cold comes from behind, and breaks the hull of who is too slow. Between the places drifts salvage, with a swarm around it: ticks that bite holes, or mines that go off at the hull. Whoever shoots all of them gets some air, and a crate for the workshop. They have no name on the screen, and nobody has to go there. With three cores on board, the Gate wakes up, and its light shows the way. The ship has to stop inside of it, where its outline is, and the crew has to hold out for half a minute until light has gone once around the ring. Then they are through.
+**A run** takes about ten minutes. Three cores have to get to the Gate. There are four out there, which the star map only knows as faint signals until the ship's radar reaches them, and most have a guard, whose name and strength everyone on board sees at the top of the screen, with NPC next to it, and whose shells make holes that let the air out, until someone patches them, and fires, until someone comes with an extinguisher from the supplies. To take a core, the ship has to stop next to it. A
+star has blown up behind the ship, and its blast breaks the hull of who is too slow. Between the places drifts salvage, with a swarm around it: ticks that bite holes, or mines that go off at the hull. Whoever shoots all of them gets some air, and a crate for the workshop. They have no name on the screen, and nobody has to go there. With three cores on board, the Gate wakes up, and its light shows the way. The ship has to stop inside of it, where its outline is, and the crew has to hold out for half a minute until light has gone once around the ring. Then they are through.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
 
@@ -59,7 +59,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 |---|---|
 | `live/` | The rules. No sockets, clocks or files, so all of it can be tested. |
 | `live/space.blood` | What moves, and how. **The first file to change.** |
-| `live/mission.blood` | What a run is about: the map, the cores, the Cold and the Gate, and how long all of that takes |
+| `live/mission.blood` | What a run is about: the map, the cores, the blast of the star and the Gate, and how long all of that takes |
 | `live/battle.blood` | The fight: our guns, the other ship, shells, holes, fires and air. How hard it is, is in the numbers at its top. |
 | `live/swarm.blood` | The swarms: where they are, how many, how they fly and come at the hull. `Space.hurt` is all damage to them. |
 | `live/fit.blood` | What the workshop has made of the ship: each step, what it does, and what it costs |
@@ -69,7 +69,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
-| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `starmap.js` is the star map, `workshop.js` is the console in the workshop, `sound.js` makes the sounds, `volume.js` says how loud, `swarm.js` draws the swarms, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
+| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `starmap.js` is the star map, `blast.js` is the blast of the star, `workshop.js` is the console in the workshop, `sound.js` makes the sounds, `volume.js` says how loud, `swarm.js` draws the swarms, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
 | `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
 | `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |

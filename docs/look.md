@@ -9,7 +9,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 
 - **Black dominates.** Most of the screen is empty space, and it is nearly black. When in doubt, darker and emptier.
 - **Paint is dull, light is bright.** Red paint is dark and worn. Only heat, eyes and screens glow, so that whatever glows matters.
-- **Warm light burns, pale light looks.** Those are the only two kinds of light there are.
+- **Warm light burns, pale light looks, violet light ends it all.** There are no other kinds of light.
 - **Everything came from the same yard,** or grew in the same dark. A new thing should look as if it could be bolted to an old one, or have bitten it.
 - **Few words.** No titles, descriptions or explanations over the game. One hint, that goes away once you have done it.
 - **The game has the whole screen.** What lies over it is small and in a corner. Only who is after the ship has its name and a bar at the top, because everyone has to know, also deep inside the ship.
@@ -19,7 +19,8 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 | | | For |
 |---|---|---|
 | Warm | `#ff4a26`, to `#ffe2b8` when it is hottest | Heat: cells, cores, reactors, engine flames, hot barrels, fire, the bellies of animals that have fed |
-| Pale | `#bfe9ff`, `#7fc0ff` | What looks: visors, screens, a sentinel's eye, an animal's eyes. And the Cold itself, as frost |
+| Pale | `#bfe9ff`, `#7fc0ff` | What looks: visors, screens, a sentinel's eye, an animal's eyes. And frost, where the air is gone |
+| Violet | `#a84aff`, to `#ffffff` at its edge | The blast of the star, and nothing else |
 | Window | `#ffd9a0` | Tiny windows, in short rows. They say how large a ship is. Only where there are people |
 
 - **More heat is whiter, never larger.** Dull red, then ember, then nearly white. The same for a gun, a fire and a core.
@@ -66,15 +67,16 @@ Each family has a color of its own, and a shape that can be told from the others
 | No air | The room gets darker and frost grows in from the walls. It blinks when one can no longer breathe |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
 | Fire | Ember and small, and it lights the floor around it |
-| The Cold | See below |
+| The blast | See below |
 
-Hot things are smooth and quick, cold things are slow and crisp.
+Fire is smooth and quick, frost is slow and crisp.
 
-**The Cold** is an absence, not a cloud: no smoke, no swirls, no purple.
+**The blast** of the star is beautiful and far too large. It is the only violet light in the game, so that nobody takes it for a core, a weak spot or the Gate. `web/blast.js` draws it.
 
-- **Outside:** pure black `#000`, where space is otherwise nearly black. The stars go out one by one as it passes them. Its edge is a thin, broken line of frost in pale `#bfe9ff`, like ice on a window, that grows forward in small steps.
-- **On the map:** the same edge, with flat black behind it. Places in it lose their light.
-- **On board:** frost creeps over the hull from the stern, warm lights get dimmer, and each crack in the hull is pale before it is a hole.
+- **Outside:** a ring of burning gas. Its edge is thin, torn and white, right behind it are violet and pink clouds with bright threads, and then it gets dark: no stars, and no lights in the places that it went over.
+- **Before it comes,** its light is always on that side of the sky, faint at first and stronger the nearer it is. So everyone on board knows where not to go.
+- **On the map:** the same ring, seen whole enough to be round, with dark violet behind it. Places in it are gone.
+- **On board:** violet light comes in from all edges of the screen and flickers, and one hears it roll through the hull, from a bit before it is there.
 
 ## The crew and their posts
 
@@ -122,7 +124,7 @@ Nobody has to be told how it works, because it shows:
 | `power`, `door` | A cell sits in its socket or leaves it, and a door slides |
 | `shot`, `hit` | A round leaves one of our guns, and something breaks the hull |
 | `built`, `held` | The workshop has made something, and the shields stopped a shell |
-| `hum`, `leak`, `fire`, `spray` | As long as they last: the ship, a hole, a fire, an extinguisher |
+| `hum`, `leak`, `fire`, `spray`, `roar` | As long as they last: the ship, a hole, a fire, an extinguisher, and the blast once it is near |
 
 ## Colors of the page
 
@@ -133,7 +135,8 @@ Nobody has to be told how it works, because it shows:
 | `--quiet` | `#a2a2a2` | Text that matters less |
 | `--bone` | `#eadccb` | Large letters, as the paint on the hull |
 | `--hot`, `--hottest` | `#ff4a26`, `#ffe2b8` | Heat: the one button that most people came for, and the light behind the Gate |
-| `--pale` | `#bfe9ff` | What has the focus, and what has gone cold |
+| `--pale` | `#bfe9ff` | What has the focus |
+| `--blast` | `#dcb4ff` | Words about the blast, and nothing else |
 | `--plate`, `--edge` | Steel, `#2b2e36` to `#15161b` | A plate, and the bright edge around it |
 
 People have one of eight colors (`COLORS` in `web/lobby.js`). They are lighter than all other paint, so that nobody disappears in it. Never let a color be the only sign: there is a

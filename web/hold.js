@@ -1,5 +1,6 @@
 // The ship, everyone in it, and the fight. What moves and how is in `live/space.blood`, and the fight in `live/battle.blood`. This file reads the keys and draws.
 
+import { drawBlast, gapTo, paintBlast, VIOLET } from "./blast.js";
 import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
@@ -19,8 +20,8 @@ const isCell = ({ id }) => id >= CELL && id < CAN, isCan = ({ id }) => id >= CAN
 const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 76.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1], [76.5, 0, 84.5, 7]];
 /** How much the floor of each of the `ROOMS` rings when someone runs on it, from 0 to 1: most in the engine room, and hardly in the supplies, at the star map and at the helm. */
 const RINGS = [0.45, 1, 0.15, 0.6, 0.6, 0.05, 0.6, 0.6, 0.6, 0.15, 0.6, 0.8];
-/** How far one hears someone else's steps, what hands do, the guns, and holes and fires, in units. */
-const HEARS = { step: 16, hands: 22, gun: 60, trouble: 16 };
+/** How far one hears someone else's steps, what hands do, the guns, holes and fires, and the blast of the star, in units. */
+const HEARS = { step: 16, hands: 22, gun: 60, trouble: 16, blast: 300 };
 /** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
 const GUNS = [[40, -1.5, 40, 3], [71, -1.5, 71, 3], [107, -1.5, 107, 3], [40, 23.5, 40, 19], [69, 23.5, 69, 19], [109, 23.5, 109, 19]].map(([x, y, sx, sy]) => ({ x, y, isUpper: y < 0, stand: { x: sx, y: sy } }));
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
@@ -30,7 +31,7 @@ const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
-const NEAR = 45, GATE_REACH = 90, CORES = 3, FROST = "#bfe9ff", NOWHERE = 255;
+const NEAR = 45, GATE_REACH = 90, CORES = 3, NOWHERE = 255;
 /** The Gate is the last of the places. Its three sockets are this far from its middle, the first one at the top. It wakes up as soon as there is a core for each of them on board. */
 const gateOf = ({ places }) => places.at(-1), coresOf = ({ places }) => places.filter((one) => one.isDone).length, isAwaited = (space) => coresOf(space) >= CORES;
 const GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / CORES), GATE_RING = 60;
@@ -106,10 +107,11 @@ export function hold(main, room) {
   /** How it ended, once it has. The pictures have to be here by then. */
   let end = null;
   prepare();
+  paintBlast();
   const goal = mission(main, room), danger = threat(main);
   canvas.focus({ preventScroll: true });
   const c = canvas.getContext("2d"), pests = swarm(c);
-  const map = starMap(c, { pictures, drawPanel, drawCold, say, degrees: (angle) => degrees(angle), three: (n) => three(n) });
+  const map = starMap(c, { pictures, drawPanel, say, degrees: (angle) => degrees(angle), three: (n) => three(n) });
 
   // ---- Pushing ----
 
@@ -382,6 +384,7 @@ export function hold(main, room) {
       left += Math.sin(now / 17) * shake * 5;
       top += Math.cos(now / 13) * shake * 5;
     }
+    drawGlare(ship, space, now, false);
     if (isAwaited(space) && !space.over) drawBeacon(ship, space, now);
     drawFlames(ship, now, ratio);
     drawPlaces(ship, space.heading, now);
@@ -433,7 +436,7 @@ export function hold(main, room) {
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
     if (offer && !thumb.isTouch && !me?.work) drawKey(offer);
     if (narrow > 0.01) drawDark();
-    if (ship.x < space.coldX) drawFrost(Math.min(1, (space.coldX - ship.x) / 80));
+    if (gapTo(space, ship) < 0) drawGlare(ship, space, now, true);
     [left, top] = [homeLeft, homeTop];
     if (me && !space.over) drawAlarms(space, now);
     drawHullLeft(space.hull);
@@ -494,9 +497,12 @@ export function hold(main, room) {
     }
     for (const id of heard.hands.keys()) if (!crew.some((one) => one.id === id)) heard.hands.delete(id);
     if (space.over) return keep({});
+    const outside = all.find((one) => one.id === SHIP), gap = outside ? gapTo(space, outside) : Infinity;
     // The nearer to the reactor, the louder.
     keep({
       hum: [me ? heat * (0.5 + 0.5 * from(REACTOR, 60)[0]) : 0],
+      // From the stern or the bow, wherever the star is now
+      roar: [Math.min(1, Math.max(0, 1 - gap / HEARS.blast)) ** 1.5, outside ? (Math.cos(Math.atan2(space.star.y - outside.y, space.star.x - outside.x) - space.heading)) * 0.7 : 0],
       leak: nearestOf(space.holes, HEARS.trouble),
       fire: nearestOf(space.fires, HEARS.trouble),
       spray: nearestOf(crew.filter(sprayed), HEARS.trouble),
@@ -1050,36 +1056,28 @@ export function hold(main, room) {
 
   // ---- What is out there ----
 
-  /** The Cold, from `from` to `to`: nothing at all, with an edge of frost that is broken in places. `size` is how large its splinters are. */
-  function drawCold(from, to, top, bottom, size) {
-    if (to < from) return;
-    c.fillStyle = "#000";
-    c.fillRect(from, top, to - from, bottom - top);
-    c.strokeStyle = FROST;
-    c.lineWidth = size * 0.12;
-    c.beginPath();
-    for (let i = Math.floor(top / size); i * size < bottom; i++) {
-      // Always the same splinters at the same place
-      const wild = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
-      if (wild < 0.25) continue;
-      c.moveTo(to, i * size);
-      c.lineTo(to + (wild - 0.6) * size * 1.6, (i + 0.9) * size);
-      // Some grow ahead of the others
-      if (wild < 0.6) continue;
-      c.moveTo(to, (i + 0.4) * size);
-      c.lineTo(to + (wild - 0.5) * size * 7, (i + 0.4 + (wild - 0.8) * 9) * size);
+  /** The light of the star that blew up, on its side of the sky. One always knows where it is, and it grows as the blast comes nearer. In there, it comes in from all sides. */
+  function drawGlare(ship, space, now, isInside) {
+    const [sx, sy] = [space.star.x - ship.x, space.star.y - ship.y], far = Math.hypot(sx, sy) || 1, [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)], [dx, dy] = [(sx * cos + sy * sin) / far, (sy * cos - sx * sin) / far];
+    const gap = gapTo(space, ship), isStill = matchMedia("(prefers-reduced-motion: reduce)").matches, flicker = isStill ? 1 : 0.88 + 0.08 * Math.sin(now / 90) + 0.04 * Math.sin(now / 37);
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    if (isInside) {
+      const much = Math.min(1, -gap / 80), reach = Math.hypot(width, height) / 2, light = c.createRadialGradient(width / 2 - dx * reach * 0.25, height / 2 - dy * reach * 0.25, reach * 0.45, width / 2, height / 2, reach * 1.1);
+      [`${VIOLET} / 0`, `${VIOLET} / 0.28`, "240 214 255 / 0.75"].forEach((color, i) => light.addColorStop(i / 2, `rgb(${color})`));
+      c.globalAlpha = much * flicker;
+      c.fillStyle = light;
+    } else {
+      const near = Math.max(0, 1 - Math.max(0, gap) / 900), long = Math.abs(dx) * width + Math.abs(dy) * height, [x, y] = [width / 2 + (dx * long) / 2, height / 2 + (dy * long) / 2], deep = long * (0.25 + 0.35 * near);
+      const light = c.createLinearGradient(x, y, x - dx * deep, y - dy * deep);
+      [0.55, 0.16, 0].forEach((alpha, i) => light.addColorStop(i / 2, `rgb(${VIOLET} / ${alpha})`));
+      c.globalAlpha = (0.2 + 0.8 * near ** 2) * flicker;
+      c.fillStyle = light;
     }
-    c.stroke();
+    c.fillRect(0, 0, width, height);
+    c.globalAlpha = 1;
   }
 
-  /** Frost that comes in from the edges of the screen while we are in the Cold. */
-  function drawFrost(much) {
-    const unit = 40 * devicePixelRatio;
-    c.setTransform(unit, 0, 0, unit, 0, 0);
-    growFrost(0, 0, width / 40, height / 40, much, 0.8 * much);
-  }
-
-  /** The places as large as they are, where they are from our deck, and the Cold behind them. There is one warm light where there is something to get. */
+  /** The places as large as they are, where they are from our deck, and the blast behind them. There is one warm light where there is something to get. */
   function drawPlaces(ship, heading, now) {
     const space = room.space;
     c.save();
@@ -1114,28 +1112,28 @@ export function hold(main, room) {
       if (Math.hypot(it.x - ship.x, it.y - ship.y) > 260) continue;
       c.save();
       c.translate(it.x, it.y);
-      pests.drawSalvage(it, space.coldX, now);
+      pests.drawSalvage(it, gapTo(space, it) <= 0, now);
       c.restore();
     }
     const rocks = space.places.find(({ kind }) => kind === "rocks");
     drawStones(rocks.x, rocks.y, ship);
     space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
-      const isLit = !isDone && x > space.coldX;
+      const isBurnt = gapTo(space, { x, y }) <= 0, isLit = !isDone && !isBurnt;
       c.save();
       c.translate(x, y);
       if (kind === "gate") {
         drawGate(Math.hypot(x - ship.x, y - ship.y), space, now, { show, glow, ring });
       } else if (kind === "yard") {
         show("yard");
-        if (x > space.coldX) show("yard-light", 0.85 + 0.15 * Math.sin(now / 500));
+        if (!isBurnt) show("yard-light", 0.85 + 0.15 * Math.sin(now / 500));
         // The arms swing slowly, each in its own time
         YARD_ARMS.forEach(([ax, ay, angle], k) => {
           c.save();
           c.translate(ax + Math.sin(now / 2900 + k * 2) * 3, ay);
           c.rotate(angle + Math.sin(now / 1700 + k * 1.3) * 0.4);
           show("yard-arm");
-          if (x > space.coldX) show("yard-arm-light");
+          if (!isBurnt) show("yard-arm-light");
           c.restore();
         });
       } else show(kind);
@@ -1162,7 +1160,7 @@ export function hold(main, room) {
       }
       c.restore();
     });
-    drawCold(ship.x - 400, Math.min(space.coldX, ship.x + 400), ship.y - 400, ship.y + 400, 0.8);
+    drawBlast(c, { ...space.star, reach: space.blast }, [ship.x - 400, ship.y - 400, ship.x + 400, ship.y + 400]);
     c.restore();
   }
 
