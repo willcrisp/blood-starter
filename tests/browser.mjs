@@ -678,6 +678,7 @@ const tests = {
     // Who reads the map stands still, and the keys are for the map.
     await toMap(ann);
     await ann.keyboard.press("KeyE");
+    await until("Ann to read the map", async () => (await places(ann)).Ann.work);
     await wait(300);
     const before = (await places(ann)).Ann;
     await ann.keyboard.down("KeyD");
