@@ -20,7 +20,7 @@ pub enum ToServer {
     Start
     Back
     /// How we push from moment `at` on (see `space.blood`). `n` counts what we do in this `round`.
-    Push { round: u64, n: u64, at: u64, x: u8, y: u8, grab: bool, work: bool }
+    Push { round: u64, n: u64, at: u64, x: u8, y: u8, grab: bool, work: bool, pick: u8 }
     /// Keeps the connection open, and tells the page that it still works.
     Ping
 }

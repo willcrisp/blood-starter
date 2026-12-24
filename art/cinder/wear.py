@@ -44,7 +44,7 @@ up, down = gaps(6.5), gaps(14.5)
 
 # The ways that people run: along the hall, through each door, and to what is behind it
 ways = [([(16, 11), (26, 11), (75, 10.8), (120, 11), (134, 11), (141, 11)], 1.0), ([(26, 10), (70, 10), (118, 10.4)], 0.6), ([(26, 12), (75, 12.2), (118, 11.8)], 0.6), ([(9.4, 11), (22, 11)], 0.8), ([(9.6, 11), (8, 14.4), (3, 14.6)], 0.8), ([(9.6, 11), (8, 7.6), (3, 7.4)], 0.8), ([(9.6, 8), (9.4, 2), (3, 1.8)], 0.6), ([(9.6, 14), (9.4, 20), (3, 20.2)], 0.6), ([(125, 16), (128, 12.5), (134, 11)], 0.6), ([(120, 9.6), (122.6, 4), (128, 1.9), (141, 2)], 0.6), ([(129.2, 11), (129.2, 3)], 0.6), ([(135.2, 12), (135.2, 19.6), (142, 19.4)], 0.6), ([(13, 11), (20.6, 14), (20.6, 18)], 0.5), ([(22, 10), (20, 3)], 0.5)]
-spots = [(g['stand'][0], g['stand'][1]) for g in layout['guns']] + [tuple(sockets['upper guns']), tuple(sockets['lower guns']), (90.5, 2.4), (87, 18.6), tuple(sockets['navigation'])]
+spots = [(g['stand'][0], g['stand'][1]) for g in layout['guns']] + [tuple(sockets['upper guns']), tuple(sockets['lower guns']), (90.5, 2.4), (87, 18.6), tuple(sockets['navigation']), (80.5, 3), tuple(layout['posts']['workshop']['stand'])]
 for x, y in spots:
     doors = up if y < 11 else down
     for door in sorted(doors, key=lambda d: abs(d - x))[:2]:

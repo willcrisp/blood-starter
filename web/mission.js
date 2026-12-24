@@ -32,7 +32,7 @@ export function mission(main, room) {
     if (cores >= CORES && far(gate) < GATE_REACH) return speed < SLOW ? "Hold on, the Gate is opening" : "Stop here, the Gate is opening";
     if (cores >= CORES && space.opened > 0) return "Back into the Gate";
     if (cores >= CORES && far(gate) < GATE_SEEN) return "Stop inside the Gate";
-    if (space.seconds - clearedAt < 4) return "Salvage: air, and a mended hull";
+    if (space.seconds - clearedAt < 4) return "Salvage: air, and a crate in the airlock";
     const here = space.places.find((one) => one !== gate && !one.isDone && far(one) < NEAR * 1.6);
     if (here && here.x > space.coldX && (here.isFree || here.kind === "rocks")) {
       if (far(here) < NEAR && speed < SLOW) return here.kind === "yard" ? "The yard repairs the ship" : "Taking the core";

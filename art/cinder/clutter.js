@@ -101,19 +101,20 @@ export function furnish(kit, layout) {
   for (const { pivot: [gx], stand: [, sy] } of layout.guns) {
     const s = sy < DEEP / 2 ? 1 : -1, Y = (y) => (s > 0 ? y : DEEP - y);
     casings(gx + 2.3, Y(1.6), 1.5, 0.75, 34); casings(gx - 2.4, Y(1.3), 0.9, 0.5, 14); casings(gx + 0.2, Y(4.9), 2.6, 0.5, 9);
-    hose([[gx - 1.2, Y(0.3)], [gx - 1.9, Y(0.95)], [gx - 3, Y(0.98)], [gx - 7.4, Y(0.9)], [gx - 8.2, Y(0.45)]], 0.09, 'rubber'); hose([[gx + 1.2, Y(0.3)], [gx + 1.8, Y(1.0)], [gx + 3.2, Y(1.02)], [gx + 7, Y(0.95)], [gx + 7.5, Y(0.3)]], 0.07, 'gun');
+    const l = gx === 71 ? 4.4 : 7.5; // The airlock is next to that one
+    hose([[gx - 1.2, Y(0.3)], [gx - 1.9, Y(0.95)], [gx - 3, Y(0.98)], [gx - 7.4, Y(0.9)], [gx - 8.2, Y(0.45)]], 0.09, 'rubber'); hose([[gx + 1.2, Y(0.3)], [gx + 1.8, Y(1.0)], [gx + 3.2, Y(1.02)], [gx + l - 0.5, Y(0.95)], [gx + l, Y(0.3)]], 0.07, 'gun');
   }
   // Belts of shells from the racks to the guns
   for (const [gx, y0] of [[40, 0], [107, 0], [69, 22]]) { const s = y0 ? -1 : 1, line = smooth([[gx - 3.4, y0 + s * 0.8], [gx - 2.7, y0 + s * 1.45], [gx - 1.7, y0 + s * 1.3], [gx - 1.0, y0 + s * 0.55]], 9); line.forEach((p, i) => { const q = line[min(i + 1, line.length - 1)], b = line[max(i - 1, 0)]; bottle(p[0], p[1], 0.46, 0.055, Math.atan2(q[1] - b[1], q[0] - b[0]) + PI / 2, 'brass', 'bone'); }); }
   toolbox(47.9, 0.5, 0.05); wrench(47.1, 1.3, 0.9); bucket(61.6, 0.5); drum(62.4, 0.5, 0.36, 0.2, 'dark'); toolbox(62.2, 21.5, -0.06, 'hull'); wrench(61.2, 21.2, 2.2);
-  coil(31.4, 0.75, 0.5, 'rubber'); coil(49.2, 21.2, 0.52, 'gun'); coil(98.4, 0.75, 0.5, 'rubber'); sack(99.1, 21.4, 0.9, 0.7, 0.2);
-  mug(29.5, 0.5); sheet(29.6, 1.3, 0.4, 0.55, -0.4); patch(36.4, 4.6, 1.5, 1.2, 0.05); patch(75.6, 17.6, 1.9, 1.2, -0.03); patch(103, 4.8, 1.3, 1.3, 0.04); hatch(52.4, 4.4, 1.6, 1.6); hatch(114, 18.3, 1.6, 1.6); hatch(29.7, 18.4, 1.6, 1.6); hatch(82, 4.2, 1.4, 1.4);
+  coil(31.4, 0.75, 0.5, 'rubber'); coil(98.4, 0.75, 0.5, 'rubber'); sack(99.1, 21.4, 0.9, 0.7, 0.2);
+  mug(29.5, 0.5); sheet(29.6, 1.3, 0.4, 0.55, -0.4); patch(36.4, 4.6, 1.5, 1.2, 0.05); patch(75.6, 17.6, 1.9, 1.2, -0.03); patch(103, 4.8, 1.3, 1.3, 0.04); hatch(114, 18.3, 1.6, 1.6); hatch(29.7, 18.4, 1.6, 1.6);
   // Low boxes with shells, against the inner walls
   for (const [x, y] of [[36.6, 6.05], [43.6, 6.05], [71, 6.05], [106.6, 6.05], [38, 15.95], [44.4, 15.95], [67.4, 15.95], [109, 15.95], [57, 6.05], [53, 15.95]]) { const f = place(x, y, Z, (rnd() - 0.5) * 0.08), w = between(1.2, 1.7); crate(f, w, 0.72, 0, between(0.12, 0.19), pick(skins)); if (rnd() < 0.6) { const g = place(x + w / 2 + 0.55, y + 0.02, Z, (rnd() - 0.5) * 0.2); crate(g, 0.75, 0.68, 0, 0.12, pick(skins)); } }
 
   // Barrels to put in when the old ones are worn out, side by side on two beams
   for (const [x, y] of [[27, 5.75], [27.1, 16.25]]) { for (const s of [-1, 1]) box(place(x + s, y), 0, 0, 0.16, 1.1, 0, 0.05, 'dark', 0.01); for (let i = 0; i < 3; i++) bottle(x + (i % 2) * 0.14, y + (i - 1) * 0.34, 3.3, 0.13, i === 2 ? 0.03 : 0, i === 1 ? 'gun' : 'bare', 'pit', Z + 0.045); }
-  hose([[30.5, 5.9], [31.6, 4.9], [33.4, 5.3], [34.6, 6.0]], 0.07, 'rubber'); coil(76, 5.7, 0.45, 'gun'); sack(82.8, 5.9, 1.1, 0.75, 0.1); sack(78.2, 16.2, 0.9, 0.7, 1.2, Z, 'canvas2'); toolbox(98.4, 5.9, 0.05); drum(117.2, 6.0, 0.38, 0.2, 'red'); bucket(116.6, 16.2); mug(48.9, 15.8);
+  hose([[30.5, 5.9], [31.6, 4.9], [33.4, 5.3], [34.6, 6.0]], 0.07, 'rubber'); coil(74.6, 5.7, 0.45, 'gun'); sack(82.8, 5.9, 1.1, 0.75, 0.1); sack(78.2, 16.2, 0.9, 0.7, 1.2, Z, 'canvas2'); toolbox(98.4, 5.9, 0.05); drum(117.2, 6.0, 0.38, 0.2, 'red'); bucket(116.6, 16.2); mug(48.9, 15.8);
 
   // ---------- the air: thick pipes along the hull and into the fans, and bottles
   for (const y of [0.36, 21.64]) pipe(12.3, 19.9, y, 0.3, 'air', 0.16, 14);

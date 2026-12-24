@@ -141,6 +141,20 @@ export function hit(on, at, loud, side) {
   tone(on, all, at + 0.02, { type: "triangle", from: about(310), till: 290, loud: 0.07, long: 0.7 });
 }
 
+/** Something was built into the ship: a ratchet, and then the steel rings a little higher than before. */
+export function built(on, at, loud, side) {
+  const all = spot(on, at, 0.9, loud * 0.42, side);
+  for (const after of [0, 0.07, 0.14]) puff(on, all, at + after, { from: 1700, Q: 2.5, loud: 0.8, long: 0.03 });
+  for (const [after, from] of [[0.2, 220], [0.3, 330]]) tone(on, all, at + after, { type: "triangle", from, loud: 0.5, long: 0.5, attack: 0.01 });
+}
+
+/** The shields took a shell: a deep, soft thud outside, with no steel in it. */
+export function held(on, at, loud, side) {
+  const all = spot(on, at, 0.6, loud * 0.7, side);
+  tone(on, all, at, { from: 190, till: 70, loud: 0.8, long: 0.5, attack: 0.01 });
+  puff(on, all, at, { type: "lowpass", from: 600, till: 120, loud: 0.5, long: 0.35 });
+}
+
 // ---- What goes on and on ----
 
 /** Small cracks, some close together, as from a fire. Two seconds, that go round. */

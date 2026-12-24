@@ -85,12 +85,12 @@ test "their shells hit a ship that goes on as it does, and miss one that turns a
 test "a hole empties its room, and the others through the doors, until someone patches it" {
     let s = alone(62.0, 11.0)
     s.foe_load = 250
-    s.holes.push(Hole { x: 79.0, y: 3.5, left: PATCH })
+    s.holes.push(Hole { x: 64.0, y: 3.5, left: PATCH })
     for _i in 0..160u64 { step(mut s) }
-    let at = room_at(79.0, 3.5)
+    let at = room_at(64.0, 3.5)
     assert at == 4 && s.air[at] < 0.75 && s.air[0] < 1.0 && s.air[2] > s.air[at]
     for b in mut s.bodies { if b.id == 1 {
-        b.x = 79.0
+        b.x = 64.0
         b.y = 2.5
     } }
     for _i in 0..60u64 { step(mut s) }
@@ -111,7 +111,7 @@ test "a hole empties its room, and the others through the doors, until someone p
 test "the guns below: they turn to the right as well, shoot down, and need the other socket" {
     let s = alone(GUNNERS[4].x, GUNNERS[4].y)
     for b in mut s.bodies {
-        if b.id == 1 { b.push = Push { x: 30, y: 15, grab: true, work: true } }
+        if b.id == 1 { b.push = Push { x: 30, y: 15, grab: true, work: true, pick: 0 } }
         if b.id == CELL + 1 { b = resting(b.id, LOWER.x, LOWER.y) }
     }
     s.foe_load = 250
@@ -138,7 +138,7 @@ test "a fire grows, spreads and hurts, one puts it out with an extinguisher, and
     for b in mut s.bodies {
         if b.id == 1 {
             b = resting(1, 67.0, 4.0)
-            b.push = Push { x: 15, y: 15, grab: true, work: true }
+            b.push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 }
         }
         if b.id == CAN { b = resting(CAN, 68.6, 4.0) }
     }
@@ -270,7 +270,7 @@ test "a whole fight looks the same after it was packed" (random: u64) {
     r.space.is_awake = true
     let is_hurt = false
     for i in 0..4000u64 {
-        for b in mut r.space.bodies { if b.id < SHIP && dice.below(15) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(3) > 0, work: dice.below(3) > 0 } } }
+        for b in mut r.space.bodies { if b.id < SHIP && dice.below(15) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(3) > 0, work: dice.below(3) > 0, pick: dice.below(16).to_u8() } } }
         step(mut r.space)
         if r.space.hull < HULL { is_hurt = true }
         if i % 10 != 0 { continue }

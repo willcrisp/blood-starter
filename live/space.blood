@@ -25,10 +25,10 @@ pub struct Spot { pub x: f64, pub y: f64 }
 pub struct Wall { pub x: f64, pub y: f64, pub wide: f64, pub deep: f64 }
 
 /// The walls between the rooms. A hall goes along the middle. Aft of it are the fans of the air pump, with the engine room behind them, and the helm is in the bow. On both sides are the guns, and two rooms that
-/// lead nowhere: the supplies above, and the star map below. Doors are the gaps. Then come 14 boxes and machines that stand along the walls,
+/// lead nowhere: the supplies above, and the star map below. Next to the supplies is the airlock, and the workshop is in the bay of the gun that is furthest aft, below. Doors are the gaps. Then come 14 boxes and machines that stand along the walls,
 /// none deeper than 1.3, and 5 rows of consoles on the bridge, which have room on both sides, so that a hole below them can still be patched. They are `piles` and `consoles` in `art/cinder/layout.json`.
-/// The last five are the way into the engine room, aft of the fans, and in there the two engines and the pipes between them (`engines`).
-pub const WALLS: [Wall; 50] = [
+/// The five before the last are the way into the engine room, aft of the fans, and in there the two engines and the pipes between them (`engines`). The last one is between a gun and the airlock.
+pub const WALLS: [Wall; 51] = [
     Wall { x: 24.0, y: 0.0, wide: 1.0, deep: 8.0 }, Wall { x: 24.0, y: 14.0, wide: 1.0, deep: 8.0 }, Wall { x: 118.0, y: 0.0, wide: 1.0, deep: 8.0 }
     Wall { x: 118.0, y: 14.0, wide: 1.0, deep: 8.0 }, Wall { x: 25.0, y: 6.5, wide: 4.0, deep: 1.0 }, Wall { x: 34.0, y: 6.5, wide: 12.0, deep: 1.0 }
     Wall { x: 51.0, y: 6.5, wide: 9.0, deep: 1.0 }, Wall { x: 65.0, y: 6.5, wide: 12.0, deep: 1.0 }, Wall { x: 82.0, y: 6.5, wide: 6.0, deep: 1.0 }
@@ -40,13 +40,14 @@ pub const WALLS: [Wall; 50] = [
     Wall { x: 79.0, y: 15.5, wide: 1.0, deep: 6.5 }, Wall { x: 100.0, y: 15.5, wide: 1.0, deep: 6.5 }
     Wall { x: 85.0, y: 1.5, wide: 1.3, deep: 5.0 }, Wall { x: 94.7, y: 1.5, wide: 1.3, deep: 5.0 }, Wall { x: 20.0, y: 0.0, wide: 4.0, deep: 1.3 }
     Wall { x: 20.0, y: 20.7, wide: 4.0, deep: 1.3 }, Wall { x: 25.0, y: 0.0, wide: 4.0, deep: 1.2 }, Wall { x: 51.5, y: 0.0, wide: 3.5, deep: 1.2 }
-    Wall { x: 80.5, y: 0.0, wide: 3.5, deep: 1.2 }, Wall { x: 115.2, y: 0.0, wide: 2.8, deep: 1.2 }, Wall { x: 25.0, y: 20.8, wide: 4.0, deep: 1.2 }
+    Wall { x: 73.0, y: 0.0, wide: 3.0, deep: 1.2 }, Wall { x: 115.2, y: 0.0, wide: 2.8, deep: 1.2 }, Wall { x: 25.0, y: 20.8, wide: 4.0, deep: 1.2 }
     Wall { x: 51.5, y: 20.8, wide: 3.5, deep: 1.2 }, Wall { x: 76.6, y: 20.8, wide: 2.4, deep: 1.2 }, Wall { x: 119.0, y: 0.0, wide: 1.3, deep: 5.0 }
     Wall { x: 119.0, y: 18.8, wide: 1.2, deep: 3.2 }, Wall { x: 80.0, y: 17.5, wide: 1.2, deep: 4.5 }
     Wall { x: 125.0, y: 3.0, wide: 2.3, deep: 4.0 }, Wall { x: 131.3, y: 3.0, wide: 2.3, deep: 4.0 }, Wall { x: 136.8, y: 3.0, wide: 2.3, deep: 4.0 }
     Wall { x: 131.3, y: 15.0, wide: 2.3, deep: 4.0 }, Wall { x: 136.8, y: 15.0, wide: 2.3, deep: 4.0 }
     Wall { x: 11.0, y: 0.0, wide: 1.0, deep: 7.5 }, Wall { x: 11.0, y: 14.5, wide: 1.0, deep: 7.5 }
     Wall { x: 0.0, y: 3.4, wide: 7.5, deep: 2.5 }, Wall { x: 0.0, y: 16.1, wide: 7.5, deep: 2.5 }, Wall { x: 0.0, y: 10.0, wide: 3.6, deep: 2.0 }
+    Wall { x: 76.0, y: 0.0, wide: 1.0, deep: 6.5 }
 ]
 
 /// The reactor stands in the engine room, and is round: its middle, and how far it reaches. It is only there to be seen, and to be in the way.
@@ -54,19 +55,23 @@ pub const REACTOR: Spot = Spot { x: 5.8, y: 11.0 }
 pub const REACTOR_REACH: f64 = 2.6
 
 /// The rooms, up to the middle of their walls, in the order of `Space.air`. The hall is the first, and all the others have their doors to it.
-pub const ROOMS: [Wall; 11] = [
+pub const ROOMS: [Wall; 12] = [
     Wall { x: 24.5, y: 7.0, wide: 94.0, deep: 8.0 }, Wall { x: 0.0, y: 0.0, wide: 24.5, deep: 22.0 }, Wall { x: 118.5, y: 0.0, wide: 31.5, deep: 22.0 }
-    Wall { x: 24.5, y: 0.0, wide: 31.0, deep: 7.0 }, Wall { x: 55.5, y: 0.0, wide: 29.0, deep: 7.0 }, Wall { x: 84.5, y: 0.0, wide: 12.0, deep: 7.0 }, Wall { x: 96.5, y: 0.0, wide: 22.0, deep: 7.0 }
+    Wall { x: 24.5, y: 0.0, wide: 31.0, deep: 7.0 }, Wall { x: 55.5, y: 0.0, wide: 21.0, deep: 7.0 }, Wall { x: 84.5, y: 0.0, wide: 12.0, deep: 7.0 }, Wall { x: 96.5, y: 0.0, wide: 22.0, deep: 7.0 }
     Wall { x: 24.5, y: 15.0, wide: 31.0, deep: 7.0 }, Wall { x: 55.5, y: 15.0, wide: 24.0, deep: 7.0 }, Wall { x: 79.5, y: 15.0, wide: 21.0, deep: 7.0 }, Wall { x: 100.5, y: 15.0, wide: 18.0, deep: 7.0 }
+    Wall { x: 76.5, y: 0.0, wide: 8.0, deep: 7.0 }
 ]
+/// The airlock is one of them.
+pub const AIRLOCK: u64 = 11
 
-/// Where a cell gives power: to the guns on the upper side, those on the lower side, the air pump, the helm and the star map. There are fewer cells than sockets, on purpose.
+/// Where a cell gives power: to the guns on the upper side, those on the lower side, the air pump, the helm, the star map and the shields. There are fewer cells than sockets, on purpose.
 pub const UPPER: Spot = Spot { x: 59.0, y: 2.5 }
 pub const LOWER: Spot = Spot { x: 59.0, y: 19.5 }
 pub const AIR: Spot = Spot { x: 16.2, y: 11.0 }
 pub const HELM: Spot = Spot { x: 124.0, y: 17.0 }
 pub const CHART: Spot = Spot { x: 97.0, y: 19.5 }
-pub const SOCKETS: [Spot; 5] = [UPPER, LOWER, AIR, HELM, CHART]
+pub const SHIELD: Spot = Spot { x: 52.5, y: 3.5 }
+pub const SOCKETS: [Spot; 6] = [UPPER, LOWER, AIR, HELM, CHART, SHIELD]
 /// Where to stand to work each gun: three on the upper side, and then three on the lower one.
 pub const GUNNERS: [Spot; 6] = [Spot { x: 40.0, y: 3.0 }, Spot { x: 71.0, y: 3.0 }, Spot { x: 107.0, y: 3.0 }, Spot { x: 40.0, y: 19.0 }, Spot { x: 69.0, y: 19.0 }, Spot { x: 109.0, y: 19.0 }]
 pub const UPPER_GUNS: u64 = 3
@@ -81,14 +86,14 @@ const SOCKET_GRIP: f64 = 14.0
 /// more than `SLIDE`, so that loose cells slide, and little enough to still drag one against it.
 pub const SEAT: Spot = Spot { x: 143.0, y: 11.0 }
 pub const SEAT_REACH: f64 = 2.6
-const THRUST: f64 = 7.0
+pub const THRUST: f64 = 7.0
 /// How fast it flies at most, ahead and back. It goes where the bow points: small engines take away what is left of another way, by this much in a second.
 pub const CRUISE: f64 = 16.0
 const ASTERN: f64 = 4.0
 const SIDEWAYS: f64 = 5.0
 /// How fast it turns at most, in radians a second, and how much that changes in a second. The ship is long, so its ends go far: with more, nobody could stand at the helm.
-const TURNING: f64 = 0.25
-const SWING: f64 = 0.15
+pub const TURNING: f64 = 0.25
+pub const SWING: f64 = 0.15
 /// Our ship has this number, which nobody gets, and neither any above.
 pub const SHIP: u64 = 64_000
 
@@ -107,6 +112,18 @@ pub const CAN: u64 = 65_100
 pub const CANS: u64 = 2
 pub const CAN_REACH: f64 = 0.5
 const CAN_WEIGHT: f64 = 0.8
+/// Crates have this number and those after it. They come in through the airlock.
+pub const CRATE: u64 = 65_200
+pub const CRATE_REACH: f64 = 0.8
+const CRATE_WEIGHT: f64 = 1.5
+/// Where to stand in the workshop to spend what is in them. It needs no power.
+pub const BENCH: Spot = Spot { x: 49.0, y: 19.0 }
+/// The belt next to it takes a crate along to the right, `BELT_SPEED` fast, and it is in the ship when it is past `BELT_END`. What is on it is out of everyone's hands.
+pub const BELT: Wall = Wall { x: 50.8, y: 17.0, wide: 4.2, deep: 2.2 }
+pub const BELT_END: f64 = 53.6
+const BELT_SPEED: f64 = 3.0
+/// How near is near enough. Whoever stands on the belt has put down what they bring, also when it is still beside it.
+const EDGE: f64 = 1.2
 /// One weighs as much as two people, and the floor slows it down by this much in a second while it slides.
 const CELL_WEIGHT: f64 = 2.0
 const SLIDE: f64 = 5.0
@@ -127,12 +144,13 @@ const KEEPS: u64 = 12
 const PARTS: u64 = 2
 
 /// What someone does: a push to the side and down, each from 0 to 30, with 15 for none, and whether their hands
-/// hold on to a cell that is near (`grab`), and whether they work: steer, shoot or patch, whatever is there to do (`work`). A few whole numbers, so that both sides
-/// have exactly the same, and it costs four bytes to send.
+/// hold on to a cell that is near (`grab`), and whether they work: steer, shoot or patch, whatever is there to do (`work`), and what they
+/// choose at the bench in the workshop (`pick`, see `Fit.build`). A few whole numbers, so that both sides
+/// have exactly the same, and it costs five bytes to send.
 @derive(Copy, Eq)
-pub struct Push { pub x: u8, pub y: u8, pub grab: bool, pub work: bool }
+pub struct Push { pub x: u8, pub y: u8, pub grab: bool, pub work: bool, pub pick: u8 }
 
-pub const REST: Push = Push { x: 15, y: 15, grab: false, work: false }
+pub const REST: Push = Push { x: 15, y: 15, grab: false, work: false, pick: 0 }
 pub const MOST: u8 = 30
 
 @derive(Copy)
@@ -172,13 +190,14 @@ pub fn is_ship(id: u64) -> bool { id >= SHIP && id < CELL }
 priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 }
 priv fn works(b: Body) -> bool { b.id < SHIP && b.push.work && b.breath >= 0.0 }
 pub fn is_cell(id: u64) -> bool { id >= CELL && id < CAN }
-pub fn is_can(id: u64) -> bool { id >= CAN }
+pub fn is_can(id: u64) -> bool { id >= CAN && id < CRATE }
+pub fn is_crate(id: u64) -> bool { id >= CRATE }
 /// What can be dragged around
 priv fn is_loose(id: u64) -> bool { id >= CELL }
 priv fn far_from(b: Body, s: Spot) -> f64 { ((b.x - s.x) * (b.x - s.x) + (b.y - s.y) * (b.y - s.y)).sqrt() }
 priv fn far_apart(a: Body, b: Body) -> f64 { far_from(a, Spot { x: b.x, y: b.y }) }
-priv fn reach_of(b: Body) -> f64 { if is_can(b.id) { CAN_REACH } else if is_cell(b.id) { CELL_REACH } else { REACH } }
-priv fn weight_of(b: Body) -> f64 { if is_can(b.id) { CAN_WEIGHT } else if is_cell(b.id) { CELL_WEIGHT } else { 1.0 } }
+priv fn reach_of(b: Body) -> f64 { if is_crate(b.id) { CRATE_REACH } else if is_can(b.id) { CAN_REACH } else if is_cell(b.id) { CELL_REACH } else { REACH } }
+priv fn weight_of(b: Body) -> f64 { if is_crate(b.id) { CRATE_WEIGHT } else if is_can(b.id) { CAN_WEIGHT } else if is_cell(b.id) { CELL_WEIGHT } else { 1.0 } }
 
 /// Where someone wants to go, as a part of full speed: at most 1, so two keys at once are no faster than one.
 priv fn wanted(push: Push) -> Spot {
@@ -188,8 +207,12 @@ priv fn wanted(push: Push) -> Spot {
     Spot { x: x / long, y: y / long }
 }
 
+pub fn is_on_belt(b: Body) -> bool { b.x > BELT.x - EDGE && b.y > BELT.y - EDGE && b.y < BELT.y + BELT.deep + EDGE && b.x < BELT.x + BELT.wide }
+/// What hands can take
+priv fn is_free(b: Body) -> bool { is_loose(b.id) && !(is_crate(b.id) && is_on_belt(b)) }
+
 /// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold. Who steers or shoots stands still. A cell only slides
-/// to a stop, or into the middle of a socket.
+/// to a stop, or into the middle of a socket, and a crate goes along with the belt.
 priv fn go(mut b: Body, is_busy: bool, is_held: bool, seconds: f64) {
     let to = wanted(if is_busy || b.breath < 0.0 { REST } else { b.push })
     let x = to.x * SPEED
@@ -198,10 +221,15 @@ priv fn go(mut b: Body, is_busy: bool, is_held: bool, seconds: f64) {
     if is_loose(b.id) {
         most = SLIDE
         for s in SOCKETS {
-            if is_can(b.id) || far_from(b, s) >= SOCKET { continue }
+            if !is_cell(b.id) || far_from(b, s) >= SOCKET { continue }
             x = (s.x - b.x) * 6.0
             y = (s.y - b.y) * 6.0
             most = if is_held { SOCKET_GRIP } else { CATCH }
+        }
+        if is_crate(b.id) && is_on_belt(b) {
+            x = BELT_SPEED
+            y = (BELT.y + BELT.deep / 2.0 - b.y) * 3.0
+            most = GRIP
         }
     }
     let dx = x - b.vx
@@ -387,10 +415,17 @@ priv fn gunner(all: Vec<Body>, gun: u64) -> Option<u64> {
     .None
 }
 
-/// Everyone who is at the helm or at a gun. They stand still, and have no hands for anything else.
+/// Who is at the bench in the workshop.
+pub fn builder(all: Vec<Body>) -> Option<u64> {
+    for i in 0..all.len() { if works(all[i]) && far_from(all[i], BENCH) < SEAT_REACH { return .Some(i) } }
+    .None
+}
+
+/// Everyone who is at the helm, at a gun or at the bench. They stand still, and have no hands for anything else.
 priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
     let busy: Vec<u64> = []
     if pilot(all) is .Some(i) { busy.push(i) }
+    if builder(all) is .Some(i) { busy.push(i) }
     for k in 0..GUNNERS.len() { if gunner(all, k) is .Some(i) { busy.push(i) } }
     busy
 }
@@ -398,7 +433,7 @@ priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
 /// Flies the ship for `seconds`. Who steers turns it with the push to the side, and makes it faster or slower with the one up or down. It keeps its speed, as there is
 /// nothing in space to brake it. Whatever is on board stays behind, until feet, the floor or a socket take it along. That is also so when it starts or stops turning.
 /// What a steady turn does is too little to matter.
-priv fn fly(mut all: Vec<Body>, seconds: f64) {
+priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     let push = REST
     let at_helm = pilot(all)
     let busy = at_posts(all)
@@ -410,11 +445,13 @@ priv fn fly(mut all: Vec<Body>, seconds: f64) {
     for b in mut all {
         if b.id != SHIP { continue }
         b.push = push
-        swing = std.num.clamp(to.x * TURNING - b.spin, -SWING * seconds, SWING * seconds)
+        swing = std.num.clamp(to.x * fit.turn() - b.spin, -fit.swing() * seconds, fit.swing() * seconds)
         b.spin += swing
         b.angle += b.spin * seconds
         let v = turned(b.vx, b.vy, -b.angle)
-        let ahead = std.num.clamp(v.x - to.y * THRUST * seconds, -ASTERN, CRUISE)
+        // Backwards are the brakes, as long as it still flies ahead.
+        let force = if to.y > 0.0 && v.x > 0.0 { fit.braking() } else { THRUST }
+        let ahead = std.num.clamp(v.x - to.y * force * seconds, -ASTERN, fit.cruise())
         let aside = v.y - std.num.clamp(v.y, -SIDEWAYS * seconds, SIDEWAYS * seconds)
         gain = Spot { x: ahead - v.x, y: aside - v.y }
         let new = turned(ahead, aside, b.angle)
@@ -425,20 +462,20 @@ priv fn fly(mut all: Vec<Body>, seconds: f64) {
         if is_ship(all[i].id) { continue }
         all[i].vx += (all[i].y - DEEP / 2.0) * swing - gain.x
         all[i].vy -= (all[i].x - WIDE / 2.0) * swing + gain.y
-        let is_held = is_cell(all[i].id) && all.any({ b => grabs(b) && far_apart(b, all[i]) <= REACH + CELL_REACH + ARM })
+        let is_held = is_free(all[i]) && all.any({ b => grabs(b) && far_apart(b, all[i]) <= REACH + reach_of(all[i]) + ARM })
         go(mut all[i], busy.any({ who => who == i }), is_held, seconds)
     }
     for i in 0..all.len() {
-        if !is_loose(all[i].id) { continue }
+        if !is_free(all[i]) { continue }
         for k in 0..all.len() { if grabs(all[k]) && !busy.any({ who => who == k }) { hold(mut all, k, i, seconds) } }
     }
 }
 
 /// Moves the crew, the cells and the ships on by one moment.
-pub fn run(mut all: Vec<Body>) {
+pub fn run(mut all: Vec<Body>, fit: Fit) {
     let part = MOMENT / PARTS.to_f64()
     for _p in 0..PARTS {
-        fly(mut all, part)
+        fly(mut all, fit, part)
         for b in mut all {
             b.x += b.vx * part
             b.y += b.vy * part
@@ -450,7 +487,7 @@ pub fn run(mut all: Vec<Body>) {
         let held: Vec<(u64, u64)> = []
         for i in 0..all.len() {
             if !grabs(all[i]) || busy.any({ who => who == i }) { continue }
-            for k in 0..all.len() { if is_loose(all[k].id) && has_hold(all[i], all[k]) { held.push((i, k)) } }
+            for k in 0..all.len() { if is_free(all[k]) && has_hold(all[i], all[k]) { held.push((i, k)) } }
         }
         for b in mut all { if !is_ship(b.id) { stay(mut b) } }
         for _k in 0..KEEPS {
