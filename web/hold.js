@@ -864,7 +864,8 @@ export function hold(main, room) {
   const GLIMPSE = { bolt: 0.28, beam: 0.4 };
   /** Lightning, from the gun to the first and from there on. It trembles and is gone. */
   function drawBolt({ age, x, y, toX, toY }) {
-    const left = 1 - age / GLIMPSE.bolt;
+    // Bright until just before it is gone
+    const left = Math.sqrt(Math.max(0, 1 - age / GLIMPSE.bolt));
     if (left <= 0) return;
     c.save();
     c.globalCompositeOperation = "lighter";
