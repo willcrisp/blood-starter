@@ -623,8 +623,8 @@ const tests = {
       const canvas = document.querySelector("main canvas"), { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width * 0.08, canvas.height), sum = [0, 0];
       for (let i = 0; i < data.length; i += 4) {
         if (data[i] > 200) sum[0]++;
-        // Not the violet of the blast, which has more red in it
-        if (data[i + 2] > 200 && data[i] < 110) sum[1]++;
+        // Not the violet of the blast, which has more red than green in it
+        if (data[i + 2] > 150 && data[i + 2] > data[i] + 30 && data[i + 1] > data[i]) sum[1]++;
       }
       done(sum);
     })));
