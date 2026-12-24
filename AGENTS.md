@@ -17,6 +17,7 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
   it free of what your game is about.
 - Never apply what someone did when the message comes. `Orders.take` it, so that it happens in the same moment as on their page.
 - Draw for the time that `requestAnimationFrame` gives, never for `performance.now()`, or everything trembles.
+- All damage to the small ones goes through `Space.hurt` in `live/swarm.blood`, and their numbers there are also in `web/swarm.js`.
 - Little and slow things go in `ToPage.Room`, all of it whenever some of it changes (set `is_new`). Many and fast things go in `Room.sight`.
 - Nothing in the server's loop may wait. It is one thread for everyone.
 - In `web/live.js`, take an answer (`#take`) before calling the module again. All answers share one buffer.

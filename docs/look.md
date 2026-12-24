@@ -59,6 +59,7 @@ Each family has a color of its own, and a shape that can be told from the others
 |---|---|
 | Our shells | Bone, with a thin trail |
 | Theirs | `#ff4258`, with a thicker trail |
+| A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember |
 | A hole | Black with a torn edge of ember |
 | No air | The room gets darker and frost grows in from the walls. It blinks when one can no longer breathe |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |

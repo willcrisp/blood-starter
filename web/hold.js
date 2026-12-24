@@ -5,6 +5,7 @@ import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
 import { door as slide, drop, hit, keep, play, power, shot, step, take } from "./sound.js";
+import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
 
@@ -26,7 +27,7 @@ const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** How places are called on the map, and their color. Those with a core glow. The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
-const PLACES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"] };
+const PLACES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"], salvage: ["SALVAGE", "#d8d0c2"] };
 const MAP = { left: -360, right: 3480, top: -660, bottom: 660 }, NEAR = 45, GATE_REACH = 90, CORES = 3, FROST = "#bfe9ff", NOWHERE = 255;
 /** The Gate is the last of the places. Its three sockets are this far from its middle, the first one at the top. It wakes up as soon as there is a core for each of them on board. */
 const gateOf = ({ places }) => places.at(-1), coresOf = ({ places }) => places.filter((one) => one.isDone).length, isAwaited = (space) => coresOf(space) >= CORES;
@@ -98,7 +99,7 @@ export function hold(main, room) {
   prepare();
   const goal = mission(main, room), danger = threat(main);
   canvas.focus({ preventScroll: true });
-  const c = canvas.getContext("2d");
+  const c = canvas.getContext("2d"), pests = swarm(c);
 
   // ---- Pushing ----
 
@@ -226,7 +227,14 @@ export function hold(main, room) {
       if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
       shake = 1;
       play(hit, 0.7, hole ? from(hole, 60)[1] : 0);
+    } else if (seen && space.holes.length > seen.holes.length) {
+      // A tick has bitten through: a hole, but no blow
+      const hole = space.holes.at(-1), [loud, side] = from(hole, 60);
+      flashes.push({ x: hole.x, y: hole.y, at: now, size: 2.4 });
+      play(hit, 0.35 * loud, side);
     }
+    // Small ones that are gone
+    for (const one of seen?.swarm ?? []) if (space.nest === seen.nest || !space.swarm.length) if (!space.swarm.some(({ id }) => id === one.id) && Math.abs(one.x - WIDE / 2) < 200) flashes.push({ x: one.x, y: one.y, at: now, size: 3.4 });
     if (seen) for (const one of space.shells) if (one.ours && !seen.shells.some(({ id }) => id === one.id)) play(shot, ...from(one, HEARS.gun));
     // Our rounds that are gone before their time have hit.
     for (const one of seen?.shells ?? []) if (one.ours && one.left > 0.12 && !space.shells.some(({ id }) => id === one.id)) flashes.push({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: space.foeHull < seen.foeHull ? 2.6 : 1.1 });
@@ -331,6 +339,7 @@ export function hold(main, room) {
     drawFlames(ship, now, ratio);
     drawPlaces(ship, space.heading, now);
     if (space.guard < NOWHERE) drawFoe(foe, space, now);
+    if (space.swarm.length) pests.draw(space, onDeck(space.nests[space.nest], ship, space.heading), now);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
     const [whole] = sheets, isNear = scale > wide * 1.2;
@@ -378,6 +387,12 @@ export function hold(main, room) {
     if (space.over) return;
     if (me && me === pilot) drawCompass(ship, space, now);
     else if (isNavigator) drawMap(ship, foe, space, now);
+  }
+
+  /** Where a place in space is on our deck, or would be if that went on. */
+  function onDeck({ x, y }, ship, heading) {
+    const [dx, dy, sin, cos] = [x - ship.x, y - ship.y, Math.sin(heading), Math.cos(heading)];
+    return { x: WIDE / 2 + dx * cos + dy * sin, y: DEEP / 2 - dx * sin + dy * cos };
   }
 
   /** Stars go by as the ship flies, the near ones faster. */
@@ -982,7 +997,8 @@ export function hold(main, room) {
     for (let y = -400; y < MAP.bottom; y += 400) c.fillRect(x0 + 2, on({ x: 0, y })[1], wide - 4, 1);
     // What has nothing left is only a shadow of itself, and nobody has to find it. The Cold puts the lights out.
     const [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)];
-    const places = space.places.filter((one) => !one.isDone && (one.x > space.coldX || one.kind === "gate")).map((one) => ({ ...one, name: PLACES[one.kind][0], color: PLACES[one.kind][1] }));
+    const salvage = space.nests.filter((one) => one.isKnown && !one.isCleared && one.x > space.coldX).map((one) => ({ ...one, kind: "salvage" }));
+    const places = [...space.places, ...salvage].filter((one) => !one.isDone && (one.x > space.coldX || one.kind === "gate")).map((one) => ({ ...one, name: PLACES[one.kind][0], color: PLACES[one.kind][1] }));
     places.sort((a, b) => a.x - b.x);
     const [sx, sy] = on(ship), at = aim ?? mouse, cores = coresOf(space);
     // With all the cores on board, there is one way left, so it is the first to be shown.
@@ -1142,6 +1158,13 @@ export function hold(main, room) {
       c.fillStyle = light;
       c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     };
+    for (const it of space.nests) {
+      if (Math.hypot(it.x - ship.x, it.y - ship.y) > 260) continue;
+      c.save();
+      c.translate(it.x, it.y);
+      pests.drawSalvage(it, space.coldX, now);
+      c.restore();
+    }
     space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
       const isLit = !isDone && x > space.coldX;

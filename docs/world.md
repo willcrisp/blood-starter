@@ -41,8 +41,8 @@ Three families, and everything belongs to one of them. All of them were drawn by
 | | Who they are | What they want | How they behave |
 |---|---|---|---|
 | **Raiders** | People like you, on ships put together from other ships | Your cells and cores | They circle, shoot, and run away when it goes badly |
-| **Sentinels** | Machines of the old fleet, from the same yard as the Cinder. No one told them that it is over | To guard what they were told to guard: cores, wrecks, the Gate | They stand still until you come too close. Slow, exact, and they never give up. Mines are the smallest of them |
-| **The Hungry** | Animals of the deep dark, that lived on starlight. There isn't enough of it now | To get warm | They come to what is hottest. Ticks sit on the hull and drink, some lie still and look like rocks, and leviathans are what ticks are afraid of |
+| **Sentinels** | Machines of the old fleet, from the same yard as the Cinder. No one told them that it is over | To guard what they were told to guard: cores, wrecks, the Gate | They stand still until you come too close. Slow, exact, and they never give up. Mines are the smallest of them, and lie around what is worth having until somebody comes for it |
+| **The Hungry** | Animals of the deep dark, that lived on starlight. There isn't enough of it now | To get warm | They come to what is hottest. Ticks come in swarms, bite through the hull and drink, some lie still and look like rocks, and leviathans are what ticks are afraid of |
 
 **What glows is what counts.** The warm light in a thing is its engine, its heart or its last meal, so it is where to shoot, and what there is to win. It is true for the Cinder too, and that is why they all come.
 
@@ -65,6 +65,7 @@ All of them are leftovers of the same fleet, built of the same plates as the Cin
 | **Raider** | Raiders with a core in their hold | They are, and they won't share |
 | **Quiet rocks** | A core drifting among rocks, and nobody around | One of the rocks isn't one. It wakes up when the warmth is taken away |
 | **Yard** | An old repair dock that still works. Its arms are slow and friendly | Nobody. The one place to breathe |
+| **Salvage** | A cargo pod that broke open, with one warm light still on | A swarm: ticks, or mines. More of them, the more cores we carry |
 | **Gate** | A broken ring, far larger than the Cinder, with three empty sockets. Each lights up when a core goes in, and then the whole ring, from red to white | A leviathan, at the end |
 
 ## Words

@@ -24,7 +24,7 @@ export function mission(main, room) {
   const brief = el("p", { class: "brief" }, el("b", { class: "shout" }, room.goal), el("span", {}, "The Cold is right behind you."));
   const marks = Array.from({ length: CORES }, () => el("i", {})), line = el("p", { class: "now", role: "status" });
   main.append(el("section", { class: "cores", ariaLabel: "Cores on board" }, ...marks), line, brief);
-  let began = null, isRead = false;
+  let began = null, isRead = false, cleared = 0, clearedAt = -Infinity;
 
   /** What there is to do where we are, or nothing. */
   function advice(space, ship, cores) {
@@ -32,6 +32,7 @@ export function mission(main, room) {
     if (cores >= CORES && far(gate) < GATE_REACH) return speed < SLOW ? "Hold on, the Gate is opening" : "Stop here, the Gate is opening";
     if (cores >= CORES && space.opened > 0) return "Back into the Gate";
     if (cores >= CORES && far(gate) < GATE_SEEN) return "Stop inside the Gate";
+    if (space.seconds - clearedAt < 4) return "The salvage mends the hull";
     const here = space.places.find((one) => one !== gate && !one.isDone && far(one) < NEAR * 1.6);
     if (here && here.x > space.coldX && (here.isFree || here.kind === "rocks")) {
       if (far(here) < NEAR && speed < SLOW) return here.kind === "yard" ? "The yard repairs the ship" : "Taking the core";
@@ -49,6 +50,10 @@ export function mission(main, room) {
       began ??= space.seconds;
       if (isBusy || space.seconds - began > (isRunning || space.holes.length ? READ : LONGEST)) isRead = true;
       brief.classList.toggle("gone", isRead || space.over > 0);
+      // Who comes on board later has not cleared anything.
+      const now = space.nests.filter((one) => one.isCleared).length;
+      if (now > cleared && space.seconds - began > 0.5) clearedAt = space.seconds;
+      cleared = now;
       const cores = onBoard(space);
       marks.forEach((mark, i) => {
         mark.classList.toggle("full", i < cores);
