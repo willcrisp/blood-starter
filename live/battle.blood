@@ -22,6 +22,9 @@ const AROUND_LONG: f64 = 160.0
 /// From the engines to the tip of the bow, which are longer than the deck.
 const HULL_LEFT: f64 = -50.0
 const HULL_RIGHT: f64 = 210.0
+/// How far the plates stick out from the deck to each side, and how wide half of the hull is at the tip of the bow.
+const PLATES: f64 = 1.5
+const TIP: f64 = 4.0
 
 /// What our guns turn around, outside of the hull, in the order of `GUNNERS`.
 pub const PIVOTS: [Spot; 6] = [Spot { x: 40.0, y: -1.5 }, Spot { x: 71.0, y: -1.5 }, Spot { x: 107.0, y: -1.5 }, Spot { x: 40.0, y: 23.5 }, Spot { x: 69.0, y: 23.5 }, Spot { x: 109.0, y: 23.5 }]
@@ -54,6 +57,12 @@ pub const HOT: u64 = 200
 const COOL: u64 = 3
 const COOL_JAMMED: u64 = 2
 const FOE_SHELL: f64 = 28.0
+/// Moments that their shells still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
+const FLIES_ON: u64 = 20
+/// One hit in so many starts a fire, and the others make a hole. How far inside a hole is, and a fire in the rooms along the hull and in the hall.
+const FIERY: u64 = 3
+const BEHIND_HULL: f64 = 1.8
+const IN_ROOM: f64 = 3.5
 /// How much slower the ship gets when it shoots, and how much of its speed a shell that hits gives to it.
 const KICK: f64 = 0.02
 const HIT: f64 = 0.08
@@ -135,7 +144,7 @@ priv fn build_of(kind: Kind) -> Build {
     }
 }
 
-/// A shell in space. Theirs goes off after `left` moments, wherever it is then. `step` is how much damage one of ours does (see `round_damage`), and `BIG` for the main cannon.
+/// A shell in space. Theirs goes off when it touches the hull, and is gone after `left` moments if it doesn't. `step` is how much damage one of ours does (see `round_damage`), and `BIG` for the main cannon.
 @derive(Copy, std.Json)
 pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub step: u64 }
 
@@ -261,6 +270,22 @@ priv fn depth(kind: Kind, at: Spot) -> f64 {
 /// Whether the guard is below us. Then nothing that it or we shoot gets to the other.
 pub fn Space.is_below(s: Space, ship: Body, foe: Body) -> bool { s.mission.guard < STOPS && depth(s.mission.places[s.mission.guard].kind, to_deck(ship, foe.x, foe.y)) > 0.5 }
 
+/// Whether a place that is counted from our corner is inside of the hull, from the engines to the tip of the bow. The same as `isInHull` in `web/hold.js`.
+pub fn is_in_hull(at: Spot) -> bool {
+    if at.x < HULL_LEFT || at.x > HULL_RIGHT { return false }
+    let half = DEEP / 2.0 + PLATES
+    let wide = if at.x < WIDE { half } else { half - (half - TIP) * (at.x - WIDE) / (HULL_RIGHT - WIDE) }
+    (at.y - DEEP / 2.0).abs() < wide
+}
+
+/// The place on board right behind one on the hull.
+priv fn behind_hull(at: Spot) -> Spot {
+    // At the engines and at the bow, the nearest room is the one at that end.
+    if at.x < BEHIND_HULL { return Spot { x: BEHIND_HULL, y: std.num.clamp(at.y, BEHIND_HULL, DEEP - BEHIND_HULL) } }
+    if at.x > WIDE - BOW { return Spot { x: std.num.min(at.x, WIDE - 4.0), y: std.num.clamp(at.y, 6.0, DEEP - 6.0) } }
+    Spot { x: at.x, y: if at.y < DEEP / 2.0 { BEHIND_HULL } else { DEEP - BEHIND_HULL } }
+}
+
 /// Our ship gets this much faster at once, as seen on board, and what is on board stays behind.
 pub fn Space.shove(mut s: Space, x: f64, y: f64) {
     for b in mut s.bodies {
@@ -307,7 +332,7 @@ priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     let y = at.y - from.y
     let left = ((x * x + y * y).sqrt() / FOE_SHELL / MOMENT).round().to_u64() + 1
     let seconds = left.to_f64() * MOMENT
-    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left, is_ours: false, step: 0 })
+    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left: std.num.min(left + FLIES_ON, 250), is_ours: false, step: 0 })
 }
 
 pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
@@ -355,10 +380,13 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
         } else if s.fit.up > 0 && is_in_shield(to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)) {
             s.shells[i].left = 0
             s.is_shielded()
-        } else if one.left == 0 {
+        } else {
             let at = to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)
+            if !is_in_hull(at) { continue }
+            s.shells[i].left = 0
             let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
-            s.burst(at.x, at.y, v.x, v.y)
+            let inside = behind_hull(at)
+            s.burst(inside.x, inside.y, v.x, v.y)
         }
     }
     s.shells.retain { one => one.left > 0 }
@@ -420,7 +448,13 @@ pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
     if !is_aboard(x, y) || s.hull == 0 { return }
     s.hull -= 1
     let at = beside_reactor(x, y)
-    if s.hull % 3 == 0 { s.kindle(at.x, at.y) } else { s.tear(at.x, at.y, PATCH) }
+    // Always another one, but the same on both sides.
+    if pick(s.mission.seed + s.time, 90, FIERY) == 0 {
+        // Inside, now in the room behind the hull and then in the hall.
+        let deep = if pick(s.mission.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else { IN_ROOM }
+        let there = beside_reactor(x, if y < DEEP / 2.0 { std.num.max(y, deep) } else { std.num.min(y, DEEP - deep) })
+        s.kindle(there.x, there.y)
+    } else { s.tear(at.x, at.y, PATCH) }
     s.shove(vx * HIT, vy * HIT)
     for b in mut s.bodies {
         if is_ship(b.id) || b.is_up { continue }

@@ -65,7 +65,7 @@ Each family has a color of its own, and a shape that can be told from the others
 | | |
 |---|---|
 | Our shells | Bone, with a thin trail. Those of the main cannon are large and nearly white, with a warm glow |
-| Theirs | `#ff4258`, with a thicker trail |
+| Theirs | `#ff4258`, with a thicker trail. They always go off on the outside of the hull, where a ring closes in before. Inside, that makes a hole at the wall, or now and then a fire |
 | A guard | It keeps its distance, so that whoever shoots sees all of it with space around it. To get to our other side, it goes down first: smaller and darker until it is a dim shape, and only then below the hull. At full size and bright, it is next to us, and never comes at us. While it is down there, nothing hits it and it doesn't shoot |
 | A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember |
 | A hole | Black with a torn edge of ember |
