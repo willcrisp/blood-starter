@@ -21,7 +21,7 @@ const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3]
 /** How much the floor of each of the `ROOMS` rings when someone runs on it, from 0 to 1: most in the engine room, and hardly in the supplies, at the star map and at the helm. */
 const RINGS = [0.45, 1, 0.15, 0.6, 0.6, 0.05, 0.6, 0.6, 0.6, 0.15, 0.6, 0.8];
 /** How far one hears someone else's steps, what hands do, the guns, holes and fires, and the blast of the star, in units. */
-const HEARS = { step: 16, hands: 22, gun: 60, trouble: 16, blast: 300 };
+const HEARS = { step: 16, hands: 22, gun: 60, charge: 30, engine: 22, trouble: 16, blast: 300 };
 /** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
 const GUNS = [[40, -1.5, 40, 3], [71, -1.5, 71, 3], [107, -1.5, 107, 3], [40, 23.5, 40, 19], [69, 23.5, 69, 19], [109, 23.5, 109, 19]].map(([x, y, sx, sy]) => ({ x, y, isUpper: y < 0, stand: { x: sx, y: sy } }));
 /** The main cannon, in the room above the hall, and the stairs up to it: `CANNON` and `STAIRS` in live/cannon.blood. `barrel` is how far its shots leave from its middle, and `halfway` is where one comes to the other floor. */
@@ -559,6 +559,8 @@ export function hold(main, room) {
     for (const id of heard.hands.keys()) if (!crew.some((one) => one.id === id)) heard.hands.delete(id);
     if (space.over) return keep({});
     const outside = all.find((one) => one.id === SHIP), gap = outside ? gapTo(space, outside) : Infinity;
+    // Of all rail guns that charge, the one that is the loudest for us
+    const charging = barrels.map(({ charge }, i) => [charge, ...from(GUNS[i], HEARS.charge)]).filter(([part]) => part > 0).sort((a, b) => b[1] - a[1])[0];
     // The nearer to the reactor, the louder.
     keep({
       hum: [me ? heat * (0.5 + 0.5 * from(REACTOR, 60)[0]) : 0],
@@ -566,6 +568,8 @@ export function hold(main, room) {
       roar: [Math.min(1, Math.max(0, 1 - gap / HEARS.blast)) ** 1.5, outside ? (Math.cos(Math.atan2(space.star.y - outside.y, space.star.x - outside.x) - space.heading)) * 0.7 : 0],
       leak: nearestOf(space.holes, HEARS.trouble),
       fire: nearestOf(space.fires, HEARS.trouble),
+      engine: [...from(REACTOR, HEARS.engine), 0.94 + 0.16 * heat],
+      charge: charging ? [charging[1] * (0.4 + 0.6 * charging[0]), charging[2], 0.6 + 1.1 * charging[0]] : [0],
       gatling: nearestOf(GUNS.filter((_, i) => barrels[i].isRoaring), HEARS.gun),
       flame: nearestOf(GUNS.filter((_, i) => barrels[i].isBurning), HEARS.gun),
       spray: nearestOf(crew.filter(sprayed), HEARS.trouble),
@@ -872,7 +876,7 @@ export function hold(main, room) {
   }
 
   /** How each gun is shown: its make, where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
-  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, isBurning: false, flames: [] }));
+  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, charge: 0, isBurning: false, flames: [] }));
   /** The one that we had last, for the dark around it while it goes away. */
   let lastGun = GUNS[0];
 
@@ -894,7 +898,7 @@ export function hold(main, room) {
     // The slowest one shoots ten times a second.
     const isRoaring = !make && now - shown.shotAt < 170;
     if (shown.isRoaring && !isRoaring) play(echo, ...from(gun, HEARS.gun));
-    Object.assign(shown, { heat, load, make, isRoaring, isBurning: pulls && make === FLAMES });
+    Object.assign(shown, { heat, load, make, isRoaring, charge: full, isBurning: pulls && make === FLAMES });
     drawFlame(gun, shown, values, seconds, now);
     const isShooting = !make && now - shown.shotAt < 90, back = isShooting ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
     const [tx, ty] = [gun.x + Math.cos(shown.aim) * (BARREL - 0.4), gun.y + Math.sin(shown.aim) * (BARREL - 0.4)];
