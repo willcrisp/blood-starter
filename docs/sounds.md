@@ -6,6 +6,8 @@ All of them are CC0 1.0, which means that anyone may use them for anything and n
 |---|---|---|---|
 | `sound-gatling.mp3`, `sound-echo.mp3` | A C-RAM, which is the CIWS of a ship on land: 76 rounds in a second, and how that rolls away when it stops | ["C-RAM - Firing (+ Echo)" by gurkenjaeger13](https://freesound.org/s/621817/) | `cram.mp3` |
 | `sound-rail.mp3` | A rail gun in a test of the US government | ["Railgun - Extremely LOUD Cannon" by qubodup](https://freesound.org/s/162260/) | `railgun.mp3` |
+| `sound-charge.mp3` | The rail gun charges: a buzz made for that, which `web/sound.js` makes rise | ["Railgun_ChargeLoop" by BaggoNotes](https://freesound.org/s/785400/) | `charge.mp3` |
+| `sound-engine.mp3` | The hum of the engine room, made with a synthesizer | ["explorer star cruiser engine room background hum loop" by qubodup](https://freesound.org/s/861431/) | `engine.mp3` |
 | `sound-boom.mp3` | A tank shoots, a little lower | ["Tank Shots" by qubodup](https://freesound.org/s/239135/), from a video of the US Army | `tank.mp3` |
 | `sound-bolt-1.mp3` to `sound-bolt-3.mp3` | A Tesla coil at a show: the strike, and the buzz after it | ["high-voltage-discharge-1.wav" by follytowers](https://freesound.org/s/415960/) | `tesla.mp3` |
 | `sound-flame.mp3` | A burner that melts asphalt, 4 seconds that go round | ["FLAME_THROWER.wav" by Guialgarve](https://freesound.org/s/572395/) | `flame.mp3` |

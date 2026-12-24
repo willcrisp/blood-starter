@@ -115,7 +115,7 @@ Nobody has to be told how it works, because it shows:
 
 ## Sound
 
-`web/sound.js` plays all of it. The guns are recordings, which [sounds.md](sounds.md) lists, and the rest is made of noise and plain waves, without files.
+`web/sound.js` plays all of it. The guns and the engine room are recordings, which [sounds.md](sounds.md) lists, and the rest is made of noise and plain waves, without files.
 
 - **A touch, not a show.** One should miss a sound when it is gone, and not notice when it comes. Only a hit on the hull may startle.
 - **Small feet.** Each mech is heard as it runs, one foot of the two, lighter or duller with the floor of the room (`RINGS` in `web/hold.js`), and lower when it carries something. Those of others are heard only from nearby.
@@ -132,7 +132,7 @@ Nobody has to be told how it works, because it shows:
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
 | `built`, `held` | The workshop has made something, and the shields stopped a shell |
-| `hum`, `leak`, `fire`, `spray`, `gatling`, `flame`, `roar` | As long as they last: the ship, a hole, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a flamethrower, and the blast once it is near |
+| `hum`, `engine`, `leak`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a hole, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, and the blast once it is near |
 
 ## Colors of the page
 
