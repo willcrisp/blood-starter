@@ -6,7 +6,7 @@ runs around on foot, the moment you press a key, also on a slow connection. The 
 power cells to drag between them, with the left mouse button held down, or with E to grab and E to let go. Everything else is done with Space held down: at the wheel, one
 steers by a compass, at the star map, one finds the way and tells the one at the wheel, and at one of the six guns, Gatling cannons, the left button shoots until the barrels are too hot. What can be used has a pale ring around it, and shows its key when one is near. On a phone, there is a stick, and one button that comes up next to those things.
 
-**A run** takes about ten minutes. Three cores have to get to the Gate. There are four on the star map, and most have a guard, with NPC written on it, whose shells make holes that let the air out, until someone patches them, and fires, until someone comes with an extinguisher from the supplies. To take a core, the ship has to stop next to it. The
+**A run** takes about ten minutes. Three cores have to get to the Gate. There are four on the star map, and most have a guard, whose name and strength everyone on board sees at the top of the screen, with NPC next to it, and whose shells make holes that let the air out, until someone patches them, and fires, until someone comes with an extinguisher from the supplies. To take a core, the ship has to stop next to it. The
 Cold comes from behind, and breaks the hull of who is too slow. At the Gate, the crew has to hold out for half a minute, and then they are through.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
