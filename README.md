@@ -22,7 +22,7 @@ curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install
 sh install.sh --version 0.0.19
 
 scripts/dev.sh     # http://127.0.0.1:7777
-scripts/test.sh    # every test, also with real browsers
+scripts/test.sh    # every test, also with real browsers ("quick" leaves those out)
                    # (first: npm install --prefix tests && npx --prefix tests playwright install chromium)
 ```
 

@@ -32,5 +32,5 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
 - It's OK to auto-merge a pull request if it has no conflicts.
 - `skills/` has unchanged copies. What is special here goes into this file or `docs/`.
 
-Checking: `blood check --all-errors` and `blood test` take seconds. `scripts/test.sh` is everything. More random cases: `blood test live --seeds 0:48`. A
+Checking: `blood check --all-errors` and `blood test` take seconds. `scripts/test.sh` is everything. On a branch, GitHub only runs the quick ones (`scripts/test.sh quick`). The browser tests run on main, and nothing goes live while one of them fails. So before you merge, merge main into your branch and run the browser tests of what you changed yourself: `scripts/build.sh`, then `node tests/browser.mjs WORDS`. More random cases: `blood test live --seeds 0:48`. A
 failed one prints a token: `blood test --replay TOKEN`.
