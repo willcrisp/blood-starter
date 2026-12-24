@@ -4,12 +4,12 @@ namespace live
 /// How a place and a speed on board are sent: in steps of 1/400, as far as 80 from the middle, and of 1/800, up to 40.
 const PLACES: f64 = 400.0
 const SPEEDS: f64 = 800.0
-/// How many bytes the ships, each gun and each room take. After them comes what is there once, from byte `ONCE` on, and what was built into our ship, from `FITTED` on. Then the holes, fires, shells and bodies.
+/// How many bytes the ships, each gun and each room take. After them comes what is there once, from byte `ONCE` on, and what was built into our ship, from `FITTED` on, and the swarm and the salvage, from `SWARMS` on. Then the holes, fires, shells and bodies.
 const SHIPS: u64 = 96
 const GUN: u64 = 11
 const ONCE: u64 = 186
 const FITTED: u64 = 215
-const SWARM: u64 = 221
+const SWARMS: u64 = 221
 const ALWAYS: u64 = 228
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
@@ -165,8 +165,8 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let holes = bytes[once + 13].to_u64()
     let fires = bytes[once + 14].to_u64()
     let shells = bytes[once + 15].to_u64()
-    let swarm = bytes[i + SWARM].to_u64()
-    let nest = bytes[i + SWARM + 1].to_u64()
+    let swarm = bytes[i + SWARMS].to_u64()
+    let nest = bytes[i + SWARMS + 1].to_u64()
     if swarm > SMALLS || (swarm > 0 && nest >= NESTS) { return .None }
     let marks = bytes[once + 28].to_u64()
     let trail = i + ALWAYS + (holes + fires) * HOLE_BYTES + shells * SHELL_BYTES
@@ -176,11 +176,11 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let s = Space {
         bodies: [], shells: [], holes: [], fires: [], air: [], guns: [], foe_load: bytes[once].to_u64(), hull: bytes[once + 1].to_u64(), foe_hull: bytes[once + 2].to_u64(), over: bytes[once + 3].to_u64()
         time: two(bytes, once + 4) + two(bytes, once + 6) * 65_536, shots: two(bytes, once + 8), volley: bytes[once + 10] % 2 == 1, is_awake: bytes[once + 10] / 2 % 2 == 1, mission: read_mission(bytes, once + 16, bytes[once + 11].to_u64()), burns: bytes[once + 12].to_u64(), fit: read_fit(bytes, i + FITTED)
-        swarm: [], nest, is_roused: bytes[once + 10] / 4 % 2 == 1, dive_in: bytes[i + SWARM + 2].to_u64()
+        swarm: [], nest, is_roused: bytes[once + 10] / 4 % 2 == 1, dive_in: bytes[i + SWARMS + 2].to_u64()
     }
     for k in 0..NESTS {
-        s.mission.nests[k].is_cleared = (two(bytes, i + SWARM + 3) >> k) % 2 == 1
-        s.mission.nests[k].is_known = (two(bytes, i + SWARM + 5) >> k) % 2 == 1
+        s.mission.nests[k].is_cleared = (two(bytes, i + SWARMS + 3) >> k) % 2 == 1
+        s.mission.nests[k].is_known = (two(bytes, i + SWARMS + 5) >> k) % 2 == 1
     }
     for k in 0..GUNNERS.len() {
         let at = i + SHIPS + k * GUN

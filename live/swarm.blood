@@ -1,6 +1,6 @@
 /// Swarms: many small enemies around salvage that drifts between the places on the map. They have no name and no bar at the top of the screen, and nobody has to go there.
 ///
-/// There are two kinds. Ticks bite holes that let the air out, but take no hull, and come again when they have digested. Mines go off at the hull, once. Both fly around our ship together, now on one side and then on
+/// There are two kinds. Ticks bite holes that let the air out, but take no hull, and come again when they have digested. Mines go off at the hull or at the shields, once. Both fly around our ship together, now on one side and then on
 /// the other, and come at the hull one after the other, so there is always one that is worth shooting at. A swarm is larger the more cores are on board, and smaller for a crew of one or two.
 ///
 /// All damage goes through `Space.hurt`, and `Space.nearest_small` finds one. Like all of `step`, this has no clock and no dice.
@@ -40,7 +40,7 @@ const ROUSE: f64 = 170.0
 const CALM: f64 = 260.0
 const FORGET: f64 = 450.0
 /// Moments until the first one comes at the hull. After that it is `PAUSE`, and `HASTE` less for each of them, up to 12.
-const FIRST_DIVE: u64 = 100
+const SOON: u64 = 100
 const PAUSE: u64 = 130
 const HASTE: u64 = 5
 /// How many moments they are on one side of the ship, and how far from the hull.
@@ -58,7 +58,7 @@ const PLENTY: u64 = 4
 /// The holes are this far from the edge of the deck, where hands reach them. They are small: they only take so many moments to patch, and leak less than others.
 const INSIDE: f64 = 1.8
 const BITE: u64 = 20
-/// What the salvage is good for: crates, and air in every room.
+/// What the salvage is good for: crates that come into the airlock, and air in every other room.
 const SALVAGE: u64 = 1
 const FRESH_AIR: f64 = 0.4
 
@@ -135,7 +135,7 @@ priv fn Space.meet_nest(mut s: Space, ship: Body) {
             if far > CALM || s.has_guard() { s.is_roused = false }
         } else if far < ROUSE && !s.has_guard() {
             s.is_roused = true
-            s.dive_in = FIRST_DIVE
+            s.dive_in = SOON
         }
         return
     }
@@ -229,6 +229,11 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
                 let is_above = deck.y < DEEP / 2.0
                 at = Spot { x: std.num.clamp(deck.x, 14.0, 136.0), y: if is_above { 0.0 } else { DEEP } }
                 speed = if is_tick { DIVES } else { MINE_DIVES }
+                // The shields stop a mine like a shell, and ticks slip through.
+                if !is_tick && is_in_shield(deck) && s.is_shielded() {
+                    s.swarm[i].hits = 0
+                    continue
+                }
                 let dx = deck.x - at.x
                 let dy = deck.y - at.y
                 if dx * dx + dy * dy < 4.0 {
@@ -238,7 +243,7 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
                         one.does = .Digest
                         one.left = DIGESTS
                     } else {
-                        if !s.is_shielded() { s.burst(at.x, y, 0.0, if is_above { MINE_DIVES } else { -MINE_DIVES }) }
+                        s.burst(at.x, y, 0.0, if is_above { MINE_DIVES } else { -MINE_DIVES })
                         one.hits = 0
                     }
                 }

@@ -269,7 +269,7 @@ export function hold(main, room) {
     // Small ones that are gone
     for (const one of seen?.swarm ?? []) if (space.nest === seen.nest || !space.swarm.length) if (!space.swarm.some(({ id }) => id === one.id) && Math.abs(one.x - WIDE / 2) < 200) flashes.push({ x: one.x, y: one.y, at: now, size: 3.4 });
     if (seen) for (const one of space.shells) if (one.ours && !seen.shells.some(({ id }) => id === one.id)) play(shot, ...from(one, HEARS.gun));
-    if (seen && space.fit.up < seen.fit.up) for (const one of seen.shells) if (!one.ours && !space.shells.some(({ id }) => id === one.id)) {
+    if (seen && space.fit.up < seen.fit.up) for (const one of [...seen.shells.filter((one) => !one.ours && !space.shells.some(({ id }) => id === one.id)), ...seen.swarm.filter((one) => one.does === "dive" && !space.swarm.some(({ id }) => id === one.id))]) {
       const way = Math.atan2((one.y - DEEP / 2) / SHIELD.wide, (one.x - SHIELD.x) / SHIELD.long);
       strikes.push({ way, at: now });
       play(stopped, 0.8, from(one, 60)[1]);

@@ -371,7 +371,8 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
     s.shells.retain { one => one.left > 0 }
 }
 
-priv fn is_in_shield(at: Spot) -> bool {
+/// Whether a place that is counted from our corner is inside of the shields.
+pub fn is_in_shield(at: Spot) -> bool {
     let x = (at.x - SHIELD_X) / SHIELD_LONG
     let y = (at.y - DEEP / 2.0) / SHIELD_WIDE
     x * x * x * x + y * y * y * y < 1.0

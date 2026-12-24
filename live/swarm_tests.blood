@@ -13,6 +13,13 @@ priv fn beside_nest(seed: u64, k: u64, cores: u64, crew: u64) -> Space {
     s
 }
 
+/// How many crates have come on board and are not in the ship yet.
+priv fn cargo_of(s: Space) -> u64 {
+    let n: u64 = 0
+    for b in s.bodies { if is_crate(b.id) { n += 1 } }
+    n
+}
+
 /// One of the salvages of this kind, on some map.
 priv fn some_nest(flock: Flock) -> (u64, u64) {
     for seed in 0..50u64 { for k in 0..NESTS { if Mission.new(seed).nests[k].flock == flock { return (seed, k) } } }
@@ -110,20 +117,29 @@ test "mines go off at the hull, once each, and then the salvage is ours" {
     let s = beside_nest(at.0, at.1, 0, 4)
     step(mut s)
     let n = s.swarm.len()
-    let least = HULL
-    let crates = s.fit.made
-    for _i in 0..1500u64 {
-        step(mut s)
-        least = std.num.min(least, s.hull)
+    for _i in 0..1500u64 { step(mut s) }
+    assert n == 3 && s.hull == HULL - n && cargo_of(s) == SALVAGE && s.mission.nests[at.1].is_cleared && s.nest == NOWHERE && s.swarm.len() == 0
+}
+
+test "the shields stop a mine each, but no ticks" {
+    for flock in [Flock.Mines, Flock.Ticks] {
+        let at = some_nest(flock)
+        let s = beside_nest(at.0, at.1, 0, 4)
+        s.bodies.push(resting(CELL + 9, SHIELD.x, SHIELD.y))
+        s.fit.shield = 2
+        s.fit.up = 2
+        for _i in 0..1500u64 {
+            s.fit.charge = 0
+            step(mut s)
+        }
+        if flock == .Mines { assert s.fit.up == 0 && s.hull == HULL - 1 && s.mission.nests[at.1].is_cleared } else { assert s.fit.up == 2 && s.holes.len() > 0 && s.hull == HULL }
     }
-    assert n == 3 && least == HULL - n && s.hull == HULL - n && s.fit.made == crates + SALVAGE && s.mission.nests[at.1].is_cleared && s.nest == NOWHERE && s.swarm.len() == 0
 }
 
 test "our rounds hit them, and with the last one gone, the salvage is ours" {
     let at = some_nest(.Ticks)
     let s = beside_nest(at.0, at.1, 0, 4)
     s.hull = 10
-    let crates = s.fit.made
     step(mut s)
     let n = s.swarm.len()
     for k in 0..n * TICK_HITS {
@@ -133,7 +149,7 @@ test "our rounds hit them, and with the last one gone, the salvage is ours" {
         step(mut s)
         assert s.shells.len() == 0
     }
-    assert s.swarm.len() == 0 && s.mission.nests[at.1].is_cleared && s.hull == 10 && s.fit.made == crates + SALVAGE
+    assert s.swarm.len() == 0 && s.mission.nests[at.1].is_cleared && s.hull == 10 && cargo_of(s) == SALVAGE
     // They don't come back.
     for _i in 0..50u64 { step(mut s) }
     assert s.swarm.len() == 0
