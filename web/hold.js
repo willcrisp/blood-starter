@@ -27,7 +27,10 @@ const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** How places are called on the map, and their color. Those with a core glow. The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
 const PLACES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"] };
-const MAP = { left: -360, right: 3480, top: -660, bottom: 660 }, NEAR = 45, GATE_REACH = 90, FROST = "#bfe9ff", NOWHERE = 255;
+const MAP = { left: -360, right: 3480, top: -660, bottom: 660 }, NEAR = 45, GATE_REACH = 90, CORES = 3, FROST = "#bfe9ff", NOWHERE = 255;
+/** The Gate is the last of the places. Its three sockets are this far from its middle, the first one at the top. It wakes up as soon as there is a core for each of them on board. */
+const gateOf = ({ places }) => places.at(-1), coresOf = ({ places }) => places.filter((one) => one.isDone).length, isAwaited = (space) => coresOf(space) >= CORES;
+const GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / CORES), GATE_RING = 60;
 const SEAT = { x: 143, y: 11 }, WHEEL = { x: 145.5, y: 11 }, SEAT_REACH = 2.6, SEATED = 0.4;
 /** The reactor in the engine room, `REACTOR` in live/space.blood, and how far its light goes. The rest of it is in the picture. */
 const REACTOR = { x: 5.8, y: 11, core: 1.8, light: 7 };
@@ -324,6 +327,7 @@ export function hold(main, room) {
       left += Math.sin(now / 17) * shake * 5;
       top += Math.cos(now / 13) * shake * 5;
     }
+    if (isAwaited(space) && !space.over) drawBeacon(ship, space, now);
     drawFlames(ship, now, ratio);
     drawPlaces(ship, space.heading, now);
     if (space.guard < NOWHERE) drawFoe(foe, space, now);
@@ -372,7 +376,7 @@ export function hold(main, room) {
     drawHullLeft(space.hull);
     if (space.over > ENDING && !end) main.append((end = ending({ isWon: space.hull > 0, line: verdict(space) })));
     if (space.over) return;
-    if (me && me === pilot) drawCompass(space.heading, ship);
+    if (me && me === pilot) drawCompass(ship, space, now);
     else if (isNavigator) drawMap(ship, foe, space, now);
   }
 
@@ -923,16 +927,16 @@ export function hold(main, room) {
     return [(isBack && meters >= 10 ? "\u2212" : "") + number, unit];
   }
 
-  /** What the helmsman goes by: a compass, as a tape that goes by under a mark, and how fast the ship is. Where to go is for the navigator to say. */
-  function drawCompass(heading, ship) {
-    const wide = Math.min(440, width - 230), x = width / 2, y = 12, now = (heading * 180) / Math.PI + 90, each = wide / 90;
+  /** What the helmsman goes by: a compass, as a tape that goes by under a mark, and how fast the ship is. Where to go is for the navigator to say, until the Gate is awake: that one has a ring on the tape, for the mark to be in. */
+  function drawCompass(ship, space, now) {
+    const { heading } = space, wide = Math.min(440, width - 230), x = width / 2, y = 12, ahead = (heading * 180) / Math.PI + 90, each = wide / 90;
     drawPanel(x - wide / 2, y, wide, 74);
     c.save();
     c.beginPath();
     c.rect(x - wide / 2 + 6, y, wide - 12, 74);
     c.clip();
-    for (let at = Math.ceil((now - 50) / 5) * 5; at < now + 50; at += 5) {
-      const px = x + (at - now) * each, isLong = at % 10 === 0;
+    for (let at = Math.ceil((ahead - 50) / 5) * 5; at < ahead + 50; at += 5) {
+      const px = x + (at - ahead) * each, isLong = at % 10 === 0;
       c.fillStyle = isLong ? "#eadccb" : "#6b6f78";
       c.fillRect(px - 1, y + 6, 2, isLong ? 12 : 7);
       const round = ((at % 360) + 360) % 360;
@@ -948,8 +952,25 @@ export function hold(main, room) {
     say(three(degrees(heading)), x - aside, y + 55, size, "#f2f2f2");
     say(number, x + aside + 2, y + 55, size, "#f2f2f2", undefined, "right");
     say(unit, x + aside + 6, y + 57, size * 0.46, "#a2a2a2", '"IBM Plex Mono", monospace', "left");
+    if (!isAwaited(space)) return;
+    const gate = gateOf(space), way = Math.atan2(gate.y - ship.y, gate.x - ship.x) - heading, off = Math.atan2(Math.sin(way), Math.cos(way)) * (180 / Math.PI) * each, edge = wide / 2 - 20;
+    // Inside of it, every way is right.
+    if (Math.hypot(gate.x - ship.x, gate.y - ship.y) < GATE_REACH) return;
+    c.strokeStyle = "#ff8a3c";
+    c.lineWidth = 3.5;
+    c.globalAlpha = 0.85 + 0.15 * Math.sin(now / 500);
+    c.beginPath();
+    if (Math.abs(off) < edge) c.arc(x + off, y + 11, 10, 0, 7);
+    else {
+      // It is further round than the tape goes, on this side.
+      const side = Math.sign(off), px = x + side * edge;
+      for (const [dx, dy] of [[0, -9], [9, 0], [0, 9]]) c.lineTo(px + dx * side, y + 37 + dy);
+    }
+    c.stroke();
+    c.globalAlpha = 1;
   }
 
+  let wasAwaited = false;
   /** The star map: where we are and where we fly, the places one could go to, and which way the one is that the mouse or the keys point at. */
   function drawMap(ship, foe, space, now) {
     const deep = Math.min(height - 90, ((width - 24) * (MAP.bottom - MAP.top)) / (MAP.right - MAP.left) + 64), one = (deep - 64) / (MAP.bottom - MAP.top), wide = (MAP.right - MAP.left) * one;
@@ -963,7 +984,10 @@ export function hold(main, room) {
     const [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)];
     const places = space.places.filter((one) => !one.isDone && (one.x > space.coldX || one.kind === "gate")).map((one) => ({ ...one, name: PLACES[one.kind][0], color: PLACES[one.kind][1] }));
     places.sort((a, b) => a.x - b.x);
-    const [sx, sy] = on(ship), at = aim ?? mouse;
+    const [sx, sy] = on(ship), at = aim ?? mouse, cores = coresOf(space);
+    // With all the cores on board, there is one way left, so it is the first to be shown.
+    if (cores >= CORES && !wasAwaited) picked = places.findIndex((one) => one.kind === "gate");
+    wasAwaited = cores >= CORES;
     if (at) {
       const far = places.map((one) => Math.hypot(on(one)[0] - at[0], on(one)[1] - at[1]));
       picked = far.indexOf(Math.min(...far));
@@ -1011,7 +1035,26 @@ export function hold(main, room) {
         c.arc(x, y, size * 0.32, 0, 7);
         c.fill();
       }
-      say(place.name, x, y + size + 13, 13, place === to ? "#f2f2f2" : "#a2a2a2");
+      if (place.kind === "gate") {
+        // Its sockets, and for how many of them there is a core on board
+        GATE_SOCKETS.forEach((way, k) => {
+          c.fillStyle = k < cores ? "#ff6a2c" : "#0b0c0f";
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.arc(x + Math.cos(way) * size, y + Math.sin(way) * size, 4, 0, 7);
+          c.fill();
+          c.stroke();
+        });
+        if (cores >= CORES) {
+          c.strokeStyle = "#ff8a3c";
+          c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 500);
+          c.beginPath();
+          c.arc(x, y, size + 8, 0, 7);
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+      }
+      say(place.name, x, y + size + 13 + (place.kind === "gate" ? 6 : 0), 13, place === to ? "#f2f2f2" : "#a2a2a2");
     }
     // Whoever comes after us is where they are.
     if (space.guard < NOWHERE && space.foeHull > 0) {
@@ -1105,15 +1148,7 @@ export function hold(main, room) {
       c.save();
       c.translate(x, y);
       if (kind === "gate") {
-        const cores = space.places.filter((one) => one.isDone).length, open = space.opened;
-        if (open > 0) glow(0, 0, 30 + open * 90, `rgb(255 ${Math.round(74 + open * 140)} ${Math.round(38 + open * 130)} / ${0.2 + open * 0.6})`);
-        show("gate");
-        show("gate-light", open * (0.85 + 0.15 * Math.sin(now / 90)));
-        // Each core that came along lights up one of its three sockets
-        if (open > 0) for (let k = 0; k < cores; k++) {
-          const way = -Math.PI / 2 + (k * Math.PI * 2) / 3;
-          glow(Math.cos(way) * 60, Math.sin(way) * 60, 11, "#ff6a2c");
-        }
+        drawGate(Math.hypot(x - ship.x, y - ship.y), space, now, { show, glow, ring });
       } else if (kind === "yard") {
         show("yard");
         if (x > space.coldX) show("yard-light", 0.85 + 0.15 * Math.sin(now / 500));
@@ -1147,11 +1182,89 @@ export function hold(main, room) {
           c.arc(0, 0, NEAR, -Math.PI / 2, -Math.PI / 2 + space.taken * Math.PI * 2);
           c.stroke();
         }
-      } else if (kind === "gate") ring(GATE_REACH, 0.4, "#eadccb50", [2, 4]);
+      }
       c.restore();
     });
     drawCold(ship.x - 400, Math.min(space.coldX, ship.x + 400), ship.y - 400, ship.y + 400, 0.8);
     c.restore();
+  }
+
+  /** The Gate, around 0, 0. Its sockets show how many cores it still needs. With all of them on board, it glows a little and has the outline of our ship in its middle, turned as we are: that is where to stop.
+   * Then light runs once around the ring, from the top, and when it is all lit, we are through. `far` is how far away we are. */
+  function drawGate(far, space, now, { show, glow, ring }) {
+    const cores = coresOf(space), open = space.opened, isAwake = cores >= CORES, isIn = isAwake && far < GATE_REACH, breath = 0.5 + 0.5 * Math.sin(now / 700), top = -Math.PI / 2, end = top + open * Math.PI * 2;
+    if (isAwake) glow(0, 0, 40 + open * 80, `rgb(255 ${Math.round(74 + open * 140)} ${Math.round(38 + open * 130)} / ${0.15 + open * 0.6})`);
+    show("gate");
+    if (isAwake) show("gate-light", 0.12 + 0.1 * breath);
+    if (open > 0) {
+      c.save();
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.arc(0, 0, 80, top, end);
+      c.clip();
+      show("gate-light");
+      c.restore();
+      if (open < 1) glow(Math.cos(end) * GATE_RING, Math.sin(end) * GATE_RING, 12, "#ff6a2c");
+    }
+    GATE_SOCKETS.forEach((way, k) => {
+      const [x, y] = [Math.cos(way) * GATE_RING, Math.sin(way) * GATE_RING];
+      if (k < cores) return glow(x, y, isAwake ? 12 : 8, "#ff6a2c");
+      c.lineWidth = 0.7;
+      c.strokeStyle = `rgb(234 220 203 / ${0.35 + 0.35 * breath})`;
+      c.beginPath();
+      c.arc(x, y, 6, 0, 7);
+      c.stroke();
+    });
+    if (!isAwake) return;
+    // As near as this is enough, and it is brighter while it counts.
+    ring(GATE_REACH, isIn ? 0.9 : 0.5, isIn ? "#ff8a3c" : "#ff6a2c90", isIn ? [] : [2, 3]);
+    const outline = outlineOf(), alpha = Math.min(1, Math.max(0, far - 12) / 30) * (0.55 + 0.25 * breath);
+    if (!outline || alpha <= 0) return;
+    const [{ x, y }] = PICTURES;
+    c.save();
+    c.rotate(space.heading);
+    c.globalAlpha = alpha;
+    c.drawImage(outline, x - WIDE / 2, y - DEEP / 2, outline.width / OUTLINE, outline.height / OUTLINE);
+    c.restore();
+  }
+
+  /** The edge of our ship in bone, with `OUTLINE` pixels for a unit, or null until its picture is there. */
+  function outlineOf() {
+    const [{ picture, scale: size }] = PICTURES;
+    if (outline || !picture.naturalWidth) return outline;
+    const shape = shrink(picture, OUTLINE / size), ink = shape.getContext("2d");
+    ink.globalCompositeOperation = "source-in";
+    ink.fillStyle = "#eadccb";
+    ink.fillRect(0, 0, shape.width, shape.height);
+    outline = document.createElement("canvas");
+    [outline.width, outline.height] = [shape.width, shape.height];
+    const o = outline.getContext("2d");
+    for (let i = 0; i < 16; i++) o.drawImage(shape, Math.cos((i * Math.PI) / 8) * 4, Math.sin((i * Math.PI) / 8) * 4);
+    o.globalCompositeOperation = "destination-out";
+    o.drawImage(shape, 0, 0);
+    // A little of it inside too, so that it reads as a ship and not as lines
+    o.globalCompositeOperation = "source-over";
+    o.globalAlpha = 0.12;
+    o.drawImage(shape, 0, 0);
+    return outline;
+  }
+  const OUTLINE = 5;
+  let outline = null;
+
+  /** The light of the Gate once it is awake, which everyone sees from anywhere: where it is, or at the edge of the screen on its side. The nearer, the brighter. */
+  function drawBeacon(ship, space, now) {
+    const gate = gateOf(space), [dx, dy] = [gate.x - ship.x, gate.y - ship.y], [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)], [mx, my] = [width / 2, height / 2];
+    const [x, y] = [left + (WIDE / 2 + dx * cos + dy * sin) * scale - mx, top + (DEEP / 2 - dx * sin + dy * cos) * scale - my], part = Math.min(1, mx / Math.max(1, Math.abs(x)), my / Math.max(1, Math.abs(y)));
+    // The further it comes onto the screen, the more its own light is enough.
+    const fade = 1 - Math.max(0, Math.min(mx - Math.abs(x), my - Math.abs(y))) / (45 * scale);
+    if (fade <= 0) return;
+    const near = Math.max(0, 1 - Math.hypot(dx, dy) / 1600), reach = Math.max(width, height) * 0.36 * (0.7 + 0.5 * near), [px, py] = [mx + x * part, my + y * part], light = c.createRadialGradient(px, py, 0, px, py, reach);
+    ["#ffe2b8", "#ff8a3c90", "#ff4a2638", "#ff4a2600"].forEach((color, i) => light.addColorStop([0, 0.12, 0.4, 1][i], color));
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    c.globalAlpha = fade * (0.55 + 0.35 * near) * (0.9 + 0.1 * Math.sin(now / 700));
+    c.fillStyle = light;
+    c.fillRect(px - reach, py - reach, reach * 2, reach * 2);
+    c.globalAlpha = 1;
   }
 
   /** Rooms without power are dark. */
