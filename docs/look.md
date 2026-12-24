@@ -66,6 +66,7 @@ Each family has a color of its own, and a shape that can be told from the others
 |---|---|
 | Our shells | Bone, with a thin trail. Those of the main cannon are large and nearly white, with a warm glow |
 | Theirs | `#ff4258`, with a thicker trail |
+| A guard | It keeps its distance, so that whoever shoots sees all of it with space around it. To get to our other side, it goes down first: smaller and darker until it is a dim shape, and only then below the hull. At full size and bright, it is next to us, and never comes at us. While it is down there, nothing hits it and it doesn't shoot |
 | A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember |
 | A hole | Black with a torn edge of ember |
 | No air | The room gets darker and frost grows in from the walls. It blinks when one can no longer breathe |
@@ -89,7 +90,7 @@ The Cinder has its roof off. The ship and the mechs are pictures from straight a
 **What can be used has a ring in bone around it, and nothing else has.** Consoles, screens, boxes and the reactor are only there to be looked at, so they never get one. The ring is brighter when hands reach it, and a broken line when it has no power. In it, or on it, is a sign: a bolt on the cells and on
 the sockets that they fit in, a wheel, crosshairs, a map, a gear at the workshop, a box on its belt. On a computer, the key for it is above, with one word. Whoever carries a cell sees the free sockets shine. The signs are `SIGNS` in `web/use.js`.
 
-Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. What someone else would need to know, they have to be told.
+Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. That view is wide enough for the largest of those who come for us. What someone else would need to know, they have to be told.
 
 ## The star map
 
