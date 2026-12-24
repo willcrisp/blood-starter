@@ -120,7 +120,9 @@ async function fly(page, held, number) {
     return { ...ship, heading: room.space.heading, to: room.space.places[number] };
   }, number);
   const turn = Math.atan2(to.y - y, to.x - x) - heading, off = Math.atan2(Math.sin(turn), Math.cos(turn)), far = Math.hypot(to.x - x, to.y - y), speed = Math.hypot(vx, vy);
-  const want = { KeyD: far > 50 && off > 0.15, KeyA: far > 50 && off < -0.15, KeyW: far > 50 && speed < 15, KeyS: far < 40 && speed > 2 };
+  // Only an engine that burns takes away what is left of another way.
+  const ahead = vx * Math.cos(heading) + vy * Math.sin(heading), isAside = Math.abs(vy * Math.cos(heading) - vx * Math.sin(heading)) > 1;
+  const want = { KeyD: far > 50 && off > 0.15, KeyA: far > 50 && off < -0.15, KeyW: far > 50 && ahead < (isAside ? 20 : 15), KeyS: far < 40 ? speed > 2 : ahead > 22 };
   for (const [code, is] of Object.entries(want)) {
     if (is === held.has(code)) continue;
     await page.keyboard[is ? "down" : "up"](code);
@@ -641,8 +643,9 @@ const tests = {
     const heading = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.heading));
     const [from, there] = [await thing(ann, 64_000), await thing(bob, 64_000)], [hers, his] = [await heading(ann), await heading(bob)];
     assert.ok(hers > 0.15 && Math.abs(hers - his) < 0.01, JSON.stringify({ hers, his }));
-    // It goes on by itself, where the bow points.
-    assert.ok(from.vx > 3 && Math.abs(Math.atan2(from.vy, from.vx) - hers) < 0.02 && Math.hypot(from.vx - there.vx, from.vy - there.vy) < 0.01, JSON.stringify({ from, there, hers }));
+    // It goes on by itself, the way it went when the engines stopped, and not where the bow has turned to since then.
+    const way = Math.atan2(from.vy, from.vx);
+    assert.ok(from.vx > 3 && way > 0.05 && way < hers - 0.02 && Math.hypot(from.vx - there.vx, from.vy - there.vy) < 0.01, JSON.stringify({ from, there, hers }));
     // Who reads the map stands still, and the keys are for the map.
     await toMap(ann);
     await ann.keyboard.press("KeyE");
@@ -865,9 +868,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([23, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([24, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [23, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [24, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
@@ -966,7 +969,8 @@ const tests = {
     assert.equal(await pace(page), "0 m/s");
     await finger("touchMove", 1, 160, 600);
     await until("the ship to fly", async () => Math.hypot((await ship()).vx, (await ship()).vy) > 5);
-    await until("the most it can do", async () => (await pace(page)) === "2.6 km/s");
+    // There is no top speed.
+    await until("it to get faster and faster", async () => /^[5-9]\.\d km\/s$/.test(await pace(page)));
     await finger("touchMove", 1, 40, 600);
     await until("the ship to go back", async () => /^\u2212\d+ m\/s$/.test(await pace(page)));
     await finger("touchMove", 1, 160, 600);
