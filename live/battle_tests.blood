@@ -198,6 +198,41 @@ priv fn comes_around(k: u64) {
     assert is_above && is_below
 }
 
+test "a guard that changes sides is deep below us before it gets to the hull, and there it neither shoots nor gets hit" {
+    for k in 0..STOPS {
+        if k == 2 { continue }
+        let s = found_at(k)
+        let kind = s.mission.places[k].kind
+        let build = build_of(kind)
+        let reach = if build.looks { build.mid.abs() + build.long } else { build.deep }
+        let was_below = false
+        for _i in 0..1800u64 {
+            // Always ready to shoot
+            s.foe_load = 1
+            s.hull = HULL
+            s.shells = []
+            let is_down = s.is_below(s.find(SHIP), s.find(FOE))
+            step(mut s)
+            assert !is_down || s.shells.len() == 0
+            let ship = s.find(SHIP)
+            let foe = s.find(FOE)
+            let at = to_deck(ship, foe.x, foe.y)
+            let deep = depth(kind, at)
+            let gap = std.num.max(0.0 - at.y, at.y - DEEP)
+            // It is drawn half as large at the bottom, so this is what one sees of it next to the hull.
+            assert deep == 1.0 || gap > reach * (1.0 - deep / 2.0) || at.x < HULL_LEFT || at.x > HULL_RIGHT
+            if !s.is_below(ship, foe) { continue }
+            was_below = true
+            s.shells = [Shell { id: 1, x: foe.x, y: foe.y, vx: foe.vx, vy: foe.vy, left: 2, is_ours: true, step: 0 }]
+            s.move_shells(ship, foe)
+            assert s.shells.len() == 1 && s.foe_hull == FOE_HULL
+            s.shells = []
+        }
+        // The leviathan swims around us, and all others go through below.
+        assert was_below == (kind != .Gate)
+    }
+}
+
 test "without air one passes out, and comes to in the hall" {
     let s = alone(6.0, 15.0)
     let is_out = false
