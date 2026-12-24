@@ -147,30 +147,30 @@ test "shields: they need a cell, take time to charge, and stop as many shells as
     assert s.fit.up == 0
 }
 
-test "loot: each guard that is beaten leaves more crates than the last, one that gives up leaves none, and the yard has one" {
+test "loot: a guard that is beaten leaves what its place has, a barge and a yard give theirs once, and a guard that gives up leaves nothing" {
     let s = Space.new()
-    let had: u64 = 0
-    let beaten: u64 = 0
-    // The one at 2 is the yard.
-    for i in [0u64, 1, 3, 4] {
-        for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, s.mission.places[i].x, s.mission.places[i].y) } }
-        s.mission.guard = i
-        s.foe_hull = 0
-        s.burns = 0
-        for _k in 0..70u64 { step(mut s) }
-        assert s.fit.made - had == std.num.min(LOOT + beaten, LOOT_MOST)
-        had = s.fit.made
-        beaten += 1
+    let all: u64 = 0
+    for i in 0..GATE {
+        let p = s.mission.places[i]
+        for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, p.x, p.y) } }
+        if has_core(p.kind) {
+            s.mission.guard = i
+            s.foe_hull = 0
+            s.burns = 0
+        }
+        for _k in 0..TAKE * 2 { step(mut s) }
+        all += p.crates
+        assert p.crates > 0 && s.fit.made == all
+        // The one among the rocks wakes up after that, and nobody shoots at it.
+        s.mission.guard = NOWHERE
+        s.hull = HULL
     }
-    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, s.mission.places[2].x, s.mission.places[2].y) } }
-    for _k in 0..70u64 { step(mut s) }
-    assert s.fit.made == had + 1
     // Far away from everything, a guard gives up.
     s.bring_foe(Spot { x: 0.0, y: 0.0 }, 9)
     s.mission.guard = 0
-    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, -9000.0, 0.0) } }
+    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, 0.0, -9000.0) } }
     for _k in 0..70u64 { step(mut s) }
-    assert s.fit.made == had + 1
+    assert s.fit.made == all
 }
 
 test "a crew of two gets a better start than one of four" {
@@ -186,7 +186,7 @@ test "what was built is sent" (random: u64) {
     let s = Space.new()
     s.fit = Fit {
         speed: dice.below(4), turning: dice.below(4), brakes: dice.below(4), foam: dice.below(4), shield: dice.below(4), crates: dice.below(40), made: dice.below(100)
-        is_yard_done: dice.below(2) == 0, up: dice.below(4), charge: dice.below(CHARGE)
+        up: dice.below(4), charge: dice.below(CHARGE)
     }
     let out = std.bytes.Bytes.new()
     push_space(mut out, s)
@@ -194,7 +194,7 @@ test "what was built is sent" (random: u64) {
     let a = s.fit
     let b = back.fit
     assert a.speed == b.speed && a.turning == b.turning && a.brakes == b.brakes && a.foam == b.foam && a.shield == b.shield
-    assert a.crates == b.crates && a.made == b.made && a.is_yard_done == b.is_yard_done && a.up == b.up && a.charge == b.charge
+    assert a.crates == b.crates && a.made == b.made && a.up == b.up && a.charge == b.charge
 }
 
 test "the belt: a crate that is only beside it goes in too, wherever that is" {

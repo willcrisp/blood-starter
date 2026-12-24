@@ -8,9 +8,9 @@ const SPEEDS: f64 = 800.0
 const SHIPS: u64 = 96
 const GUN: u64 = 12
 const ONCE: u64 = 192
-const FITTED: u64 = 218
-const SWARMS: u64 = 224
-const ALWAYS: u64 = 232
+const FITTED: u64 = 221
+const SWARMS: u64 = 227
+const ALWAYS: u64 = 235
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
@@ -48,13 +48,12 @@ priv fn push_mission(mut out: std.bytes.Bytes, m: Mission) {
         bit *= 2
     }
     out.push_u16_le(m.seed.to_u16())
-    for n in [done, free, m.at, m.taken] { push_byte_of(mut out, n) }
-    out.push_u16_le(m.opened.to_u16())
-    for n in [known, m.trail.len()] { push_byte_of(mut out, n) }
+    for n in [done, free, known, m.opened] { out.push_u16_le(n.to_u16()) }
+    for n in [m.at, m.taken, m.trail.len()] { push_byte_of(mut out, n) }
 }
 
 priv fn push_fit(mut out: std.bytes.Bytes, f: Fit) {
-    push_byte_of(mut out, f.speed + f.turning * 4 + f.brakes * 16 + (if f.is_yard_done { 64 } else { 0 }))
+    push_byte_of(mut out, f.speed + f.turning * 4 + f.brakes * 16)
     push_byte_of(mut out, f.foam + f.shield * 4 + f.up * 16)
     for n in [f.crates, f.made] { push_byte_of(mut out, n) }
     out.push_u16_le(f.charge.to_u16())
@@ -64,7 +63,7 @@ priv fn read_fit(bytes: [u8], i: u64) -> Fit {
     let a = bytes[i].to_u64()
     let b = bytes[i + 1].to_u64()
     Fit {
-        speed: a % 4, turning: a / 4 % 4, brakes: a / 16 % 4, is_yard_done: a / 64 % 2 == 1, foam: b % 4, shield: b / 4 % 4, up: b / 16 % 4
+        speed: a % 4, turning: a / 4 % 4, brakes: a / 16 % 4, foam: b % 4, shield: b / 4 % 4, up: b / 16 % 4
         crates: bytes[i + 2].to_u64(), made: bytes[i + 3].to_u64(), charge: two(bytes, i + 4)
     }
 }
@@ -143,9 +142,9 @@ priv fn is_sound(x: f64) -> bool { x.is_finite() && x.abs() < 1.0e12 }
 
 priv fn read_mission(bytes: [u8], i: u64, guard: u64) -> Mission {
     let m = Mission.new(two(bytes, i))
-    let done = bytes[i + 2].to_u64()
-    let free = bytes[i + 3].to_u64()
-    let known = bytes[i + 8].to_u64()
+    let done = two(bytes, i + 2)
+    let free = two(bytes, i + 4)
+    let known = two(bytes, i + 6)
     for p in mut m.places {
         p.is_done = done % 2 == 1
         p.is_free = free % 2 == 1
@@ -155,9 +154,9 @@ priv fn read_mission(bytes: [u8], i: u64, guard: u64) -> Mission {
         known = known / 2
     }
     m.guard = guard
-    m.at = bytes[i + 4].to_u64()
-    m.taken = bytes[i + 5].to_u64()
-    m.opened = two(bytes, i + 6)
+    m.at = bytes[i + 10].to_u64()
+    m.taken = bytes[i + 11].to_u64()
+    m.opened = two(bytes, i + 8)
     m
 }
 
@@ -171,7 +170,7 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let swarm = bytes[i + SWARMS].to_u64()
     let nest = bytes[i + SWARMS + 1].to_u64()
     if swarm > SMALLS || (swarm > 0 && nest >= NESTS) { return .None }
-    let marks = bytes[once + 25].to_u64()
+    let marks = bytes[once + 28].to_u64()
     let trail = i + ALWAYS + (holes + fires) * HOLE_BYTES + shells * SHELL_BYTES
     let small = trail + marks * MARK
     let from = small + swarm * SMALL_BYTES

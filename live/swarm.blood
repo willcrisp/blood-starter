@@ -14,7 +14,7 @@ pub enum Flock { Ticks, Mines }
 pub struct Nest { pub x: f64, pub y: f64, pub flock: Flock, pub is_cleared: bool, pub is_known: bool }
 
 /// How many there are on the map, up to 16. To have more, or to have them somewhere else, change this, `nests_of`, and `NESTS` in `web/live.js`.
-pub const NESTS: u64 = 4
+pub const NESTS: u64 = 8
 
 /// What a small one does: it flies along with the others, comes at the hull, or has just bitten and keeps away.
 @derive(Copy, Eq)
@@ -33,7 +33,7 @@ const FEW: u64 = 6
 const MORE: u64 = 4
 pub const SMALLS: u64 = 18
 /// A crew this small meets only half of them, and has half as much time again between two that come at the hull.
-const PAIR: u64 = 2
+pub const PAIR: u64 = 2
 /// They are there when the ship is this near to the salvage, come when it is nearer than `ROUSE`, let go when it is further than `CALM`, and are forgotten a bit after that.
 const THERE: f64 = 400.0
 const ROUSE: f64 = 170.0
@@ -62,16 +62,23 @@ const BITE: u64 = 20
 const SALVAGE: u64 = 1
 const FRESH_AIR: f64 = 0.4
 
-/// Where salvage drifts: some right on the way to the first core, then a detour, some in the middle, and some on one of the two ways to the Gate.
-/// `up` is on which side the first cores are, -1 or 1. All of it is far enough from the guards that nobody has to fight both.
-pub fn nests_of(seed: u64, up: f64) -> Vec<Nest> {
+/// Where salvage drifts: some right on the way to the first core, then two on each of the three ways, and one before the Gate. `up` is on which side the first of the ways around is, and how far, in legs.
+/// All of it is far enough from the guards that nobody has to fight both. The two next to a barge come for whoever stops there.
+pub fn nests_of(seed: u64, up: f64, places: Vec<Place>) -> Vec<Nest> {
     let is_mined = pick(seed, 60, 2) == 0
-    let last = if pick(seed, 61, 2) == 0 { -0.5 } else { 0.5 }
+    let one: Flock = if is_mined { .Mines } else { .Ticks }
+    let other: Flock = if is_mined { .Ticks } else { .Mines }
     [
-        nest(seed, 0, 0.38, up * 0.11, .Ticks), nest(seed, 1, 1.33, -up * 0.3, if is_mined { .Mines } else { .Ticks })
-        nest(seed, 2, 2.4, 0.0, if is_mined { .Ticks } else { .Mines }), nest(seed, 3, 3.45, last, if pick(seed, 62, 2) == 0 { .Mines } else { .Ticks })
+        nest(seed, 0, 0.38, up * 0.11, .Ticks)
+        nest(seed, 1, 1.7, 0.0, one), nest(seed, 2, 3.45, 0.0, other)
+        nest(seed, 3, 1.35, up * 0.7, other), by_barge(places[4], one)
+        nest(seed, 5, 3.05, -up, one), by_barge(places[10], other)
+        nest(seed, 7, 5.6, -up * 0.35, if pick(seed, 62, 2) == 0 { .Mines } else { .Ticks })
     ]
 }
+
+/// Salvage that has come loose from a barge.
+priv fn by_barge(barge: Place, flock: Flock) -> Nest { Nest { x: barge.x + 80.0, y: barge.y + 60.0, flock, is_cleared: false, is_known: false } }
 
 /// How many small ones there are, for a crew with so many cores.
 priv fn how_many(flock: Flock, cores: u64, crew: u64) -> u64 {
@@ -149,7 +156,7 @@ priv fn Space.meet_nest(mut s: Space, ship: Body) {
 priv fn Space.has_guard(s: Space) -> bool { s.is_awake && s.mission.guard < STOPS && s.foe_hull > 0 }
 
 /// How many people are on board.
-priv fn Space.crew(s: Space) -> u64 {
+pub fn Space.crew(s: Space) -> u64 {
     let n: u64 = 0
     for b in s.bodies { if b.id < SHIP { n += 1 } }
     n
@@ -193,7 +200,7 @@ priv fn Space.send_one(mut s: Space, ship: Body) {
 
 /// A tick has reached the hull, at a place that is counted from our corner. It only makes a hole.
 priv fn Space.bite(mut s: Space, x: f64, y: f64) {
-    if s.holes.len() < HOLES { s.holes.push(Hole { x, y, left: BITE }) }
+    s.tear(x, y, BITE)
 }
 
 /// Moves all of them on by one moment.

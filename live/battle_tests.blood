@@ -71,14 +71,21 @@ test "their shells hit a ship that goes on as it does, and miss one that turns a
     let still = found()
     let away = found()
     for b in mut still.bodies { if is_ship(b.id) { b.vx = 10.0 } }
+    // Three on board, or it would shoot less often.
+    for i in 0..3u64 { still.bodies.push(resting(i + 1, 21.0, 9.0 + i.to_f64() * 2.0)) }
+    let few = found()
+    for b in mut few.bodies { if is_ship(b.id) { b.vx = 10.0 } }
+    few.foe_load = 1
     still.foe_load = 1
     away.foe_load = 1
     for i in 0..100u64 {
         step(mut still)
+        step(mut few)
         for b in mut away.bodies { if b.id == SHIP && i > 0 { b.vy += 80.0 * MOMENT } }
         step(mut away)
     }
     assert still.hull == HULL - 2 && still.holes.len() == 1 && still.fires.len() == 1 && still.shells.len() == 0
+    assert few.hull == HULL - 1 && few.shells.len() == 0
     assert away.hull == HULL && away.holes.len() == 0
 }
 
@@ -118,6 +125,23 @@ test "the guns below: they turn to the right as well, shoot down, and need the o
     for _i in 0..20u64 { step(mut s) }
     assert s.guns[4].aim < outward(4) - 0.5 && s.guns[1].aim == outward(1) && s.shells.len() > 0
     for one in s.shells { assert one.is_ours && one.vy > 0.0 && one.vx > 0.0 }
+}
+
+test "every hole is where hands reach it, also behind boxes and in corners" {
+    for i in 0..300u64 {
+        for k in 0..44u64 {
+            let x = i.to_f64() * 0.5 + 0.2
+            let y = k.to_f64() * 0.5 + 0.2
+            if !is_aboard(x, y) { continue }
+            let at = in_reach(x, y)
+            // Whoever wants to get there stands here, out of all walls.
+            let me = resting(1, at.x, at.y)
+            for _j in 0..4u64 { stay(mut me) }
+            let is_free = me.clone()
+            stay(mut is_free)
+            assert (is_free.x - me.x).abs() + (is_free.y - me.y).abs() < 0.1 && far_from(me, at) < PATCH_REACH - 0.1
+        }
+    }
 }
 
 test "a fire grows, spreads and hurts, one puts it out with an extinguisher, and it goes out without air" {
@@ -208,12 +232,12 @@ test "a whole run: guards that wait, wake up and go home, cores, the yard, and t
             continue
         }
         let cores = s.mission.cores()
-        if cores == CORES { continue }
+        if cores == CORES || !has_core(p.kind) { continue }
         if p.kind != .Rocks {
             // It sleeps while we look at it from far away.
             s.put(p.x - 250.0, p.y)
             for _i in 0..50u64 { step(mut s) }
-            assert s.foe_hull == TOUGH + TOUGHER * cores && !s.is_awake
+            assert s.foe_hull == TOUGH + TOUGHER * cores + (if p.is_hard { HARDER } else { 0 }) && !s.is_awake
             s.put(p.x - 60.0, p.y)
             step(mut s)
             assert s.is_awake
