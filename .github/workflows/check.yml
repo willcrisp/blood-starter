@@ -24,7 +24,7 @@ jobs:
       - run: scripts/test.sh quick
 
   browsers:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: true # Only to try it, before the merge
     strategy:
       fail-fast: false
       matrix:
