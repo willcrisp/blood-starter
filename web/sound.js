@@ -133,6 +133,15 @@ export function shot(on, at, loud, side) {
   tone(on, all, at, { from: about(150), till: 58, loud: 0.8, long: 0.1 });
 }
 
+/** The main cannon: a blow that one feels all over the ship, and the steel that shakes after it. */
+export function boom(on, at, loud, side) {
+  const all = spot(on, at, 1.5, loud, side);
+  puff(on, all, at, { type: "highpass", from: 1800, loud: 0.35, long: 0.05, attack: 0.001 });
+  puff(on, all, at, { type: "lowpass", from: 1500, till: 60, loud: 1, long: 0.9 });
+  tone(on, all, at, { from: 120, till: 26, loud: 1.1, long: 1 });
+  tone(on, all, at + 0.04, { type: "triangle", from: about(210), till: 190, loud: 0.08, long: 1.1 });
+}
+
 /** The rail gun: a crack, and then a deep push that rolls away. */
 export function rail(on, at, loud, side) {
   const all = spot(on, at, 1.1, loud * 0.95, side);

@@ -1,0 +1,151 @@
+/// The way up to the main cannon, what it can do, and that both floors leave each other alone.
+namespace live
+
+priv fn walk(mut s: Space, id: u64, x: u8, y: u8, moments: u64) {
+    for _i in 0..moments {
+        for b in mut s.bodies { if b.id == id { b.push = Push { x, y, grab: false, work: false, pick: 0 } } }
+        step(mut s)
+    }
+}
+
+/// Somebody at the cannon, and nothing else around.
+priv fn at_cannon() -> Space {
+    let s = Space.new()
+    let b = resting(1, CANNON.x, CANNON.y)
+    b.is_up = true
+    s.bodies.push(b)
+    s
+}
+
+priv fn work(mut s: Space, x: u8, grab: bool, moments: u64) {
+    for _i in 0..moments {
+        for b in mut s.bodies { if b.id == 1 { b.push = Push { x, y: 15, grab, work: true, pick: 0 } } }
+        step(mut s)
+    }
+}
+
+test "the stairs: up to the cannon and down again, slower than on the floor, and never through the rail" {
+    let s = Space.new()
+    s.bodies.push(resting(1, 79.0, 8.55))
+    walk(mut s, 1, 0, 15, 12)
+    assert !s.find(1).is_up && is_on_stairs(s.find(1)) && s.find(1).vx > -SPEED * CLIMB - 0.1
+    walk(mut s, 1, 0, 15, 60)
+    // In the room above, at its far wall
+    assert s.find(1).is_up && (s.find(1).x - 61.5 - REACH).abs() < 0.01
+    walk(mut s, 1, 15, 30, 40)
+    assert (s.find(1).y - 15.5 + REACH).abs() < 0.01
+    walk(mut s, 1, 15, 0, 14)
+    walk(mut s, 1, 30, 15, 16)
+    for b in mut s.bodies { if b.id == 1 { b.y = 8.55 } }
+    walk(mut s, 1, 30, 15, 60)
+    assert !s.find(1).is_up && s.find(1).x > 78.0
+    // From the side of the hall, nobody gets onto them.
+    s.bodies.push(resting(2, 73.0, 12.0))
+    walk(mut s, 2, 15, 0, 40)
+    assert !s.find(2).is_up && (s.find(2).y - 9.9 - REACH).abs() < 0.01
+}
+
+test "two floors: nobody bumps into who is above, hands don't reach through, and a cell stays down" {
+    let s = at_cannon()
+    s.bodies.push(resting(2, CANNON.x, CANNON.y))
+    s.bodies.push(resting(CELL + 9, CANNON.x + 1.5, CANNON.y))
+    for _i in 0..20u64 {
+        for b in mut s.bodies { if b.id == 1 { b.push = Push { x: 15, y: 0, grab: true, work: false, pick: 0 } } }
+        step(mut s)
+    }
+    assert s.find(1).y < 9.0 && s.find(2).y == CANNON.y && (s.find(CELL + 9).y - CANNON.y).abs() < 0.01
+    // Dragged at the stairs, it stays outside of them, and so whoever drags it doesn't get up.
+    let t = Space.new()
+    t.bodies.push(resting(1, 79.0, 8.55))
+    t.bodies.push(resting(CELL + 9, 80.6, 8.55))
+    for _i in 0..100u64 {
+        for b in mut t.bodies { if b.id == 1 { b.push = Push { x: 0, y: 15, grab: true, work: false, pick: 0 } } }
+        step(mut t)
+        let cell = t.find(CELL + 9)
+        assert !t.find(1).is_up && (cell.x >= 77.0 + CELL_REACH - 0.01 || cell.y >= CORNER.y + CELL_REACH - 0.01 || cell.x + cell.y >= CORNER.x + CORNER.y + CELL_REACH / SLANT - 0.2)
+    }
+}
+
+test "the cannon: it turns all the way around, slower than a gun, without power, and only for who is up there" {
+    let s = at_cannon()
+    s.bodies.retain { b => !is_cell(b.id) }
+    work(mut s, 30, false, 20)
+    assert (s.cannon.aim - CANNON_TURN).abs() < 0.01 && CANNON_TURN < TURN / 2.0
+    work(mut s, 30, false, 260)
+    assert s.cannon.aim > 6.3
+    let aim = s.cannon.aim
+    for b in mut s.bodies { if b.id == 1 { b.is_up = false } }
+    work(mut s, 30, true, 20)
+    assert s.cannon.aim == aim && s.shells.len() == 0
+}
+
+test "a shot of the cannon: one, then it loads, and armor doesn't matter" {
+    let s = at_cannon()
+    s.mission.places[0].kind = .Raider
+    s.mission.guard = 0
+    s.foe_hull = 60
+    s.cannon.aim = OUTWARD
+    let at = to_space(s.find(SHIP), CANNON.x, CANNON.y - 45.0)
+    for i in 0..20u64 {
+        for b in mut s.bodies {
+            if b.id == FOE { b = resting(FOE, at.x, at.y) }
+            if b.id == 1 { b.push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 } }
+        }
+        let ship = s.find(SHIP)
+        s.work_cannon(ship)
+        s.move_shells(ship, s.find(FOE))
+        assert s.shells.len() <= 1 && (i > 0 || s.shells.len() == 1)
+    }
+    assert s.foe_hull == 60 - CANNON_DAMAGE / 100 && s.cannon.load == CANNON_LOAD - 19 && s.shells.len() == 0
+}
+
+test "a shell of the cannon takes all the small ones around the first" {
+    let s = at_cannon()
+    s.nest = 0
+    s.is_roused = true
+    let at = to_space(s.find(SHIP), CANNON.x + 40.0, CANNON.y)
+    for i in 0..3u64 { s.swarm.push(Small { id: i, x: at.x + i.to_f64() * 2.0, y: at.y, vx: 0.0, vy: 0.0, hits: TICK_HITS, does: .Fly, left: 0 }) }
+    s.swarm.push(Small { id: 3, x: at.x, y: at.y + 30.0, vx: 0.0, vy: 0.0, hits: TICK_HITS, does: .Fly, left: 0 })
+    for b in mut s.bodies { if b.id == 1 { b.push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 } } }
+    s.work_cannon(s.find(SHIP))
+    for _i in 0..CANNON_RANGE { s.move_shells(s.find(SHIP), s.find(FOE)) }
+    assert s.swarm[0].hits == 0 && s.swarm[1].hits == 0 && s.swarm[2].hits == 0 && s.swarm[3].hits == TICK_HITS
+}
+
+test "up there: the air is that of the hall, holes don't pull, and who passes out comes to below" {
+    let s = at_cannon()
+    s.holes.push(Hole { x: CANNON.x + 2.0, y: CANNON.y, left: PATCH })
+    s.fires.push(Fire { x: CANNON.x, y: CANNON.y, size: FULL })
+    for _i in 0..10u64 { step(mut s) }
+    assert s.find(1).vx == 0.0 && s.find(1).breath == 1.0
+    for _i in 0..600u64 {
+        for x in mut s.air { x = 0.0 }
+        step(mut s)
+        if !s.find(1).is_up { break }
+    }
+    assert !s.find(1).is_up && s.find(1).breath > 0.3
+}
+
+test "everyone starts next to the stairs, and not in them" {
+    let r = Room.new()
+    for i in 0..PEOPLE { assert r.join("p", "$i") is .Some(_) }
+    r.start()
+    let before: Vec<Body> = []
+    for b in r.space.bodies { before.push(b) }
+    run(mut r.space.bodies, Fit.new())
+    for b in before { if b.id < SHIP { assert r.space.bodies.any({ a => a.id == b.id && a.x == b.x && a.y == b.y }) } }
+}
+
+test "a crate that is dragged along the hall doesn't hang on the foot of the stairs" {
+    for y in [8.8f64, 9.2, 9.6, 10.0, 10.4] {
+        let s = Space.new()
+        s.load(1)
+        for b in mut s.bodies { if b.id == CRATE { b = resting(CRATE, 79.2, y) } }
+        s.bodies.push(resting(1, 78.4, y + 1.9))
+        for _i in 0..100u64 {
+            for b in mut s.bodies { if b.id == 1 { b.push = Push { x: 0, y: 15, grab: true, work: false, pick: 0 } } }
+            step(mut s)
+        }
+        assert s.find(CRATE).x < 60.0
+    }
+}

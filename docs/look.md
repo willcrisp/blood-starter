@@ -53,6 +53,7 @@ Each family has a color of its own, and a shape that can be told from the others
 - **Our guns are one family:** the same turret, and one large shape on it that says what it is, also when it is small: a bundle of barrels, two rails, a stack of white rings with a fork, two tanks and a wide nozzle. A rail gun gets whiter between its rails as it charges, and its shot is a line of white heat. Lightning is pale. Flames are ember, white where they come out.
 - **The panel in the workshop is a screen:** the ship from above, with each gun as it is now. What a crate would change is in the color of heat, next to what it is now, and red if it gets worse. It is the one place with numbers.
 - **Clutter is along the walls,** low and dull, and tells who lives there. The middle of a room stays free.
+- **The room of the main cannon** is the only one upstairs. Whoever is in it sees it over the deck, which gets dark, and from below one sees them only faintly. The turret is just as faint over the hall, and has its roof on for who steers or shoots. Shells as long as a mech stand along its walls.
 - **The engine room has the largest warm light on board,** the reactor, whitest in the middle. The game adds its glow, which grows while the engines push. Everything hot in there leads to it.
 - **Doors slide open by themselves** when somebody comes near, to the engine room and to the helm, and never stop anyone. They are heard, *shh*, and louder from nearby.
 - **The helm is a bridge** for twenty officers, who are gone. Its screens show curves, circles and lines in pale light, never words or anything that one could use, and they stand still.
@@ -62,7 +63,7 @@ Each family has a color of its own, and a shape that can be told from the others
 
 | | |
 |---|---|
-| Our shells | Bone, with a thin trail |
+| Our shells | Bone, with a thin trail. Those of the main cannon are large and nearly white, with a warm glow |
 | Theirs | `#ff4258`, with a thicker trail |
 | A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember |
 | A hole | Black with a torn edge of ember |

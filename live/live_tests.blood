@@ -136,12 +136,12 @@ test "nobody gets off the ship or into each other" (random: u64) {
     for a in r.space.bodies {
         if is_ship(a.id) { continue }
         assert a.vx.abs() < 0.01 && a.vy.abs() < 0.01
-        for b in r.space.bodies { if a.id < b.id && !is_ship(b.id) { assert ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).sqrt() > reach_of(a) + reach_of(b) - 0.05 } }
+        for b in r.space.bodies { if a.id < b.id && !is_ship(b.id) && !is_past(a, b) { assert ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).sqrt() > reach_of(a) + reach_of(b) - 0.05 } }
     }
 }
 
 test "the reactor is round and in the way, and a hole below it is moved to where hands reach" {
-    let all: Vec<Body> = [Body { id: 1, x: 10.0, y: 11.4, vx: 0.0, vy: 0.0, push: Push { x: 0, y: 15, grab: false, work: false, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 }]
+    let all: Vec<Body> = [Body { id: 1, x: 10.0, y: 11.4, vx: 0.0, vy: 0.0, push: Push { x: 0, y: 15, grab: false, work: false, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }]
     for _i in 0..100u64 {
         run(mut all, Fit.new())
         assert far_from(all[0], REACTOR) > REACTOR_REACH + REACH - 0.001
@@ -159,7 +159,7 @@ test "the reactor is round and in the way, and a hole below it is moved to where
 }
 
 test "someone runs: soon at full speed and soon at rest, no faster with two keys, and along a wall" {
-    let all: Vec<Body> = [Body { id: 1, x: 28.0, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: false, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 }]
+    let all: Vec<Body> = [Body { id: 1, x: 28.0, y: 9.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: false, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }]
     for _i in 0..7u64 { run(mut all, Fit.new()) }
     assert (all[0].vx - 11.0).abs() < 0.001 && all[0].vy == 0.0
     // Down as well: as fast as before, and as much down as to the side.
@@ -179,8 +179,8 @@ test "someone runs: soon at full speed and soon at rest, no faster with two keys
 }
 
 /// Someone in front of the cell, on its left, who grabs it and runs `x`.
-priv fn grabber(id: u64, x: f64, push: u8) -> Body { Body { id, x: x + 30.0, y: 11.0, vx: 0.0, vy: 0.0, push: Push { x: push, y: 15, grab: true, work: false, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 } }
-priv fn cell_at(x: f64) -> Body { Body { id: CELL, x: x + 30.0, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 } }
+priv fn grabber(id: u64, x: f64, push: u8) -> Body { Body { id, x: x + 30.0, y: 11.0, vx: 0.0, vy: 0.0, push: Push { x: push, y: 15, grab: true, work: false, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 } }
+priv fn cell_at(x: f64) -> Body { Body { id: CELL, x: x + 30.0, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 } }
 
 test "the cell: one drags it slowly, two are faster, equals get nowhere, and it slides on when let go" {
     let one: Vec<Body> = [grabber(1, 20.0, 0), cell_at(21.7)]
@@ -201,9 +201,9 @@ test "the cell: one drags it slowly, two are faster, equals get nowhere, and it 
     assert one[1].x < x
     // Also against the ship, when it speeds up the other way.
     let up: Vec<Body> = [
-        Body { id: 1, x: 72.0, y: 11.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: true, work: false, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 }, Body { id: CELL, x: 70.4, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }
-        Body { id: 2, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 }
-        Body { id: CELL + 1, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }
+        Body { id: 1, x: 72.0, y: 11.0, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 15, grab: true, work: false, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: CELL, x: 70.4, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: 2, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: CELL + 1, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
     ]
     for _i in 0..30u64 { run(mut up, Fit.new()) }
     assert up[4].vx > 10.0 && up[1].x > 72.0 && (up[0].x - up[1].x).abs() < REACH + CELL_REACH + ARM
@@ -253,8 +253,8 @@ test "a cell that catches on a door post stops who drags it, and comes along whe
 test "who runs into the one with the cell can knock it loose" {
     // Running along the hall, into the one who holds it.
     let all: Vec<Body> = [
-        Body { id: 1, x: 44.0, y: 10.6, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 15, grab: true, work: false, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 }, Body { id: CELL, x: 44.0, y: 12.2, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }
-        Body { id: 2, x: 38.0, y: 10.4, vx: 11.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: false, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 }
+        Body { id: 1, x: 44.0, y: 10.6, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 15, grab: true, work: false, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: CELL, x: 44.0, y: 12.2, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: 2, x: 38.0, y: 10.4, vx: 11.0, vy: 0.0, push: Push { x: 30, y: 15, grab: false, work: false, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
     ]
     let is_loose = false
     for _i in 0..40u64 {
@@ -268,8 +268,8 @@ test "who runs into the one with the cell can knock it loose" {
 
 test "the helm: with power, one steers, the ship keeps its speed, loose cells slide and those in a socket stay" {
     let all: Vec<Body> = [
-        Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 }, Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }
-        Body { id: CELL + 1, x: 75.0, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }
+        Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: CELL + 1, x: 75.0, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
     ]
     for _i in 0..20u64 { run(mut all, Fit.new()) }
     assert (all[3].vx - THRUST).abs() < 0.001 && all[3].vy == 0.0 && all[3].x > 3.0
@@ -288,8 +288,8 @@ test "the helm: with power, one steers, the ship keeps its speed, loose cells sl
 
 test "a turn: the ship flies where its bow points, never too fast, and stops turning when nobody turns it" {
     let all: Vec<Body> = [
-        Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, angle: 0.0, spin: 0.0 }
-        Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }
+        Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
     ]
     for _i in 0..100u64 { run(mut all, Fit.new()) }
     let ship = all[2]
@@ -306,7 +306,7 @@ test "a turn: the ship flies where its bow points, never too fast, and stops tur
 }
 
 test "a cell that comes near a socket goes in, and one person can take it out" {
-    let all: Vec<Body> = [grabber(1, 35.0, 30), Body { id: CELL, x: UPPER.x + 0.7, y: UPPER.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 }]
+    let all: Vec<Body> = [grabber(1, 35.0, 30), Body { id: CELL, x: UPPER.x + 0.7, y: UPPER.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }]
     all[0].y = UPPER.y
     all[0].push.grab = false
     all[0].push.x = 15

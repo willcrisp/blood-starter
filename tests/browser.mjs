@@ -135,7 +135,11 @@ async function toCell(page) {
   await go(page, 60.7, 3);
 }
 
-const toHelm = (page) => go(page, 143, 11);
+/** Around the stairs in the hall. */
+const toHelm = async (page) => {
+  await go(page, 79.5, 11.8);
+  await go(page, 143, 11);
+};
 async function toMap(page) {
   await go(page, 89.5, 12);
   await go(page, 89.5, 18.6);
@@ -395,6 +399,62 @@ const tests = {
     assert.equal((await places(ann)).Ann.grab, false);
   },
 
+  async "up the stairs to the main cannon, which shoots, and down again"() {
+    const ann = await person("cannon", "Ann", "&lag=40"), bob = await person("cannon", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    const cannon = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.cannon));
+    // Bob waits right below the cannon, and is in nobody's way.
+    // Each in a lane of their own at first, as either can start in the other's way.
+    let at = {};
+    await until("Ann to see both", async () => (at = await places(ann)).Ann && at.Bob);
+    await go(bob, at.Bob.x, 10.9);
+    await go(ann, at.Ann.x, 13.4);
+    await go(ann, 80, 13.4);
+    await go(bob, 66, 11);
+    await go(ann, 80, 8.55);
+    const { x } = (await places(bob)).Bob;
+    await go(ann, 69, 8.55);
+    await until("both to see her upstairs", async () => (await places(ann)).Ann.isUp && (await places(bob)).Ann.isUp);
+    await go(ann, 66, 11);
+    assert.ok(!(await places(ann)).Bob.isUp && Math.abs((await places(bob)).Bob.x - x) < 0.1, "Bob was pushed");
+    // The mouse is straight below, and the cannon points ahead.
+    await ann.keyboard.down("Space");
+    await wait(1200);
+    await ann.mouse.move(450, 650);
+    await until("the cannon to turn there, for both", async () => (await cannon(ann)).aim > 1.4 && (await cannon(bob)).aim > 1.4);
+    await ann.mouse.down();
+    await until("a shot, for both", async () => (await sounds(ann, "boom")) === 1 && (await sounds(bob, "boom")) === 1);
+    assert.ok((await cannon(ann)).load > 0.5);
+    await ann.mouse.up();
+    await ann.keyboard.up("Space");
+    await go(ann, 68, 8.55);
+    await go(ann, 80, 8.55);
+    assert.equal((await places(ann)).Ann.isUp, false);
+  },
+
+  async "a phone: up to the cannon, which points where the thumb does"() {
+    const { page, finger, walk, press } = await phone("cannonphone");
+    await walk(80, 11);
+    await walk(80, 8.55);
+    await walk(68.5, 8.55);
+    await walk(66, 11);
+    await until("the button", async () => (await page.locator(".use:not(.gone)").textContent()) === "Cannon");
+    await press();
+    await until("the trigger", async () => (await page.locator(".use:not(.gone)").textContent()) === "Shoot");
+    const cannon = () => page.evaluate(() => (room.draw(performance.now()), room.space.cannon));
+    await finger("touchStart", 1, 100, 600);
+    await finger("touchMove", 1, 100, 540);
+    await until("the cannon to point up", async () => Math.abs((await cannon()).aim + Math.PI / 2) < 0.05);
+    await finger("touchEnd", 1);
+    await press();
+    await until("a shot", async () => (await cannon()).load > 0);
+    await press(".away");
+    await walk(68.5, 8.55);
+    await walk(80, 8.55);
+    assert.equal((await places(page)).Ann.isUp, false);
+  },
+
   async "a crate from the airlock, over the belt, to faster engines and one new gun"() {
     const ann = await person("crates", "Ann", "&lag=40"), bob = await person("crates", "Bob");
     await ann.click("text=Start");
@@ -404,13 +464,13 @@ const tests = {
     await go(bob, 95, 11);
     // Two people are few, so there are crates in the airlock from the start. Whoever runs into one pushes it away, so go to where it is, and it can take more than one try.
     for (let tries = 0; tries < 5 && (await fit(ann)).crates < 2; tries++) {
-      await go(ann, 79.5, 10);
+      await go(ann, 79.5, 11.5);
       const { x, y } = await ann.evaluate(() => room.draw(performance.now()).filter((one) => one.id >= 65_200).sort((a, b) => Math.abs(a.x - 79.5) - Math.abs(b.x - 79.5))[0]);
       await go(ann, x, y + 1.9);
       await ann.keyboard.press("KeyE");
       await wait(500);
       if (!(await hasCrate(ann))) continue;
-      await go(ann, 79.5, 10);
+      await go(ann, 79.5, 11.5);
       if (!(await hasCrate(ann))) continue;
       await go(ann, 48.5, 11);
       await go(ann, 48.5, 18);
@@ -676,9 +736,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([21, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([22, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [21, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [22, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
@@ -787,12 +847,12 @@ const tests = {
     const { page, finger, walk, press } = await phone("bench");
     const button = page.locator(".use:not(.gone)"), says = async (word) => (await button.count()) && (await button.textContent()) === word;
     const fit = () => page.evaluate(() => room.space.fit);
-    await walk(79.5, 10);
+    await walk(79.5, 11.5);
     await walk(79.5, 4);
     await until("the button to take a crate", () => says("Take"));
     await press();
     await until("Ann to have it", () => hasCrate(page));
-    for (const [x, y] of [[79.5, 10], [48.5, 11], [48.5, 18], [53, 18]]) await walk(x, y);
+    for (const [x, y] of [[79.5, 11.5], [48.5, 11.5], [48.5, 18], [53, 18]]) await walk(x, y);
     await until("the ship to have it", async () => (await fit()).crates > 0);
     await walk(49, 19);
     await until("the button to build", () => says("Build"));

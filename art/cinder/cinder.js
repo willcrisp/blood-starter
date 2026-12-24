@@ -398,6 +398,12 @@ if (open) {
 
   furnish({ ring, block, tube, world, shift, rect, disk, G, U, FLOOR }, layout);
 
+  // The stairs to the main cannon, which go up to the left, with a rail towards the hall, and stripes in front of them
+  { const { at: [x, y, w, d], rail } = layout.stairs, n = 9, l = w / n, tones = ['bare', 'wall', 'wall', 'hull', 'hull', 'hull', 'deck3', 'deck3', 'deck']; put(x, y, w, d, top0, 0.02, 'well', 0);
+    for (let i = 0; i < n; i++) { const z = 0.06 + ((n - 1 - i) / n) * 0.74; put(x + i * l, y + 0.06, l, d - 0.12, 0, z, tones[i], 0.012); put(x + (i + 1) * l - 0.14, y + 0.12, 0.12, d - 0.24, z, 0.012, 'bonedim', 0.002); }
+    put(x - rail, y + d, w + rail, rail, 0, INNER, 'gun', 0.03); for (let i = 0; i < 5; i++) put(x + 0.2 + i * 1.3, y + d + 0.06, 0.9, rail - 0.12, INNER, 0.03, i % 2 ? 'bare' : 'red', 0.01); put(x + w - 0.45, y + d - 0.06, 0.45, rail + 0.12, 0, INNER + 0.1, 'bone', 0.03); put(x - rail, y, rail, d, 0, INNER, 'gun', 0.03);
+    stripes(x + w + 0.12, y + 0.1, 0.5, d - 0.2, 5); }
+
   const lamp = (x, y, hex, energy, z = 0.95) => { const l = D.lights.new('lamp', 'POINT'); l.energy = energy * 2.6; l.color = linear(hex); l.shadow_soft_size = 0.3; const ob = D.objects.new('lamp', l); ob.location = [...G([x, y]), z]; ob.visible_camera = false; scene.collection.objects.link(ob); };
   for (const [x, y] of [[21.5, 4], [21.5, 18], [16.2, 11]]) lamp(x, y, '#cfe6ff', 11);
   // The reactor lights its room
@@ -435,6 +441,32 @@ if (piece === 'crate') {
   for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) at(x * 0.58, y * 0.58, 0.42, 0.42, 0.36, 0.12, 'bone', 0.02, 0.1);
   for (const s of [-1, 1]) { at(s * 0.62, 0, 0.2, 0.62, 0.38, 0.06, 'red', 0.012); at(0, s * 0.62, 0.62, 0.2, 0.38, 0.06, 'red', 0.012); }
   at(0, 0, 0.74, 0.74, 0.42, 0.05, 'dark', 0.014, 0.16); for (const o of [-0.17, 0, 0.17]) at(0, o, 0.46, 0.07, 0.47, 0.012, 'glowline', 0);
+}
+
+// ---------- the room of the main cannon, instead of the ship: what one sees up there, with the upper end of the stairs. The hall below is not in it
+if (piece === 'loft') {
+  for (const list of [V, F, K]) list.length = 0;
+  const { at: [sx, sy, sw, sd], loft: [x0, y0, x1, y1], cannon } = layout.stairs, [cx, cy] = G(cannon);
+  const put = (x, y, w, d, z, h, key, inset = 0.02, cut = 0) => block(world(...G([x + w / 2, y + d / 2]), z), rect(w * U, d * U, cut * U), h, key, inset);
+  const disc = (r, z, h, key, inset = 0.01, n = 48) => block(world(cx, cy, z), disk(r * U, n), h, key, inset);
+  const spoke = (a, r, w, d, z, h, key, inset = 0.01) => block(world(cx + cos(a) * r * U, cy + sin(a) * r * U, z, a), rect(w * U, d * U), h, key, inset);
+  put(x0 - 0.5, y0 - 0.5, x1 - x0 + 1, y1 - y0 + 1, -0.1, 0.1, 'pit', 0);
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) put(x0 + i * 1.8 + 0.03, y0 + k * 1.8 + 0.03, 1.74, 1.74, 0, 0.02, pick(['gun1', 'gun1', 'gun2']), 0.004);
+  // The ring that the turret turns on, with its teeth, and the place to stand in the middle
+  disc(4.2, 0.02, 0.02, 'dark'); disc(3.9, 0.04, 0.004, 'pit', 0); for (let i = 0; i < 48; i++) spoke((i / 48) * 2 * PI, 3.98, 0.2, 0.24, 0.04, 0.03, 'gun', 0.006); disc(3.62, 0.044, 0.02, 'gun1');
+  for (let i = 0; i < 12; i++) spoke(((i + 0.5) / 12) * 2 * PI, 2.7, 1.5, 0.08, 0.064, 0.004, 'pit', 0);
+  for (let i = 0; i < 8; i++) spoke((i / 8) * 2 * PI + PI / 8, 3.3, 0.24, 0.24, 0.064, 0.02, 'edge', 0.006);
+  disc(1.5, 0.064, 0.012, 'dark'); disc(1.42, 0.076, 0.006, 'bonedim', 0); disc(1.28, 0.082, 0.004, 'dark', 0);
+  // Shells as long as a mech along both walls
+  for (const [y, from, count] of [[y1 - 0.75, x0 + 0.9, 9], [y0 + 0.75, x0 + 0.9, 9]]) { put(from - 0.35, y - 0.6, count * 0.82 + 0.1, 1.2, 0.02, 0.1, 'dark', 0.02); for (let i = 0; i < count; i++) { const [a, b] = G([from + i * 0.82, y]), s = y > cannon[1] ? 1 : -1; tube([a, b - s * 0.52 * U, 0.26], [a, b + s * 0.52 * U, 0.26], [[0, 0.28 * U], [0.55, 0.28 * U], [0.58, 0.24 * U], [0.8, 0.18 * U], [1, 0.03 * U]], i % 4 === 1 ? 'red' : 'bone', 14); } }
+  put(x0 + 0.1, cannon[1] - 1.6, 0.6, 3.2, 0.02, 0.34, 'dark', 0.03); put(x0 + 0.24, cannon[1] - 1.3, 0.34, 2.6, 0.36, 0.01, 'screen', 0);
+  // Steps that go down to the right, into the dark
+  const n = 9, l = sw / n, tones = ['wall', 'hull', 'hull', 'hull', 'deck3', 'deck3', 'deck', 'deck', 'pit']; for (let i = 0; i < n; i++) { const z = -0.02 - ((i + 0.5) / n) * 0.75; put(sx + i * l, sy + 0.04, l, sd - 0.08, z - 0.1, 0.1, tones[i], 0.01); put(sx + (i + 1) * l - 0.14, sy + 0.12, 0.12, sd - 0.24, z, 0.012, 'bonedim', 0.002); }
+  // Thick walls, as this is armor, with the way to the stairs left open
+  const wall = (x, y, w, d) => { put(x, y, w, d, 0, INNER, 'wall', 0.03); const wide = w > d, long = wide ? w : d, m = max(1, round(long / 2)), q = long / m; for (let i = 0; i < m; i++) wide ? put(x + i * q + 0.08, y + 0.14, q - 0.16, d - 0.28, INNER, 0.03, i % 3 === 1 ? 'bare' : 'red', 0.012) : put(x + 0.14, y + i * q + 0.08, w - 0.28, q - 0.16, INNER, 0.03, i % 3 === 1 ? 'bare' : 'red', 0.012); };
+  wall(x0 - 1.2, y0 - 1.2, x1 - x0 + 2.4, 1.2); wall(x0 - 1.2, y1, x1 - x0 + 2.4, 1.2); wall(x0 - 1.2, y0, 1.2, y1 - y0); wall(x1, sy + sd, 1.2, y1 - sy - sd); wall(x1, y0, 1.2, sy - y0);
+  wall(x1 + 1.2, sy - 0.5, sw - 1.2, 0.5); wall(x1 + 1.2, sy + sd, sw - 1.2, 0.5);
+  for (const [x, y] of [[x0 + 1.6, y0 + 2], [x1 - 1.6, y1 - 2]]) { const lamp = D.lights.new('lamp', 'POINT'); lamp.energy = 20; lamp.color = linear('#ffc79a'); lamp.shadow_soft_size = 0.3; const ob = D.objects.new('lamp', lamp); ob.location = [...G([x, y]), 0.95]; ob.visible_camera = false; scene.collection.objects.link(ob); }
 }
 
 const mesh = D.meshes.new('cinder');

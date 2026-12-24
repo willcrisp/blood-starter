@@ -4,7 +4,7 @@ A small, clean start for apps and games that several people are in at the same t
 [Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
 runs around on foot, the moment you press a key, also on a slow connection. The guns on each side, the air pump, the helm, the star map and the shields need power, and there are only three
 power cells to drag between them, with the left mouse button held down, or with E to grab and E to let go. Everything else is done with Space held down: at the wheel, one
-steers by a compass and the speed below it, at the star map, one finds the way and tells the one at the wheel, and at one of the six guns, the left button shoots until it is too hot. What can be used has a pale ring around it, and shows its key when one is near. On a phone, there is a stick, and one button that comes up next to those things.
+steers by a compass and the speed below it, at the star map, one finds the way and tells the one at the wheel, and at one of the six guns, the left button shoots until it is too hot. A staircase in the hall goes up to the main cannon, which needs no cell, points anywhere and hits much harder, but turns and loads slowly, and up there one is far from everything else. What can be used has a pale ring around it, and shows its key when one is near. On a phone, there is a stick, and one button that comes up next to those things.
 
 **The ship gets better during a run.** Whoever beats a guard gets its cargo: the hatch of the airlock opens, and crates come in. Someone has to drag them to the workshop and onto the belt, which takes them into the ship. At the console next to it, each crate buys one step: speed, turning, brakes, foam that puts out fires by itself, or shields, which stop a shell for each step and need a cell. Or it goes into one of the six guns, and only that one: it stays a Gatling or becomes a rail gun, lightning or a flamethrower, and each of those has three things to make better, with the numbers next to them. All of it lasts one run. A crew of one or two starts with three crates, a larger one with one.
 
@@ -62,6 +62,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/mission.blood` | What a run is about: the map, the cores, the blast of the star and the Gate, and how long all of that takes |
 | `live/battle.blood` | The fight: our guns, the other ship, shells, holes, fires and air. How hard it is, is in the numbers at its top. |
 | `live/swarm.blood` | The swarms: where they are, how many, how they fly and come at the hull. `Space.hurt` is all damage to them. |
+| `live/cannon.blood` | The main cannon, and the stairs up to it |
 | `live/guns.blood` | Our guns: the four makes, what each step gives them, and how they shoot |
 | `live/fit.blood` | What the workshop has made of the ship: each step, what it does, and what it costs |
 | `live/sight.blood` | How all of that is packed, 20 times a second |

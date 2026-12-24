@@ -1,5 +1,5 @@
 // Our guns, seen from straight above, in the battlecruiser's materials. Without power it is dark, so it has no lamps. Written in units of the ship, as in live/space.blood; it points along x, around 0, 0.
-// `params.make` says which. For the 'gatling', it renders the turret, 8 frames of the barrels, and 8 frames of how hot they are. The 'rail', the 'lightning' and the 'flame' gun have one picture each, as they don't spin:
+// `params.make` says which. For the 'gatling', it renders the turret, 8 frames of the barrels, and 8 frames of how hot they are. The 'rail', the 'lightning' and the 'flame' gun, and the main 'cannon', which is larger, have one picture each, as they don't spin:
 // what glows on them is drawn by the page. pack.py makes the pictures of the game from those.
 // Its mark is a split bow with a great gun lying between the two halves.
 const { out, width = 1920, height = 1080, samples = 64, name = 'cruiser', engine = 'BLENDER_EEVEE', open = true, scale = 48, views = ['game', 'inside'], make = 'gatling' } = params;
@@ -155,7 +155,7 @@ const flipY = (p) => p.map(([y, z]) => [-y, z]);
 function both(fn) { const s = seed; fn(1); seed = s; fn(-1); }
 
 // ---------- the gun
-const U = 0.42, AXIS = 0.95, SIDES = 6, FRAMES = 8, HALF = [4.2, 1.9];
+const U = 0.42, AXIS = 0.95, SIDES = 6, FRAMES = 8, HALF = make === 'cannon' ? [9.8, 4] : [4.2, 1.9];
 const S = (l) => l.map((v) => v * U), Q = (poly) => poly.map(S);
 const slab = (z, poly, h, key, inset = 0.05) => block(world(0, 0, z * U), Q(poly), h * U, key, inset * U);
 const bx = (x, y, w, d, z, h, key, inset = 0.03, k = 0) => block(world(x * U, y * U, z * U), Q(rect(w, d, k)), h * U, key, inset * U);
@@ -184,7 +184,35 @@ for (const s of [1, -1]) {
   for (const x of [-1.2, -1.04]) bx(x, s * 0.9, 0.08, 0.1, 0.86, 0.02, 'bare', 0.01);
 }
 let base, spin = null;
-if (make === 'gatling') {
+if (make === 'cannon') {
+  // The main cannon on top of the ship: its own turret, much larger, with three barrels. The same one as in cinder.js, but near enough to see its plates
+  V.length = F.length = K.length = 0;
+  disc(0, 0, 3.75, 0, 0.3, 'dark', 0.1, 48); disc(0, 0, 3.5, 0.3, 0.08, 'gun', 0.04, 48);
+  for (let i = 0; i < 32; i++) { const a = ((i + 0.5) / 32) * 2 * PI; disc(3.62 * cos(a), 3.62 * sin(a), 0.07, 0.28, 0.08, 'edge', 0.015, 6); }
+  slab(0.36, [[-3.6, -1.9], [-1.9, -3.05], [1.7, -2.85], [3.3, -1.8], [3.3, 1.8], [1.7, 2.85], [-1.9, 3.05], [-3.6, 1.9]], 1.3, 'hull', 0.35);
+  slab(1.62, [[-3.05, -1.5], [-1.7, -2.4], [1.4, -2.25], [2.6, -1.45], [2.6, 1.45], [1.4, 2.25], [-1.7, 2.4], [-3.05, 1.5]], 0.3, 'dark', 0.12);
+  for (const s of [1, -1]) {
+    const side = (p) => (s > 0 ? p : mirror(p));
+    slab(1.5, side([[-1.7, 1.5], [1.2, 1.5], [2.3, 1.62], [1.5, 2.5], [-1.6, 2.72], [-2.2, 2.3]]), 0.6, 'red', 0.12);
+    slab(1.5, side([[-3.3, 0.9], [-2.0, 1.4], [-2.4, 2.2], [-3.3, 1.7]]), 0.5, 'red', 0.1);
+    slab(2.1, side([[-1.2, 1.75], [0.3, 1.75], [0.3, 2.3], [-1.0, 2.36]]), 0.08, 'dark', 0.03); for (let i = 0; i < 8; i++) bx(-0.9 + i * 0.15, s * 2.03, 0.06, 0.4, 2.18, 0.015, 'pit', 0);
+    for (const x of [0.7, 1.1]) slab(2.1, side([[x, 1.7], [x + 0.22, 1.7], [x + 0.5, 2.36], [x + 0.28, 2.38]]), 0.04, 'bone', 0.015);
+    for (const x of [-2.9, -2.6, -2.3]) bx(x, s * 1.25 + s * (x + 2.9) * 0.55, 0.12, 0.16, 2.0, 0.05, 'bare', 0.02);
+    // Two eyes far apart, to tell how far away something is
+    pipe([-0.6, s * 2.9, 1.3], [-0.6, s * 3.5, 1.3], [[0, 0.3], [0.7, 0.3], [0.8, 0.36], [1, 0.34]], 'gun', 16, 'pit');
+  }
+  // Red armor over the breeches, a hatch and the vents behind it
+  bx(-0.5, 0, 2.6, 2.3, 1.9, 0.34, 'red', 0.12, 0.35); disc(-0.9, 0, 0.72, 2.24, 0.12, 'dark', 0.05, 24); disc(-0.9, 0, 0.5, 2.36, 0.05, 'gun', 0.03, 24); bx(-0.9, 0, 0.7, 0.1, 2.41, 0.05, 'edge', 0.01);
+  for (const y of [-0.7, 0, 0.7]) bx(0.45, y, 0.5, 0.34, 2.24, 0.06, 'dark', 0.02, 0.05);
+  for (let i = 0; i < 6; i++) bx(-2.95 + i * 0.2, 0, 0.09, 1.7, 1.92, 0.06, i % 2 ? 'pit' : 'gun', 0.01);
+  for (const y of [-1.15, 0, 1.15]) {
+    bx(2.75, y, 1.3, 0.98, 0.9, 1.0, 'dark', 0.12, 0.12);
+    pipe([2.6, y, 1.4], [9, y, 1.4], [[0, 0.5], [0.13, 0.5], [0.14, 0.42], [0.4, 0.4], [0.41, 0.31], [0.86, 0.27], [0.87, 0.4], [0.98, 0.42], [1, 0.38]], 'bare', 24, 'pit');
+    pipe([3.55, y, 1.4], [3.85, y, 1.4], [[0, 0.5], [0.15, 0.56], [0.85, 0.56], [1, 0.5]], 'red', 24); pipe([5.1, y, 1.4], [5.35, y, 1.4], [[0, 0.42], [0.2, 0.47], [0.8, 0.47], [1, 0.42]], 'dark', 24);
+    for (const x of [8.35, 8.58, 8.8]) for (const s of [1, -1]) bx(x, y + s * 0.34, 0.1, 0.16, 1.55, 0.14, 'pit', 0.01);
+  }
+  base = finish('gun-cannon');
+} else if (make === 'gatling') {
 // The breech: a motor, with ribs to cool it, and a collar that holds the barrels
 pipe([-0.5, 0, AXIS], [1.0, 0, AXIS], [[0, 0.46], [0.06, 0.54], [0.94, 0.54], [1, 0.5]], 'dark', 20);
 for (let i = 0; i < 6; i++) pipe([-0.34 + i * 0.17, 0, AXIS], [-0.26 + i * 0.17, 0, AXIS], [[0, 0.57], [0.15, 0.61], [0.85, 0.61], [1, 0.57]], 'gun', 20);
@@ -256,7 +284,7 @@ spin = finish('gun-barrels'); spin.location = [0, 0, AXIS * U];
 }
 
 // ---------- the light
-scene.render.engine = engine; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = 0.35; scene.view_settings.look = 'AgX - Medium High Contrast';
+scene.render.engine = engine; scene.view_settings.view_transform = 'AgX'; scene.view_settings.exposure = make === 'cannon' ? 0.75 : 0.35; scene.view_settings.look = 'AgX - Medium High Contrast';
 const w = scene.world ?? (scene.world = D.worlds.new('air')); w.use_nodes = true;
 const air = w.node_tree.nodes.get('Background'); air.inputs.get('Color').default_value = [0.55, 0.62, 0.8, 1]; air.inputs.get('Strength').default_value = 0.12;
 const sunny = (p, hex, energy, angle) => { const l = D.lights.new('sun', 'SUN'); l.energy = energy; l.angle = angle; l.color = linear(hex); const ob = D.objects.new('sun', l), d = unit(mul3(p, -1)); ob.rotation_euler = [Math.acos(-d[2]), 0, Math.atan2(d[0], -d[1]) + PI]; scene.collection.objects.link(ob); };

@@ -8,6 +8,7 @@ export const SIGNS = {
   power: "M13 2 5 13.5h6L10 22l9-12.5h-6.5z",
   steer: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4M12 3v7M4.6 17.2l5.7-4M19.4 17.2l-5.7-4",
   gun: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v7M12 16v7M1 12h7M16 12h7",
+  cannon: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v7M12 16v7M1 12h7M16 12h7",
   shoot: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v7M12 16v7M1 12h7M16 12h7",
   map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
   take: "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6",
@@ -19,7 +20,7 @@ export const SIGNS = {
   leave: "M6 6l12 12M18 6 6 18",
 };
 /** What the button says, in one word. */
-export const WORDS = { power: "No power", steer: "Steer", gun: "Gun", shoot: "Shoot", map: "Map", take: "Take", drop: "Drop", patch: "Patch", spray: "Spray", build: "Build", leave: "Leave" };
+export const WORDS = { power: "No power", steer: "Steer", gun: "Gun", cannon: "Cannon", shoot: "Shoot", map: "Map", take: "Take", drop: "Drop", patch: "Patch", spray: "Spray", build: "Build", leave: "Leave" };
 
 /** So far the stick goes from its middle, in pixels, and less than this part of it counts as nothing. */
 const FAR = 52, STILL = 0.16;
