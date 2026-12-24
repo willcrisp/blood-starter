@@ -547,7 +547,11 @@ const tests = {
     /** How many pixels are bright red and bright blue behind the engines. */
     const fire = () => bob.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
       const canvas = document.querySelector("main canvas"), { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width * 0.08, canvas.height), sum = [0, 0];
-      for (let i = 0; i < data.length; i += 4) for (const k of [0, 1]) if (data[i + k * 2] > 200) sum[k]++;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 200) sum[0]++;
+        // Not the violet of the blast, which has more red in it
+        if (data[i + 2] > 200 && data[i] < 110) sum[1]++;
+      }
       done(sum);
     })));
     const dark = await fire();
