@@ -591,7 +591,7 @@ const tests = {
     await go(ann, 48.5, 11);
     await go(ann, 48.5, 4.6);
     await go(ann, 40, 3);
-    await ann.keyboard.down("Space");
+    await ann.keyboard.press("KeyE");
     await wait(400);
     assert.equal(await sounds(ann, "charge"), 0);
     await ann.mouse.move(450, 60);
@@ -601,7 +601,7 @@ const tests = {
     assert.equal(await sounds(ann, "rail"), 0);
     await ann.mouse.up();
     await until("the shot", async () => (await sounds(ann, "rail")) === 1);
-    await ann.keyboard.up("Space");
+    await ann.keyboard.press("KeyE");
     // The engine room hums, and is not heard from here.
     await go(ann, 48.5, 4.6);
     await go(ann, 48.5, 11);
