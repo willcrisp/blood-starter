@@ -43,4 +43,5 @@ if __name__ == '__main__':
       arms=[{'x': x, 'y': y, 'angle': g, 'swing': .5, 'slide': 3} for x, y, g in [(-11, -19.2, 1.2), (12, -19.2, 1.9), (-3, 19.2, -1.9), (17, 19.2, -1.75)]])
     note('wreck', 'The wreck, in two halves. The core is between them.', body('wreck', 'wreck', dim), across=88, core={'x': 0, 'y': 0, 'radius': 5})
     note('raider-camp', 'Where the raiders keep their core: in the cage in the middle.', body('raider', 'raider-camp'), across=36, core={'x': 0, 'y': 0, 'radius': 3.7})
+    note('barge', 'A freighter with cargo that nobody watches.', body('barge', 'barge'), across=60)
     note('rocks', 'The quiet rocks, without the one that sleeps among them. The core drifts in the middle. At `sleeper` is room for npcs/maw-asleep.webp and maw.webp, unturned, with their origin on it.', body('rocks', 'rocks'), across=100, core={'x': 0, 'y': 0, 'radius': 5}, sleeper={'x': 28, 'y': 15, 'wide': 45, 'high': 32})

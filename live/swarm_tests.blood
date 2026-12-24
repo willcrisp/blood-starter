@@ -32,7 +32,7 @@ test "salvage: it is far from the guards, none is there at the start, and there 
     for i in 0..NESTS {
         let it = m.nests[i]
         assert (it.x * it.x + it.y * it.y).sqrt() > ROUSE + 80.0
-        for p in m.places { if p.kind != .Yard { assert way_to(p, it.x, it.y) > ROUSE + 30.0 } }
+        for p in m.places { if !p.is_free { assert way_to(p, it.x, it.y) > ROUSE + 30.0 } }
         for k in 0..i { assert ((it.x - m.nests[k].x) * (it.x - m.nests[k].x) + (it.y - m.nests[k].y) * (it.y - m.nests[k].y)).sqrt() > FORGET }
     }
 }

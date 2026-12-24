@@ -535,10 +535,10 @@ const tests = {
     await ann.click("text=Start");
     const isRead = (page) => page.evaluate(() => document.querySelector(".brief")?.classList.contains("gone"));
     for (const page of [ann, bob]) await until("the brief", async () => (await isRead(page)) === false && (await page.isVisible("text=Bring 3 cores to the Gate")));
-    // The same map for both of them, with something to get at four of the places.
+    // The same map for both of them, with something to get at seven cores and three barges.
     const map = (page) => page.evaluate(() => (room.draw(performance.now()), JSON.stringify(room.space.places)));
     await until("a map", async () => (await map(bob)) === (await map(ann)));
-    assert.equal(JSON.parse(await map(ann)).filter(({ kind, isDone }) => !isDone && kind !== "yard" && kind !== "gate").length, 4);
+    assert.equal(JSON.parse(await map(ann)).filter(({ kind, isDone }) => !isDone && kind !== "yard" && kind !== "gate").length, 10);
     // Nobody knows yet what is there, only where the Gate is.
     assert.deepEqual(JSON.parse(await map(ann)).filter(({ isKnown }) => isKnown).map(({ kind }) => kind), ["gate"]);
     assert.equal(await ann.locator(".cores i").count(), 3);
@@ -691,9 +691,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([20, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([21, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [20, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [21, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

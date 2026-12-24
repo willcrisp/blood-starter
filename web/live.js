@@ -44,9 +44,9 @@ export async function join(code, { name, pass, lag = 0 }) {
 }
 
 /** The kinds of places, in the order of `number_of` in `live/view.blood`, and how many places there are. */
-const KINDS = ["wreck", "station", "raider", "rocks", "yard", "gate"], PLACES = 6;
+const KINDS = ["wreck", "station", "raider", "rocks", "yard", "barge", "gate"], PLACES = 13;
 /** The same for `Flock` and `Does` in `live/swarm.blood`, and how much salvage there is. */
-const FLOCKS = ["ticks", "mines"], DOES = ["fly", "dive", "digest"], NESTS = 4;
+const FLOCKS = ["ticks", "mines"], DOES = ["fly", "dive", "digest"], NESTS = 8;
 
 class Room {
   /** Everyone here, also you: `{ id, name, color, here }`. `here` is false while someone's connection is gone. */
@@ -105,8 +105,8 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ hull, foeHull, guard, isAwake, over, heading, seconds, star: { x, y }, blast, at, taken, opened, fit: { speed, turning, brakes, foam, shield, crates, made, up, charge }, guns: [{ aim, heat, isJammed, load, make, steps }], air: [one for each room], places: [{ x, y, kind, isDone, isFree, isKnown }], trail: [{ x, y }], holes: [{ x, y, left }], fires: [{ x, y, size }], shells: [{ id, x, y,
-   * vx, vy, left, ours }], nests: [{ x, y, flock, isCleared, isKnown }], nest, isRoused, swarm: [{ id, x, y, vx, vy, hits, does }], sparks: [{ age, isRail, x, y, toX, toY }] }` (see `Space` in `live/battle.blood`, `Fit` in `live/fit.blood`, `Gun` and `Spark` in `live/guns.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, `isAwake` says that the guard is after us, `taken` and `opened` go up to 1, `trail` is where the ship has been, and `blast` how far the blast has come from the `star`. */
+  /** The fight as `draw` last had it: `{ hull, foeHull, guard, isAwake, over, heading, seconds, star: { x, y }, blast, at, taken, opened, fit: { speed, turning, brakes, foam, shield, crates, made, up, charge }, guns: [{ aim, heat, isJammed, load, make, steps }], air: [one for each room], places: [{ x, y, kind, isDone, isFree, isKnown, isHard }], cores, trail: [{ x, y }], holes: [{ x, y, left }], fires: [{ x, y, size }], shells: [{ id, x, y,
+   * vx, vy, left, ours }], nests: [{ x, y, flock, isCleared, isKnown }], nest, isRoused, swarm: [{ id, x, y, vx, vy, hits, does }], sparks: [{ age, isRail, x, y, toX, toY }] }` (see `Space` in `live/battle.blood`, `Fit` in `live/fit.blood`, `Gun` and `Spark` in `live/guns.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, `cores` is how many are on board, `isHard` are the places with a tougher guard, `isAwake` says that the guard is after us, `taken` and `opened` go up to 1, `trail` is where the ship has been, and `blast` how far the blast has come from the `star`. */
   space = null;
 
   /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, angle }]`, also the power cells and both ships. Call it for every frame, because it also
@@ -120,7 +120,8 @@ class Room {
     let i = 21;
     const next = (count, names) => Array.from({ length: count }, () => Object.fromEntries(names.map((name) => [name, n[i++]])));
     this.space = { hull, foeHull, guard, isAwake: isAwake === 1, over, heading, seconds, star: { x: starX, y: starY }, blast, at, taken, opened, fit: next(1, ["speed", "turning", "brakes", "foam", "shield", "crates", "made", "up", "charge"])[0], guns: next(6, ["aim", "heat", "isJammed", "load", "make", "damage", "second", "third"]).map(({ aim, heat, isJammed, load, make, damage, second, third }) => ({ aim, heat, isJammed: isJammed === 1, load, make, steps: [damage, second, third] })), air: next(12, ["air"]).map(({ air }) => air) };
-    this.space.places = next(PLACES, ["x", "y", "kind", "isDone", "isFree", "isKnown"]).map((one) => ({ ...one, kind: KINDS[one.kind], isDone: one.isDone === 1, isFree: one.isFree === 1, isKnown: one.isKnown === 1 }));
+    this.space.places = next(PLACES, ["x", "y", "kind", "isDone", "isFree", "isKnown", "isHard"]).map((one) => ({ ...one, kind: KINDS[one.kind], isDone: one.isDone === 1, isFree: one.isFree === 1, isKnown: one.isKnown === 1, isHard: one.isHard === 1 }));
+    this.space.cores = this.space.places.filter(({ kind, isDone }) => isDone && kind !== "yard" && kind !== "barge").length;
     this.space.nests = next(NESTS, ["x", "y", "flock", "isCleared", "isKnown"]).map((one) => ({ ...one, flock: FLOCKS[one.flock], isCleared: one.isCleared === 1, isKnown: one.isKnown === 1 }));
     this.space.trail = next(marks, ["x", "y"]);
     this.space.holes = next(holes, ["x", "y", "left"]);
