@@ -1,5 +1,6 @@
 // Runs the real server with real browsers: several people in one room, and what can go wrong between them. Needs a build
-// (scripts/build.sh) and Playwright. `node tests/browser.mjs WORDS` only runs the tests with those words in their name.
+// (scripts/build.sh) and Playwright. `node tests/browser.mjs WORDS` only runs the tests with those words in their name (put more words in quotes), and with another PORT
+// several of them can run at once.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -9,7 +10,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const ADDRESS = "127.0.0.1:7791", SITE = `http://${ADDRESS}`, only = process.argv[2] ?? "";
+const ADDRESS = `127.0.0.1:${process.env.PORT ?? 7791}`, SITE = `http://${ADDRESS}`, only = process.argv.slice(2);
 const root = path.join(import.meta.dirname, "..");
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -145,6 +146,10 @@ async function toMap(page) {
 const hasCell = (page) => page.evaluate(() => {
   const all = room.draw(performance.now()), me = all.find((one) => one.id === room.you), cell = all.find((one) => one.id === 65_001);
   return Math.hypot(me.x - cell.x, me.y - cell.y) < 2.2;
+});
+const hasCrate = (page) => page.evaluate(() => {
+  const all = room.draw(performance.now()), me = all.find((one) => one.id === room.you);
+  return me.grab && all.some((one) => one.id >= 65_200 && Math.hypot(me.x - one.x, me.y - one.y) < 2.4);
 });
 
 /** Someone in the ship with a phone: `finger` is one that touches the screen, `walk` goes to a place with the stick, and `press` taps a button. */
@@ -328,7 +333,7 @@ const tests = {
       const [mine, his] = [await thing(ann, 65_001), await thing(bob, 65_001)];
       return his.x > 61.5 && Math.hypot(mine.x - his.x, mine.y - his.y) < 0.1;
     });
-    await go(ann, 77, 3);
+    await go(ann, 74, 3);
     assert.ok(!(await hasCell(ann)), "it came along after the button was up");
   },
 
@@ -382,12 +387,51 @@ const tests = {
     await go(ann, 64.5, 3);
     assert.ok(await hasCell(ann), "E didn't hold it");
     await ann.keyboard.press("KeyE");
-    await go(ann, 77, 3);
+    await go(ann, 74, 3);
     assert.ok(!(await hasCell(ann)), "E didn't let go");
     // With nothing near, it does nothing, also not later.
     await ann.keyboard.press("KeyE");
     await wait(600);
     assert.equal((await places(ann)).Ann.grab, false);
+  },
+
+  async "a crate from the airlock, over the belt, to faster engines"() {
+    const ann = await person("crates", "Ann", "&lag=40"), bob = await person("crates", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    const fit = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.fit)), panel = ann.locator(".workshop:not(.gone)");
+    // Two people are few, so there are crates in the airlock from the start.
+    await go(ann, 79.5, 10);
+    await go(ann, 79.5, 4);
+    await ann.keyboard.press("KeyE");
+    await until("Ann to have a crate", () => hasCrate(ann));
+    await go(ann, 79.5, 10);
+    await go(ann, 48.5, 11);
+    await go(ann, 48.5, 18);
+    await go(ann, 53, 18);
+    await until("the ship to have it, for both", async () => (await fit(ann)).crates > 0 && (await fit(bob)).crates > 0);
+    // Whoever takes hold between two of them brings both.
+    await wait(1500);
+    const { crates } = await fit(ann);
+    await until("the sounds of it", async () => (await sounds(ann, "power")) > 0);
+    // One press begins, and the next one down is the turning.
+    await go(ann, 49, 19);
+    await ann.keyboard.press("Space");
+    await until("the panel", () => panel.count());
+    await ann.keyboard.press("KeyS");
+    await ann.keyboard.press("KeyW");
+    await ann.keyboard.press("KeyE");
+    await until("faster engines, for both", async () => (await fit(ann)).speed === 1 && (await fit(bob)).speed === 1);
+    assert.equal((await fit(ann)).crates, crates - 1);
+    // The shields with the mouse, until there is nothing left to spend.
+    for (let i = 0; i < 3; i++) {
+      await panel.locator("text=Shields").click({ force: true });
+      await wait(500);
+    }
+    assert.deepEqual([(await fit(bob)).shield, (await fit(bob)).crates], [crates - 1, 0]);
+    await ann.keyboard.press("Space");
+    await until("the panel to go", async () => !(await panel.count()));
+    await go(ann, 48.5, 14);
   },
 
   async "steering the ship, and the star map"() {
@@ -612,9 +656,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([18, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([20, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [18, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [20, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
@@ -682,9 +726,8 @@ const tests = {
     await press(".away");
     await until("Ann to leave", async () => !(await me()).work);
     // Without power, it says so, and does nothing.
-    await walk(75, 3.5);
-    await walk(79.5, 5);
-    await walk(79.5, 10);
+    await walk(62.5, 4.5);
+    await walk(62.5, 10);
     await walk(75.5, 11);
     await walk(75.5, 18);
     await walk(69, 18.5);
@@ -720,6 +763,32 @@ const tests = {
     await finger("touchEnd", 1);
   },
 
+  async "a phone in the workshop: a crate on the belt, and the stick to choose"() {
+    const { page, finger, walk, press } = await phone("bench");
+    const button = page.locator(".use:not(.gone)"), says = async (word) => (await button.count()) && (await button.textContent()) === word;
+    const fit = () => page.evaluate(() => room.space.fit);
+    await walk(79.5, 10);
+    await walk(79.5, 4);
+    await until("the button to take a crate", () => says("Take"));
+    await press();
+    await until("Ann to have it", () => hasCrate(page));
+    for (const [x, y] of [[79.5, 10], [48.5, 11], [48.5, 18], [53, 18]]) await walk(x, y);
+    await until("the ship to have it", async () => (await fit()).crates > 0);
+    await walk(49, 19);
+    await until("the button to build", () => says("Build"));
+    await press();
+    await until("the panel", () => page.locator(".workshop:not(.gone)").count());
+    // Down once is the turning.
+    await finger("touchStart", 1, 100, 600);
+    await finger("touchMove", 1, 100, 650);
+    await wait(200);
+    await finger("touchEnd", 1);
+    await press();
+    await until("the ship to turn faster", async () => (await fit()).turning === 1);
+    await press(".away");
+    await until("the panel to go", async () => !(await page.locator(".workshop:not(.gone)").count()));
+  },
+
   async "the server restarts"() {
     const ann = await person("again", "Ann"), bob = await person("again", "Bob");
     await ann.click("text=Start");
@@ -739,7 +808,7 @@ const tests = {
 let failed = 0;
 await start();
 for (const [name, test] of Object.entries(tests)) {
-  if (!name.includes(only)) continue;
+  if (only.length && !only.some((words) => name.includes(words))) continue;
   const began = Date.now();
   try {
     await test();

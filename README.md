@@ -2,9 +2,11 @@
 
 A small, clean start for apps and games that several people are in at the same time, written in
 [Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
-runs around on foot, the moment you press a key, also on a slow connection. The guns on each side, the air pump, the helm and the star map need power, and there are only three
+runs around on foot, the moment you press a key, also on a slow connection. The guns on each side, the air pump, the helm, the star map and the shields need power, and there are only three
 power cells to drag between them, with the left mouse button held down, or with E to grab and E to let go. Everything else is done with Space held down: at the wheel, one
 steers by a compass and the speed below it, at the star map, one finds the way and tells the one at the wheel, and at one of the six guns, Gatling cannons, the left button shoots until the barrels are too hot. What can be used has a pale ring around it, and shows its key when one is near. On a phone, there is a stick, and one button that comes up next to those things.
+
+**The ship gets better during a run.** Whoever beats a guard gets its cargo: the hatch of the airlock opens, and crates come in. Someone has to drag them to the workshop and onto the belt, which takes them into the ship. At the console next to it, each crate buys one step: speed, turning, brakes, foam that puts out fires by itself, or shields, which stop a shell for each step and need a cell. All of it lasts one run. A crew of one or two starts with three crates, a larger one with one.
 
 **A run** takes about ten minutes. Three cores have to get to the Gate. There are four out there, which the star map only knows as faint signals until the ship's radar reaches them, and most have a guard, whose name and strength everyone on board sees at the top of the screen, with NPC next to it, and whose shells make holes that let the air out, until someone patches them, and fires, until someone comes with an extinguisher from the supplies. To take a core, the ship has to stop next to it. A
 star has blown up behind the ship, and its blast breaks the hull of who is too slow. With three cores on board, the Gate wakes up, and its light shows the way. The ship has to stop inside of it, where its outline is, and the crew has to hold out for half a minute until light has gone once around the ring. Then they are through.
@@ -59,13 +61,14 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/space.blood` | What moves, and how. **The first file to change.** |
 | `live/mission.blood` | What a run is about: the map, the cores, the blast of the star and the Gate, and how long all of that takes |
 | `live/battle.blood` | The fight: our guns, the other ship, shells, holes, fires and air. How hard it is, is in the numbers at its top. |
+| `live/fit.blood` | What the workshop has made of the ship: each step, what it does, and what it costs |
 | `live/sight.blood` | How all of that is packed, 20 times a second |
 | `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
 | `live/room.blood`, `live/view.blood` | A room on the server, and what one page knows of it |
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
-| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `starmap.js` is the star map, `blast.js` is the blast of the star, `sound.js` makes the sounds, `volume.js` says how loud, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
+| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `starmap.js` is the star map, `blast.js` is the blast of the star, `workshop.js` is the console in the workshop, `sound.js` makes the sounds, `volume.js` says how loud, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
 | `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
 | `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |
