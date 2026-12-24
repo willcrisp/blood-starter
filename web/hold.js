@@ -682,7 +682,9 @@ export function hold(main, room) {
   /** The flame of an engine: longer, wider and whiter the more it burns, up to `most` times as long as the engine is wide to one side. It is made of puffs that fly out of it, blue where it is hottest,
    * then white and ember, and of a blue core, which gets bright spots in a row when it burns hard, as with real ones. */
   function drawPlume([x, y, half], way, power, most, now) {
-    if (power < 0.03) return;
+    // Hardly ever on the screen for whoever isn't at the helm
+    const reach = half * most * 1.3, [sx, sy] = [left + x * scale, top + y * scale];
+    if (power < 0.03 || sx + reach * scale < 0 || sy + reach * scale < 0 || sx - reach * scale > width || sy - reach * scale > height) return;
     const time = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now, own = x * 7.3 + y * 3.1;
     const flicker = 1 + 0.05 * Math.sin(time / 31 + own) + 0.04 * Math.sin(time / 13 + own * 2), long = half * (1.2 + (most - 1.2) * power) * flicker, wide = half * (0.75 + 0.45 * power);
     /** A soft spot of light along the flame, `far` from the engine. */
