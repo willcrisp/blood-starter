@@ -127,8 +127,12 @@ export function step(on, at, loud, side, isHeavy = false) {
   clip(on, at, STEPS, loud * 0.049, side, 0.03, isHeavy ? 0.85 : 1);
 }
 
-/** Hands close around something heavy: a small double click. */
-export function take(on, at, loud, side) {
+/** Hands close around something heavy: a small double click. An extinguisher is hollow, so its steel rings a bit. */
+export function take(on, at, loud, side, isHollow = false) {
+  if (isHollow) {
+    const bottle = spot(on, at, 0.6, loud * 0.3, side);
+    for (const [from, much] of [[523, 0.7], [1370, 0.35], [2210, 0.15]]) tone(on, bottle, at + 0.03, { type: "triangle", from, till: from * 0.985, loud: much, long: 0.5, attack: 0.002 });
+  }
   const all = spot(on, at, 0.25, loud * 0.64, side);
   for (const [after, from] of [[0, 1500], [0.06, 2100]]) {
     puff(on, all, at + after, { from, Q: 2.5, loud: 0.9, long: 0.03 });
@@ -141,6 +145,21 @@ export function drop(on, at, loud, side) {
   const all = spot(on, at, 0.3, loud * 0.38, side);
   tone(on, all, at, { from: 160, till: 62, loud: 0.9, long: 0.15 });
   puff(on, all, at, { from: 700, till: 300, loud: 0.8, long: 0.07 });
+}
+
+/** The valve of an extinguisher opens: a click, and the first foam comes out with a push. */
+export function burst(on, at, loud, side) {
+  const all = spot(on, at, 0.4, loud * 0.5, side);
+  puff(on, all, at, { from: 2300, Q: 2.5, loud: 0.6, long: 0.025, attack: 0.001 });
+  puff(on, all, at + 0.02, { from: about(3200), till: 900, Q: 0.6, loud: 0.7, long: 0.3, attack: 0.012 });
+  tone(on, all, at + 0.02, { from: 140, till: 70, loud: 0.35, long: 0.12 });
+}
+
+/** It is empty: only the click of the valve, or if that `isNew`, it spits a few times first. */
+export function dry(on, at, loud, side, isNew) {
+  const all = spot(on, at, 0.9, loud * 0.4, side);
+  if (isNew) for (const [after, much] of [[0, 0.5], [0.13, 0.4], [0.3, 0.28], [0.52, 0.15]]) puff(on, all, at + after, { from: about(1700, 0.2), till: 700, Q: 0.8, loud: much, long: 0.09, attack: 0.01 });
+  puff(on, all, at + (isNew ? 0.7 : 0), { from: 2300, Q: 2.5, loud: 0.7, long: 0.03, attack: 0.001 });
 }
 
 /** A cell sits in its socket, and the power comes on, or it is out, and everything winds down. */
@@ -319,11 +338,13 @@ const LOOPS = {
     noise.connect(high).connect(part).connect(to);
     return [[noise], 0.5];
   },
-  /** The extinguisher. */
+  /** The extinguisher: a sharp hiss with a rush of air below it, that flutters a little and gets lower as it runs empty. */
   spray(on, to) {
-    const wide = new BiquadFilterNode(on, { type: "bandpass", frequency: 1500, Q: 0.5 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true });
-    noise.connect(wide).connect(to);
-    return [[noise], 0.12];
+    const noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true }), flutter = new GainNode(on, { gain: 0.85 }), wave = new OscillatorNode(on, { type: "triangle", frequency: 17 }), much = new GainNode(on, { gain: 0.15 });
+    for (const [frequency, Q, gain] of [[620, 0.7, 0.8], [2600, 0.7, 0.9], [5200, 0.8, 0.35]]) noise.connect(new BiquadFilterNode(on, { type: "bandpass", frequency, Q })).connect(new GainNode(on, { gain })).connect(flutter);
+    wave.connect(much).connect(flutter.gain);
+    flutter.connect(to);
+    return [[noise, wave], 0.13, 0.04, noise.playbackRate];
   },
 };
 

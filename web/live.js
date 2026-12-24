@@ -107,7 +107,7 @@ class Room {
     });
   }
 
-  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to a cell that is near, and with `work` you steer, shoot or patch, whatever is there to do. `pick` is what we choose in the workshop (see web/workshop.js). */
+  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to a cell that is near, and with `work` you steer, shoot or patch, whatever is there to do. `pick` is what we choose in the workshop (see web/workshop.js), or which way we spray, from 1 to `WAYS` in web/hold.js. */
   push(x, y, grab = false, work = false, pick = 0) {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
@@ -116,7 +116,7 @@ class Room {
    * vx, vy, left, ours, isBig }], nests: [{ x, y, flock, isCleared, isKnown }], nest, isRoused, swarm: [{ id, x, y, vx, vy, hits, does }], sparks: [{ age, isRail, x, y, toX, toY }] }` (see `Space` in `live/battle.blood`, `Fit` in `live/fit.blood`, `Cannon` in `live/cannon.blood`, `Gun` and `Spark` in `live/guns.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, `cores` is how many are on board, `isHard` are the places with a tougher guard, `isAwake` says that the guard is after us, `taken` and `opened` go up to 1, `trail` is where the ship has been, and `blast` how far the blast has come from the `star`. */
   space = null;
 
-  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, angle, isUp }]`, also the power cells and both ships. Call it for every frame, because it also
+  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, angle, isUp, pick }]`, also the power cells and both ships. Call it for every frame, because it also
    * moves them. `now` is when the frame shows, which `requestAnimationFrame` says. With `performance.now()`, everything would tremble. */
   draw(now) {
     const bytes = this.#take(blood.live_draw(this.#room, now)), n = new Float32Array(bytes.buffer), all = [];
@@ -137,7 +137,7 @@ class Room {
     this.space.swarm = next(swarm, ["id", "x", "y", "vx", "vy", "hits", "does"]).map((one) => ({ ...one, does: DOES[one.does] }));
     Object.assign(this.space, { nest, isRoused: isRoused === 1 });
     this.space.sparks = next(sparks, ["age", "isRail", "x", "y", "toX", "toY"]);
-    for (; i < n.length; i += 12) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1, work: n[i + 8] === 1, breath: n[i + 9], angle: n[i + 10], isUp: n[i + 11] === 1 });
+    for (; i < n.length; i += 13) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1, work: n[i + 8] === 1, breath: n[i + 9], angle: n[i + 10], isUp: n[i + 11] === 1, pick: n[i + 12] });
     return all;
   }
 

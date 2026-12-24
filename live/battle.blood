@@ -88,7 +88,8 @@ const BURNT: f64 = 4.0
 const OUT: f64 = 5.0
 
 /// Fires: they grow by one each moment until they are at `FULL`, and then set fire to what is near, once every `SPREADS` moments. They eat air, and go out without it, so a hole helps
-/// against them. In the heat, breath runs out. Who has an extinguisher in their hands and works takes away `SPRAY` in a moment, from as far as `SPRAY_REACH`.
+/// against them. In the heat, breath runs out. Who sprays with an extinguisher takes away `SPRAY` in a moment from every fire that is no further away than `SPRAY_REACH`, and no further to the side than `ASIDE_FOAM`, which is the
+/// cosine of that angle, or closer than `CLOSE`. A full one lasts for `FOAM` moments, also when it hits nothing.
 pub const FULL: u64 = 200
 const KINDLED: u64 = 50
 const SPREADS: u64 = 240
@@ -99,8 +100,14 @@ const NO_FIRE: f64 = 0.12
 const HOT_REACH: f64 = 1.9
 const SPRAY: u64 = 5
 pub const SPRAY_REACH: f64 = 5.0
-/// Where the extinguishers are kept.
-const RACK: [Spot; 2] = [Spot { x: 88.0, y: 2.0 }, Spot { x: 93.0, y: 2.0 }]
+const ASIDE_FOAM: f64 = 0.86
+const CLOSE: f64 = 1.6
+const FOAM: f64 = 100.0
+/// Where the extinguishers are kept at the start, each in one place of the rack and far enough from each other that nobody takes two at once, and where those come to rest in the airlock that were found in a wreck.
+const RACK: [Spot; 3] = [Spot { x: 86.75, y: 0.9 }, Spot { x: 91.25, y: 0.9 }, Spot { x: 94.25, y: 0.9 }]
+const FOUND: [Spot; 2] = [Spot { x: 80.8, y: 3.4 }, Spot { x: 80.8, y: 1.6 }]
+/// How many of them are in a wreck. A barge and salvage have one.
+const IN_WRECK: u64 = 2
 
 /// Where crates come to rest in the airlock, one after another. How many there are is in `Place.crates`.
 const ARRIVALS: [Spot; 4] = [Spot { x: 79.5, y: 2.2 }, Spot { x: 82.3, y: 2.4 }, Spot { x: 78.8, y: 4.6 }, Spot { x: 81.4, y: 4.8 }]
@@ -411,6 +418,16 @@ pub fn Space.load(mut s: Space, n: u64) {
     }
 }
 
+/// `n` extinguishers come in with the crates, full, as long as there is room for them in the rack.
+pub fn Space.stow(mut s: Space, n: u64) {
+    for i in 0..n {
+        let id = CAN
+        while s.bodies.any({ b => b.id == id }) { id += 1 }
+        if id >= CAN + MOST_CANS { return }
+        s.bodies.push(resting(id, FOUND[i % FOUND.len()].x, FOUND[i % FOUND.len()].y))
+    }
+}
+
 /// What there is on board when a run starts, for so many people.
 pub fn Space.stock(mut s: Space, crew: u64) {
     s.load(if crew <= 2 { FIRST_FEW } else { FIRST })
@@ -477,18 +494,33 @@ pub fn Space.kindle(mut s: Space, x: f64, y: f64) {
     s.fires.push(Fire { x, y, size: KINDLED })
 }
 
-/// Everyone who works with an extinguisher in their hands sprays the first fire that is near.
-priv fn Space.burn(mut s: Space) {
-    let busy = at_posts(s.bodies)
+/// Whoever sprays uses up the foam, and it takes away from every fire that it gets to. It doesn't go through walls. An empty extinguisher is thrown out once nobody holds it any more.
+priv fn Space.spray(mut s: Space) {
     for i in 0..s.bodies.len() {
         let me = s.bodies[i]
-        if !works(me) || !grabs(me) || busy.any({ who => who == i }) || !s.bodies.any({ b => is_can(b.id) && far_apart(b, me) <= REACH + CAN_REACH + ARM }) { continue }
+        if !sprays(me) { continue }
+        let can: Option<u64> = .None
+        for k in 0..s.bodies.len() { if can.is_none() && is_can(s.bodies[k].id) && s.bodies[k].breath > 0.0 && has_hold(me, s.bodies[k]) { can = .Some(k) } }
+        let .Some(k) = can else { continue }
+        // Always a whole hundredth, as it is sent.
+        s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM
+        let way = way_of(me.push)
         for one in mut s.fires {
-            if one.size == 0 || far_from(me, Spot { x: one.x, y: one.y }) > SPRAY_REACH || room_at(one.x, one.y) != room_at(me.x, me.y) { continue }
+            let x = one.x - me.x
+            let y = one.y - me.y
+            let far = (x * x + y * y).sqrt()
+            if far > SPRAY_REACH || far > CLOSE && x * way.x + y * way.y < far * ASIDE_FOAM { continue }
+            if room_at(one.x, one.y) != room_at(me.x, me.y) && !is_clear(Spot { x: me.x, y: me.y }, Spot { x: one.x, y: one.y }) { continue }
             one.size -= std.num.min(one.size, SPRAY)
-            break
         }
     }
+    let gone: Vec<u64> = []
+    for b in s.bodies { if is_can(b.id) && b.breath <= 0.0 && !s.bodies.any({ who => grabs(who) && has_hold(who, b) }) { gone.push(b.id) } }
+    s.bodies.retain { b => !gone.contains(b.id) }
+}
+
+/// Fires grow, spread, eat the air and go out without it.
+priv fn Space.burn(mut s: Space) {
     s.fires.retain { one => one.size > 0 }
     for i in 0..s.fires.len() {
         let one = s.fires[i]
@@ -603,6 +635,7 @@ priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {
         s.burns += 1
         if s.burns >= BURNS {
             s.load(s.mission.places[s.mission.guard].crates)
+            if s.mission.places[s.mission.guard].kind == .Wreck { s.stow(IN_WRECK) }
             s.mission.free()
         }
     } else if s.is_awake {
@@ -640,6 +673,7 @@ priv fn Space.go_on(mut s: Space, ship: Body) -> bool {
     }
     if news.is_repaired { s.hull = std.num.min(s.hull + 1, HULL) }
     s.load(news.crates)
+    s.stow(news.cans)
     if news.is_cracked {
         let at = TARGETS[s.time / 100 % TARGETS.len()]
         s.burst(at.x, at.y, 0.0, 0.0)
@@ -663,6 +697,7 @@ pub fn step(mut s: Space) {
     s.move_swarm(ship)
     s.move_shells(ship, foe)
     s.sweep_swarm()
+    s.spray()
     s.burn()
     s.patch()
     s.breathe()

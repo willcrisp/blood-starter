@@ -175,7 +175,7 @@ test "every hole is where hands reach it, also behind boxes and in corners" {
     }
 }
 
-test "a fire grows, spreads and hurts, one puts it out with an extinguisher, and it goes out without air" {
+test "a fire grows, spreads and hurts, one puts it out with foam, and it goes out without air" {
     let s = alone(77.0, 4.0)
     s.kindle(78.5, 4.0)
     let is_out = false
@@ -193,7 +193,7 @@ test "a fire grows, spreads and hurts, one puts it out with an extinguisher, and
     for b in mut s.bodies {
         if b.id == 1 {
             b = resting(1, 67.0, 4.0)
-            b.push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 }
+            b.push = Push { x: 15, y: 15, grab: true, work: false, pick: 1 }
         }
         if b.id == CAN { b = resting(CAN, 68.6, 4.0) }
     }
@@ -212,6 +212,87 @@ test "a fire grows, spreads and hurts, one puts it out with an extinguisher, and
 
 test "every guard comes to both sides" {
     for k in 0..STOPS { if k != 2 { comes_around(k) } }
+}
+
+/// Someone at a place with an extinguisher in their hands, who sprays to the right, and a fire at `x`, `y`.
+priv fn sprayer(x: f64, y: f64) -> Space {
+    let s = Space.new()
+    s.bodies.push(resting(1, 67.0, 4.0))
+    s.fires = [Fire { x, y, size: FULL }]
+    for b in mut s.bodies {
+        if b.id == 1 { b.push = Push { x: 15, y: 15, grab: true, work: false, pick: 1 } }
+        if b.id == CAN { b = resting(CAN, 68.6, 4.0) }
+    }
+    s
+}
+
+test "foam goes where one points, not to the side, not too far, and not through walls" {
+    let places: Vec<(f64, f64, bool)> = [(71.0, 4.0, true), (70.5, 5.2, true), (63.0, 4.0, false), (67.0, 1.0, false), (73.0, 4.0, false)]
+    for one in places {
+        let s = sprayer(one.0, one.1)
+        for _i in 0..50u64 { step(mut s) }
+        assert (s.fires.len() == 0) == one.2
+    }
+    // Below the wall to the hall, and then through the door in it.
+    let s = sprayer(67.0, 8.2)
+    for b in mut s.bodies { if b.id == 1 { b.push.pick = 31 } }
+    for _i in 0..50u64 { step(mut s) }
+    assert s.fires.len() > 0
+    s = sprayer(62.5, 8.2)
+    for b in mut s.bodies {
+        if b.id == 1 {
+            b.x = 62.5
+            b.push.pick = 31
+        }
+        if b.id == CAN { b.x = 64.1 }
+    }
+    for _i in 0..50u64 { step(mut s) }
+    assert s.fires.len() == 0
+}
+
+test "an extinguisher runs empty, also with no fire, and is gone once it is let go" {
+    let s = sprayer(20.0, 11.0)
+    s.fires = []
+    for _i in 0..60u64 { step(mut s) }
+    assert (s.find(CAN).breath - 0.4).abs() < 0.001
+    // Who only holds it keeps what is in it.
+    for b in mut s.bodies { if b.id == 1 { b.push.pick = 0 } }
+    for _i in 0..60u64 { step(mut s) }
+    assert (s.find(CAN).breath - 0.4).abs() < 0.001
+    for b in mut s.bodies { if b.id == 1 { b.push.pick = 1 } }
+    for _i in 0..60u64 { step(mut s) }
+    assert s.find(CAN).breath == 0.0 && s.bodies.any({ b => b.id == CAN })
+    s.fires = [Fire { x: 71.0, y: 4.0, size: FULL }]
+    for _i in 0..20u64 { step(mut s) }
+    assert s.fires[0].size == FULL
+    for b in mut s.bodies { if b.id == 1 { b.push.grab = false } }
+    step(mut s)
+    assert !s.bodies.any({ b => b.id == CAN })
+}
+
+test "a wreck has two extinguishers, a barge and salvage one, and there are never more than fit in the rack" {
+    let count: u64 = 0
+    for i in 0..STOPS {
+        let kind = Mission.new(0).places[i].kind
+        if kind == .Gate || kind == .Rocks || kind == .Yard || kind == .Barge { continue }
+        let s = found_at(i)
+        s.foe_hull = 0
+        for _i in 0..BURNS + 1 { step(mut s) }
+        count = 0
+        for b in s.bodies { if is_can(b.id) { count += 1 } }
+        assert count == CANS + (if kind == .Wreck { 2 } else { 0 })
+    }
+    let s = Space.new()
+    for i in 0..STOPS { if s.mission.places[i].kind == .Barge { for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, s.mission.places[i].x, s.mission.places[i].y) } } } }
+    for _i in 0..TAKE + 1 { step(mut s) }
+    assert s.bodies.any({ b => b.id == CAN + CANS }) && !s.bodies.any({ b => b.id == CAN + CANS + 1 })
+    s.nest = 0
+    s.clear_nest()
+    assert s.bodies.any({ b => b.id == CAN + CANS + 1 })
+    s.stow(20)
+    count = 0
+    for b in s.bodies { if is_can(b.id) { count += 1 } }
+    assert count == MOST_CANS
 }
 
 priv fn comes_around(k: u64) {

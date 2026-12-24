@@ -415,6 +415,39 @@ const tests = {
     assert.equal((await places(ann)).Ann.grab, false);
   },
 
+  async "an extinguisher: E takes it, left click sprays until it is empty"() {
+    const ann = await person("foam", "Ann"), bob = await person("foam", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    // The one in the middle of the rack
+    const CAN = 65_101, left = async (page) => (await thing(page, CAN))?.breath;
+    await go(ann, 90.5, 11);
+    await go(ann, 90, 3);
+    await go(ann, 91, 2.2);
+    await ann.keyboard.press("KeyE");
+    await go(ann, 90, 4);
+    await until("Bob to see it come along", async () => (await thing(bob, CAN)).y > 2);
+    assert.equal(await left(bob), 1, "foam is gone before anyone sprayed");
+    const { width, height } = ann.viewportSize();
+    await ann.mouse.move(width / 2 + 150, height / 2);
+    await ann.mouse.down();
+    await until("Bob to see it spray", async () => (await left(bob)) < 0.8);
+    await ann.mouse.up();
+    await wait(300);
+    const rest = await left(bob), far = Math.hypot((await thing(ann, CAN)).x - (await places(ann)).Ann.x, (await thing(ann, CAN)).y - (await places(ann)).Ann.y);
+    assert.ok(far < 2, `it is still in their hands, ${far} away`);
+    await wait(500);
+    assert.equal(await left(bob), rest, "it goes on after the button is up");
+    for (const name of ["take", "burst", "spray"]) assert.ok((await sounds(ann, name)) > 0, `no sound of ${name}`);
+    // Empty, it is gone once it is out of their hands.
+    await ann.mouse.down();
+    await until("it to run empty", async () => (await left(bob)) === 0);
+    await until("it to click", async () => (await sounds(ann, "dry")) > 0);
+    await ann.mouse.up();
+    await ann.keyboard.press("KeyE");
+    await until("it to be gone", async () => !(await thing(bob, CAN)));
+  },
+
   async "E begins at a gun, the star map and the helm, and E or walking away stops"() {
     const ann = await person("begin", "Ann", "&lag=150");
     await ann.click("text=Start");
@@ -990,9 +1023,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([27, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([28, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [27, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [28, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
@@ -1072,6 +1105,30 @@ const tests = {
     await wait(300);
     assert.equal((await me()).work, false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  },
+
+  async "a phone with an extinguisher: the large button sprays while it is held, and the small one puts it down"() {
+    const { page, finger, walk, press } = await phone("foamy");
+    const CAN = 65_101, says = async (which) => ((await page.locator(`${which}:not(.gone)`).count()) ? page.textContent(which) : ""), left = async () => (await thing(page, CAN)).breath;
+    await walk(90.5, 11);
+    await walk(90.5, 3);
+    await walk(91, 2.2);
+    await until("the button to say Take", async () => (await says(".use")) === "Take");
+    await press();
+    await until("both buttons", async () => (await says(".use")) === "Spray" && (await says(".away")) === "Drop");
+    await walk(90.5, 4);
+    assert.equal(await left(), 1);
+    const { x, y, width, height } = await page.locator(".use").boundingBox();
+    await finger("touchStart", 2, x + width / 2, y + height / 2);
+    await until("foam", async () => (await left()) < 0.8);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await finger("touchEnd", 2);
+    await wait(300);
+    const rest = await left();
+    await wait(400);
+    assert.equal(await left(), rest, "it goes on without a finger");
+    await press(".away");
+    await until("it to be down", async () => (await says(".use")) === "Take" && (await says(".away")) === "");
   },
 
   async "a phone at the helm: the bow goes where the thumb goes"() {

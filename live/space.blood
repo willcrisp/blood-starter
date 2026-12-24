@@ -107,9 +107,10 @@ const BOUNCE: f64 = 0.2
 pub const CELL: u64 = 65_000
 pub const CELLS: u64 = 3
 pub const CELL_REACH: f64 = 0.7
-/// Fire extinguishers have this number and those after it. They are light, and dragged like cells.
+/// Fire extinguishers have this number and those after it. They are light, and dragged like cells. So many are on board at the start, and never more than `MOST_CANS`, which is what the rack has room for.
 pub const CAN: u64 = 65_100
-pub const CANS: u64 = 2
+pub const CANS: u64 = 3
+pub const MOST_CANS: u64 = 6
 pub const CAN_REACH: f64 = 0.5
 const CAN_WEIGHT: f64 = 0.8
 /// Crates have this number and those after it. They come in through the airlock.
@@ -145,13 +146,15 @@ const PARTS: u64 = 2
 
 /// What someone does: a push to the side and down, each from 0 to 30, with 15 for none, and whether their hands
 /// hold on to a cell that is near (`grab`), and whether they work: steer, shoot or patch, whatever is there to do (`work`), and what they
-/// choose at the bench in the workshop (`pick`, see `Fit.build`; at the cannon it asks to load). A few whole numbers, so that both sides
+/// choose at the bench in the workshop (`pick`, see `Fit.build`; at the cannon it asks to load, and with an extinguisher in their hands, it says which way they spray, see `sprays`). A few whole numbers, so that both sides
 /// have exactly the same, and it costs five bytes to send.
 @derive(Copy, Eq, std.Json)
 pub struct Push { pub x: u8, pub y: u8, pub grab: bool, pub work: bool, pub pick: u8 }
 
 pub const REST: Push = Push { x: 15, y: 15, grab: false, work: false, pick: 0 }
 pub const MOST: u8 = 30
+/// So many ways there are to spray: `pick` is 1 to the right, and then goes around clockwise.
+pub const WAYS: u64 = 120
 
 @derive(Copy, std.Json)
 pub struct Body {
@@ -162,7 +165,7 @@ pub struct Body {
     pub vx: f64
     pub vy: f64
     pub push: Push
-    /// For people: from 1 down to 0 without air, and below that while they are passed out.
+    /// For people: from 1 down to 0 without air, and below that while they are passed out. For extinguishers: how much foam is left, from 1 to 0.
     pub breath: f64
     /// For people: whether they are in the room above the hall (see `cannon.blood`).
     pub is_up: bool
@@ -191,6 +194,9 @@ pub fn is_ship(id: u64) -> bool { id >= SHIP && id < CELL }
 /// Whether someone's hands hold on to cells, and whether they work, down on the deck. Who is passed out does neither, and up at the cannon there is only that (`cannoneer`).
 priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 && !b.is_up }
 priv fn works(b: Body) -> bool { b.id < SHIP && b.push.work && b.breath >= 0.0 && !b.is_up }
+/// Whether they want to spray. If they have an extinguisher with some foam in it, `Space.spray` does it. Who works has no hand for that.
+priv fn sprays(b: Body) -> bool { grabs(b) && !b.push.work && b.push.pick > 0 && b.push.pick.to_u64() <= WAYS }
+priv fn way_of(push: Push) -> Spot { turned(1.0, 0.0, (push.pick.to_f64() - 1.0) / WAYS.to_f64() * 6.283_185_307_179_586) }
 pub fn is_cell(id: u64) -> bool { id >= CELL && id < CAN }
 pub fn is_can(id: u64) -> bool { id >= CAN && id < CRATE }
 pub fn is_crate(id: u64) -> bool { id >= CRATE }
@@ -367,6 +373,17 @@ priv fn stay(mut b: Body) {
     block(mut b, -1.0, 0.0, b.x + reach - WIDE)
     block(mut b, 0.0, 1.0, reach - b.y)
     block(mut b, 0.0, -1.0, b.y + reach - DEEP)
+}
+
+/// Whether nothing stands between two places on the deck that are near each other.
+priv fn is_clear(a: Spot, b: Spot) -> bool {
+    for i in 1..16u64 {
+        let part = i.to_f64() / 16.0
+        let x = a.x + (b.x - a.x) * part
+        let y = a.y + (b.y - a.y) * part
+        for w in WALLS { if x > w.x && x < w.x + w.wide && y > w.y && y < w.y + w.deep { return false } }
+    }
+    true
 }
 
 /// The same place, or when it is in the reactor, the nearest one next to it, where hands can reach.

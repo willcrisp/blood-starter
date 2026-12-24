@@ -89,6 +89,8 @@ pub struct News {
     /// Whether a core came on board, and how many crates did.
     pub is_taken: bool
     pub crates: u64
+    /// How many extinguishers were on a barge.
+    pub cans: u64
     /// Whether the guard that was there gives up.
     pub leaves: bool
     pub is_repaired: bool
@@ -187,7 +189,7 @@ priv fn Mission.look(mut m: Mission, x: f64, y: f64) {
 
 /// One moment, with the ship at a place in space.
 pub fn Mission.step(mut m: Mission, x: f64, y: f64, speed: f64, time: u64) -> News {
-    let news = News { comes: NOWHERE, is_taken: false, crates: 0, leaves: false, is_repaired: false, is_cracked: is_burnt(x, y, time) && time % CRACK == 0, is_through: false }
+    let news = News { comes: NOWHERE, is_taken: false, crates: 0, cans: 0, leaves: false, is_repaired: false, is_cracked: is_burnt(x, y, time) && time % CRACK == 0, is_through: false }
     m.look(x, y)
     if m.guard < STOPS && way_to(m.places[m.guard], x, y) > LET_GO {
         m.guard = NOWHERE
@@ -222,7 +224,10 @@ pub fn Mission.step(mut m: Mission, x: f64, y: f64, speed: f64, time: u64) -> Ne
             m.taken = if m.at == i { m.taken + 1 } else { 1 }
             if m.taken < TAKE { continue }
             m.places[i].is_done = true
-            if p.kind == .Barge { news.crates = p.crates } else { news.is_taken = true }
+            if p.kind == .Barge {
+                news.crates = p.crates
+                news.cans = 1
+            } else { news.is_taken = true }
             at = NOWHERE
             if is_quiet && m.guard == NOWHERE { news.comes = i }
         }

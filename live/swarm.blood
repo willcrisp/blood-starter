@@ -112,6 +112,7 @@ pub fn Space.clear_nest(mut s: Space) {
     s.is_roused = false
     for x in mut s.air { x = std.num.min(x + FRESH_AIR, 1.0) }
     s.load(SALVAGE)
+    s.stow(1)
 }
 
 /// Forgets those that are lost. Call it once in each moment, after everything that hurts them.
