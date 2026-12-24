@@ -1,4 +1,4 @@
-// The sounds of the game. The guns, the engines and the engine room are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
+// The sounds of the game. The guns, the engines, the engine room and the steps are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
 // hull may startle. A browser only lets a page be heard after somebody touched it or pressed a key.
 
 let context = null;
@@ -95,10 +95,11 @@ function puff(on, to, at, { type = "bandpass", from, till = from, Q = 1, loud, l
 }
 
 /** The recordings, from `web/sound-NAME.mp3`. docs/sounds.md says where they are from. */
-export const CLIPS = ["gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "charge", "engine", "thrust"];
+const STEPS = [1, 2, 3, 4, 5, 6].map((n) => `step-${n}`);
+export const CLIPS = [...STEPS, "gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "charge", "engine", "thrust"];
 const clips = new Map();
 let loading = null;
-/** Loads the recordings. Until one is there, its sound is made of noise and waves, as all others are. */
+/** Loads the recordings. Until one is there, its sound is made of noise and waves, or for steps and what goes on and on, there is none. */
 export function fetchClips(on) {
   loading ??= Promise.all(CLIPS.map(async (name) => {
     try {
@@ -109,11 +110,11 @@ export function fetchClips(on) {
   return loading;
 }
 
-/** Plays one of the recordings `names`, any of them, a little higher or lower each time. False when it isn't there. */
-function clip(on, at, names, loud, side, part = 0.04) {
+/** Plays one of the recordings `names`, any of them, at its `pitch`, but a little higher or lower each time. False when it isn't there. */
+function clip(on, at, names, loud, side, part = 0.04, pitch = 1) {
   const buffer = clips.get(names[Math.floor(Math.random() * names.length)]);
   if (!buffer) return false;
-  const playbackRate = about(1, part), source = new AudioBufferSourceNode(on, { buffer, playbackRate });
+  const playbackRate = about(pitch, part), source = new AudioBufferSourceNode(on, { buffer, playbackRate });
   source.connect(spot(on, at, buffer.duration / playbackRate + 0.02, loud, side));
   source.start(at);
   return true;
@@ -121,12 +122,9 @@ function clip(on, at, names, loud, side, part = 0.04) {
 
 const about = (x, part = 0.1) => x * (1 + (Math.random() * 2 - 1) * part);
 
-/** A small metal foot comes down. `ring` is how much the floor rings, from 0 for a soft one to 1 for a grating, and `isHeavy` is for who carries something. No two are the same. */
-export function step(on, at, loud, side, ring = 0.4, isHeavy = false) {
-  const all = spot(on, at, 0.16, loud * about(0.42, 0.2), side), low = isHeavy ? 0.78 : 1;
-  puff(on, all, at, { from: about(900 + 900 * ring) * low, till: 500 * low, Q: 0.8, loud: 0.8, long: 0.045 });
-  tone(on, all, at, { from: about(230) * low, till: 95 * low, loud: isHeavy ? 0.7 : 0.45, long: 0.07 });
-  if (ring > 0.1) tone(on, all, at + 0.004, { type: "triangle", from: about(1350, 0.06) * low, loud: 0.1 * ring, long: 0.05 + 0.08 * ring });
+/** A foot comes down on a steel floor, any of six, and lower for who carries something. It is very soft, because it is heard all the time. */
+export function step(on, at, loud, side, isHeavy = false) {
+  clip(on, at, STEPS, loud * 0.049, side, 0.03, isHeavy ? 0.85 : 1);
 }
 
 /** Hands close around something heavy: a small double click. */

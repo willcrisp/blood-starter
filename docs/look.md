@@ -116,10 +116,10 @@ Nobody has to be told how it works, because it shows:
 
 ## Sound
 
-`web/sound.js` plays all of it. The guns, the engines and the engine room are recordings, which [sounds.md](sounds.md) lists, and the rest is made of noise and plain waves, without files.
+`web/sound.js` plays all of it. The guns, the engines, the engine room and the steps are recordings, which [sounds.md](sounds.md) lists, and the rest is made of noise and plain waves, without files.
 
 - **A touch, not a show.** One should miss a sound when it is gone, and not notice when it comes. Only a hit on the hull may startle.
-- **Small feet.** Each mech is heard as it runs, one foot of the two, lighter or duller with the floor of the room (`RINGS` in `web/hold.js`), and lower when it carries something. Those of others are heard only from nearby.
+- **Small feet.** Each mech is heard as it runs, one foot of the two, on steel, very softly, and lower when it carries something. Those of others are heard only from nearby.
 - **Clean recordings.** One shot alone, without wind, voices or an echo of a place, cut short and as soft as everything else. Only what nobody has to be credited for (CC0).
 - **From where it is.** Everything gets quieter with distance and comes from its side.
 - **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, no music, and nothing from outside but what hits the hull, and the engines, which are heard through it.

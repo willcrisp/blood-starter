@@ -110,7 +110,8 @@ async function go(page, x, y) {
   await until(`someone to get to ${x}, ${y}`, async () => {
     const me = await page.evaluate(() => room.draw(performance.now()).find((one) => one.id === room.you) ?? null);
     if (!me) return false;
-    const dx = x - me.x, dy = y - me.y;
+    // Where they come to a stop once they let go, which takes more than a step. Without it, they run to and fro over the place.
+    const rest = (at, speed) => at + (speed * Math.abs(speed)) / 104, dx = x - rest(me.x, me.vx), dy = y - rest(me.y, me.vy);
     const want = { KeyD: dx > 0.4, KeyA: dx < -0.4, KeyS: dy > 0.4, KeyW: dy < -0.4 };
     for (const [code, is] of Object.entries(want)) {
       if (is === held.has(code)) continue;
@@ -807,7 +808,7 @@ const tests = {
     const { x, y, width, height } = await slider.boundingBox();
     await page.touchscreen.tap(x + width - 4, y + height / 2);
     assert.equal(await slider.inputValue(), "100");
-    assert.ok((await sounds(page, "step")) > 0);
+    assert.ok((await sounds(page, "take")) > 0);
     // The arrow keys are for the slider while it has the focus, and then for the ship again.
     const before = (await places(page)).Ann;
     await slider.focus();
