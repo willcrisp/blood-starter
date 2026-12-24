@@ -100,6 +100,12 @@ main > * { z-index: 1; }
 .crew span { max-width: 100%; padding: 0 4px; overflow: hidden; font-weight: 600; text-overflow: ellipsis; text-shadow: 0 1px 4px #000, 0 0 10px #000; white-space: nowrap; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-40px); } }
 .lobby .panel { width: min(100%, 460px); padding: 18px 20px 20px; }
+.lobby .back { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
+.back p { min-width: 0; line-height: 1.4; }
+.back b, .back span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.back span { color: var(--quiet); font-size: 13px; white-space: nowrap; }
+/* It takes the room of the goal, which one knows by then, and some of the crew's */
+.lobby:has(.back:not([hidden])) { .goal { display: none; } .crew { --wide: clamp(60px, 9vw, 104px); } }
 .lobby h2 { text-align: center; letter-spacing: .06em; }
 .lobby div.row button { flex: 1; }
 
@@ -108,7 +114,7 @@ main > * { z-index: 1; }
   .title:has(+ .lobby) { width: 90px; font-size: 0; }
   .title img { margin: 0; }
   .lobby { grid-template-columns: 1fr minmax(300px, 380px); align-items: center; }
-  .lobby .goal { grid-column: 1 / -1; }
+  .lobby :is(.goal, .back) { grid-column: 1 / -1; }
   .crew { --wide: clamp(56px, 11vw, 96px) !important; }
 }
 

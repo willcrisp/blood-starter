@@ -26,7 +26,7 @@ export function askName(main, old = "") {
 }
 
 /** The lobby. Anyone can start, and that takes everyone along. */
-export function lobby(main, room, { code, rename }) {
+export function lobby(main, room, { code, rename, last, rejoin }) {
   const people = el("ul", { class: "crew", "aria-label": "People here" }), goal = el("p", { class: "goal" });
   /** The mech of each person, by their number, so that only who is new steps in. */
   const crew = new Map();
@@ -52,8 +52,33 @@ export function lobby(main, room, { code, rename }) {
     other.reportValidity();
   };
   other.oninput = () => other.setCustomValidity("");
-  main.append(title(), el("section", { class: "lobby" }, goal, people, el("div", { class: "panel" }, el("h2", { class: "shout" }, code), el("div", { class: "row" }, start, copy), move)));
+  // The run that we left or fell out of, as long as it is there.
+  const how = el("b"), who = el("span"), back = el("section", { class: "panel back", hidden: true }, el("p", { role: "status" }, how, who), el("button", { class: "main", onclick: () => rejoin(last.get()) }, "Rejoin"));
+  async function look() {
+    const game = last.get();
+    if (!game || game.code === code) return;
+    let found;
+    try {
+      const answer = await fetch(`game/${game.code}`, { cache: "no-store" });
+      if (!answer.ok) return;
+      found = await answer.json();
+    } catch {
+      // Without a connection, we can't tell.
+      return;
+    }
+    // Another tab may have begun another one meanwhile.
+    if (!found && last.get()?.code === game.code) last.forget();
+    back.hidden = !found;
+    start.classList.toggle("main", !found);
+    if (!found) return;
+    how.textContent = found.names.length ? "Your game is still going" : "Your game is paused";
+    who.textContent = found.names.length ? `On board: ${found.names.join(", ")}` : "Nobody is on board";
+  }
+  look();
+  const looking = setInterval(look, 4000);
+  main.append(title(), el("section", { class: "lobby" }, back, goal, people, el("div", { class: "panel" }, el("h2", { class: "shout" }, code), el("div", { class: "row" }, start, copy), move)));
   return {
+    stop: () => clearInterval(looking),
     update() {
       start.disabled = !room.online;
       goal.textContent = room.goal ?? "";

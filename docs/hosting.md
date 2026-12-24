@@ -59,6 +59,8 @@ services:
       - traefik.http.routers.starter.tls=true
       - traefik.http.routers.starter.tls.certresolver=letsencrypt
       - traefik.http.services.starter.loadbalancer.server.port=7777
+    volumes:
+      - starter-data:/data
     networks:
       - traefik-public
 
@@ -66,12 +68,15 @@ networks:
   traefik-public:
     external: true
     name: traefik-public
+
+volumes:
+  starter-data:
 ```
 
 - The name after `routers.` and `services.` has to be another one for each app on the server.
 - The port is the one inside the container. Nothing is published with `ports:`, because Traefik gets there over the network.
 - WebSockets need nothing extra.
-- If your app keeps files, add `volumes: ["./data:/data"]`, and back that folder up. This starter keeps none.
+- If your app keeps files, give them a volume. This one keeps the runs that are going on in `/data`, so that an update doesn't end them. Without the volume it works too, but then they are gone with the old container. A volume from Docker (`starter-data`) needs no folder on the server.
 - Leave `pull_policy` out. With `pull_policy: always`, Compose gets the image by itself, without the login that Arcane has, and fails with `denied`.
 
 ## The first time
@@ -96,7 +101,7 @@ Then open the address in two windows, and see whether both show up in the lobby.
 
 ## Updating
 
-Push to `main`, wait for the green check, and press **Redeploy** in Arcane. Rooms are only in memory, so everyone lands in the lobby again. Their pages come back by themselves, and load themselves
+Push to `main`, wait for the green check, and press **Redeploy** in Arcane. Runs are saved before the old server stops, and go on in the new one. Everyone's page comes back by itself, and loads itself
 again if the messages changed.
 
 ### Deploying by itself
@@ -107,7 +112,7 @@ Arcane can look for a new image and put it in place without anyone pressing Rede
 2. In Arcane's settings, under Automations, turn on polling and automatic updates, both every five minutes (`*/5 * * * *`).
 3. **Set the mode to include.** Then only apps with the label are updated. The other mode, exclude, updates every container on the server.
 
-Only an image that passed the tests is ever published from `main`, so a red check on GitHub means that nothing changes. Everyone in a room lands in the lobby at each update.
+Only an image that passed the tests is ever published from `main`, so a red check on GitHub means that nothing changes. At each update, everyone on board is away for some seconds, and then the run goes on.
 
 To go back, put an older image in `compose.yaml`. Each one is also published under the full id of its commit: `ghcr.io/OWNER/REPO:COMMIT`.
 

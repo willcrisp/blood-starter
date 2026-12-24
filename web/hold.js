@@ -131,13 +131,13 @@ const glows = Object.fromEntries(Object.entries({ blue: "#2f6bff", pale: "#bfe0f
   return [name, canvas];
 }));
 
-export function hold(main, room) {
+export function hold(main, room, { leave }) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop." });
   // Only what no sign on the floor can say, and only until it was done once.
   const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn, E to leave", map: "A and D go from place to place, E to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for all three, R to reload", fire: "Fire! Get an extinguisher from the supplies", rail: "Hold to charge, let go to shoot", build: "WASD to choose, Enter to build, E to leave", loot: "Crates in the airlock. Bring them to the workshop" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
-  main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
+  main.append(canvas, el("button", { class: "leave", title: "The others play on, and you can come back", onclick: leave }, "Exit"), hint);
   /** How it ended, once it has. The pictures have to be here by then. */
   let end = null;
   prepare();

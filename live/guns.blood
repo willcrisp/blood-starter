@@ -6,7 +6,7 @@
 /// Damage counts in hundredths of a hit, and `foe_hull` in hits. The tables are also in `MAKES` in `web/workshop.js`, which shows them. No clock and no dice in here either.
 namespace live
 
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub enum Make { Gatling, Rail, Lightning, Flame }
 
 /// How many makes there are, and how many things about each can be made better. Each of those has `STEPS` steps, as in `fit.blood`.
@@ -56,7 +56,7 @@ const ARMOR: u64 = 3
 const SPARKLE: u64 = 8
 
 /// A bolt or a shot from the rail gun that has just been, from one place to another, counted from our corner. It does nothing any more, and is only there to be drawn. It isn't sent: each page finds the same.
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Spark { pub time: u64, pub is_rail: bool, pub x: f64, pub y: f64, pub to: Spot }
 
 pub fn Gun.new(aim: f64) -> Gun { Gun { aim, heat: 0, is_jammed: false, load: SPIN, make: .Gatling, steps: [0, 0, 0] } }
