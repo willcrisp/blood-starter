@@ -79,24 +79,60 @@ test "the cannon: it turns all the way around, slower than a gun, without power,
     assert s.cannon.aim == aim && s.shells.len() == 0
 }
 
-test "a shot of the cannon: one, then it loads, and armor doesn't matter" {
+test "a shot of the cannon: it hits hard, and armor doesn't matter" {
     let s = at_cannon()
     s.mission.places[0].kind = .Raider
     s.mission.guard = 0
     s.foe_hull = 60
     s.cannon.aim = OUTWARD
     let at = to_space(s.find(SHIP), CANNON.x, CANNON.y - 45.0)
-    for i in 0..20u64 {
+    for i in 0..CANNON_GAP {
         for b in mut s.bodies {
             if b.id == FOE { b = resting(FOE, at.x, at.y) }
-            if b.id == 1 { b.push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 } }
+            if b.id == 1 { b.push = Push { x: 15, y: 15, grab: i == 0, work: true, pick: 0 } }
         }
         let ship = s.find(SHIP)
         s.work_cannon(ship)
         s.move_shells(ship, s.find(FOE))
         assert s.shells.len() <= 1 && (i > 0 || s.shells.len() == 1)
     }
-    assert s.foe_hull == 60 - CANNON_DAMAGE / 100 && s.cannon.load == CANNON_LOAD - 19 && s.shells.len() == 0
+    assert s.foe_hull == 60 - CANNON_DAMAGE / 100 && s.shells.len() == 0
+}
+
+test "three shots: held down, they come one after the other, and then it has to load, for longer than all of them took" {
+    let s = at_cannon()
+    let at: Vec<u64> = []
+    for i in 0..400u64 {
+        let had = s.shots
+        work(mut s, 15, true, 1)
+        if s.shots > had { at.push(i) }
+        assert s.cannon.shots <= CANNON_SHOTS && (s.cannon.shots > 0 || s.cannon.load > 0)
+    }
+    assert at[0] == 0 && at[1] == CANNON_GAP && at[2] == CANNON_GAP * 2 && at[3] == CANNON_GAP * 2 + CANNON_LOAD
+}
+
+test "one shot, and to load early: only whoever is there, only when a shot is gone, and it takes as long as after three" {
+    let s = at_cannon()
+    let ask = Push { x: 15, y: 15, grab: false, work: true, pick: RELOAD }
+    for b in mut s.bodies { if b.id == 1 { b.push = ask } }
+    step(mut s)
+    assert s.cannon.shots == CANNON_SHOTS
+    work(mut s, 15, true, 1)
+    work(mut s, 15, false, 60)
+    assert s.shots == 1 && s.cannon.shots == 2 && s.cannon.load == 0
+    for b in mut s.bodies { if b.id == 1 { b.push = Push { x: 15, y: 15, grab: false, work: false, pick: RELOAD } } }
+    step(mut s)
+    assert s.cannon.shots == 2
+    // It is asked for a while, and begins once.
+    for b in mut s.bodies { if b.id == 1 { b.push = ask } }
+    for _i in 0..6u64 { step(mut s) }
+    assert s.cannon.shots == 0 && s.cannon.load == CANNON_LOAD - 5
+    work(mut s, 15, true, CANNON_LOAD - 6)
+    assert s.shots == 1
+    // Also with nobody there
+    for b in mut s.bodies { if b.id == 1 { b.push = REST } }
+    step(mut s)
+    assert s.shots == 1 && s.cannon.shots == CANNON_SHOTS
 }
 
 test "a shell of the cannon takes all the small ones around the first" {
