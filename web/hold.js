@@ -27,7 +27,7 @@ const GUNS = [[40, -1.5, 40, 3], [71, -1.5, 71, 3], [107, -1.5, 107, 3], [40, 23
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
 const BOTH = { left: -52, right: 214, top: -72, bottom: 78 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
 /** Whoever shoots sees far, but only what the gun points at: so many radians to each side. */
-const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.24;
+const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.34;
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
