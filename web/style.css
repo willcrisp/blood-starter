@@ -130,6 +130,18 @@ main > * { z-index: 1; }
 @keyframes sink { from { transform: translate(-50%, -56%) rotate(-3deg); } to { transform: translate(-50%, -48%) rotate(2deg); } }
 @keyframes appear { from { opacity: 0; } }
 
+/* The speaker in the corner, on every screen, and its slider. On the ship it is below the way back to the lobby. */
+.volume { position: fixed; z-index: 3; top: 10px; left: 12px; display: flex; gap: 6px; }
+body:has(canvas) .volume { top: 62px; }
+.volume button { display: grid; place-items: center; width: 44px; padding: 0; }
+.volume svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.volume input { appearance: none; width: 172px; margin: 0; cursor: pointer; touch-action: none; }
+.volume:not(.open) input { display: none; }
+.volume input::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--bone) var(--part), #3a3d47 0); }
+.volume input::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--bone) var(--part), #3a3d47 0); }
+.volume input::-webkit-slider-thumb { appearance: none; width: 16px; height: 26px; margin-top: -10px; border: 0; border-radius: 0; background: linear-gradient(170deg, #fff, #d8d0c2 40%, #8b867c); }
+.volume input::-moz-range-thumb { width: 16px; height: 26px; border: 0; border-radius: 0; background: linear-gradient(170deg, #fff, #d8d0c2 40%, #8b867c); }
+
 /* The ship */
 main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .leave { position: absolute; z-index: 1; top: 10px; left: 12px; }

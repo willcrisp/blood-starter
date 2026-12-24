@@ -4,7 +4,7 @@ import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, verdict } from "./mission.js";
-import { playDoor } from "./sound.js";
+import { door as slide, drop, hit, keep, play, power, shot, step, take } from "./sound.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
 
@@ -13,6 +13,10 @@ const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0
 const HULL = 20, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
 /** The rooms, in the order of `air`: from where to where, and which of the `SOCKETS` gives them light. The hall and the supplies always have some. */
 const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 84.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1]];
+/** How much the floor of each of the `ROOMS` rings when someone runs on it, from 0 to 1: most in the engine room, and hardly in the supplies, at the star map and at the helm. */
+const RINGS = [0.45, 1, 0.15, 0.6, 0.6, 0.05, 0.6, 0.6, 0.6, 0.15, 0.6];
+/** How far one hears someone else's steps, what hands do, the guns, and holes and fires, in units. */
+const HEARS = { step: 16, hands: 22, gun: 60, trouble: 16 };
 /** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
 const GUNS = [[40, -1.5, 40, 3], [71, -1.5, 71, 3], [107, -1.5, 107, 3], [40, 23.5, 40, 19], [69, 23.5, 69, 19], [109, 23.5, 109, 19]].map(([x, y, sx, sy]) => ({ x, y, isUpper: y < 0, stand: { x: sx, y: sy } }));
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
@@ -221,7 +225,9 @@ export function hold(main, room) {
       const hole = space.holes.at(-1);
       if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
       shake = 1;
+      play(hit, 0.7, hole ? from(hole, 60)[1] : 0);
     }
+    if (seen) for (const one of space.shells) if (one.ours && !seen.shells.some(({ id }) => id === one.id)) play(shot, ...from(one, HEARS.gun));
     // Our rounds that are gone before their time have hit.
     for (const one of seen?.shells ?? []) if (one.ours && one.left > 0.12 && !space.shells.some(({ id }) => id === one.id)) flashes.push({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: space.foeHull < seen.foeHull ? 2.6 : 1.1 });
     // Whichever is lost goes up in flames.
@@ -341,6 +347,7 @@ export function hold(main, room) {
     ROOMS.forEach((one, i) => drawThin(one, space.air[i]));
     drawDim(powered);
     drawReactor(ship, now, seconds);
+    sound(all, powered, heldBy, sprayed, space, now);
     for (const hole of space.holes) drawHole(hole);
     const hasCell = Boolean(me) && heldBy(me).some((it) => it.id < CAN);
     SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i], hasCell, now));
@@ -393,6 +400,41 @@ export function hold(main, room) {
     }
   }
 
+  /** How loud something is for us, and from which side it comes. `far` is where one doesn't hear it any more. */
+  const from = ({ x, y }, far) => (me ? [Math.max(0, 1 - Math.hypot(me.x - x, me.y - y) / far) ** 1.5, (x - me.x) / 20] : [0, 0]);
+  /** The nearest of them, as loud as it is for us. */
+  const nearestOf = (all, far) => all.map((one) => from(one, far)).reduce((a, b) => (b[0] > a[0] ? b : a), [0, 0]);
+
+  /** The sounds of the crew and of the ship: power that comes and goes, what hands take and let go, and what goes on and on. */
+  function sound(all, powered, heldBy, sprayed, space, now) {
+    powered.forEach((isOn, i) => {
+      const socket = heard.sockets[i];
+      // How things were when we came is not news, and a cell that slides through its socket or shakes in it isn't either, so it has to stay so for a moment.
+      if (socket.isOn === undefined || socket.isOn === isOn) return Object.assign(socket, { isOn, at: now });
+      if (now - socket.at < 200) return;
+      play(power, ...from(SOCKETS[i], HEARS.hands), isOn);
+      Object.assign(socket, { isOn, at: now });
+    });
+    const crew = all.filter((one) => one.id < SHIP);
+    for (const one of crew) {
+      const hands = heard.hands.get(one.id) ?? { isFull: heldBy(one).length > 0, at: now }, isFull = heldBy(one).length > 0;
+      heard.hands.set(one.id, hands);
+      if (hands.isFull === isFull || now - hands.at < 250) continue;
+      play(isFull ? take : drop, ...from(one, HEARS.hands));
+      Object.assign(hands, { isFull, at: now });
+    }
+    for (const id of heard.hands.keys()) if (!crew.some((one) => one.id === id)) heard.hands.delete(id);
+    if (space.over) return keep({});
+    // The nearer to the reactor, the louder.
+    keep({
+      hum: [me ? heat * (0.5 + 0.5 * from(REACTOR, 60)[0]) : 0],
+      leak: nearestOf(space.holes, HEARS.trouble),
+      fire: nearestOf(space.fires, HEARS.trouble),
+      spray: nearestOf(crew.filter(sprayed), HEARS.trouble),
+    });
+  }
+  const heard = { sockets: SOCKETS.map(() => ({ isOn: undefined, at: 0 })), hands: new Map() };
+
   /** Doors open for whoever comes near, and for a cell that slides through, and shut half a second after the last one. */
   function moveDoors(all, now, seconds) {
     DOORS.forEach(({ x, y, half }, i) => {
@@ -404,7 +446,7 @@ export function hold(main, room) {
       });
       if (isNear) door.nearAt = now;
       const isOpening = now - door.nearAt < 500;
-      if (door.isOpening !== undefined && door.isOpening !== isOpening && me) playDoor(isOpening, Math.max(0, 1 - Math.hypot(me.x - x, me.y - y) / DOOR.hears) ** 1.5, (x - me.x) / 20);
+      if (door.isOpening !== undefined && door.isOpening !== isOpening && me) play(slide, ...from({ x, y }, DOOR.hears), isOpening);
       // Whoever comes on board finds them as they are.
       if (door.isOpening === undefined) door.part = isOpening ? 1 : 0;
       door.isOpening = isOpening;
@@ -1313,10 +1355,22 @@ export function hold(main, room) {
   /** The short way round, a bit of it in each frame. */
   const turn = (from, to, part) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 
+  /** One foot is heard and the other isn't, because with both, their small quick legs would rattle. The first step comes at once. `far` is how far they ran since the last frame. */
+  function listenToSteps(gait, { id, x, y }, far, isHeavy) {
+    if (!far) return (gait.sinceStep = MECH.stride);
+    gait.sinceStep += far;
+    const now = performance.now();
+    if (gait.sinceStep < MECH.stride || now - gait.stepAt < 150) return;
+    gait.sinceStep = 0;
+    gait.stepAt = now;
+    const [loud, side] = from({ x, y }, HEARS.step);
+    play(step, id === room.you ? 0.8 : loud, side, RINGS[roomAt({ x, y })], isHeavy);
+  }
+
   /** Someone from above. The legs go where they run, as fast as the floor goes by, and the body looks at what they do (`does`, at the place `to`). */
   function drawRunner({ id, x, y, vx, vy, breath }, { color, here }, seconds, does, to) {
     const speed = Math.hypot(vx, vy), isRunning = speed > 0.5, part = 1 - Math.exp(-14 * seconds);
-    const gait = gaits.get(id) ?? { legs: Math.PI / 2, body: Math.PI / 2, far: 0, worked: 0 };
+    const gait = gaits.get(id) ?? { legs: Math.PI / 2, body: Math.PI / 2, far: 0, worked: 0, sinceStep: 0, stepAt: 0 };
     gaits.set(id, gait);
     const way = isRunning ? Math.atan2(vy, vx) : gait.body, look = to ? Math.atan2(to.y - y, to.x - x) : way;
     // Who pulls something runs backwards.
@@ -1327,7 +1381,8 @@ export function hold(main, room) {
       gait.far += speed * seconds * (isBack ? -1 : 1);
       gait.worked += seconds;
     }
-    const step = gait.far / MECH.stride, move = breath < 0 ? "down" : does === "carry" && !isRunning ? "hold" : does ?? (isRunning ? "run" : "idle");
+    if (breath >= 0) listenToSteps(gait, { id, x, y }, isRunning ? speed * seconds : 0, does === "carry");
+    const round = gait.far / MECH.stride, move = breath < 0 ? "down" : does === "carry" && !isRunning ? "hold" : does ?? (isRunning ? "run" : "idle");
     const pose = { legs: breath < 0 ? "down" : isRunning ? "run" : does ? "work" : "idle", body: move };
     c.globalAlpha = here ? 1 : 0.35;
     c.fillStyle = "#0006";
@@ -1336,8 +1391,8 @@ export function hold(main, room) {
     c.fill();
     const sheets = mechOf(color);
     if (sheets) ["legs", "body"].forEach((layer, i) => {
-      const [first, count] = MECH[layer][pose[layer]], round = layer === "body" && move === "work" ? gait.worked : step;
-      const at = first + Math.floor((round - Math.floor(round)) * count), cell = sheets[i].width / 8, wide = MECH.cell / MECH.scale;
+      const [first, count] = MECH[layer][pose[layer]], turned = layer === "body" && move === "work" ? gait.worked : round;
+      const at = first + Math.floor((turned - Math.floor(turned)) * count), cell = sheets[i].width / 8, wide = MECH.cell / MECH.scale;
       c.save();
       c.translate(x, y);
       c.rotate(gait[layer]);
@@ -1399,6 +1454,7 @@ export function hold(main, room) {
       cancelAnimationFrame(frame);
       sizes.disconnect();
       listeners.abort();
+      keep({});
     },
   };
 }
