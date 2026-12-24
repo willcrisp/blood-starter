@@ -6,11 +6,16 @@ namespace live
 /// The most people in a room, and how many colors there are for them.
 pub const PEOPLE: u64 = 16
 pub const COLORS: u64 = 8
-/// How long a place is kept for someone whose connection is gone, in milliseconds.
+/// How long a place is kept for someone whose connection is gone while others play on, in milliseconds.
 pub const AWAY: u64 = 30_000
+/// How long a run waits for someone to come back after everyone's connection is gone.
+pub const KEPT: u64 = 86_400_000
 /// Someone we hear nothing from for this many moments doesn't push any more, such as in a tab that was hidden. Pages say what they do at
 /// least every 5 moments.
 const QUIET: u64 = 20
+/// And after this many, they are away, whatever their connection says: a phone that lost its network doesn't say goodbye. While everyone is
+/// away, the run stands still.
+const LOST_AFTER: u64 = 60
 /// How many moments the end of a fight stays on the screen.
 const ENDING: u64 = 110
 
@@ -38,12 +43,18 @@ pub struct Room {
     pub space: Space
     pub orders: Orders<Push>
     priv last_id: u64
+    /// Since when nobody is connected, or 0. The run waits until someone is.
+    pub empty_at: u64
+    /// When it was saved last and what the ship's time was then, and whether there is a file of it (see `save.blood`).
+    priv saved_at: u64
+    priv saved_time: u64
+    pub is_saved: bool
     /// Whether everyone has to hear how the room is now.
     pub is_new: bool
 }
 
 pub fn Room.new() -> Room {
-    Room { people: [], guests: [], is_started: false, round: 0, space: Space.new(), orders: Orders.new(), last_id: 0, is_new: false }
+    Room { people: [], guests: [], is_started: false, round: 0, space: Space.new(), orders: Orders.new(), last_id: 0, empty_at: 0, saved_at: 0, saved_time: 0, is_saved: false, is_new: false }
 }
 
 /// Room codes are part of the address, so they are kept simple: a to z, digits and dashes.
@@ -109,6 +120,7 @@ pub fn Room.join(mut r: Room, name: str, pass: str) -> Option<u64> {
         r.guests[i].gone_at = 0
         r.guests[i].n = 0
         r.guests[i].early = ON_TIME
+        r.guests[i].heard_at = r.orders.at
         r.people[i].is_here = true
         r.is_new = true
         return .Some(r.guests[i].id)
@@ -117,7 +129,7 @@ pub fn Room.join(mut r: Room, name: str, pass: str) -> Option<u64> {
     r.last_id += 1
     let id = r.last_id
     r.people.push(Person { id, name: r.free_name(name, id), color: r.free_color(), is_here: true })
-    r.guests.push(Guest { id, pass: pass.clone(), gone_at: 0, n: 0, early: ON_TIME, heard_at: 0 })
+    r.guests.push(Guest { id, pass: pass.clone(), gone_at: 0, n: 0, early: ON_TIME, heard_at: r.orders.at })
     // Who comes later goes right in.
     if r.is_started { r.place(id) }
     r.is_new = true
@@ -144,8 +156,28 @@ priv fn Room.remove(mut r: Room, id: u64) {
     r.is_new = true
 }
 
-/// Removes who was away for too long. Returns whether anyone is left.
+/// Someone wants to go. The others play on, and with the same code, one can come back.
+pub fn Room.leave(mut r: Room, id: u64) { r.remove(id) }
+
+/// Whether nobody is connected.
+pub fn Room.is_empty(r: Room) -> bool { !r.guests.any({ g => g.gone_at == 0 }) }
+
+/// Whether there is a run that one could come back to.
+pub fn Room.is_going(r: Room) -> bool { r.is_started && r.space.over == 0 }
+
+/// Whether anyone plays. While nobody does, no moment passes for the ship.
+priv fn Room.is_played(r: Room) -> bool { r.people.any({ p => p.is_here }) }
+
+/// Removes who was away for too long. Returns whether the room is still of use to anyone.
 pub fn Room.sweep(mut r: Room, now: u64) -> bool {
+    if r.is_empty() {
+        if !r.is_going() { return false }
+        if r.empty_at == 0 { r.empty_at = now }
+        // Everyone's place waits as well, and only counts as empty from when the first one is back.
+        for g in mut r.guests { g.gone_at = now }
+        return now - r.empty_at <= KEPT
+    }
+    r.empty_at = 0
     let over: Vec<u64> = []
     for g in r.guests { if g.gone_at > 0 && now - g.gone_at > AWAY { over.push(g.id) } }
     for id in over { r.remove(id) }
@@ -174,7 +206,7 @@ pub fn Room.start(mut r: Room) {
     for g in mut r.guests {
         g.n = 0
         g.early = ON_TIME
-        g.heard_at = 0
+        g.heard_at = r.orders.at
     }
     let ids: Vec<u64> = []
     for p in r.people { ids.push(p.id) }
@@ -193,13 +225,15 @@ pub fn Room.back(mut r: Room) {
     if !r.is_started { return }
     r.is_started = false
     r.space = Space.new()
-    r.people.retain { p => p.is_here }
-    r.guests.retain { g => g.gone_at == 0 }
+    let over: Vec<u64> = []
+    for g in r.guests { if g.gone_at > 0 { over.push(g.id) } }
+    for id in over { r.remove(id) }
+    for p in mut r.people { p.is_here = true }
     r.is_new = true
 }
 
 /// Puts someone on the emptiest of some places in the hall, which are in two rows next to the stairs.
-priv fn Room.place(mut r: Room, id: u64) {
+pub fn Room.place(mut r: Room, id: u64) {
     let best: f64 = -1.0
     let x: f64 = 0.0
     let y: f64 = 0.0
@@ -228,15 +262,22 @@ pub fn Room.push(mut r: Room, id: u64, round: u64, n: u64, at: u64, push: Push) 
     r.guests[i].heard_at = r.orders.at
 }
 
-/// Lets one moment pass.
+/// Lets one moment pass. While nobody plays, only its number goes up, so that pages keep in step, and the ship and all around it stand still.
 pub fn Room.tick(mut r: Room) {
-    if !r.is_started { return }
+    if !r.is_started || r.is_empty() { return }
+    for i in 0..r.guests.len() {
+        let is_here = r.guests[i].gone_at == 0 && r.orders.at - r.guests[i].heard_at <= LOST_AFTER
+        if r.people[i].is_here == is_here { continue }
+        r.people[i].is_here = is_here
+        r.is_new = true
+    }
     for o in r.orders.due() { for b in mut r.space.bodies { if b.id == o.who { b.push = o.act } } }
     for g in r.guests {
         if r.orders.at - g.heard_at <= QUIET { continue }
         for b in mut r.space.bodies { if b.id == g.id { b.push = REST } }
     }
-    step(mut r.space)
+    // Nothing can stop an ending.
+    if r.is_played() || r.space.over > 0 { step(mut r.space) }
     r.orders.next()
     // Some seconds after the fight, everyone meets in the lobby again.
     if r.space.over > ENDING { r.back() }

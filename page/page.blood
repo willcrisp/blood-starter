@@ -45,7 +45,7 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
     let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.rename(name) })
 }
 @export("live_start") pub fn live_start(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.start() }) }
-@export("live_back") pub fn live_back(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.back() }) }
+@export("live_leave") pub fn live_leave(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.leave() }) }
 
 /// How we push from now on: 0 to 30 each, with 15 for none, whether we grab, whether we work, and what we choose at the bench (see `Fit.build` in live/fit.blood).
 @export("live_push") pub fn live_push(h: u64, x: u32, y: u32, grab: u32, work: u32, pick: u32) {

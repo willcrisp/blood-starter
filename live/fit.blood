@@ -15,7 +15,7 @@ pub const STEPS: u64 = 3
 /// Moments until the shields can stop one more shell. `charge` is sent in two bytes.
 pub const CHARGE: u64 = 300
 
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Fit {
     /// How far each of them is: from 0 to `STEPS`.
     pub speed: u64

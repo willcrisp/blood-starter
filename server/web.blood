@@ -1,4 +1,4 @@
-/// Plain HTTP: the page's files, `/health`, and the start of a live connection.
+/// Plain HTTP: the page's files, `/health`, `/game/CODE`, and the start of a live connection.
 namespace server
 
 pub struct File {
@@ -47,6 +47,8 @@ pub enum Ask {
     Answered
     /// A live connection. `key` is what the handshake needs.
     Live { key: str }
+    /// Whether there is a run with this code, for who could come back to it.
+    Game { code: str }
 }
 
 /// Whether a request comes from another site. Browsers say which site a page is from, and other programs don't.
@@ -64,6 +66,8 @@ pub fn header(rx: [u8], head: http.RequestHead, name: str) -> str {
 pub fn answer(mut out: std.bytes.Bytes, status: u16, text: str, date: [u8]) {
     send_file(mut out, status, "text/plain; charset=utf-8", "", false, text, true, date)
 }
+
+pub fn answer_json(mut out: std.bytes.Bytes, json: str, date: [u8]) { send_file(mut out, 200, "application/json", "", false, json, true, date) }
 
 priv fn send_file(mut out: std.bytes.Bytes, status: u16, kind: str, tag: str, gzip: bool, body: [u8], with_body: bool, date: [u8]) {
     let r = http.begin_response(mut out, status, date)
@@ -95,6 +99,7 @@ pub fn ask(rx: [u8], head: http.RequestHead, files: Map<str, File>, mut out: std
         answer(mut out, 200, "ok\n", date)
         return .Answered
     }
+    if path.starts_with("/game/") { return .Game { code: path.replace("/game/", "") } }
     if path == "/live" {
         let key = header(rx, head, "Sec-WebSocket-Key")
         if !head.upgrade || !header(rx, head, "Upgrade").eq_ignore_ascii_case("websocket") || header(rx, head, "Sec-WebSocket-Version") != "13" {
