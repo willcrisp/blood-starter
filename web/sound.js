@@ -97,7 +97,7 @@ const about = (x, part = 0.1) => x * (1 + (Math.random() * 2 - 1) * part);
 
 /** A small metal foot comes down. `ring` is how much the floor rings, from 0 for a soft one to 1 for a grating, and `isHeavy` is for who carries something. No two are the same. */
 export function step(on, at, loud, side, ring = 0.4, isHeavy = false) {
-  const all = spot(on, at, 0.16, loud * about(0.65, 0.2), side), low = isHeavy ? 0.78 : 1;
+  const all = spot(on, at, 0.16, loud * about(0.42, 0.2), side), low = isHeavy ? 0.78 : 1;
   puff(on, all, at, { from: about(900 + 900 * ring) * low, till: 500 * low, Q: 0.8, loud: 0.8, long: 0.045 });
   tone(on, all, at, { from: about(230) * low, till: 95 * low, loud: isHeavy ? 0.7 : 0.45, long: 0.07 });
   if (ring > 0.1) tone(on, all, at + 0.004, { type: "triangle", from: about(1350, 0.06) * low, loud: 0.1 * ring, long: 0.05 + 0.08 * ring });
