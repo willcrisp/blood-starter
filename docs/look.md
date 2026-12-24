@@ -11,7 +11,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 - **Paint is dull, light is bright.** Red paint is dark and worn. Only heat, eyes and screens glow, so that whatever glows matters.
 - **Warm light burns, pale light looks.** Those are the only two kinds of light there are.
 - **Everything came from the same yard,** or grew in the same dark. A new thing should look as if it could be bolted to an old one, or have bitten it.
-- **Few words.** No titles, descriptions or explanations over the game. One hint, that goes away once you have moved.
+- **Few words.** No titles, descriptions or explanations over the game. One hint, that goes away once you have done it.
 - **The game has the whole screen.** What lies over it is small and in a corner.
 
 ## Light
@@ -77,6 +77,9 @@ Hot things are smooth and quick, cold things are slow and crisp.
 
 The Cinder has its roof off. The ship and the mechs are pictures from straight above, and what is drawn on top of them (rings, names, holes, shells) stays flat and bright, so that one sees at once what matters. Mechs run on their legs and turn to what they do.
 
+**What can be used has a ring in bone around it, and nothing else has.** Consoles, screens, boxes and the reactor are only there to be looked at, so they never get one. The ring is brighter when hands reach it, and a broken line when it has no power. In it, or on it, is a sign: a bolt on the cells and on
+the sockets that they fit in, a wheel, crosshairs, a map. On a computer, the key for it is above, with one word. Whoever carries a cell sees the free sockets shine. The signs are `SIGNS` in `web/use.js`.
+
 Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. What someone else would need to know, they have to be told.
 
 ## Colors of the page
@@ -123,7 +126,7 @@ What is outside of a plate's outline is cut off, so shadows and outlines don't s
 
 ## Phones
 
-A finger that is held down steers. The world is never drawn smaller than one can see, so the camera goes along instead. Buttons are at least 44 pixels high, and boxes to type in have 16 pixel
+A stick on the left, that jumps to the thumb, and one large button on the right. The button is only there next to something that one can use, and says what it does in one word (`web/use.js`). At a post there is a small one next to it, to leave. At the helm, the bow follows the thumb: up and down turn the ship, right is faster and left is slower. The world is never drawn smaller than one can see, so the camera goes along instead. Buttons are at least 44 pixels high, and boxes to type in have 16 pixel
 letters, or iPhones zoom in.
 
 ## The name of the game

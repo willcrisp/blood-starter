@@ -5,6 +5,7 @@ import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, verdict } from "./mission.js";
 import { playDoor } from "./sound.js";
+import { SIGNS, thumbs, WORDS } from "./use.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0.7, CAN = 65_100, CAN_REACH = 0.5, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
@@ -79,11 +80,10 @@ const WAIT = 300;
 
 export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
-  // One at a time, until each was done once.
-  const isTouch = matchMedia("(pointer: coarse)").matches;
-  const hints = isTouch ? ["Hold your finger where you want to go", "Hold a second finger to grab a power cell", "Hold a second finger at the wheel to steer", "Hold a second finger at the star map", "Hold a second finger at the gun to shoot, until it is too hot", "Hold a second finger at a hole to patch it", "Hold a second finger to take an extinguisher to the fire"] : ["Run with WASD", "Hold left click to grab a power cell, or press E", "Hold Space at the wheel to steer: W and S for speed, A and D to turn", "Hold Space at the star map to find the way", "Hold Space at the gun and left click to shoot, until it is too hot", "Hold Space at a hole to patch it", "Fire! Grab an extinguisher from the supplies, and hold Space near the flames"];
-  const toDo = new Set(hints);
-  const hint = el("p", { class: "hint" }, hints[0]);
+  // Only what no sign on the floor can say, and only until it was done once.
+  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", fire: "Fire! Get an extinguisher from the supplies" };
+  const toDo = new Set([...Object.keys(hints), "drop"]);
+  const hint = el("p", { class: "hint gone" });
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
   /** How it ended, once it has. The pictures have to be here by then. */
   let end = null;
@@ -95,32 +95,41 @@ export function hold(main, room) {
   // ---- Pushing ----
 
   // Left click grabs while it is down, and E until it is pressed again or the cell is lost: `gripAt` is when we last had one. Space works.
-  // On a touch screen, any finger after the first does both.
-  const held = new Set(), fingers = new Set();
-  let steerer = null, aim = null, mouse = null, picked = 0, myGun = null, isNavigator = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
+  // On a touch screen, there is a stick, and one button for whatever is near (`offer`). There, `job` is what we are at, until it is done or we leave: nobody has to hold it down.
+  const held = new Set();
+  let aim = null, mouse = null, picked = 0, myGun = null, isNavigator = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
+  let job = null, offer = null, takenFrom = null;
+  const thumb = thumbs(main, {
+    onuse(kind) {
+      if (kind === "take" || kind === "drop") {
+        [isGripped, gripAt] = [kind === "take", performance.now()];
+        // The socket that it comes out of must not get it back at once.
+        takenFrom = SOCKETS.find((socket) => offer && Math.hypot(offer.at.x - socket.x, offer.at.y - socket.y) < 0.9) ?? null;
+      } else if (kind !== "power" && !job) job = { kind, at: performance.now() };
+    },
+    onleave: () => (job = null),
+  });
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
       x += KEYS[code][0];
       y += KEYS[code][1];
     }
-    const at = aim ?? mouse;
+    // At the helm, the bow is on the right of the screen, and goes where the thumb goes: up and down turn the ship, right is faster and left is slower.
+    if (thumb.isTouch && !held.size) [x, y] = lastPost === "steer" ? [thumb.y, -thumb.x] : [thumb.x, thumb.y];
     // At the star map one stands still, and the keys go from place to place.
     if (isNavigator) x = y = 0;
-    else if (!held.size && myGun && at && room.space) {
-      // The gun turns to where the mouse or the finger is.
-      const [a, b] = [(at[0] - left) / scale - myGun.x, (at[1] - top) / scale - myGun.y], side = myGun.isUpper ? 1 : -1;
+    else if (!held.size && myGun && mouse && !thumb.isTouch && room.space) {
+      // The gun turns to where the mouse is.
+      const [a, b] = [(mouse[0] - left) / scale - myGun.x, (mouse[1] - top) / scale - myGun.y], side = myGun.isUpper ? 1 : -1;
       if (b * side < 0) x = (side * (Math.atan2(b, a) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
-    } else if (!held.size && aim && me) {
-      // Towards the finger, and slower when it is near, so that we come to rest there.
-      const [a, b] = [(aim[0] - left) / scale - me.x, (aim[1] - top) / scale - me.y], far = Math.hypot(a, b);
-      if (far > 0.25) [x, y] = [a, b].map((to) => (to / far) * Math.min(1, far / 2.5));
     }
-    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || fingers.size > 0, isWorking || fingers.size > 0);
+    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || Boolean(myGun && job && thumb.isDown), isWorking || job !== null);
   }
   const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
   listen(window, "keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code in KEYS || event.code === "Space" || event.code === "KeyE") thumb.isTouch = false;
     if (event.code in KEYS) {
       held.add(event.code);
       if (isNavigator && !event.repeat) picked += KEYS[event.code][0] + KEYS[event.code][1];
@@ -139,9 +148,9 @@ export function hold(main, room) {
   // Keys that go up while another window has them are never heard of.
   listen(window, "blur", () => {
     held.clear();
-    fingers.clear();
-    isClicked = isWorking = false;
-    steerer = aim = null;
+    isClicked = isWorking = thumb.isDown = false;
+    aim = null;
+    thumb.release();
   });
   const point = (event) => (aim = [event.offsetX, event.offsetY]);
   /** A second mouse button comes as a move, so every event says anew whether the left one is down. */
@@ -154,26 +163,30 @@ export function hold(main, room) {
   listen(canvas, "contextmenu", (event) => event.preventDefault());
   listen(canvas, "pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
-    if (event.pointerType === "mouse") return click(event);
-    // The first finger steers, and any other one grabs and works.
-    if (steerer !== null && steerer !== event.pointerId) return fingers.add(event.pointerId);
-    steerer = event.pointerId;
-    point(event);
+    thumb.isTouch = event.pointerType !== "mouse";
+    if (!thumb.isTouch) return click(event);
+    // On the star map, a finger points at places.
+    if (isNavigator) point(event);
+    else thumb.press(event);
   });
   listen(canvas, "pointermove", (event) => {
     if (event.pointerType === "mouse") {
       click(event);
       mouse = [event.offsetX, event.offsetY];
-    } else if (event.pointerId === steerer) point(event);
+    } else if (aim) point(event);
+    else thumb.move(event);
   });
   for (const type of ["pointerup", "pointercancel"]) listen(canvas, type, (event) => {
     if (event.pointerType === "mouse") return click(event);
-    fingers.delete(event.pointerId);
-    if (event.pointerId === steerer) steerer = aim = null;
+    aim = null;
+    thumb.release(event);
   });
 
   // ---- Drawing ----
 
+  const shapes = Object.fromEntries(Object.entries(SIGNS).map(([kind, lines]) => [kind, new Path2D(lines)]));
+  /** Which post we were at in the last frame, and whether we had something in our hands. */
+  let lastPost = null, lastHeld = 0;
   /** For each person, which way their legs and their body are turned, and how far they ran, so that their feet go with the floor. */
   const gaits = new Map();
   let wide = 1, narrow = 0, width = 0, height = 0, base = 1, scale = 1, left = 0, top = 0, last = 0, frame = 0, isPlaced = false, isResized = true, sheets = [], small = new Map();
@@ -230,6 +243,8 @@ export function hold(main, room) {
     const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && !gunners.includes(one) ? loose.filter((it) => near(one, it, REACH + (it.id < CAN ? CELL_REACH : CAN_REACH) + ARM)) : []);
     /** The fire that someone with an extinguisher sprays. */
     const sprayed = (one) => (one.work && heldBy(one).some((it) => it.id >= CAN) ? space.fires.find((fire) => near(one, fire, SPRAY_REACH) && roomAt(fire) === roomAt(one)) : undefined);
+    /** Where there is something to do as long as it has power, and who does it already. */
+    const posts = [{ kind: "steer", stand: SEAT, isOn: powered[3], by: pilot }, { kind: "map", stand: NAVIGATOR, isOn: powered[4], by: navigator }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, isOn: powered[gun.isUpper ? 0 : 1], by: gunners[i] }))].map((one) => ({ ...one, x: one.stand.x, y: one.stand.y }));
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
     // Everyone sees how it ends.
@@ -246,19 +261,47 @@ export function hold(main, room) {
     if (me) {
       myGun = gun;
       isNavigator = powered[4] && me.work && me.breath >= 0 && near(me, NAVIGATOR, SEAT_REACH);
+      const mine = heldBy(me), post = me === pilot ? "steer" : gun ? "gun" : isNavigator ? "map" : null, isMoving = Math.hypot(me.vx, me.vy) > 3;
       // At the gun, E is the trigger.
-      if (heldBy(me).length || gun) gripAt = now;
+      if (mine.length || gun) gripAt = now;
       else if (now - gripAt > WAIT) isGripped = false;
-      if (Math.hypot(me.vx, me.vy) > 3) toDo.delete(hints[0]);
-      if (heldBy(me).length) toDo.delete(hints[1]);
-      if (me === pilot) toDo.delete(hints[2]);
-      if (isNavigator) toDo.delete(hints[3]);
-      if (gun && space.guns[GUNS.indexOf(gun)].heat > 0.1) toDo.delete(hints[4]);
-      if (me.work && space.holes.some((hole) => near(me, hole, PATCH_REACH) && hole.left < PATCH)) toDo.delete(hints[5]);
-      if (sprayed(me)) toDo.delete(hints[6]);
-      // A hole or a fire is more urgent than anything else, and there is nothing to say about it before.
-      const next = space.fires.length && toDo.has(hints[6]) ? hints[6] : space.holes.length && toDo.has(hints[5]) ? hints[5] : [...toDo].find((one) => one !== hints[5] && one !== hints[6]);
-      if (next && next !== hint.textContent) hint.textContent = next;
+      const hole = space.holes.find((hole) => near(me, hole, PATCH_REACH)), fire = me.breath >= 0 && mine.some((it) => it.id >= CAN) ? space.fires.find((fire) => near(me, fire, SPRAY_REACH) && roomAt(fire) === roomAt(me)) : undefined;
+      // What the button began ends by itself: when it is done, when we are not there any more, or when the power is gone.
+      if (job) {
+        if (job.kind === "patch" ? hole && !post : job.kind === "spray" ? fire && !post : post === job.kind) job.at = now;
+        else if (post || now - job.at > WAIT) job = null;
+      }
+      // A finger can't feel when a cell is in its place, so there the socket takes it.
+      if (thumb.isTouch && isGripped) for (const cell of mine) if (cell.id < CAN) {
+        if (takenFrom && !near(cell, takenFrom, 2)) takenFrom = null;
+        if (SOCKETS.some((socket) => socket !== takenFrom && near(cell, socket, 0.9))) isGripped = false;
+      }
+      // What there is to do here. Space goes to a post before anything else, so the button does too.
+      const nearest = (all, reach) => all.filter((one) => near(me, one, reach(one))).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+      const place = nearest(posts.filter((one) => !one.by), () => SEAT_REACH), it = nearest(loose, (one) => REACH + (one.id < CAN ? CELL_REACH : CAN_REACH) + ARM);
+      const closer = place?.isOn && it && Math.hypot(it.x - me.x, it.y - me.y) < Math.hypot(place.stand.x - me.x, place.stand.y - me.y);
+      if (space.over || me.breath < 0) offer = null;
+      else if (post) offer = null;
+      else if (fire && !place?.isOn) offer = { kind: "spray", at: fire };
+      else if (hole && !place?.isOn) offer = { kind: "patch", at: hole };
+      else if (mine.length) offer = { kind: "drop", at: mine[0] };
+      else if (place?.isOn && !closer) offer = { kind: place.kind, at: place.stand };
+      else if (it) offer = { kind: "take", at: it };
+      else if (place) offer = { kind: "power", at: place.stand };
+      else offer = null;
+      // To patch and to spray end by themselves or when one walks away, so there is nothing to press meanwhile.
+      const isRepair = job?.kind === "patch" || job?.kind === "spray";
+      thumb.show({ use: isRepair ? job.kind : gun && job ? "shoot" : post || job ? null : offer?.kind, isOff: isRepair || offer?.kind === "power", isPost: Boolean(job) && !isRepair, hasStick: !isNavigator && !space.over });
+      if (isMoving) toDo.delete("run");
+      if (lastPost && !post) toDo.delete(lastPost);
+      lastPost = post;
+      if (gun && space.guns[GUNS.indexOf(gun)].heat > 0.1) toDo.delete("gun");
+      if (mine.some((it) => it.id >= CAN)) toDo.delete("fire");
+      if (lastHeld && !mine.length) toDo.delete("drop");
+      lastHeld = mine.length;
+      // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
+      const next = space.fires.length && !post && toDo.has("fire") ? "fire" : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
+      if (next && hints[next] !== hint.textContent) hint.textContent = hints[next];
       hint.classList.toggle("gone", !next);
     }
 
@@ -293,12 +336,13 @@ export function hold(main, room) {
     drawDim(powered);
     drawReactor(ship, now, seconds);
     for (const hole of space.holes) drawHole(hole);
-    SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i]));
+    const hasCell = Boolean(me) && heldBy(me).some((it) => it.id < CAN);
+    SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i], hasCell, now));
     drawWheel(powered[3], ship);
-    if (powered[4] && !navigator) drawSeat(NAVIGATOR);
-    if (powered[3] && !pilot) drawSeat(SEAT);
-    GUNS.forEach((gun, i) => powered[gun.isUpper ? 0 : 1] && !gunners[i] && drawSeat(gun.stand));
+    for (const one of posts) if (!one.by) drawPost(one, offer?.at === one.stand);
     for (const fire of space.fires) drawFire(fire, now);
+    const inHands = new Set(all.filter((one) => one.id < SHIP).flatMap(heldBy));
+    for (const one of loose) if (!inHands.has(one)) drawReady(one, offer?.kind === "take" && offer.at.id === one.id);
     for (const one of loose) one.id < CAN ? drawCell(one) : drawCan(one, all.find((who) => who.id < SHIP && heldBy(who).includes(one)));
     for (const one of all) if (known.has(one.id)) {
       const cell = heldBy(one)[0], hole = one.work && one.breath >= 0 && space.holes.find((hole) => near(one, hole, PATCH_REACH));
@@ -311,6 +355,7 @@ export function hold(main, room) {
     for (const shell of space.shells) drawShell(shell);
     for (const flash of flashes) drawFlash(flash, now);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
+    if (offer && !thumb.isTouch && !me?.work) drawKey(offer);
     if (narrow > 0.01) drawDark();
     if (ship.x < space.coldX) drawFrost(Math.min(1, (space.coldX - ship.x) / 80));
     [left, top] = [homeLeft, homeTop];
@@ -431,19 +476,58 @@ export function hold(main, room) {
     });
   }
 
-  /** A socket for a cell. It lights up, and the name of its room with it, when a cell sits in it. */
-  function drawSocket({ x, y, name, at }, isOn) {
-    c.lineWidth = 0.14;
-    c.strokeStyle = isOn ? "#ff4258" : "#5a4a4c";
-    c.setLineDash(isOn ? [] : [0.35, 0.3]);
+  /** One of `SIGNS` with its middle at a place, `size` units large. */
+  function drawSign(kind, x, y, size, color, thick = 2.2) {
+    c.save();
+    c.translate(x - size / 2, y - size / 2);
+    c.scale(size / 24, size / 24);
+    c.strokeStyle = color;
+    c.lineWidth = thick;
+    c.lineCap = c.lineJoin = "round";
+    c.stroke(shapes[kind]);
+    c.restore();
+  }
+
+  /** A ring in bone, which is around everything that can be used, and around nothing else. With `isNear`, it is what our hands would take now. */
+  function drawRing(x, y, reach, isNear, isOn = true) {
+    if (isNear) {
+      c.lineWidth = 0.55;
+      c.strokeStyle = "#ffffff30";
+      c.beginPath();
+      c.arc(x, y, reach, 0, 7);
+      c.stroke();
+    }
+    c.lineWidth = isNear ? 0.2 : 0.12;
+    c.strokeStyle = isNear ? "#fff" : isOn ? "#eadccb" : "#eadccb60";
+    if (!isOn) c.setLineDash([0.4, 0.4]);
     c.beginPath();
-    c.arc(x, y, CELL_REACH + 0.3, 0, 7);
+    c.arc(x, y, reach, 0, 7);
     c.stroke();
     c.setLineDash([]);
+  }
+
+  /** A socket for a cell, with the same sign as on the cells. It lights up, and the name of its room with it, when a cell sits in it. Who carries one sees where it can go. */
+  function drawSocket({ x, y, name, at }, isOn, isWanted, now) {
+    if (isOn) {
+      c.lineWidth = 0.16;
+      c.strokeStyle = "#ff6a2c";
+      c.beginPath();
+      c.arc(x, y, CELL_REACH + 0.3, 0, 7);
+      c.stroke();
+    } else {
+      c.fillStyle = "#050507b0";
+      c.beginPath();
+      c.arc(x, y, CELL_REACH + 0.3, 0, 7);
+      c.fill();
+      drawSign("power", x, y, 1.2, isWanted ? "#fff" : "#eadccba0");
+      drawRing(x, y, CELL_REACH + 0.3, isWanted);
+      // Slowly, because only what is urgent blinks.
+      if (isWanted) drawRing(x, y, CELL_REACH + 0.75 + 0.2 * Math.sin(now / 300), false);
+    }
     c.font = `${1.6}px Anton, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillStyle = isOn ? "#d8d0c2" : "#5b5e66";
+    c.fillStyle = isOn || isWanted ? "#d8d0c2" : "#7b7e86";
     c.fillText(name.toUpperCase(), ...at);
   }
 
@@ -451,19 +535,49 @@ export function hold(main, room) {
   function drawWheel(isOn, ship) {
     const x = WHEEL.x + (ship?.px ?? 0) * 0.2, y = WHEEL.y + (ship?.py ?? 0) * 0.35;
     c.lineWidth = 0.28;
-    c.strokeStyle = isOn ? "#eadccb" : "#5a4a4c";
+    // In steel, because bone is for what one can use, and that is the place to stand.
+    c.strokeStyle = isOn ? "#7b7e86" : "#4b4f5b";
     c.beginPath();
     c.arc(x, y, 0.75, 0, 7);
     c.stroke();
   }
 
-  /** Where to stand. */
-  function drawSeat({ x, y }) {
-    c.lineWidth = 0.08;
-    c.strokeStyle = "#ff425890";
+  /** Where to stand for something, with its sign on the floor. Without power it is only a broken line. */
+  function drawPost({ kind, x, y, isOn }, isNear) {
+    c.fillStyle = isOn ? "#eadccb1c" : "#05050760";
     c.beginPath();
-    c.arc(x, y, 1.35, 0, 7);
-    c.stroke();
+    c.arc(x, y, 1.6, 0, 7);
+    c.fill();
+    drawRing(x, y, 1.6, isNear && isOn, isOn);
+    drawSign(kind, x, y, 1.7, isOn ? (isNear ? "#fff" : "#eadccb") : "#eadccb60");
+  }
+
+  /** Around something that one can take along. */
+  function drawReady({ id, x, y }, isNear) {
+    drawRing(x, y, (id < CAN ? CELL_REACH : CAN_REACH) + 0.35, isNear);
+  }
+
+  /** The key for what is near, above it, with one word. On a phone, the button says it. */
+  function drawKey({ kind, at }) {
+    if (kind === "drop" && (isClicked || !toDo.has("drop"))) return;
+    const key = kind === "take" || kind === "drop" ? "E" : kind === "power" ? "" : "SPACE", word = WORDS[kind].toUpperCase();
+    const x = Math.round(left + at.x * scale), y = Math.round(top + (at.y - 1.6) * scale - 20);
+    c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    c.font = '15px Anton, sans-serif';
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    const cap = key && c.measureText(key).width + 14, long = c.measureText(word).width, from = x - (cap + long + 22) / 2;
+    c.fillStyle = "#0b0c0fe0";
+    c.fillRect(from, y - 15, cap + long + 22, 30);
+    if (key) {
+      c.fillStyle = "#eadccb";
+      c.fillRect(from + 4, y - 11, cap, 22);
+      c.fillStyle = "#0b0c0f";
+      c.fillText(key, from + 11, y + 1);
+    }
+    c.fillStyle = key ? "#f2f2f2" : "#a2a2a2";
+    c.fillText(word, from + cap + 11, y + 1);
+    c.setTransform(devicePixelRatio * scale, 0, 0, devicePixelRatio * scale, left * devicePixelRatio, top * devicePixelRatio);
   }
 
   /** How each gun is shown: where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
@@ -800,7 +914,8 @@ export function hold(main, room) {
   /** The star map: where we are and where we fly, the places one could go to, and which way the one is that the mouse or the keys point at. */
   function drawMap(ship, foe, space, now) {
     const deep = Math.min(height - 90, ((width - 24) * (MAP.bottom - MAP.top)) / (MAP.right - MAP.left) + 64), one = (deep - 64) / (MAP.bottom - MAP.top), wide = (MAP.right - MAP.left) * one;
-    const x0 = (width - wide) / 2, y0 = (height - deep) / 2, on = ({ x, y }) => [x0 + (x - MAP.left) * one, y0 + (y - MAP.top) * one];
+    // On a phone on its side, the button to leave is next to it.
+    const x0 = Math.min((width - wide) / 2, Math.max(12, width - wide - (thumb.isTouch && height < 480 ? 102 : 0))), y0 = (height - deep) / 2, on = ({ x, y }) => [x0 + (x - MAP.left) * one, y0 + (y - MAP.top) * one];
     drawPanel(x0, y0, wide, deep);
     c.fillStyle = "#ffffff0c";
     for (let x = 0; x < MAP.right; x += 400) c.fillRect(on({ x, y: 0 })[0], y0 + 4, 1, deep - 68);
@@ -1148,7 +1263,7 @@ export function hold(main, room) {
     c.stroke();
   }
 
-  /** The power cell: a heavy black can that glows from inside. */
+  /** The power cell: a heavy black can that glows from inside, with the sign that its sockets have too. */
   function drawCell({ x, y }) {
     const glow = c.createRadialGradient(x, y, CELL_REACH * 0.5, x, y, CELL_REACH * 2.4);
     glow.addColorStop(0, "#d9431f90");
@@ -1162,7 +1277,8 @@ export function hold(main, room) {
     disc(CELL_REACH * 2.4, glow);
     disc(CELL_REACH, "#2a0616");
     disc(CELL_REACH * 0.8, "#d9431f");
-    disc(CELL_REACH * 0.5, "#eadccb");
+    disc(CELL_REACH * 0.62, "#ffe2b8");
+    drawSign("power", x, y, 0.95, "#2a0616", 3);
   }
 
   function drawName({ x, y }, { name, here }) {
