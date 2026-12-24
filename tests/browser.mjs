@@ -92,6 +92,9 @@ const pace = (page) => page.evaluate(() => new Promise((done) => {
 /** Someone or something on board or in space, by its number. */
 const thing = (page, id) => page.evaluate((id) => room.draw(performance.now()).find((one) => one.id === id), id);
 
+/** How often a page has played one of the sounds in `web/sound.js`. */
+const sounds = (page, name) => page.evaluate(async (name) => (await import("./sound.js")).played[name] ?? 0, name);
+
 /** Walks to a place with the keys, as a person would. */
 async function go(page, x, y) {
   const held = new Set();
@@ -451,23 +454,66 @@ const tests = {
     await until("Ann to be there", () => isStarted(ann));
     await go(ann, 109, 11);
     await wait(1200);
-    // Each sound has one source of noise in it.
-    await ann.evaluate(() => {
-      window.heard = 0;
-      const start = AudioBufferSourceNode.prototype.start;
-      AudioBufferSourceNode.prototype.start = function (...a) {
-        window.heard += this.context.state === "running";
-        return start.apply(this, a);
-      };
-    });
-    const heard = () => ann.evaluate(() => heard);
+    const heard = () => sounds(ann, "door");
+    const before = await heard();
     await go(ann, 116, 11);
-    assert.equal(await heard(), 1);
+    assert.equal(await heard(), before + 1);
     // It stays open while she is there, and shuts behind her.
     await wait(1000);
-    assert.equal(await heard(), 1);
+    assert.equal(await heard(), before + 1);
     await go(ann, 128, 11);
-    await until("the door to shut", async () => (await heard()) === 2);
+    await until("the door to shut", async () => (await heard()) === before + 2);
+  },
+
+  async "steps, power and hands are heard, and only from nearby"() {
+    const ann = await person("sounds", "Ann"), bob = await person("sounds", "Bob");
+    await bob.click(".lobby");
+    await ann.click("text=Start");
+    await until("both to be there", async () => (await isStarted(ann)) && (await isStarted(bob)));
+    await toCell(ann);
+    const steps = await sounds(ann, "step");
+    assert.ok(steps > 3, `${steps} steps`);
+    // Who stands still is not heard.
+    await wait(300);
+    const still = await sounds(ann, "step");
+    await wait(500);
+    assert.equal(await sounds(ann, "step"), still);
+    assert.equal(await sounds(ann, "power"), 0);
+    await ann.keyboard.press("KeyE");
+    await until("Ann to take the cell", async () => (await sounds(ann, "take")) === 1);
+    await go(ann, 63.5, 3);
+    await until("the power to go", async () => (await sounds(ann, "power")) === 1);
+    await ann.keyboard.press("KeyE");
+    await until("Ann to let go", async () => (await sounds(ann, "drop")) === 1);
+    // Bob goes far away, and hears himself but not her.
+    await go(bob, 100, 11);
+    await wait(300);
+    const bobs = await sounds(bob, "step");
+    assert.ok(bobs > 3, `${bobs} steps`);
+    await go(ann, 63.5, 5.5);
+    assert.equal(await sounds(bob, "step"), bobs);
+  },
+
+  async "the volume, with a finger and with keys, is remembered"() {
+    const { page } = await phone("volume"), slider = page.locator(".volume input");
+    assert.equal(await slider.isVisible(), false);
+    await page.tap(".volume button");
+    const { x, y, width, height } = await slider.boundingBox();
+    await page.touchscreen.tap(x + width - 4, y + height / 2);
+    assert.equal(await slider.inputValue(), "100");
+    assert.ok((await sounds(page, "step")) > 0);
+    // The arrow keys are for the slider while it has the focus, and then for the ship again.
+    const before = (await places(page)).Ann;
+    await slider.focus();
+    for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowLeft");
+    assert.equal(await slider.inputValue(), "0");
+    await wait(200);
+    assert.ok(Math.abs((await places(page)).Ann.x - before.x) < 0.1);
+    await page.touchscreen.tap(200, 500);
+    assert.equal(await slider.isVisible(), false);
+    await page.reload();
+    await until("the page to be back", () => page.evaluate(() => window.room?.isStarted));
+    assert.equal(await slider.inputValue(), "0");
   },
 
   async "a lost connection, a reload and a copy of the tab"() {

@@ -82,6 +82,23 @@ the sockets that they fit in, a wheel, crosshairs, a map. On a computer, the key
 
 Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. What someone else would need to know, they have to be told.
 
+## Sound
+
+`web/sound.js` makes all of it from noise and plain waves, without files.
+
+- **A touch, not a show.** One should miss a sound when it is gone, and not notice when it comes. Only a hit on the hull may startle.
+- **Small feet.** Each mech is heard as it runs, one foot of the two, lighter or duller with the floor of the room (`RINGS` in `web/hold.js`), and lower when it carries something. Those of others are heard only from nearby.
+- **From where it is.** Everything gets quieter with distance and comes from its side.
+- **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, no music, and nothing from outside but what hits the hull.
+- **Mixed for the middle** of the volume slider (`web/volume.js`), where it starts. Whoever wants more or less has room both ways.
+
+| Sound | When |
+|---|---|
+| `step`, `take`, `drop` | Feet, and hands that close or let go |
+| `power`, `door` | A cell sits in its socket or leaves it, and a door slides |
+| `shot`, `hit` | A round leaves one of our guns, and something breaks the hull |
+| `hum`, `leak`, `fire`, `spray` | As long as they last: the ship, a hole, a fire, an extinguisher |
+
 ## Colors of the page
 
 | | | For |

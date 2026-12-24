@@ -1,4 +1,5 @@
-// The sounds of the game, made of noise and plain waves, so there are no files to load. A browser only lets a page be heard after somebody touched it or pressed a key.
+// The sounds of the game, made of noise and plain waves, so there are no files to load. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
+// hull may startle. A browser only lets a page be heard after somebody touched it or pressed a key.
 
 let context = null;
 const wake = () => {
@@ -8,9 +9,16 @@ const wake = () => {
 };
 for (const type of ["pointerup", "touchend", "click", "keydown"]) addEventListener(type, wake, { capture: true, passive: true });
 
-/** A door slides: air goes "shh" out of its pistons, and then it stops with a soft thud. `loud` is from 0 to 1, and `side` from -1, left, to 1. */
-export function playDoor(isOpening, loud, side = 0) {
-  if (context?.state === "running" && !document.hidden && loud > 0.02) door(context, context.currentTime + 0.005, isOpening, loud, side);
+// Nobody should have to listen to a page that they don't see, and the hum would go on.
+document.addEventListener("visibilitychange", () => (document.hidden ? context?.suspend() : context?.resume())?.catch(() => {}));
+
+/** How often each sound was played, for the tests. */
+export const played = {};
+/** Plays one of the sounds below, now. `loud` is from 0 to 1, and `side` from -1, left, to 1. What is too quiet to be heard isn't made at all. */
+export function play(sound, loud, side = 0, ...how) {
+  if (context?.state !== "running" || document.hidden || !(loud > 0.02)) return;
+  played[sound.name] = (played[sound.name] ?? 0) + 1;
+  sound(context, context.currentTime + 0.005, loud, side, ...how);
 }
 
 const hisses = new WeakMap();
@@ -24,10 +32,189 @@ function hiss(on) {
   return hisses.get(on);
 }
 
-/** Puts the sound of a door into `on`, at the time `at`. */
-export function door(on, at, isOpening, loud, side) {
+/** What someone set, from 0 to 1. In the middle, everything is as loud as it was made, and at 1 it is 9 dB louder. */
+let volume = 0.5;
+const strength = () => 2.83 * volume ** 1.5;
+export function setVolume(part) {
+  volume = part;
+  // Not at once, or it clicks.
+  outs.get(context)?.level.gain.setTargetAtTime(strength(), context.currentTime, 0.03);
+}
+
+const outs = new WeakMap();
+/** Where every sound goes. When many come together, they are held down, so that nothing ever gets loud, and at the end nothing gets so loud that it breaks. */
+export function out(on) {
+  if (!outs.has(on)) {
+    const all = new DynamicsCompressorNode(on, { threshold: -20, knee: 12, ratio: 6, attack: 0.004, release: 0.2 }), level = new GainNode(on, { gain: strength() }), end = new DynamicsCompressorNode(on, { threshold: -4, knee: 0, ratio: 20, attack: 0.001, release: 0.1 });
+    // Both also make everything louder, which this takes back.
+    all.connect(new GainNode(on, { gain: 0.5 })).connect(level).connect(end).connect(on.destination);
+    outs.set(on, { all, level });
+  }
+  return outs.get(on).all;
+}
+
+/** A place for one sound, which goes away `long` seconds after `at`. */
+function spot(on, at, long, loud, side) {
+  const all = new GainNode(on, { gain: loud }), pan = new StereoPannerNode(on, { pan: Math.max(-1, Math.min(1, side)) * 0.6 }), end = new ConstantSourceNode(on, { offset: 0 });
+  all.connect(pan).connect(out(on));
+  end.connect(all);
+  end.onended = () => pan.disconnect();
+  end.start(at);
+  end.stop(at + long);
+  return all;
+}
+
+/** Comes up in `attack` seconds and dies away until `long`. */
+function swell(on, at, loud, long, attack = 0.003) {
+  const gain = new GainNode(on, { gain: 0 });
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(loud, at + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + long);
+  return gain;
+}
+
+/** A tone that glides from one pitch to another. */
+function tone(on, to, at, { type = "sine", from, till = from, loud, long, attack }) {
+  const wave = new OscillatorNode(on, { type });
+  wave.frequency.setValueAtTime(from, at);
+  wave.frequency.exponentialRampToValueAtTime(till, at + long);
+  wave.connect(swell(on, at, loud, long, attack)).connect(to);
+  wave.start(at);
+  wave.stop(at + long + 0.01);
+}
+
+/** A puff of noise around a pitch, which glides too. */
+function puff(on, to, at, { type = "bandpass", from, till = from, Q = 1, loud, long, attack }) {
+  const air = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true }), color = new BiquadFilterNode(on, { type, Q });
+  color.frequency.setValueAtTime(from, at);
+  color.frequency.exponentialRampToValueAtTime(till, at + long);
+  air.connect(color).connect(swell(on, at, loud, long, attack)).connect(to);
+  air.start(at, Math.random() * 0.9);
+  air.stop(at + long + 0.01);
+}
+
+const about = (x, part = 0.1) => x * (1 + (Math.random() * 2 - 1) * part);
+
+/** A small metal foot comes down. `ring` is how much the floor rings, from 0 for a soft one to 1 for a grating, and `isHeavy` is for who carries something. No two are the same. */
+export function step(on, at, loud, side, ring = 0.4, isHeavy = false) {
+  const all = spot(on, at, 0.16, loud * about(0.42, 0.2), side), low = isHeavy ? 0.78 : 1;
+  puff(on, all, at, { from: about(900 + 900 * ring) * low, till: 500 * low, Q: 0.8, loud: 0.8, long: 0.045 });
+  tone(on, all, at, { from: about(230) * low, till: 95 * low, loud: isHeavy ? 0.7 : 0.45, long: 0.07 });
+  if (ring > 0.1) tone(on, all, at + 0.004, { type: "triangle", from: about(1350, 0.06) * low, loud: 0.1 * ring, long: 0.05 + 0.08 * ring });
+}
+
+/** Hands close around something heavy: a small double click. */
+export function take(on, at, loud, side) {
+  const all = spot(on, at, 0.25, loud * 0.64, side);
+  for (const [after, from] of [[0, 1500], [0.06, 2100]]) {
+    puff(on, all, at + after, { from, Q: 2.5, loud: 0.9, long: 0.03 });
+    tone(on, all, at + after, { type: "triangle", from: from / 3, till: from / 4, loud: 0.3, long: 0.06 });
+  }
+}
+
+/** And it is let go. */
+export function drop(on, at, loud, side) {
+  const all = spot(on, at, 0.3, loud * 0.38, side);
+  tone(on, all, at, { from: 160, till: 62, loud: 0.9, long: 0.15 });
+  puff(on, all, at, { from: 700, till: 300, loud: 0.8, long: 0.07 });
+}
+
+/** A cell sits in its socket, and the power comes on, or it is out, and everything winds down. */
+export function power(on, at, loud, side, isOn) {
+  const long = isOn ? 0.5 : 0.7, all = spot(on, at, long + 0.05, loud * 0.18, side), [from, till] = isOn ? [165, 330] : [290, 82];
+  tone(on, all, at, { type: "triangle", from, till, loud: 0.8, long, attack: isOn ? 0.18 : 0.02 });
+  tone(on, all, at, { from: from * 2.01, till: till * 2.01, loud: 0.35, long, attack: isOn ? 0.25 : 0.02 });
+}
+
+/** One round leaves one of our guns. They come many times a second, so each is only a thump. */
+export function shot(on, at, loud, side) {
+  const all = spot(on, at, 0.14, loud * 0.55, side);
+  puff(on, all, at, { type: "lowpass", from: about(1500), till: 260, loud: 0.8, long: 0.075 });
+  tone(on, all, at, { from: about(150), till: 58, loud: 0.8, long: 0.1 });
+}
+
+/** Something hit the hull. It is heard all over the ship, dull, through the steel. */
+export function hit(on, at, loud, side) {
+  const all = spot(on, at, 0.75, loud * 1.05, side);
+  puff(on, all, at, { type: "lowpass", from: 900, till: 90, loud: 0.9, long: 0.45 });
+  tone(on, all, at, { from: 105, till: 38, loud: 0.9, long: 0.6 });
+  tone(on, all, at + 0.02, { type: "triangle", from: about(310), till: 290, loud: 0.07, long: 0.7 });
+}
+
+// ---- What goes on and on ----
+
+/** Small cracks, some close together, as from a fire. Two seconds, that go round. */
+function cracks(on) {
+  const long = on.sampleRate * 2, sound = on.createBuffer(1, long, on.sampleRate), data = sound.getChannelData(0);
+  for (let i = 0; i < 46; i++) {
+    const from = Math.floor(Math.random() * long), loud = 0.15 + Math.random() ** 3 * 0.85, fade = on.sampleRate * (0.0008 + Math.random() * 0.004);
+    for (let k = 0; k < fade * 6; k++) data[(from + k) % long] += (Math.random() * 2 - 1) * loud * Math.exp(-k / fade);
+  }
+  return sound;
+}
+
+/** Each gives what makes it, and how loud it is at most. */
+const LOOPS = {
+  /** The engines, far away in the steel: two low waves that beat slowly against each other, and air in the pipes. */
+  hum(on, to) {
+    const dull = new BiquadFilterNode(on, { type: "lowpass", frequency: 210 }), air = new BiquadFilterNode(on, { type: "bandpass", frequency: 260, Q: 0.6 }), part = new GainNode(on, { gain: 0.5 });
+    dull.connect(to);
+    air.connect(part).connect(to);
+    const all = [55, 55.3, 110.2].map((frequency) => new OscillatorNode(on, { type: "triangle", frequency })), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true });
+    for (const one of all) one.connect(dull);
+    noise.connect(air);
+    return [[...all, noise], 0.016];
+  },
+  /** Air goes out through a hole. */
+  leak(on, to) {
+    const thin = new BiquadFilterNode(on, { type: "bandpass", frequency: 2600, Q: 1.6 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true });
+    noise.connect(thin).connect(to);
+    return [[noise], 0.15];
+  },
+  fire(on, to) {
+    const soft = new BiquadFilterNode(on, { type: "lowpass", frequency: 3400 }), pops = new AudioBufferSourceNode(on, { buffer: cracks(on), loop: true });
+    pops.connect(soft).connect(to);
+    return [[pops], 0.4];
+  },
+  /** The extinguisher. */
+  spray(on, to) {
+    const wide = new BiquadFilterNode(on, { type: "bandpass", frequency: 1500, Q: 0.5 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true });
+    noise.connect(wide).connect(to);
+    return [[noise], 0.12];
+  },
+};
+
+/** Puts one of the `LOOPS` into `on`, where it is silent until its `set(loud, side)` is called. */
+export function loop(on, name) {
+  const level = new GainNode(on, { gain: 0 }), pan = new StereoPannerNode(on), [sources, most] = LOOPS[name](on, level);
+  level.connect(pan).connect(out(on));
+  for (const one of sources) one.start();
+  let was = [0, 0];
+  return {
+    set(loud, side = 0) {
+      if (Math.abs(loud - was[0]) < 0.01 && Math.abs(side - was[1]) < 0.02 && (loud || !was[0])) return;
+      was = [loud, side];
+      // Never at once, or it clicks.
+      level.gain.setTargetAtTime(Math.min(1, loud) * most, on.currentTime, 0.12);
+      pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, side)) * 0.6, on.currentTime, 0.12);
+    },
+  };
+}
+
+const loops = new Map();
+/** How loud each of the `LOOPS` is from now on, `{ name: [loud, side] }`. Those that aren't named are silent. */
+export function keep(wanted) {
+  if (context?.state !== "running") return;
+  for (const name of Object.keys(LOOPS)) {
+    if (!loops.has(name) && wanted[name]?.[0] > 0) loops.set(name, loop(context, name));
+    loops.get(name)?.set(...(wanted[name] ?? [0]));
+  }
+}
+
+/** A door slides: air goes "shh" out of its pistons, and then it stops with a soft thud. */
+export function door(on, at, loud, side, isOpening) {
   const all = new GainNode(on, { gain: loud * 0.45 }), pan = new StereoPannerNode(on, { pan: Math.max(-1, Math.min(1, side)) * 0.6 });
-  all.connect(pan).connect(on.destination);
+  all.connect(pan).connect(out(on));
   const long = isOpening ? 0.42 : 0.5, stop = at + (isOpening ? 0.27 : 0.4);
   // The air: it starts sharp, and gets darker as the pressure falls. When the door shuts, it swells instead.
   const air = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true }), color = new BiquadFilterNode(on, { type: "bandpass", Q: 1.1 }), low = new BiquadFilterNode(on, { type: "lowpass", frequency: 5200 }), breath = new GainNode(on, { gain: 0 });
