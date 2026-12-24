@@ -23,6 +23,7 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
 - The sizes, places and numbers in `live/space.blood`, `live/battle.blood` and `live/mission.blood` (`WALLS`, `SOCKETS`, `SEAT` and so on) and `COLORS` are also in `web/hold.js`, `web/mission.js` and `web/lobby.js`, `TOUGH`, `TOUGHER` and `CORES` in `web/threat.js`, and the order of messages in `a full room` in `tests/browser.mjs`.
 - The ship's walls, piles of boxes, sockets and places to stand are also in `art/cinder/layout.json`, and in the pictures `web/ship.webp` and `web/deck-N.webp`. When one of them moves, change it there too, and render `art/cinder` again.
 - Only real people: no pretend players to fill a screen.
+- Whatever can be used gets a ring and a sign from `web/use.js`, and decoration never does. Everything has to work with the stick and the one button too.
 - Keep to `docs/look.md` for anything that shows, and to few words on the page.
 - Art is code in `art/pieces`, rendered with `scripts/art.sh`, and in `art/page.js` for the screens around the game, with `scripts/page-art.sh`. Never change a file in `art/out` by hand, and look at each picture you make.
 - It's OK to auto-merge a pull request if it has no conflicts.
