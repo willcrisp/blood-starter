@@ -343,6 +343,9 @@ const tests = {
     await bob.keyboard.down("Space");
     await ann.keyboard.down("Space");
     const space = (page) => page.evaluate(() => (room.draw(performance.now()), room.space));
+    // Who is after them, as everyone sees it: nobody yet.
+    const danger = (page) => page.evaluate(() => (document.querySelector(".threat.gone") ? null : { name: document.querySelector(".threat b").textContent, left: parseFloat(document.querySelector(".threat i").style.width) }));
+    assert.equal(await danger(ann), null);
     // The gun turns to the mouse.
     const { aim } = (await space(ann)).guns[1];
     await ann.mouse.move(850, 100);
@@ -350,7 +353,7 @@ const tests = {
     await ann.mouse.down();
     // She keeps it on the other ship with the keys, until they hit it and it hits them, and it is too hot.
     const held = new Set(), wheel = new Set();
-    let wasJammed = false, wasHit = false;
+    let wasJammed = false, wasHit = false, most = 0;
     await until("a hit on both sides", async () => {
       await fly(bob, wheel, 0);
       const foe = await thing(ann, 64_001), { guns: [, { aim, isJammed }], hull, foeHull, holes } = await space(ann), off = Math.atan2(foe.y + 1.5, foe.x - 71) - aim;
@@ -360,13 +363,17 @@ const tests = {
         held[is ? "add" : "delete"](code);
       }
       wasJammed ||= isJammed;
-      // Without a core on board, a guard takes 80 rounds.
-      wasHit ||= foeHull > 0 && foeHull < 80;
+      most = Math.max(most, foeHull);
+      wasHit ||= foeHull > 0 && foeHull < most;
       return wasJammed && wasHit && hull < 20 && holes.length > 0;
     }, 150_000);
     await wait(300);
     const [hers, his] = [await space(ann), await space(bob)];
     assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 5 && his.holes.length > 0, JSON.stringify({ hers, his }));
+    for (const page of [ann, bob]) {
+      const { name, left } = await danger(page);
+      assert.ok(/^(Ticks|Sentinel|Raider|Maw)NPC$/.test(name) && left > 0 && left < 100, JSON.stringify({ name, left }));
+    }
   },
 
   async "the mission: a brief that goes away, and cores that everyone sees"() {

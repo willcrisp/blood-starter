@@ -4,10 +4,11 @@ import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, verdict } from "./mission.js";
+import { threat } from "./threat.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0.7, CAN = 65_100, CAN_REACH = 0.5, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
-const HULL = 20, FOE_HULL = 85, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
+const HULL = 20, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
 /** The rooms, in the order of `air`: from where to where, and which of the `SOCKETS` gives them light. The hall and the supplies always have some. */
 const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 84.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1]];
 /** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
@@ -84,7 +85,7 @@ export function hold(main, room) {
   /** How it ended, once it has. The pictures have to be here by then. */
   let end = null;
   prepare();
-  const goal = mission(main, room);
+  const goal = mission(main, room), danger = threat(main);
   canvas.focus({ preventScroll: true });
   const c = canvas.getContext("2d");
 
@@ -238,6 +239,7 @@ export function hold(main, room) {
     isPlaced = Boolean(me);
     if (gun) lastGun = gun;
     if (space && foe) notice(space, foe, now);
+    if (space) danger.update(space, Boolean(me && me === pilot));
     if (space && ship) goal.update(space, ship, Boolean(me && Math.hypot(me.vx, me.vy) > 3), Boolean(me && (me === pilot || gun || isNavigator)));
     if (me) {
       myGun = gun;
@@ -513,7 +515,7 @@ export function hold(main, room) {
   /** How the guard is shown: who it is, where its head was, from the middle of our ship, with the newest first, and how long it has been lost. */
   let foeShown = { kind: null, trail: [], lostAt: 0 };
 
-  /** Whoever comes for us. It says that nobody real is in it. */
+  /** Whoever comes for us. Its name, and what it still takes, are at the top of the screen (`threat.js`). */
   function drawFoe({ x, y, angle }, space, now) {
     const { kind } = space.places[space.guard], foe = FOES[kind] ?? FOES.raider, hull = space.foeHull;
     if (foeShown.kind !== kind) foeShown = { kind, trail: [], lostAt: 0 };
@@ -552,15 +554,6 @@ export function hold(main, room) {
       c.fillRect(gx - reach * 2.6, gy - reach * 2.6, reach * 5.2, reach * 5.2);
       c.globalAlpha = 1;
     }
-    if (hull === 0) return;
-    // Not below the compass
-    const small = Math.max(1.5, 11 / scale), over = Math.max(y - foe.deep - 2, (112 - top) / scale);
-    c.font = `${small}px Anton, sans-serif`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillStyle = "#a2a2a2";
-    c.fillText("NPC", x, over - 0.6 - small * 0.7);
-    drawHull(x - 9, over, 18, Math.ceil(hull / 5), FOE_HULL / 5);
   }
 
   /** Its head is where the guard is, and the rest of it follows on the way that the head took. */
@@ -583,15 +576,6 @@ export function hold(main, room) {
     for (const [name, behind, size] of SPINE) {
       const [px, py] = at(behind), [ax, ay] = at(Math.max(0, behind - 6)), [bx, by] = at(behind + 6);
       part(foe.parts[name], px + WIDE / 2, py + DEEP / 2, behind ? Math.atan2(ay - by, ax - bx) : angle, size);
-    }
-  }
-
-  /** One mark for each hit that a ship still takes. */
-  function drawHull(x, y, wide, left, all) {
-    const step = wide / all;
-    for (let i = 0; i < all; i++) {
-      c.fillStyle = i < left ? "#dc1f3a" : "#3a2c2f";
-      c.fillRect(x + i * step, y, step * 0.7, 0.35);
     }
   }
 

@@ -12,7 +12,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 - **Warm light burns, pale light looks.** Those are the only two kinds of light there are.
 - **Everything came from the same yard,** or grew in the same dark. A new thing should look as if it could be bolted to an old one, or have bitten it.
 - **Few words.** No titles, descriptions or explanations over the game. One hint, that goes away once you have moved.
-- **The game has the whole screen.** What lies over it is small and in a corner.
+- **The game has the whole screen.** What lies over it is small and in a corner. Only who is after the ship has its name and a bar at the top, because everyone has to know, also deep inside the ship.
 
 ## Light
 

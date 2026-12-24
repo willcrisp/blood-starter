@@ -147,5 +147,14 @@ main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-a
 /* Below the compass, in the middle, where everyone sees it */
 .now { position: absolute; top: 96px; left: 50%; translate: -50%; width: max-content; max-width: 92vw; padding: 3px 12px; background: #0b0c0fd0; font-size: 15px; font-weight: 600; pointer-events: none; }
 .now:empty { display: none; }
+/* Who is after us, for everyone on board. It is between the buttons and the cores, and below the compass for who steers */
+.threat { position: absolute; top: 8px; left: 50%; translate: -50%; width: min(440px, 100vw - 230px); pointer-events: none; transition: opacity .8s, transform .5s cubic-bezier(.2, .8, .3, 1.1); }
+.threat p { color: var(--bone); font: 21px/1.3 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
+.threat small { margin-left: 8px; color: var(--quiet); font: 600 11px "IBM Plex Mono", monospace; letter-spacing: 0; }
+.threat div { height: 12px; padding: 2px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; }
+.threat i { display: block; height: 100%; background: linear-gradient(var(--bright), var(--red)); transition: width .2s; }
+.threat.gone { opacity: 0; transform: translateY(-56px); }
+.steers .threat { top: 90px; }
+.steers:has(.threat:not(.gone)) .now { top: 142px; }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
