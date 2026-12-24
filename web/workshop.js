@@ -182,7 +182,7 @@ export function workshop(main, onpick) {
         node.ariaPressed = String(i === gun.make);
       });
     }
-    buy.replaceChildren(el("kbd", {}, "E"), pick && !fit.crates ? "No crates" : word, ...(pick && fit.crates ? [el("i", {})] : []));
+    buy.replaceChildren(el("kbd", {}, "Enter"), pick && !fit.crates ? "No crates" : word, ...(pick && fit.crates ? [el("i", {})] : []));
     buy.disabled = !pick || !fit.crates;
   }
 
