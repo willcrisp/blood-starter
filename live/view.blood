@@ -242,7 +242,7 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     for x in [f.speed, f.turning, f.brakes, f.foam, f.shield, f.crates, f.made, f.up] { put(mut out, x.to_f64()) }
     put(mut out, f.charge.to_f64() / CHARGE.to_f64())
     for gun in s.guns { for x in [gun.aim, gun.heat.to_f64() / HOT.to_f64(), if gun.is_jammed { 1.0 } else { 0.0 }, gun.load.to_f64(), number_of_make(gun.make).to_f64(), gun.steps[0].to_f64(), gun.steps[1].to_f64(), gun.steps[2].to_f64()] { put(mut out, x) } }
-    for x in [s.cannon.aim, s.cannon.load.to_f64() / CANNON_LOAD.to_f64()] { put(mut out, x) }
+    for x in [s.cannon.aim, s.cannon.shots.to_f64(), s.cannon.to_load()] { put(mut out, x) }
     for x in s.air { put(mut out, x) }
     for p in s.mission.places { for x in [p.x, p.y, number_of(p.kind), if p.is_done { 1.0 } else { 0.0 }, if p.is_free { 1.0 } else { 0.0 }, if p.is_known { 1.0 } else { 0.0 }, if p.is_hard { 1.0 } else { 0.0 }] { put(mut out, x) } }
     for it in s.mission.nests { for x in [it.x, it.y, if it.flock == .Ticks { 0.0 } else { 1.0 }, if it.is_cleared { 1.0 } else { 0.0 }, if it.is_known { 1.0 } else { 0.0 }] { put(mut out, x) } }
