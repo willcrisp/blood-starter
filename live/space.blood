@@ -145,7 +145,7 @@ const PARTS: u64 = 2
 
 /// What someone does: a push to the side and down, each from 0 to 30, with 15 for none, and whether their hands
 /// hold on to a cell that is near (`grab`), and whether they work: steer, shoot or patch, whatever is there to do (`work`), and what they
-/// choose at the bench in the workshop (`pick`, see `Fit.build`). A few whole numbers, so that both sides
+/// choose at the bench in the workshop (`pick`, see `Fit.build`; at the cannon it asks to load). A few whole numbers, so that both sides
 /// have exactly the same, and it costs five bytes to send.
 @derive(Copy, Eq)
 pub struct Push { pub x: u8, pub y: u8, pub grab: bool, pub work: bool, pub pick: u8 }

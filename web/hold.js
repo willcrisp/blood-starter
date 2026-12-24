@@ -5,7 +5,7 @@ import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
-import { bolt, boom, built, charged, door as slide, drop, echo, held as stopped, hit, keep, play, power, rail, shot, step, take } from "./sound.js";
+import { bolt, boom, built, charged, door as slide, drop, echo, held as stopped, hit, keep, play, power, rail, shell, shot, step, take } from "./sound.js";
 import { BELT as ROCKS, starMap } from "./starmap.js";
 import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
@@ -26,6 +26,8 @@ const HEARS = { step: 16, hands: 22, gun: 60, trouble: 16, blast: 300 };
 const GUNS = [[40, -1.5, 40, 3], [71, -1.5, 71, 3], [107, -1.5, 107, 3], [40, 23.5, 40, 19], [69, 23.5, 69, 19], [109, 23.5, 109, 19]].map(([x, y, sx, sy]) => ({ x, y, isUpper: y < 0, stand: { x: sx, y: sy } }));
 /** The main cannon, in the room above the hall, and the stairs up to it: `CANNON` and `STAIRS` in live/cannon.blood. `barrel` is how far its shots leave from its middle, and `halfway` is where one comes to the other floor. */
 const CANNON = { x: 66, y: 11, stand: { x: 66, y: 11 }, barrel: 9 }, STAIRS = { x: 70.5, y: 7.5, wide: 6.5, deep: 2.1, halfway: 73.75 };
+/** How many shots it has, and what we send to load before they are gone, `CANNON_SHOTS` and `RELOAD` there. */
+const SHOTS = 3, RELOAD = 1, canReload = ({ shots }) => shots > 0 && shots < SHOTS;
 const isOnStairs = ({ id, x, y }) => id < SHIP && x > STAIRS.x && x < STAIRS.x + STAIRS.wide && y > STAIRS.y && y < STAIRS.y + STAIRS.deep;
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
 const BOTH = { left: -74, right: 214, top: -72, bottom: 78 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
@@ -118,7 +120,7 @@ const glows = Object.fromEntries(Object.entries({ blue: "#2f6bff", pale: "#bfe0f
 export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", cannon: "It turns slowly. Hold left click to shoot", fire: "Fire! Get an extinguisher from the supplies", rail: "Hold to charge, let go to shoot", build: "WASD to choose, E to build, Space to leave", loot: "Crates in the airlock. Bring them to the workshop" };
+  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for all three, R to reload", fire: "Fire! Get an extinguisher from the supplies", rail: "Hold to charge, let go to shoot", build: "WASD to choose, E to build, Space to leave", loot: "Crates in the airlock. Bring them to the workshop" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -140,6 +142,8 @@ export function hold(main, room) {
   let job = null, offer = null, takenFrom = null;
   const thumb = thumbs(main, {
     onuse(kind) {
+      isTrigger = kind === "shoot";
+      if (isTrigger) shoot();
       if (isBuilder && kind === "build") bench.build();
       else if (kind === "take" || kind === "drop") {
         [isGripped, gripAt] = [kind === "take", performance.now()];
@@ -148,7 +152,19 @@ export function hold(main, room) {
       } else if (kind !== "power" && !job) job = { kind, at: performance.now() };
     },
     onleave: () => (job = null),
+    onreload: reload,
   });
+  /** At the cannon, each press is one shot, however short it is, and also when the last one was only just now: it shoots until so many are left. `isTrigger` is whether the button of a phone was pressed as the trigger, and not to get there. */
+  let shootTo = null, isTrigger = false;
+  function shoot() {
+    const shots = room.space?.cannon.shots ?? 0;
+    if (myGun === CANNON && shots) shootTo = Math.max(0, Math.min(shootTo ?? shots, shots) - 1);
+  }
+  function reload() {
+    if (myGun !== CANNON) return;
+    shootTo = null;
+    [wish, wishedAt] = [RELOAD, performance.now()];
+  }
   /** What we just chose in the workshop. It is said for a moment, so that it can't get lost between two. */
   let wish = 0, wishedAt = 0, wasPushed = [0, 0];
   const bench = workshop(main, (pick) => ([wish, wishedAt] = [pick, performance.now()]));
@@ -181,7 +197,8 @@ export function hold(main, room) {
       const [a, b] = [(mouse[0] - left) / scale - myGun.x, (mouse[1] - top) / scale - myGun.y], side = myGun.isUpper ? 1 : -1;
       if (b * side < 0) x = (side * (Math.atan2(b, a) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
     }
-    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || Boolean(myGun && job && thumb.isDown), isWorking || job !== null, performance.now() - wishedAt < 300 ? wish : 0);
+    if (myGun !== CANNON || !(room.space?.cannon.shots > shootTo)) shootTo = null;
+    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || shootTo !== null || Boolean(myGun && job && thumb.isDown && (isTrigger || myGun !== CANNON)), isWorking || job !== null, performance.now() - wishedAt < 300 ? wish : 0);
   }
   const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
   listen(window, "keydown", (event) => {
@@ -202,6 +219,7 @@ export function hold(main, room) {
       isWorking = !isBuilder;
     }
     else if (isBuilder && event.code === "Escape") job = null;
+    else if (event.code === "KeyR" && myGun === CANNON) reload();
     else if (event.code !== "KeyE") return;
     else if (!event.repeat) [isGripped, gripAt] = [!isGripped, performance.now()];
     event.preventDefault();
@@ -222,7 +240,10 @@ export function hold(main, room) {
   function click({ buttons }) {
     const isDown = (buttons & 1) === 1;
     // Letting go of the button lets go of the cell, whatever E did before.
-    if (isDown && !isClicked) isGripped = false;
+    if (isDown && !isClicked) {
+      isGripped = false;
+      shoot();
+    }
     isClicked = isDown;
   }
   listen(canvas, "contextmenu", (event) => event.preventDefault());
@@ -397,12 +418,12 @@ export function hold(main, room) {
       else offer = null;
       // To patch and to spray end by themselves or when one walks away, so there is nothing to press meanwhile.
       const isRepair = job?.kind === "patch" || job?.kind === "spray";
-      thumb.show({ use: isRepair ? job.kind : gun && job ? "shoot" : isBuilder && job ? "build" : post || job ? null : offer?.kind, isOff: isRepair || offer?.kind === "power" || (isBuilder && !bench.canBuild()), isPost: Boolean(job) && !isRepair, hasStick: !isNavigator && !space.over });
+      thumb.show({ use: isRepair ? job.kind : gun && job ? "shoot" : isBuilder && job ? "build" : post || job ? null : offer?.kind, isOff: isRepair || offer?.kind === "power" || (isBuilder && !bench.canBuild()), isPost: Boolean(job) && !isRepair, hasStick: !isNavigator && !space.over, canReload: gun === CANNON && canReload(space.cannon) });
       if (isMoving) toDo.delete("run");
       if (lastPost && !post) toDo.delete(lastPost);
       lastPost = post;
       if (built?.heat > 0.1) toDo.delete(built.make === RAIL ? "rail" : "gun");
-      if (gun === CANNON && space.cannon.load > 0.5 && isClicked) toDo.delete("cannon");
+      if (gun === CANNON && space.cannon.load > 0) toDo.delete("cannon");
       if (mine.some(isCan)) toDo.delete("fire");
       if (loose.some(isOnBelt) || space.fit.crates) toDo.delete("loot");
       if (lastHeld && !mine.length) toDo.delete("drop");
@@ -487,6 +508,7 @@ export function hold(main, room) {
     for (const one of crew) drawName(one, known.get(one.id), one.isUp === Boolean(me?.isUp) ? 1 : 0.45);
     if (offer && !thumb.isTouch && !me?.work) drawKey(offer);
     if (narrow > 0.01) drawDark();
+    if (gun === CANNON && !thumb.isTouch && canReload(space.cannon)) drawKey({ kind: "reload", at: { x: CANNON.x, y: CANNON.y - 7 } });
     if (gapTo(space, ship) < 0) drawGlare(ship, space, now, true);
     [left, top] = [homeLeft, homeTop];
     if (me && !space.over) drawAlarms(space, now);
@@ -802,11 +824,13 @@ export function hold(main, room) {
 
   /** The main cannon as it is shown: where it points, and when it last shot. */
   const cannonShown = { aim: null, shotAt: -Infinity, load: 0, smoke: [] };
-  /** The main cannon, from outside. Whoever is at it also sees how far it has loaded, as a line around it, and which way it still has to turn. */
-  function drawCannon({ aim, load }, gunner, isMine, seconds, now) {
+  /** The main cannon, from outside. Whoever is at it also sees its shots, as three parts of a ring around it, which fill again while it loads, and which way it still has to turn. */
+  function drawCannon({ aim, shots, load }, gunner, isMine, seconds, now) {
     const shown = cannonShown, { picture, scale: zoom } = TURRET, { x, y, barrel } = CANNON, since = now - shown.shotAt, isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
     shown.aim = shown.aim === null ? aim : turn(shown.aim, aim, 1 - Math.exp(-25 * seconds));
     if (load === 0 && shown.load > 0 && gunner) play(charged, ...from(CANNON, 8));
+    // A new shell goes in at each third of the way, and first the breech opens.
+    if (load > 0 && Math.ceil(load * SHOTS) !== Math.ceil(shown.load * SHOTS)) play(shell, ...from(CANNON, 12));
     shown.load = load;
     if (since < 260) for (let i = 0; i < 2; i++) shown.smoke.push({ way: shown.aim + (Math.random() - 0.5) * 0.24, far: barrel + Math.random() * 2, at: now, speed: 1.5 + Math.random() * 3 });
     shown.smoke = shown.smoke.filter((one) => now - one.at < 1400);
@@ -814,17 +838,19 @@ export function hold(main, room) {
     c.save();
     c.translate(x, y);
     if (isMine) {
-      // How far it has loaded, and a mark where it is wanted to point
+      // The shots, which go out from the last to the first, and a mark where it is wanted to point
       c.lineCap = "butt";
-      c.lineWidth = 0.35;
-      c.strokeStyle = "#eadccb30";
-      c.beginPath();
-      c.arc(0, 0, 6.6, 0, 7);
-      c.stroke();
-      c.strokeStyle = load > 0 ? "#eadccb" : "#ff8a3c";
-      c.beginPath();
-      c.arc(0, 0, 6.6, -Math.PI / 2, -Math.PI / 2 + (1 - load) * Math.PI * 2);
-      c.stroke();
+      for (let i = 0; i < SHOTS; i++) {
+        const long = (Math.PI * 2) / SHOTS, from = -Math.PI / 2 + i * long + 0.09, full = load > 0 ? Math.min(1, Math.max(0, (1 - load) * SHOTS - i)) : i < shots ? 1 : 0;
+        for (const [part, color] of [[1, "#eadccb38"], [full, load > 0 ? "#eadccb" : "#ff8a3c"]]) {
+          if (!part) continue;
+          c.lineWidth = part === 1 && color === "#ff8a3c" ? 0.9 : 0.5;
+          c.strokeStyle = color;
+          c.beginPath();
+          c.arc(0, 0, 6.8, from, from + part * (long - 0.18));
+          c.stroke();
+        }
+      }
       if (cannonWay !== null && Math.abs(turn(0, cannonWay - aim, 1)) > 0.03) {
         c.lineWidth = 0.5;
         c.strokeStyle = "#eadccb";
@@ -876,7 +902,7 @@ export function hold(main, room) {
   /** The key for what is near, above it, with one word. On a phone, the button says it. */
   function drawKey({ kind, at }) {
     if (kind === "drop" && (isClicked || !toDo.has("drop"))) return;
-    const key = kind === "take" || kind === "drop" ? "E" : kind === "power" ? "" : "SPACE", word = WORDS[kind].toUpperCase();
+    const key = kind === "take" || kind === "drop" ? "E" : kind === "power" ? "" : kind === "reload" ? "R" : "SPACE", word = WORDS[kind].toUpperCase();
     const x = Math.round(left + at.x * scale), y = Math.round(top + (at.y - 1.6) * scale - 20);
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     c.font = '15px Anton, sans-serif';
