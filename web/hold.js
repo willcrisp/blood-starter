@@ -594,7 +594,7 @@ export function hold(main, room) {
   function thrust() {
     if (!me) return {};
     const isPilot = me.work && Math.hypot(me.x - SEAT.x, me.y - SEAT.y) < SEAT_REACH, close = Math.max(isPilot ? 0.7 : 0, 1 - Math.max(0, me.x) / WIDE), much = Math.max(burns.ahead, burns.brakes * 0.5, (burns.left + burns.right) * 0.3);
-    return { thrust: [much ** 0.7 * (0.35 + 0.65 * close), burns.brakes > burns.ahead ? 0.5 : -0.5 * Math.min(1, me.x / 20), 5700 * much * (0.35 + 0.5 * close)], rattle: [burns.pull * (0.6 + 0.4 * close)] };
+    return { thrust: [much ** 0.7 * (0.35 + 0.65 * close), burns.brakes > burns.ahead ? 0.5 : -0.5 * Math.min(1, me.x / 20), 5700 * much * (0.35 + 0.5 * close)] };
   }
   const heard = { sockets: SOCKETS.map(() => ({ isOn: undefined, at: 0 })), hands: new Map() };
 
@@ -662,12 +662,12 @@ export function hold(main, room) {
   }
   let heat = 0.35;
 
-  /** How much each of the engines burns, from 0 to 1, and how much the ship gets faster or slower. A flame starts at once, but it takes a moment until it is as large as it gets. */
-  const burns = { ahead: 0, brakes: 0, left: 0, right: 0, pull: 0 };
+  /** How much each of the engines burns, from 0 to 1. A flame starts at once, but it takes a moment until it is as large as it gets. */
+  const burns = { ahead: 0, brakes: 0, left: 0, right: 0 };
   function burn({ px, py, vx, vy }, space, seconds) {
     // `px` is how it is turned, and `py` how it is slowed down. The engines never go out while it flies.
-    const speed = Math.hypot(vx, vy), most = CRUISE + 4 * space.fit.speed;
-    const wanted = space.hull === 0 ? {} : { ahead: Math.max(-py, Math.min(1, speed / CRUISE) * 0.25), brakes: py, left: -px, right: px, pull: py < 0 ? -py * Math.min(1, Math.max(0, most - speed) / 2) : py * 0.7 * Math.min(1, speed / 2) };
+    const speed = Math.hypot(vx, vy);
+    const wanted = space.hull === 0 ? {} : { ahead: Math.max(-py, Math.min(1, speed / CRUISE) * 0.25), brakes: py, left: -px, right: px };
     for (const name of Object.keys(burns)) {
       const to = Math.max(0, wanted[name] ?? 0);
       burns[name] += (to - burns[name]) * (1 - Math.exp(-seconds / (name === "ahead" ? (to > burns[name] ? 0.4 : 0.55) : 0.12)));

@@ -783,7 +783,6 @@ const tests = {
     assert.ok(all.find((one) => one.name === "flame").long > 4.2);
     assert.ok(all.find((one) => one.name === "gatling").long > 2.91);
     assert.ok(all.find((one) => one.name === "thrust").long > 9.2);
-    assert.ok(all.find((one) => one.name === "rattle").long > 5.2);
     assert.ok(all.find((one) => one.name === "charge").long > 1.04);
     assert.ok(all.find((one) => one.name === "engine").long > 10.81);
   },

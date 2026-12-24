@@ -95,7 +95,7 @@ function puff(on, to, at, { type = "bandpass", from, till = from, Q = 1, loud, l
 }
 
 /** The recordings, from `web/sound-NAME.mp3`. docs/sounds.md says where they are from. */
-export const CLIPS = ["gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "charge", "engine", "thrust", "rattle"];
+export const CLIPS = ["gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "charge", "engine", "thrust"];
 const clips = new Map();
 let loading = null;
 /** Loads the recordings. Until one is there, its sound is made of noise and waves, as all others are. */
@@ -289,14 +289,6 @@ const LOOPS = {
     const fire = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 9.2 }), dull = new BiquadFilterNode(on, { type: "lowpass", frequency: 260, Q: 0.3 });
     fire.connect(dull).connect(to);
     return [[fire], 0.3, 0.1, dull.detune];
-  },
-  /** What is loose on board shakes along when the ship gets faster. Two of it, neither as fast as it was recorded, so it is heavier, and hardly ever the same again. */
-  rattle(on, to) {
-    const buffer = clips.get("rattle");
-    if (!buffer) return null;
-    const all = [0.71, 0.87].map((playbackRate) => new AudioBufferSourceNode(on, { buffer, playbackRate, loop: true, loopStart: 0.2, loopEnd: 5.2 }));
-    for (const one of all) one.connect(to);
-    return [all, 0.1, 0.15];
   },
   /** The rail gun charges: a buzz that rises with its pitch, and stays up there while it is full. */
   charge(on, to) {

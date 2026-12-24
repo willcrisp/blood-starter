@@ -122,7 +122,7 @@ Nobody has to be told how it works, because it shows:
 - **Clean recordings.** One shot alone, without wind, voices or an echo of a place, cut short and as soft as everything else. Only what nobody has to be credited for (CC0).
 - **From where it is.** Everything gets quieter with distance and comes from its side.
 - **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, no music, and nothing from outside but what hits the hull, and the engines, which are heard through it.
-- **The engines are a rocket, dull from far away.** They get louder and clearer as they burn, nearer to the stern, and for whoever steers. What is loose on board rattles faintly while the ship gets faster or slower, about 9 dB below them.
+- **The engines are a rocket, dull from far away.** They get louder and clearer as they burn, nearer to the stern, and for whoever steers.
 - **Mixed for the middle** of the volume slider (`web/volume.js`), where it starts. Whoever wants more or less has room both ways.
 
 | Sound | When |
@@ -133,7 +133,7 @@ Nobody has to be told how it works, because it shows:
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
 | `built`, `held` | The workshop has made something, and the shields stopped a shell |
-| `hum`, `engine`, `leak`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust`, `rattle` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a hole, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the blast once it is near, the engines as they burn, and what rattles as they push |
+| `hum`, `engine`, `leak`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a hole, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the blast once it is near, and the engines as they burn |
 
 ## Colors of the page
 
