@@ -45,12 +45,14 @@ priv struct Client {
 
 priv struct Server {
     clients: Map<i32, Client>
-    /// Only in memory: a restart forgets all rooms, also those that wait, and pages that come back find an empty lobby.
+    /// Lobbies are only in memory. Runs are also saved in `data`, now and then and when the server stops, so that they go on after a restart.
     rooms: Map<str, live.Room>
     files: Map<str, File>
     /// Read the page's files again for every request, for working on them.
     web: str
     is_dev: bool
+    /// The folder where runs are saved, or nothing.
+    data: str
 }
 
 priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
@@ -135,7 +137,7 @@ priv fn Server.game(s: Server, code: str) -> str {
 }
 
 /// Forgets the runs that have waited longest for someone to come back, when there are too many.
-priv fn Server.make_room(mut s: Server) {
+priv fn Server.make_room(mut s: Server) needs { std.sys.Fs } {
     loop {
         let n: u64 = 0
         let first: u64 = std.u64.MAX
@@ -150,7 +152,63 @@ priv fn Server.make_room(mut s: Server) {
         }
         if n <= WAITING { return }
         let _ = s.rooms.remove(oldest)
+        s.unsave(oldest)
     }
+}
+
+// ---- Runs on the disk ----
+
+const SAVED: str = ".json"
+
+priv fn Server.path(s: Server, code: str) -> str { std.path.join(s.data, "$code$SAVED") }
+
+/// Saves one run. That is a few kilobytes, and nothing waits for the disk itself (no `fsync`), so nobody notices.
+priv fn Server.save(mut s: Server, code: str, now: u64) needs { std.sys.Fs, std.sys.Stdio } {
+    let text: str = ""
+    let _ = s.rooms.modify(code.clone(), { mut r => text = r.save(now) })
+    if (try std.sys.Fs.write_atomic(s.path(code), text)) is .Err(err) { log("Can't save a run: ${std.text.show(err)}") }
+}
+
+/// Saves the runs for which it is time, or all of them before the server stops, and forgets the files of those that are over.
+priv fn Server.save_due(mut s: Server, now: u64, is_last: bool) needs { std.sys.Fs, std.sys.Stdio } {
+    if s.data == "" { return }
+    let due: Vec<str> = []
+    let over: Vec<str> = []
+    s.rooms.for_each_mut { code, mut room =>
+        if is_last && room.is_going() || room.is_due(now) { due.push(code.clone()) }
+        if room.is_saved && !room.is_going() {
+            room.is_saved = false
+            over.push(code.clone())
+        }
+    }
+    for code in due { s.save(code, now) }
+    for code in over { s.unsave(code) }
+}
+
+priv fn Server.unsave(s: Server, code: str) needs { std.sys.Fs } { if s.data != "" { let _ = try std.sys.Fs.remove(s.path(code)) } }
+
+/// Reads the runs that the server before this one saved. Each file is gone before anything is done with it, so that one that stops the server can't do so again
+/// and again. It is written anew soon after.
+priv fn Server.load(mut s: Server, now: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if s.data == "" { return }
+    std.sys.Fs.make_dir_all(s.data)?
+    let n: u64 = 0
+    for entry in std.sys.Fs.list(s.data)? {
+        if entry.hidden || !entry.name.ends_with(SAVED) { continue }
+        let code = entry.name[0..entry.name.len() - SAVED.len()].clone()
+        if !live.is_room(code) { continue }
+        let text: Option<str> = try std.sys.Fs.read_text(s.path(code))
+        std.sys.Fs.remove(s.path(code))?
+        let .Some(it) = move text else { continue }
+        match live.load_room(it, now) {
+            .Some(room) => {
+                s.rooms.insert(code, move room)
+                n += 1
+            }
+            .None => log("This version can't go on with a run that was saved.")
+        }
+    }
+    if n > 0 { log("Runs that wait for their crew: $n") }
 }
 
 /// Lets someone into a room, and makes it if they are the first.
@@ -341,7 +399,7 @@ priv fn Server.hang_up(mut s: Server, fd: i32) needs { std.sys.Clock, std.sys.Ne
 }
 
 priv fn run(mut s: Server, listener: std.os.Fd, mut poll: std.sys.Poller, stop: std.sys.SignalWatcher)
-    needs { std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Signals }
+    needs { std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Signals, std.sys.Stdio }
     fails { std.sys.IoError }
 {
     let ready: Vec<std.sys.PollEvent> = Vec.with_capacity(std.sys.POLL_BATCH)
@@ -362,7 +420,10 @@ priv fn run(mut s: Server, listener: std.os.Fd, mut poll: std.sys.Poller, stop: 
             if token == LISTENER {
                 s.accept(mut poll, listener)
             } else if token == STOP {
-                if std.sys.Signals.try_recv(stop)? is .Some(_) { return }
+                if std.sys.Signals.try_recv(stop)? is .Some(_) {
+                    s.save_due(now_ms(), true)
+                    return
+                }
             } else if event.readable || event.hangup || event.error {
                 let fd = token.to_i32()
                 // It is out of the map while it is read, so that the rest of the server can be changed.
@@ -384,8 +445,12 @@ priv fn run(mut s: Server, listener: std.os.Fd, mut poll: std.sys.Poller, stop: 
             s.clients.for_each { fd, c => if now - c.heard_at > (if c.stage is .Live { SILENT } else { REQUEST_TIME }) { gone.push(fd) } }
             let empty: Vec<str> = []
             s.rooms.for_each_mut { code, mut room => if !room.sweep(now) { empty.push(code.clone()) } }
-            for code in empty { let _ = s.rooms.remove(code) }
+            for code in empty {
+                let _ = s.rooms.remove(code)
+                s.unsave(code)
+            }
             s.make_room()
+            s.save_due(now, false)
         }
         for fd in gone { s.hang_up(fd) }
         s.share()
@@ -414,14 +479,19 @@ priv fn listen(address: str) -> std.os.Fd needs { std.sys.Net } fails { Trouble 
     }
 }
 
-priv fn serve(address: str, web: str, is_dev: bool)
+priv fn serve(address: str, web: str, data: str, is_dev: bool)
     needs { std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Signals, std.sys.Stdio }
     fails { Trouble, std.sys.IoError }
 {
     let files = try { read_files(web)? } catch {
         _ => fail Trouble { why: "The page isn't in the folder \"$web\". Run scripts/build.sh first." }
     }
-    let s = Server { clients: Map.new(), rooms: Map.new(), files: move files, web: web.clone(), is_dev }
+    let s = Server { clients: Map.new(), rooms: Map.new(), files: move files, web: web.clone(), is_dev, data: data.clone() }
+    // Better a game that forgets than none.
+    if (try s.load(now_ms())) is .Err(err) {
+        log("Runs are not saved. The folder \"$data\" can't be used: ${std.text.show(err)}")
+        s.data = ""
+    }
     let stop = std.sys.Signals.open([.Int, .Term])?
     defer { std.sys.Signals.close(move stop) ?? () }
     let listener = listen(address)?
@@ -438,11 +508,11 @@ priv fn serve(address: str, web: str, is_dev: bool)
     log("Stopped.")
 }
 
-/// Settings are environment variables: `ADDRESS`, `WEB` (the folder with the page) and `DEV=1`.
+/// Settings are environment variables: `ADDRESS`, `WEB` (the folder with the page), `DATA` (the folder where runs are saved, without which none are) and `DEV=1`.
 pub fn main() -> u8 {
     provide { std.sys.Host } {
         let trouble: str = try {
-            serve(setting("ADDRESS", "127.0.0.1:7777"), setting("WEB", "build/web"), setting("DEV", "") == "1")?
+            serve(setting("ADDRESS", "127.0.0.1:7777"), setting("WEB", "build/web"), setting("DATA", ""), setting("DEV", "") == "1")?
             ""
         } catch {
             Trouble { why } => why

@@ -5,8 +5,10 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 
@@ -16,10 +18,15 @@ const root = path.join(import.meta.dirname, "..");
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 let server;
-process.on("exit", () => server?.kill("SIGKILL"));
+/** Where it saves runs. */
+const data = mkdtempSync(path.join(os.tmpdir(), "runs-"));
+process.on("exit", () => {
+  server?.kill("SIGKILL");
+  rmSync(data, { recursive: true });
+});
 
 async function start() {
-  server = spawn(path.join(root, "build/server"), { env: { ...process.env, ADDRESS, WEB: path.join(root, "build/web") }, stdio: ["ignore", "ignore", "pipe"] });
+  server = spawn(path.join(root, "build/server"), { env: { ...process.env, ADDRESS, WEB: path.join(root, "build/web"), DATA: data }, stdio: ["ignore", "ignore", "pipe"] });
   server.log = "";
   server.stderr.on("data", (data) => (server.log += data));
   await until("the server to start", () => server.log.includes("Open http"));
@@ -1085,17 +1092,44 @@ const tests = {
 
   async "the server restarts"() {
     const ann = await person("again", "Ann"), bob = await person("again", "Bob");
-    await ann.click("text=Start");
-    await until("Bob to be there", () => isStarted(bob));
     await stop("SIGKILL");
     await until("Ann to notice", () => ann.isVisible("text=Connecting…"));
     await start();
-    // Rooms are only in memory, so they meet again in the lobby.
+    // Lobbies aren't saved, so this is a new one.
     for (const page of [ann, bob]) await until("everyone to be back", async () => (await page.isVisible(".lobby")) && (await names(page)).split(",").sort().join() === "Ann,Bob");
     await bob.click("text=Start");
-    await until("Ann to be there again", async () => (await isStarted(ann)) && "Bob" in (await places(ann)));
+    await until("Ann to be on the ship", async () => (await isStarted(ann)) && "Bob" in (await places(ann)));
     assert.equal(await stop("SIGTERM"), 0);
     await start();
+  },
+
+  async "a run goes on after the server was replaced, and after it was killed"() {
+    const ann = await person("saved", "Ann"), bob = await person("saved", "Bob");
+    const seconds = (page) => page.evaluate(() => (room.draw(performance.now()), room.space?.seconds ?? 0));
+    const areBack = async () => {
+      for (const page of [ann, bob]) await until("everyone to be back", async () => (await isStarted(page)) && (await page.evaluate(() => room.online)) && (await names(page)) === "Ann,Bob");
+      await until("the ship", () => seconds(ann));
+    };
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    await go(ann, 66, 13);
+    const was = (await places(ann)).Ann, from = await seconds(ann);
+    // As with an update
+    assert.equal(await stop("SIGTERM"), 0);
+    assert.ok(readdirSync(data).includes("saved.json"));
+    await start();
+    assert.match(server.log, /Runs that wait for their crew/);
+    await areBack();
+    await wait(300);
+    const now = (await places(ann)).Ann, later = await seconds(ann);
+    assert.ok(Math.hypot(now.x - was.x, now.y - was.y) < 0.5, "Ann got another place");
+    assert.ok(later >= from && later < from + 8, `It was ${from} s, and is ${later} s`);
+    // Without a warning, only what was since the last time that it was saved is lost.
+    await until("it to be saved", () => readdirSync(data).includes("saved.json"));
+    await stop("SIGKILL");
+    await start();
+    await areBack();
+    assert.ok((await seconds(ann)) > later);
   },
 };
 

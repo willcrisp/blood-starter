@@ -79,6 +79,16 @@ Nobody is the host. The run is on the server, so it doesn't matter who drops out
   `null` when there is no such run, and offers Rejoin. A new tab with the link of that run is the same person again, if no other tab still is: each one holds a lock (`navigator.locks`) with
   the name of its pass.
 
+## Saving
+
+With the setting `DATA`, each run is a file in that folder, `CODE.json`: written every 10 seconds while someone plays, and once more when the server is told to stop, and removed when the run is over.
+After an update, the new server reads them, and each run waits for its crew. If the server is killed, up to 10 seconds are lost.
+
+- `live/save.blood` makes the text and reads it. It has the names of everything, so a later version can read it. **A new field in `Space`, or in anything in it, needs a default** (`pub foam: u64 = 0`), or
+  every update that has it ends all runs. A test fails without one.
+- A file is removed before its run is used, and written anew 10 seconds later. So a run that would stop the server does that twice at most.
+- The map isn't taken from the file but from its seed, because pages do the same.
+
 ## Messages
 
 `live/wire.blood` lists all of them. They are packed by position, without names, so both sides have to come from the same build. `VERSION` goes in front
@@ -94,7 +104,7 @@ update while people are playing.
 | A tab is hidden | It draws no frames, so it says nothing. After a second, the server lets go of its keys, and after 3 seconds, they are away |
 | Everyone is away | The run stands still until someone is back |
 | Someone is too slow | They miss some of where people are. Far behind, they are disconnected, and start over from now |
-| The server restarts | Rooms are gone, also those that wait. Everyone comes back by themselves, to an empty lobby with the same address |
+| The server restarts | Runs go on where they were saved, and wait for the first one to be back. Lobbies are empty, with the same address. Everyone comes back by themselves |
 | A message makes no sense | The connection ends |
 
 ## Adding to it

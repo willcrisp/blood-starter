@@ -18,7 +18,7 @@ pub const REACH: f64 = 0.9
 pub const BOW: f64 = 8.0
 const SLANT: f64 = 0.707_106_781_186_547_5
 
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Spot { pub x: f64, pub y: f64 }
 
 @derive(Copy)
@@ -147,13 +147,13 @@ const PARTS: u64 = 2
 /// hold on to a cell that is near (`grab`), and whether they work: steer, shoot or patch, whatever is there to do (`work`), and what they
 /// choose at the bench in the workshop (`pick`, see `Fit.build`; at the cannon it asks to load). A few whole numbers, so that both sides
 /// have exactly the same, and it costs five bytes to send.
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Json)
 pub struct Push { pub x: u8, pub y: u8, pub grab: bool, pub work: bool, pub pick: u8 }
 
 pub const REST: Push = Push { x: 15, y: 15, grab: false, work: false, pick: 0 }
 pub const MOST: u8 = 30
 
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Body {
     /// Whose it is.
     pub id: u64

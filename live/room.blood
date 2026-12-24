@@ -45,12 +45,16 @@ pub struct Room {
     priv last_id: u64
     /// Since when nobody is connected, or 0. The run waits until someone is.
     pub empty_at: u64
+    /// When it was saved last and what the ship's time was then, and whether there is a file of it (see `save.blood`).
+    priv saved_at: u64
+    priv saved_time: u64
+    pub is_saved: bool
     /// Whether everyone has to hear how the room is now.
     pub is_new: bool
 }
 
 pub fn Room.new() -> Room {
-    Room { people: [], guests: [], is_started: false, round: 0, space: Space.new(), orders: Orders.new(), last_id: 0, empty_at: 0, is_new: false }
+    Room { people: [], guests: [], is_started: false, round: 0, space: Space.new(), orders: Orders.new(), last_id: 0, empty_at: 0, saved_at: 0, saved_time: 0, is_saved: false, is_new: false }
 }
 
 /// Room codes are part of the address, so they are kept simple: a to z, digits and dashes.
@@ -229,7 +233,7 @@ pub fn Room.back(mut r: Room) {
 }
 
 /// Puts someone on the emptiest of some places in the hall, which are in two rows next to the stairs.
-priv fn Room.place(mut r: Room, id: u64) {
+pub fn Room.place(mut r: Room, id: u64) {
     let best: f64 = -1.0
     let x: f64 = 0.0
     let y: f64 = 0.0

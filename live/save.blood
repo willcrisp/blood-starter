@@ -1,0 +1,111 @@
+/// A run as text, so that it can wait on a disk while the server is replaced. The server writes it and reads it (`server/main.blood`). In here are no files.
+///
+/// It is JSON with the names of everything, and not packed by position as messages are, because it is read by a later version of the game. What was not there yet when it was
+/// written gets its default, and what is not there any more is skipped. So **a new field in `Space`, or in anything in it, needs a default**: `pub foam: u64 = 0`.
+/// The test `a run that an older version saved` fails without one. When that isn't enough, because the rules are too different, raise `FORM`, and runs from before are forgotten.
+namespace live
+
+const FORM: u64 = 1
+/// How often a run is saved while someone plays, in milliseconds.
+const SAVE_EVERY: u64 = 10_000
+
+@derive(std.Json)
+priv struct SavedGuest { id: u64, name: str, color: u8, pass: str }
+
+@derive(std.Json)
+priv struct SavedRoom {
+    form: u64
+    round: u64
+    last_id: u64
+    /// How long it had been waiting for someone, in milliseconds.
+    waited: u64
+    crew: Vec<SavedGuest>
+    space: Space
+}
+
+/// Whether it is time to save the run. While it stands still, there is nothing new in it.
+pub fn Room.is_due(r: Room, now: u64) -> bool { r.is_going() && r.space.time != r.saved_time && now - r.saved_at >= SAVE_EVERY }
+
+pub fn Room.save(mut r: Room, now: u64) -> str {
+    r.saved_time = r.space.time
+    r.saved_at = now
+    r.is_saved = true
+    let crew: Vec<SavedGuest> = []
+    for i in 0..r.people.len() { crew.push(SavedGuest { id: r.people[i].id, name: r.people[i].name.clone(), color: r.people[i].color, pass: r.guests[i].pass.clone() }) }
+    std.json.encode(SavedRoom { form: FORM, round: r.round, last_id: r.last_id, waited: if r.empty_at > 0 { now - r.empty_at } else { 0 }, crew: move crew, space: r.space.clone() })
+}
+
+/// The room as it was, with everyone away, or nothing if this version can't go on with it.
+pub fn load_room(text: str, now: u64) -> Option<Room> {
+    let read: Result<SavedRoom, std.json.Bad> = try std.json.decode<SavedRoom>(text)
+    let .Ok(saved) = move read else { return .None }
+    if saved.form != FORM || saved.crew.len() > PEOPLE || saved.space.over > 0 { return .None }
+    let r = Room.new()
+    r.is_started = true
+    r.round = saved.round
+    r.last_id = saved.last_id
+    r.space = saved.space.clone()
+    if !r.space.fits() { return .None }
+    r.empty_at = if saved.waited < now { now - saved.waited } else { 1 }
+    r.saved_at = now
+    for one in saved.crew {
+        if one.color.to_u64() >= COLORS { return .None }
+        r.people.push(Person { id: one.id, name: one.name.clone(), color: one.color, is_here: false })
+        r.guests.push(Guest { id: one.id, pass: one.pass.clone(), gone_at: now, n: 0, early: ON_TIME, heard_at: 0 })
+        if !r.space.bodies.any({ b => b.id == one.id }) { r.place(one.id) }
+    }
+    // Everybody on board belongs to someone.
+    let ids: Vec<u64> = []
+    for one in saved.crew { ids.push(one.id) }
+    r.space.bodies.retain { b => b.id >= SHIP || ids.contains(b.id) }
+    .Some(move r)
+}
+
+/// Whether this version can go on with it. Pages work the map out from its seed (`read_space`), so it is the one of today, also when it was another one then.
+priv fn Space.fits(mut s: Space) -> bool {
+    if s.mission.seed > 65_535 || s.mission.places.len() != STOPS || s.mission.nests.len() != NESTS || s.guns.len() != GUNNERS.len() || s.air.len() != ROOMS.len() { return false }
+    if s.mission.guard > NOWHERE || s.mission.at > NOWHERE || (s.mission.guard >= STOPS && s.mission.guard != NOWHERE) || (s.mission.at >= STOPS && s.mission.at != NOWHERE) || (s.nest >= NESTS && s.nest != NOWHERE) { return false }
+    if s.mission.trail.len() > 255 || s.swarm.len() > SMALLS || s.mission.opened > OPEN || s.hull > HULL || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
+    let f = s.fit
+    for n in [f.speed, f.turning, f.brakes, f.foam, f.shield, f.up] { if n > STEPS { return false } }
+    for gun in s.guns { if !is_sound(gun.aim) || gun.steps[0] > STEPS || gun.steps[1] > STEPS || gun.steps[2] > STEPS { return false } }
+    for x in s.air { if !(x >= 0.0 && x <= 1.0) { return false } }
+    for b in mut s.bodies {
+        for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin, b.breath] { if !is_sound(x) { return false } }
+        if b.id > 65_535 { return false }
+        // Nobody holds a key down any more.
+        b.push = REST
+    }
+    for id in [SHIP, FOE, CELL, CELL + 1, CELL + 2] { if !s.bodies.any({ b => b.id == id }) { return false } }
+    let map = Mission.new(s.mission.seed)
+    for k in 0..STOPS {
+        map.places[k].is_done = s.mission.places[k].is_done
+        map.places[k].is_free = s.mission.places[k].is_free
+        map.places[k].is_known = s.mission.places[k].is_known
+    }
+    for k in 0..NESTS {
+        map.nests[k].is_cleared = s.mission.nests[k].is_cleared
+        map.nests[k].is_known = s.mission.nests[k].is_known
+    }
+    s.mission.places = map.places.clone()
+    s.mission.nests = map.nests.clone()
+    s.sparks = []
+    true
+}
+
+/// A gun, as it is saved: the parts in a list, which `std.Json` can write by itself.
+@derive(std.Json)
+priv struct SavedGun { aim: f64, heat: u64, is_jammed: bool, load: u64, make: Make, steps: Vec<u64> }
+
+impl std.Json for Gun {
+    fn to_json(x: Gun, mut out: [u8], mut at: u64) {
+        std.Json.to_json(SavedGun { aim: x.aim, heat: x.heat, is_jammed: x.is_jammed, load: x.load, make: x.make, steps: [x.steps[0], x.steps[1], x.steps[2]] }, mut out, mut at)
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Gun fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Gun fails { std.json.Bad } {
+        let one: SavedGun = std.Json.from_json_at(bytes, mut at, depth)?
+        let step = [one.steps.get_cloned(0) ?? 0, one.steps.get_cloned(1) ?? 0, one.steps.get_cloned(2) ?? 0]
+        Gun { aim: one.aim, heat: one.heat, is_jammed: one.is_jammed, load: one.load, make: one.make, steps: step }
+    }
+    fn absent() -> Gun fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a gun", found: std.json.Token.Open } }
+}

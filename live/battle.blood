@@ -123,16 +123,17 @@ priv fn build_of(kind: Kind) -> Build {
 }
 
 /// A shell in space. Theirs goes off after `left` moments, wherever it is then. `step` is how much damage one of ours does (see `round_damage`), and `BIG` for the main cannon.
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub step: u64 }
 
 /// A hole in the floor, and how many moments of patching it still takes.
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Hole { pub x: f64, pub y: f64, pub left: u64 }
 
-@derive(Copy)
+@derive(Copy, std.Json)
 pub struct Fire { pub x: f64, pub y: f64, pub size: u64 }
 
+@derive(std.Json)
 pub struct Space {
     /// The crew, the power cells, the extinguishers and the two ships.
     pub bodies: Vec<Body>
