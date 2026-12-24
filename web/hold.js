@@ -5,7 +5,7 @@ import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
-import { bolt, boom, built, charged, door as slide, drop, held as stopped, hit, keep, play, power, rail, shot, step, take } from "./sound.js";
+import { bolt, boom, built, charged, door as slide, drop, echo, held as stopped, hit, keep, play, power, rail, shot, step, take } from "./sound.js";
 import { BELT as ROCKS, starMap } from "./starmap.js";
 import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
@@ -544,6 +544,7 @@ export function hold(main, room) {
       roar: [Math.min(1, Math.max(0, 1 - gap / HEARS.blast)) ** 1.5, outside ? (Math.cos(Math.atan2(space.star.y - outside.y, space.star.x - outside.x) - space.heading)) * 0.7 : 0],
       leak: nearestOf(space.holes, HEARS.trouble),
       fire: nearestOf(space.fires, HEARS.trouble),
+      gatling: nearestOf(GUNS.filter((_, i) => barrels[i].isRoaring), HEARS.gun),
       flame: nearestOf(GUNS.filter((_, i) => barrels[i].isBurning), HEARS.gun),
       spray: nearestOf(crew.filter(sprayed), HEARS.trouble),
     });
@@ -845,7 +846,7 @@ export function hold(main, room) {
   }
 
   /** How each gun is shown: its make, where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
-  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isBurning: false, flames: [] }));
+  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, isBurning: false, flames: [] }));
   /** The one that we had last, for the dark around it while it goes away. */
   let lastGun = GUNS[0];
 
@@ -864,7 +865,10 @@ export function hold(main, room) {
     if (isShot && make === LIGHTNING) play(bolt, ...from(gun, HEARS.gun));
     const full = make === RAIL ? Math.min(1, load / (values[1] * 20)) : 0;
     if (full === 1 && wasLoad < load) play(charged, ...from(gun, 6));
-    Object.assign(shown, { heat, load, make, isBurning: pulls && make === FLAMES });
+    // The slowest one shoots ten times a second.
+    const isRoaring = !make && now - shown.shotAt < 170;
+    if (shown.isRoaring && !isRoaring) play(echo, ...from(gun, HEARS.gun));
+    Object.assign(shown, { heat, load, make, isRoaring, isBurning: pulls && make === FLAMES });
     drawFlame(gun, shown, values, seconds, now);
     const isShooting = !make && now - shown.shotAt < 90, back = isShooting ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
     const [tx, ty] = [gun.x + Math.cos(shown.aim) * (BARREL - 0.4), gun.y + Math.sin(shown.aim) * (BARREL - 0.4)];

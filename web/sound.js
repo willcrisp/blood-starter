@@ -1,9 +1,10 @@
-// The sounds of the game, made of noise and plain waves, so there are no files to load. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
+// The sounds of the game. The guns are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
 // hull may startle. A browser only lets a page be heard after somebody touched it or pressed a key.
 
 let context = null;
 const wake = () => {
   context ??= new AudioContext();
+  fetchClips(context);
   // iPhones also stop it when a call comes in, so this is for every touch.
   if (context.state !== "running") context.resume().catch(() => {});
 };
@@ -93,6 +94,31 @@ function puff(on, to, at, { type = "bandpass", from, till = from, Q = 1, loud, l
   air.stop(at + long + 0.01);
 }
 
+/** The recordings, from `web/sound-NAME.mp3`. docs/sounds.md says where they are from. */
+export const CLIPS = ["gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame"];
+const clips = new Map();
+let loading = null;
+/** Loads the recordings. Until one is there, its sound is made of noise and waves, as all others are. */
+export function fetchClips(on) {
+  loading ??= Promise.all(CLIPS.map(async (name) => {
+    try {
+      const answer = await fetch(new URL(`sound-${name}.mp3`, import.meta.url));
+      if (answer.ok) clips.set(name, await on.decodeAudioData(await answer.arrayBuffer()));
+    } catch {}
+  }));
+  return loading;
+}
+
+/** Plays one of the recordings `names`, any of them, a little higher or lower each time. False when it isn't there. */
+function clip(on, at, names, loud, side, part = 0.04) {
+  const buffer = clips.get(names[Math.floor(Math.random() * names.length)]);
+  if (!buffer) return false;
+  const playbackRate = about(1, part), source = new AudioBufferSourceNode(on, { buffer, playbackRate });
+  source.connect(spot(on, at, buffer.duration / playbackRate + 0.02, loud, side));
+  source.start(at);
+  return true;
+}
+
 const about = (x, part = 0.1) => x * (1 + (Math.random() * 2 - 1) * part);
 
 /** A small metal foot comes down. `ring` is how much the floor rings, from 0 for a soft one to 1 for a grating, and `isHeavy` is for who carries something. No two are the same. */
@@ -126,15 +152,23 @@ export function power(on, at, loud, side, isOn) {
   tone(on, all, at, { from: from * 2.01, till: till * 2.01, loud: 0.35, long, attack: isOn ? 0.25 : 0.02 });
 }
 
-/** One round leaves one of our guns. They come many times a second, so each is only a thump. */
+/** One round leaves a Gatling. They come many times a second, so each is only a thump. */
 export function shot(on, at, loud, side) {
+  // They melt into one roar, which goes on for as long as it shoots: `gatling` in `LOOPS`.
+  if (clips.has("gatling")) return;
   const all = spot(on, at, 0.14, loud * 0.55, side);
   puff(on, all, at, { type: "lowpass", from: about(1500), till: 260, loud: 0.8, long: 0.075 });
   tone(on, all, at, { from: about(150), till: 58, loud: 0.8, long: 0.1 });
 }
 
+/** A Gatling stops: what comes back from far away. */
+export function echo(on, at, loud, side) {
+  clip(on, at, ["echo"], loud * 0.17, side, 0.02);
+}
+
 /** The main cannon: a blow that one feels all over the ship, and the steel that shakes after it. */
 export function boom(on, at, loud, side) {
+  if (clip(on, at, ["boom"], loud * 0.24, side)) return;
   const all = spot(on, at, 1.5, loud, side);
   puff(on, all, at, { type: "highpass", from: 1800, loud: 0.35, long: 0.05, attack: 0.001 });
   puff(on, all, at, { type: "lowpass", from: 1500, till: 60, loud: 1, long: 0.9 });
@@ -144,6 +178,7 @@ export function boom(on, at, loud, side) {
 
 /** The rail gun: a crack, and then a deep push that rolls away. */
 export function rail(on, at, loud, side) {
+  if (clip(on, at, ["rail"], loud * 0.17, side)) return;
   const all = spot(on, at, 1.1, loud * 0.95, side);
   puff(on, all, at, { type: "highpass", from: 2400, loud: 0.5, long: 0.05, attack: 0.001 });
   puff(on, all, at, { type: "lowpass", from: 2600, till: 90, loud: 0.9, long: 0.6 });
@@ -159,6 +194,7 @@ export function charged(on, at, loud, side) {
 
 /** Lightning: a dry snap, with a few smaller ones after it. */
 export function bolt(on, at, loud, side) {
+  if (clip(on, at, ["bolt-1", "bolt-2", "bolt-3"], loud * 0.3, side)) return;
   const all = spot(on, at, 0.36, loud * 0.9, side);
   for (let after = 0, strong = 1; after < 0.16; after += 0.02 + Math.random() * 0.04, strong *= 0.7) puff(on, all, at + after, { from: about(3400, 0.3), till: 900, Q: 0.7, loud: strong, long: 0.06, attack: 0.001 });
   tone(on, all, at, { type: "sawtooth", from: about(120), till: 70, loud: 0.3, long: 0.2 });
@@ -198,7 +234,7 @@ function cracks(on) {
   return sound;
 }
 
-/** Each gives what makes it, and how loud it is at most. */
+/** Each gives what makes it, how loud it is at most, and how many seconds it takes to come and go, or nothing when it can't be heard yet. */
 const LOOPS = {
   /** The engines, far away in the steel: two low waves that beat slowly against each other, and air in the pipes. */
   hum(on, to) {
@@ -230,8 +266,23 @@ const LOOPS = {
     noise.connect(deep).connect(roll).connect(to);
     return [[noise, ...waves], 0.6];
   },
+  /** A Gatling that shoots: so many rounds that they are one roar. */
+  gatling(on, to) {
+    const buffer = clips.get("gatling");
+    if (!buffer) return null;
+    const roar = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 0.2 + 2.70505 });
+    roar.connect(to);
+    return [[roar], 0.15, 0.015];
+  },
   /** A flamethrower: a low roar with air in it. */
   flame(on, to) {
+    const buffer = clips.get("flame");
+    if (buffer) {
+      // 4 seconds go round, and what the file has before and after them is the same again.
+      const burner = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 4.2 });
+      burner.connect(to);
+      return [[burner], 0.31];
+    }
     const low = new BiquadFilterNode(on, { type: "lowpass", frequency: 480, Q: 0.8 }), high = new BiquadFilterNode(on, { type: "bandpass", frequency: 1300, Q: 0.6 }), part = new GainNode(on, { gain: 0.3 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true, playbackRate: 0.8 });
     noise.connect(low).connect(to);
     noise.connect(high).connect(part).connect(to);
@@ -247,7 +298,9 @@ const LOOPS = {
 
 /** Puts one of the `LOOPS` into `on`, where it is silent until its `set(loud, side)` is called. */
 export function loop(on, name) {
-  const level = new GainNode(on, { gain: 0 }), pan = new StereoPannerNode(on), [sources, most] = LOOPS[name](on, level);
+  const level = new GainNode(on, { gain: 0 }), pan = new StereoPannerNode(on), made = LOOPS[name](on, level);
+  if (!made) return null;
+  const [sources, most, slow = 0.12] = made;
   level.connect(pan).connect(out(on));
   for (const one of sources) one.start();
   let was = [0, 0];
@@ -256,7 +309,7 @@ export function loop(on, name) {
       if (Math.abs(loud - was[0]) < 0.01 && Math.abs(side - was[1]) < 0.02 && (loud || !was[0])) return;
       was = [loud, side];
       // Never at once, or it clicks.
-      level.gain.setTargetAtTime(Math.min(1, loud) * most, on.currentTime, 0.12);
+      level.gain.setTargetAtTime(Math.min(1, loud) * most, on.currentTime, slow);
       pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, side)) * 0.6, on.currentTime, 0.12);
     },
   };
@@ -267,7 +320,7 @@ const loops = new Map();
 export function keep(wanted) {
   if (context?.state !== "running") return;
   for (const name of Object.keys(LOOPS)) {
-    if (!loops.has(name) && wanted[name]?.[0] > 0) loops.set(name, loop(context, name));
+    if (!loops.get(name) && wanted[name]?.[0] > 0) loops.set(name, loop(context, name));
     loops.get(name)?.set(...(wanted[name] ?? [0]));
   }
 }
