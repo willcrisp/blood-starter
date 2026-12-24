@@ -36,11 +36,11 @@ export const BARS = [
  * it does in a second, and `reach` how far it goes. */
 export const MAKES = [
   { name: "Gatling", about: "Quick, but armor stops most of it", pictures: ["gun-barrels.webp", "gun-base.webp"], armor: ARMOR,
-    parts: [["damage", "Damage", [10, 14, 19, 25], ""], ["speed", "Rate of fire", [10, 13, 16, 20], " /s"], ["heat", "Until too hot", [40, 50, 67, 100], " shots"]], second: ([damage, rate]) => damage * rate, reach: () => 45 },
+    parts: [["damage", "Damage", [10, 14, 19, 25], ""], ["speed", "Rate of fire", [10, 13, 16, 20], " /s"], ["heat", "Until too hot", [40, 50, 67, 100], " shots"]], second: ([damage, rate]) => damage * rate, reach: () => 71 },
   { name: "Rail gun", about: "Hold to charge, let go to shoot through all", pictures: ["gun-rail.webp"], armor: 1,
     parts: [["damage", "Damage", [140, 200, 270, 360], ""], ["bolt", "Charge", [3, 2.4, 1.9, 1.4], " s"], ["width", "Beam", [1.6, 3, 4.8, 7], " m wide"]], second: ([damage, charge]) => damage / (charge + 1), reach: () => 110 },
   { name: "Lightning", about: "Finds its target, jumps on, and stops shells", pictures: ["gun-lightning.webp"], armor: 1,
-    parts: [["damage", "Damage", [14, 20, 27, 36], ""], ["speed", "Rate of fire", [2, 2.5, 3.3, 4], " /s"], ["targets", "Jumps", [2, 3, 4, 6], " targets"]], second: ([damage, rate]) => damage * rate, reach: () => 46 },
+    parts: [["damage", "Damage", [14, 20, 27, 36], ""], ["speed", "Rate of fire", [2, 2.5, 3.3, 4], " /s"], ["targets", "Jumps", [2, 3, 4, 6], " targets"]], second: ([damage, rate]) => damage * rate, reach: () => 60 },
   { name: "Flames", about: "Burns all that is close", pictures: ["gun-flame.webp"], armor: 1,
     parts: [["damage", "Damage", [70, 95, 130, 180], " /s"], ["reach", "Reach", [20, 25, 31, 38], " m"], ["width", "Width", [0.28, 0.4, 0.54, 0.72], "°"]], second: ([damage]) => damage, reach: ([, reach]) => reach },
 ];
