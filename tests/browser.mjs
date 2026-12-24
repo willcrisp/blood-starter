@@ -477,7 +477,7 @@ const tests = {
     assert.equal((await places(page)).Ann.isUp, false);
   },
 
-  async "a crate from the airlock, over the belt, to faster engines and one new gun"() {
+  async "a crate from the airlock, over the belt, to faster engines and one new gun, which is heard"() {
     const ann = await person("crates", "Ann", "&lag=40"), bob = await person("crates", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
@@ -534,6 +534,27 @@ const tests = {
     await ann.keyboard.press("Space");
     await until("the panel to go", async () => !(await panel.count()));
     await go(ann, 48.5, 14);
+    // One hears it charge for as long as the button is down, and then the shot.
+    await go(ann, 48.5, 11);
+    await go(ann, 48.5, 4.6);
+    await go(ann, 40, 3);
+    await ann.keyboard.down("Space");
+    await wait(400);
+    assert.equal(await sounds(ann, "charge"), 0);
+    await ann.mouse.move(450, 60);
+    await ann.mouse.down();
+    await until("it to charge", async () => (await sounds(ann, "charge")) === 1);
+    await until("it to be full", async () => (await sounds(ann, "charged")) === 1);
+    assert.equal(await sounds(ann, "rail"), 0);
+    await ann.mouse.up();
+    await until("the shot", async () => (await sounds(ann, "rail")) === 1);
+    await ann.keyboard.up("Space");
+    // The engine room hums, and is not heard from here.
+    await go(ann, 48.5, 4.6);
+    await go(ann, 48.5, 11);
+    assert.equal(await sounds(ann, "engine"), 0);
+    await go(ann, 14, 11);
+    await until("the hum", async () => (await sounds(ann, "engine")) === 1);
   },
 
   async "steering the ship, and the star map"() {
@@ -708,8 +729,10 @@ const tests = {
     // What goes round has to be long enough for it.
     assert.ok(all.find((one) => one.name === "flame").long > 4.2);
     assert.ok(all.find((one) => one.name === "gatling").long > 2.91);
-    assert.ok(all.find((one) => one.name === "engines").long > 9.2);
+    assert.ok(all.find((one) => one.name === "thrust").long > 9.2);
     assert.ok(all.find((one) => one.name === "rattle").long > 5.2);
+    assert.ok(all.find((one) => one.name === "charge").long > 1.04);
+    assert.ok(all.find((one) => one.name === "engine").long > 10.81);
   },
 
   async "the volume, with a finger and with keys, is remembered"() {

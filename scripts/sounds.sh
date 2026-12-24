@@ -36,7 +36,7 @@ around() {
   one=$(mktemp --suffix=.wav) two=$(mktemp --suffix=.wav)
   end=$(awk "BEGIN { print $3 + $4 }")
   same="aformat=channel_layouts=mono,aresample=44100,$6"
-  ffmpeg -v error -y -ss "$end" -t "$5" -i "$from/$2" -ss "$3" -t "$4" -i "$from/$2" -filter_complex "[0]$same,apad=whole_dur=$5[after];[1]$same[all];[after][all]acrossfade=d=$5:c1=qsin:c2=qsin" "$one"
+  ffmpeg -v error -y -stream_loop 1 -ss "$end" -t "$5" -i "$from/$2" -ss "$3" -t "$4" -i "$from/$2" -filter_complex "[0]$same,apad=whole_dur=$5[after];[1]$same[all];[after][all]acrossfade=d=$5:c1=qsin:c2=qsin" "$one"
   ffmpeg -v error -y -stream_loop 2 -i "$one" -af "atrim=$(awk "BEGIN { print $4 - 0.2 }"):$(awk "BEGIN { print 2 * $4 + 0.2 }"),asetpts=PTS-STARTPTS" "$two"
   rm "$one"
   save "$two" "web/sound-$1.mp3"
@@ -45,7 +45,11 @@ around flame flame.mp3 2 4 1 "highpass=f=40"
 # The Gatling: 76 rounds in a second, so it goes round where the rounds after the end fall on those at the beginning. `echo` is how it stops.
 around gatling cram.mp3 0.69 2.70505 0.05 "highpass=f=45,lowpass=f=9000"
 # The engines: the Space Shuttle on its way up, long enough that nobody hears it go round. And loose steel that shakes along with them, evened out so that no single knock stands out.
-around engines shuttle.mp3 26 9 2 "highpass=f=35,lowpass=f=9000"
+around thrust shuttle.mp3 26 9 2 "highpass=f=35,lowpass=f=9000"
 around rattle rattle.mp3 2.2 5 1 "highpass=f=250,lowpass=f=5000,acompressor=threshold=0.02:ratio=5:attack=2:release=80:makeup=4"
 cut echo cram.mp3 3.4 2.2 1 1.7 "highpass=f=45,lowpass=f=9000"
+# The rail gun charges, and `web/sound.js` makes it rise. The recording is only this long, and goes round by itself.
+around charge charge.mp3 0 0.831791 0.05 "highpass=f=80,lowpass=f=9000"
+# The engine room. What is a little higher than the hum is made louder, or phones would play nothing.
+around engine engine.mp3 1.1 10.6 0.8 "highpass=f=35,equalizer=f=220:t=o:w=1.5:g=7,lowpass=f=2500"
 ls -l web/sound-*.mp3
