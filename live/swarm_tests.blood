@@ -50,10 +50,18 @@ test "a swarm: larger with every core, smaller for two, and it goes home when we
     step(mut s)
     assert s.is_roused
     // A guard is enough to fight.
+    let was = s.mission.guard
     s.is_awake = true
+    s.mission.guard = 0
+    s.foe_hull = 50
+    for b in mut s.bodies { if b.id == FOE { b = resting(FOE, it.x, it.y - 90.0) } }
+    s.rest_at(it.x, it.y)
     step(mut s)
-    assert !s.is_roused
-    s.is_awake = false
+    assert !s.is_roused && s.mission.guard == 0
+    // Once that one is gone, they come again.
+    s.foe_hull = 0
+    s.mission.guard = was
+    assert s.is_awake
     step(mut s)
     assert s.is_roused
     s.rest_at(it.x - CALM - 20.0, it.y)

@@ -124,8 +124,8 @@ priv fn Space.meet_nest(mut s: Space, ship: Body) {
             s.is_roused = false
         } else if s.is_roused {
             // They are afraid of guards, and nobody has to fight both.
-            if far > CALM || s.is_awake { s.is_roused = false }
-        } else if far < ROUSE && !s.is_awake {
+            if far > CALM || s.has_guard() { s.is_roused = false }
+        } else if far < ROUSE && !s.has_guard() {
             s.is_roused = true
             s.dive_in = FIRST
         }
@@ -143,6 +143,9 @@ priv fn Space.meet_nest(mut s: Space, ship: Body) {
         return
     }
 }
+
+/// Whether a guard is after us. `is_awake` alone stays as it was when that one is gone.
+priv fn Space.has_guard(s: Space) -> bool { s.is_awake && s.mission.guard < STOPS && s.foe_hull > 0 }
 
 /// How many people are on board.
 priv fn Space.crew(s: Space) -> u64 {
