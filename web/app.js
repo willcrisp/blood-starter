@@ -6,6 +6,7 @@ import { join } from "./live.js";
 import { askName, lobby } from "./lobby.js";
 import { hold } from "./hold.js";
 import { el } from "./kit.js";
+import { volume } from "./volume.js";
 
 const settings = new URLSearchParams(location.search);
 const main = document.querySelector("main"), state = document.getElementById("state");
@@ -27,6 +28,8 @@ const name = given || localStorage.getItem("name") || (await askName(main));
 if (!given) localStorage.setItem("name", name);
 
 const room = await join(code, { name, pass, lag: Number(settings.get("lag")) || 0 });
+
+volume();
 
 // ---- One screen at a time ----
 
