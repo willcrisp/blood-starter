@@ -164,6 +164,8 @@ pub struct Body {
     pub push: Push
     /// For people: from 1 down to 0 without air, and below that while they are passed out.
     pub breath: f64
+    /// For people: whether they are in the room above the hall (see `cannon.blood`).
+    pub is_up: bool
     /// For our ship: where the bow points, in radians, with 0 to the right and more clockwise, and how fast that changes.
     pub angle: f64
     pub spin: f64
@@ -186,9 +188,9 @@ pub fn to_space(ship: Body, x: f64, y: f64) -> Spot {
 
 /// Our ship and the other one.
 pub fn is_ship(id: u64) -> bool { id >= SHIP && id < CELL }
-/// Whether someone's hands hold on to cells, and whether they work. Who is passed out does neither.
-priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 }
-priv fn works(b: Body) -> bool { b.id < SHIP && b.push.work && b.breath >= 0.0 }
+/// Whether someone's hands hold on to cells, and whether they work, down on the deck. Who is passed out does neither, and up at the cannon there is only that (`cannoneer`).
+priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 && !b.is_up }
+priv fn works(b: Body) -> bool { b.id < SHIP && b.push.work && b.breath >= 0.0 && !b.is_up }
 pub fn is_cell(id: u64) -> bool { id >= CELL && id < CAN }
 pub fn is_can(id: u64) -> bool { id >= CAN && id < CRATE }
 pub fn is_crate(id: u64) -> bool { id >= CRATE }
@@ -215,8 +217,9 @@ priv fn is_free(b: Body) -> bool { is_loose(b.id) && !(is_crate(b.id) && is_on_b
 /// to a stop, or into the middle of a socket, and a crate goes along with the belt.
 priv fn go(mut b: Body, is_busy: bool, is_held: bool, seconds: f64) {
     let to = wanted(if is_busy || b.breath < 0.0 { REST } else { b.push })
-    let x = to.x * SPEED
-    let y = to.y * SPEED
+    let fast = if is_on_stairs(b) { SPEED * CLIMB } else { SPEED }
+    let x = to.x * fast
+    let y = to.y * fast
     let most = if b.breath < 0.0 { SLIDE } else { GRIP }
     if is_loose(b.id) {
         most = SLIDE
@@ -325,10 +328,10 @@ priv fn block(mut b: Body, nx: f64, ny: f64, deep: f64) {
     b.vy -= ny * into
 }
 
-/// Keeps a body on board, and out of the walls between the rooms.
-priv fn stay(mut b: Body) {
+/// Keeps a body out of some walls.
+priv fn stay_out(mut b: Body, walls: [Wall]) {
     let reach = reach_of(b)
-    for w in WALLS {
+    for w in walls {
         // The nearest place on the wall
         let x = b.x - std.num.clamp(b.x, w.x, w.x + w.wide)
         let y = b.y - std.num.clamp(b.y, w.y, w.y + w.deep)
@@ -344,6 +347,14 @@ priv fn stay(mut b: Body) {
             block(mut b, side, 0.0, reach)
         }
     }
+}
+
+/// Keeps a body on board, and out of the walls between the rooms.
+priv fn stay(mut b: Body) {
+    if b.is_up { return stay_out(mut b, LOFT) }
+    let reach = reach_of(b)
+    stay_out(mut b, WALLS)
+    if is_loose(b.id) { stay_off_stairs(mut b) } else { stay_out(mut b, RAILS) }
     // The reactor
     let x = b.x - REACTOR.x
     let y = b.y - REACTOR.y
@@ -421,11 +432,12 @@ pub fn builder(all: Vec<Body>) -> Option<u64> {
     .None
 }
 
-/// Everyone who is at the helm, at a gun or at the bench. They stand still, and have no hands for anything else.
+/// Everyone who is at the helm, at a gun, at the cannon or at the bench. They stand still, and have no hands for anything else.
 priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
     let busy: Vec<u64> = []
     if pilot(all) is .Some(i) { busy.push(i) }
     if builder(all) is .Some(i) { busy.push(i) }
+    if cannoneer(all) is .Some(i) { busy.push(i) }
     for k in 0..GUNNERS.len() { if gunner(all, k) is .Some(i) { busy.push(i) } }
     busy
 }
@@ -481,7 +493,7 @@ pub fn run(mut all: Vec<Body>, fit: Fit) {
             b.y += b.vy * part
         }
         // Every pair once. That is fine for a room. For hundreds, look only at those in the squares around (see docs/movement.md).
-        for i in 0..all.len() { for k in i + 1..all.len() { if !is_ship(all[i].id) && !is_ship(all[k].id) { meet(mut all, i, k) } } }
+        for i in 0..all.len() { for k in i + 1..all.len() { if !is_ship(all[i].id) && !is_ship(all[k].id) && !is_past(all[i], all[k]) { meet(mut all, i, k) } } }
         // Who holds what, before the walls get in the way.
         let busy = at_posts(all)
         let held: Vec<(u64, u64)> = []
@@ -498,5 +510,6 @@ pub fn run(mut all: Vec<Body>, fit: Fit) {
                 stay(mut all[pair.1])
             }
         }
+        for b in mut all { climb(mut b) }
     }
 }

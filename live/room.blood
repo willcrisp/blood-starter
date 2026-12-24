@@ -198,7 +198,7 @@ pub fn Room.back(mut r: Room) {
     r.is_new = true
 }
 
-/// Puts someone on the emptiest of some places in the hall, which are in two rows.
+/// Puts someone on the emptiest of some places in the hall, which are in two rows next to the stairs.
 priv fn Room.place(mut r: Room, id: u64) {
     let best: f64 = -1.0
     let x: f64 = 0.0
@@ -207,7 +207,7 @@ priv fn Room.place(mut r: Room, id: u64) {
         // Every fifth, so that the first few are far from each other.
         let spot = i * 5 % PEOPLE
         let to_x = 62.0 + (spot % 8).to_f64() * 2.4
-        let to_y = if spot < 8 { 9.8 } else { 12.2 }
+        let to_y = if spot < 8 { 11.2 } else { 13.4 }
         let room: f64 = 1000.0
         for b in r.space.bodies { if !is_ship(b.id) { room = std.num.min(room, (b.x - to_x) * (b.x - to_x) + (b.y - to_y) * (b.y - to_y)) } }
         if room > best + 0.001 {
