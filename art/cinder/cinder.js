@@ -2,7 +2,7 @@
 // What the floors look like is in the picture from wear.py (`wear`), and what lies around in clutter.js.
 // x and y of the layout are units of the game; G turns them into places here, X does it for x alone. The bow points along x.
 import { furnish } from './clutter.js';
-const { out, layout, wear = '', width = 1920, height = 1080, samples = 48, engine = 'CYCLES', open = true, shots = [], save = '' } = params;
+const { out, layout, wear = '', piece = '', width = 1920, height = 1080, samples = 48, engine = 'CYCLES', open = true, shots = [], save = '' } = params;
 await ba.session.reset({ width, height, fps: 24 });
 await ba.session.reset({ width, height, fps: 24 });
 for (const ob of Array.from(D.objects)) D.objects.remove(ob);
@@ -399,6 +399,20 @@ if (open) {
 function extinguisher(a, b, k) {
   tube(a, b, [[0, 0.24 * k], [0.05, 0.32 * k], [0.66, 0.32 * k], [0.76, 0.2 * k], [0.78, 0.12 * k], [0.86, 0.12 * k], [0.87, 0.17 * k], [1, 0.15 * k]].map(([t, r]) => [t, r]), 'fire', 16, 'dark');
   const p = (t) => lerp(a, b, t); tube(p(0.3), p(0.44), [[0, 0.33 * k], [1, 0.33 * k]], 'bone', 16);
+}
+
+// ---------- a sliding door, instead of the ship: both halves, shut, around the middle of the deck. The game slides them apart
+if (piece === 'door') {
+  for (const list of [V, F, K]) list.length = 0;
+  const at = (x, y, w, d, z, h, key, inset = 0.015, cut = 0) => block(world(...G([WIDE / 2 + x, DEEP / 2 + y]), z), rect(w * U, d * U, cut * U), h, key, inset);
+  for (const s of [-1, 1]) {
+    at(0, s * 1.76, 0.88, 3.48, 0, 0.6, 'hull', 0.03); // The leaf, and what lies on it
+    for (const o of [-1, 1]) at(o * 0.37, s * 1.76, 0.1, 3.4, 0.58, 0.05, 'edge', 0.012);
+    at(0, s * 2.62, 0.56, 1.5, 0.59, 0.045, 'red', 0.014, 0.1); at(0, s * 1.5, 0.5, 0.42, 0.59, 0.03, 'dark', 0.01, 0.06);
+    for (const o of [-0.12, 0, 0.12]) at(0, s * 1.5 + o, 0.4, 0.05, 0.615, 0.012, 'pit', 0.002);
+    for (const o of [0.5, 0.86]) { const [x, y] = G([WIDE / 2, DEEP / 2 + s * o]), k = -s; block(world(x, y, 0.59), [[-0.3, 0.02 * k], [0, 0.2 * k], [0.3, 0.02 * k], [0.3, -0.13 * k], [0, 0.05 * k], [-0.3, -0.13 * k]].map(([a, b]) => [a * U, b * U]), 0.03, 'bone', 0.006); }
+    at(0, s * 0.12, 0.88, 0.2, 0.3, 0.36, 'gun', 0.02); at(0, s * 0.03, 0.8, 0.05, 0.3, 0.33, 'rubber', 0.004);
+  }
 }
 
 const mesh = D.meshes.new('cinder');

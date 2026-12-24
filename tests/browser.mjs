@@ -389,6 +389,31 @@ const tests = {
     assert.equal(await isRead(bob), false);
   },
 
+  async "a door slides open for whoever comes, once, and is heard"() {
+    const ann = await person("doors", "Ann");
+    await ann.click("text=Start");
+    await until("Ann to be there", () => isStarted(ann));
+    await go(ann, 109, 11);
+    await wait(1200);
+    // Each sound has one source of noise in it.
+    await ann.evaluate(() => {
+      window.heard = 0;
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...a) {
+        window.heard += this.context.state === "running";
+        return start.apply(this, a);
+      };
+    });
+    const heard = () => ann.evaluate(() => heard);
+    await go(ann, 116, 11);
+    assert.equal(await heard(), 1);
+    // It stays open while she is there, and shuts behind her.
+    await wait(1000);
+    assert.equal(await heard(), 1);
+    await go(ann, 128, 11);
+    await until("the door to shut", async () => (await heard()) === 2);
+  },
+
   async "a lost connection, a reload and a copy of the tab"() {
     const ann = await person("lost", "Ann"), bob = await person("lost", "Bob");
     await ann.click("text=Start");
