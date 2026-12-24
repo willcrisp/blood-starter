@@ -1,4 +1,5 @@
-# Tests every push and builds the image. On main, the image is also published to GHCR.
+# Every push gets the quick tests. On main, real browsers play the game too, and only when all of it passes is the image published to GHCR,
+# from where it goes live. To run all of it on a branch, without publishing: Actions > Check > Run workflow.
 name: Check
 
 on:
@@ -9,7 +10,25 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  quick:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang 19 and Blood
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-19 lld-19
+          sudo ln -sf /usr/bin/wasm-ld-19 /usr/local/bin/wasm-ld
+          curl -fsSL -o /tmp/install.sh https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install.sh
+          sh /tmp/install.sh --version 0.0.19
+      - run: scripts/test.sh quick
+
+  browsers:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -22,10 +41,12 @@ jobs:
           sh /tmp/install.sh --version 0.0.19
       - name: Install a browser
         run: npm install --prefix tests && npx --prefix tests playwright install --with-deps chromium
-      - run: scripts/test.sh
+      - run: scripts/test.sh browsers
+        env:
+          PART: ${{ matrix.part }}/4
 
   image:
-    needs: test
+    needs: [quick, browsers]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
