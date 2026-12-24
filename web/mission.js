@@ -5,6 +5,8 @@ import { el } from "./kit.js";
 
 /** The same as in live/mission.blood, in units of space. */
 const CORES = 3, NEAR = 45, SLOW = 6, GATE_REACH = 90, NOWHERE = 255;
+/** From here on, the Gate is on the helm's screen, and it is time to say what to do there. */
+const GATE_SEEN = 260;
 /** The brief stays at least this long, in seconds, and then until one runs. But never so long that it hides a fight. */
 const READ = 6, LONGEST = 15;
 
@@ -26,12 +28,15 @@ export function mission(main, room) {
   /** What there is to do where we are, or nothing. */
   function advice(space, ship, cores) {
     const far = ({ x, y }) => Math.hypot(x - ship.x, y - ship.y), speed = Math.hypot(ship.vx, ship.vy), gate = space.places.at(-1);
-    if (cores >= CORES && far(gate) < GATE_REACH) return "Hold on, the Gate is opening";
+    if (cores >= CORES && far(gate) < GATE_REACH) return speed < SLOW ? "Hold on, the Gate is opening" : "Stop here, the Gate is opening";
+    if (cores >= CORES && space.opened > 0) return "Back into the Gate";
+    if (cores >= CORES && far(gate) < GATE_SEEN) return "Stop inside the Gate";
     const here = space.places.find((one) => one !== gate && !one.isDone && far(one) < NEAR * 1.6);
     if (here && here.x > space.coldX && (here.isFree || here.kind === "rocks")) {
       if (far(here) < NEAR && speed < SLOW) return here.kind === "yard" ? "The yard repairs the ship" : "Taking the core";
       return here.kind === "yard" ? "Stop here for repairs" : "Stop here for the core";
     }
+    if (cores < CORES && far(gate) < GATE_SEEN) return `The Gate needs ${CORES - cores} more ${CORES - cores === 1 ? "core" : "cores"}`;
     if (ship.x < space.coldX) return "The Cold is breaking the hull";
     if (cores >= CORES && space.guard === NOWHERE) return "To the Gate";
     return "";
@@ -50,6 +55,8 @@ export function mission(main, room) {
       });
       const next = space.over > 0 ? "" : advice(space, ship, cores);
       if (next !== line.textContent) line.textContent = next;
+      // How far the Gate is open, for those who can't see it from where they are
+      line.style.setProperty("--full", space.opened);
     },
   };
 }

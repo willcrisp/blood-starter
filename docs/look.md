@@ -81,6 +81,15 @@ the sockets that they fit in, a wheel, crosshairs, a map. On a computer, the key
 
 Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. What someone else would need to know, they have to be told.
 
+## The Gate
+
+Nobody has to be told how it works, because it shows:
+
+- **Asleep,** it is dark, and its three sockets have a pale ring each. The ones that we have a core for glow, on the star map too.
+- **Awake,** with three cores on board, its light is seen from everywhere, at the edge of the screen on its side. The compass gets a ring to steer the mark into. That is the only way that the helm knows by itself, all others are for the navigator to say.
+- **Where to stop** is the outline of our own ship in its middle.
+- **While it opens,** light runs once around the ring, from the top. For who is deep inside the ship, the line at the top fills up as well.
+
 ## Colors of the page
 
 | | | For |
