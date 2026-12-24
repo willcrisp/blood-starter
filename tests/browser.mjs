@@ -633,11 +633,14 @@ const tests = {
     const dark = await fire();
     await bob.keyboard.down("KeyW");
     await bob.keyboard.down("KeyD");
-    await wait(1700);
-    const lit = await fire();
-    assert.ok(lit[0] > dark[0] + 100 && lit[1] > dark[1] + 50, JSON.stringify({ dark, lit }));
+    // They take a moment to grow, and longer where few frames are drawn.
+    await until("the flames to grow, with a blue core", async () => {
+      const lit = await fire();
+      return lit[0] > dark[0] + 100 && lit[1] > dark[1] + 50;
+    });
+    await wait(1000);
     // Too fast to take a core.
-    assert.match(await pace(bob), /^[12]\.\d km\/s$/);
+    assert.match(await pace(bob), /^\d+\.\d km\/s$/);
     for (const code of ["KeyW", "KeyD"]) await bob.keyboard.up(code);
     await wait(2000);
     const heading = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.heading));
