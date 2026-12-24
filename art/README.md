@@ -109,7 +109,7 @@ These are seen from straight above, so they don't go through `iso.js` or `script
 
 - `cinder/cinder.js` makes the ship around the deck in `cinder/layout.json`, which is exactly the one in `live/space.blood`: with its roof off (`open: true`), or closed. `cinder/pack-ship.py` cuts it for the page: the whole
   ship as `web/ship.webp`, with 13 pixels for a unit, and the deck as `web/deck-0.webp` to `deck-2.webp`, with 40. `cinder/extinguisher.js` makes the one that people carry. **If a wall, a socket or a place to stand moves, render it again.**
-  `scripts/ship.sh` does all of it, also without a graphics card.
+  `scripts/ship.sh door` makes the sliding doors, `web/door.webp`, out of the same steel. `scripts/ship.sh` does all of it, also without a graphics card.
 - `cinder/wear.py` paints the floors: scratches along the ways that people run, dirt, oil, and old paint. `cinder/clutter.js` puts boxes, cables, shells and papers into the rooms. All of that is only decoration. What is tall
   stands in the `piles`, `consoles`, `engines` and `reactor` of `cinder/layout.json`, which are solid in `live/space.blood` too, and the rest is low, because people walk over it. Nothing there may look like something to pick up: no cells, no loose extinguishers, and no warm light.
 - `gun/gun.js` makes the Gatling cannon in the materials of the ship, and `gun/pack.py` turns it into the turret, 8 pictures of the barrels, and 8 of how they glow (`web/gun-*.webp`).
