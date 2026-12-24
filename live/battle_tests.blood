@@ -283,7 +283,9 @@ test "a whole fight looks the same after it was packed" (random: u64) {
         for k in 0..s.guns.len() { assert s.guns[k].aim == r.space.guns[k].aim && s.guns[k].heat == r.space.guns[k].heat && s.guns[k].is_jammed == r.space.guns[k].is_jammed }
         let m = r.space.mission
         assert s.mission.guard == m.guard && s.mission.cores() == m.cores() && s.mission.at == m.at && s.mission.taken == m.taken && s.mission.opened == m.opened
-        for k in 0..STOPS { assert s.mission.places[k].x == m.places[k].x && s.mission.places[k].kind == m.places[k].kind && s.mission.places[k].is_free == m.places[k].is_free }
+        for k in 0..STOPS { assert s.mission.places[k].x == m.places[k].x && s.mission.places[k].kind == m.places[k].kind && s.mission.places[k].is_free == m.places[k].is_free && s.mission.places[k].is_known == m.places[k].is_known }
+        assert s.mission.trail.len() == m.trail.len() && m.trail.len() > 0
+        for k in 0..m.trail.len() { assert s.mission.trail[k].x == m.trail[k].x && s.mission.trail[k].y == m.trail[k].y }
         for b in r.space.bodies {
             let same = s.find(b.id)
             assert (same.x - b.x).abs() < 0.01 && (same.y - b.y).abs() < 0.01 && (same.breath - b.breath).abs() < 0.01 && same.angle == b.angle && same.spin == b.spin

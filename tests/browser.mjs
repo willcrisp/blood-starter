@@ -454,6 +454,8 @@ const tests = {
     }, 150_000);
     await wait(300);
     const [hers, his] = [await space(ann), await space(bob)];
+    // On the way, the radar saw who is here, and everyone's map knows, with the way that they came.
+    for (const { places, trail } of [hers, his]) assert.ok(places[0].isKnown && !places[4].isKnown && trail.length > 1 && trail[0].x === 0, JSON.stringify({ places, trail }));
     assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 5 && his.holes.length > 0, JSON.stringify({ hers, his }));
     for (const page of [ann, bob]) {
       const { name, left } = await danger(page);
@@ -470,6 +472,8 @@ const tests = {
     const map = (page) => page.evaluate(() => (room.draw(performance.now()), JSON.stringify(room.space.places)));
     await until("a map", async () => (await map(bob)) === (await map(ann)));
     assert.equal(JSON.parse(await map(ann)).filter(({ kind, isDone }) => !isDone && kind !== "yard" && kind !== "gate").length, 4);
+    // Nobody knows yet what is there, only where the Gate is.
+    assert.deepEqual(JSON.parse(await map(ann)).filter(({ isKnown }) => isKnown).map(({ kind }) => kind), ["gate"]);
     assert.equal(await ann.locator(".cores i").count(), 3);
     // Whoever is at a post doesn't need it any more, and the other one can still read it.
     await toMap(ann);
@@ -605,9 +609,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([16, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([17, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [16, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [17, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
