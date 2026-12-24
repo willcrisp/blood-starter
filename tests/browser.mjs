@@ -591,7 +591,7 @@ const tests = {
     await go(ann, 48.5, 11);
     await go(ann, 48.5, 4.6);
     await go(ann, 40, 3);
-    await ann.keyboard.down("Space");
+    await ann.keyboard.press("KeyE");
     await wait(400);
     assert.equal(await sounds(ann, "charge"), 0);
     await ann.mouse.move(450, 60);
@@ -601,7 +601,7 @@ const tests = {
     assert.equal(await sounds(ann, "rail"), 0);
     await ann.mouse.up();
     await until("the shot", async () => (await sounds(ann, "rail")) === 1);
-    await ann.keyboard.up("Space");
+    await ann.keyboard.press("KeyE");
     // The engine room hums, and is not heard from here.
     await go(ann, 48.5, 4.6);
     await go(ann, 48.5, 11);
@@ -850,9 +850,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([23, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([24, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [23, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [24, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
