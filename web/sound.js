@@ -178,7 +178,7 @@ export function charged(on, at, loud, side) {
 
 /** Lightning: a dry snap, with a few smaller ones after it. */
 export function bolt(on, at, loud, side) {
-  if (clip(on, at, ["bolt-1", "bolt-2"], loud * 0.5, side)) return;
+  if (clip(on, at, ["bolt-1", "bolt-2"], loud * 0.36, side)) return;
   const all = spot(on, at, 0.36, loud * 0.9, side);
   for (let after = 0, strong = 1; after < 0.16; after += 0.02 + Math.random() * 0.04, strong *= 0.7) puff(on, all, at + after, { from: about(3400, 0.3), till: 900, Q: 0.7, loud: strong, long: 0.06, attack: 0.001 });
   tone(on, all, at, { type: "sawtooth", from: about(120), till: 70, loud: 0.3, long: 0.2 });
