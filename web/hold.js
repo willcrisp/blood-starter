@@ -86,7 +86,7 @@ const RACK = { places: [0, 1, 2, 3, 4, 5].map((k) => 86.75 + k * 1.5), wide: 1.3
 /** Where foam gets from the hall to another room, `[from, to]` along the ship: through the doors above, and those below. */
 const DOORWAYS = [[29, 46, 60, 77, 88, 99, 110], [29, 46, 60, 73, 87, 102, 111]].map((all) => all.map((x) => [x, x + 5]));
 /** Foam: how fast it flies, how long, how long it lies on the floor, in seconds, and how much of it there is at most. */
-const FOAM = { speed: 15, flies: 0.33, lies: 6, most: 700, each: 0.011 };
+const FOAM = { speed: 17, flies: 0.33, lies: 6, most: 700, each: 0.011 };
 /** Those who come for us, from straight above, with the front to the right: so many pixels for a unit, the pixel that they turn around, and how far they reach to the side. `eye` and `heat` are places
  * that glow, `[x, y, reach]`. `sinks` is how far from our hull it begins to go down, to get under us, and where it is all the way down. They are as large as `build_of` in live/battle.blood says, and `sinks` is from `depth` there. */
 const FOES = {
@@ -525,7 +525,6 @@ export function hold(main, room, { leave }) {
     sound(all, powered, heldBy, nozzleOf, space, now);
     drawRack();
     moveFoam(all, nozzleOf, now, seconds);
-    drawFloorFoam();
     for (const hole of space.holes) drawHole(hole);
     const hasCell = Boolean(me) && heldBy(me).some(isCell), hasCrate = Boolean(me) && heldBy(me).some(isCrate);
     SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i], hasCell && (i !== 5 || space.fit.shield > 0), now));
@@ -539,6 +538,7 @@ export function hold(main, room, { leave }) {
       drawFire(fire, now);
       if (space.fit.foam) drawFoam(fire, space.fit.foam, now);
     }
+    drawFloorFoam();
     const inHands = new Set(all.filter((one) => one.id < SHIP).flatMap(heldBy));
     for (const one of loose) if (!inHands.has(one) && !isOnBelt(one)) drawReady(one, offer?.kind === "take" && offer.at.id === one.id);
     for (const one of loose) isCrate(one) ? drawCrate(one, now) : isCell(one) ? drawCell(one) : drawCan(one, all.find((who) => who.id < SHIP && heldBy(who).includes(one)), nozzleOf, seconds, now);
@@ -973,7 +973,7 @@ export function hold(main, room, { leave }) {
 
   /** The key for what is near, above it, with one word. On a phone, the button says it. */
   function drawKey({ kind, at }) {
-    if (kind === "drop" && (isClicked || !toDo.has("drop"))) return;
+    if (kind === "drop" && (isClicked || isSpraying || !toDo.has("drop"))) return;
     const key = kind === "power" ? "" : kind === "reload" ? "R" : "E", word = WORDS[kind].toUpperCase();
     const x = Math.round(left + at.x * scale), y = Math.round(top + (at.y - 1.6) * scale - 20);
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);

@@ -72,6 +72,7 @@ Each family has a color of its own, and a shape that can be told from the others
 | No air | The room gets darker and frost grows in from the walls. It blinks when one can no longer breathe |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
 | Fire | Ember and small, and it lights the floor around it |
+| Foam | White and soft. It lies on the floor for a while. A thin white line around an extinguisher shows how much is left, red when that is little |
 | The blast | See below |
 
 Fire is smooth and quick, frost is slow and crisp.
@@ -128,7 +129,8 @@ Nobody has to be told how it works, because it shows:
 
 | Sound | When |
 |---|---|
-| `step`, `take`, `drop` | Feet, and hands that close or let go |
+| `step`, `take`, `drop` | Feet, and hands that close or let go. An extinguisher rings a bit, as it is hollow |
+| `burst`, `dry` | The valve of an extinguisher opens, and it spits because it is empty, or only clicks |
 | `power`, `door` | A cell sits in its socket or leaves it, and a door slides |
 | `rail`, `bolt`, `boom`, `echo`, `hit` | A shot of the rail gun, a strike of lightning like that of a Tesla coil, the main cannon, a Gatling that stops, and something that breaks the hull |
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |

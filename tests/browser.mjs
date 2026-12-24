@@ -423,7 +423,7 @@ const tests = {
     const CAN = 65_101, left = async (page) => (await thing(page, CAN))?.breath;
     await go(ann, 90.5, 11);
     await go(ann, 90, 3);
-    await go(ann, 89.7, 2.2);
+    await go(ann, 91, 2.2);
     await ann.keyboard.press("KeyE");
     await go(ann, 90, 4);
     await until("Bob to see it come along", async () => (await thing(bob, CAN)).y > 2);
@@ -1105,6 +1105,30 @@ const tests = {
     await wait(300);
     assert.equal((await me()).work, false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  },
+
+  async "a phone with an extinguisher: the large button sprays while it is held, and the small one puts it down"() {
+    const { page, finger, walk, press } = await phone("foamy");
+    const CAN = 65_101, says = async (which) => ((await page.locator(`${which}:not(.gone)`).count()) ? page.textContent(which) : ""), left = async () => (await thing(page, CAN)).breath;
+    await walk(90.5, 11);
+    await walk(90.5, 3);
+    await walk(91, 2.2);
+    await until("the button to say Take", async () => (await says(".use")) === "Take");
+    await press();
+    await until("both buttons", async () => (await says(".use")) === "Spray" && (await says(".away")) === "Drop");
+    await walk(90.5, 4);
+    assert.equal(await left(), 1);
+    const { x, y, width, height } = await page.locator(".use").boundingBox();
+    await finger("touchStart", 2, x + width / 2, y + height / 2);
+    await until("foam", async () => (await left()) < 0.8);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await finger("touchEnd", 2);
+    await wait(300);
+    const rest = await left();
+    await wait(400);
+    assert.equal(await left(), rest, "it goes on without a finger");
+    await press(".away");
+    await until("it to be down", async () => (await says(".use")) === "Take" && (await says(".away")) === "");
   },
 
   async "a phone at the helm: the bow goes where the thumb goes"() {

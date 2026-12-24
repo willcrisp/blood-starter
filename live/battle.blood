@@ -94,8 +94,8 @@ pub const SPRAY_REACH: f64 = 5.0
 const ASIDE_FOAM: f64 = 0.86
 const CLOSE: f64 = 1.6
 const FOAM: f64 = 100.0
-/// Where the extinguishers are kept at the start, each in one place of the rack, and where those come to rest in the airlock that were found in a wreck.
-const RACK: [Spot; 3] = [Spot { x: 88.25, y: 0.9 }, Spot { x: 89.75, y: 0.9 }, Spot { x: 91.25, y: 0.9 }]
+/// Where the extinguishers are kept at the start, each in one place of the rack and far enough from each other that nobody takes two at once, and where those come to rest in the airlock that were found in a wreck.
+const RACK: [Spot; 3] = [Spot { x: 86.75, y: 0.9 }, Spot { x: 91.25, y: 0.9 }, Spot { x: 94.25, y: 0.9 }]
 const FOUND: [Spot; 2] = [Spot { x: 80.8, y: 3.4 }, Spot { x: 80.8, y: 1.6 }]
 /// How many of them are in a wreck. A barge and salvage have one.
 const IN_WRECK: u64 = 2
