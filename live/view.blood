@@ -136,6 +136,7 @@ priv fn View.rest(mut v: View) {
     v.space.bodies = []
     v.space.shells = []
     v.space.swarm = []
+    v.space.sparks = []
     v.space.holes = []
     v.space.fires = []
     v.shown = []
@@ -179,7 +180,10 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
     if !v.is_started { return true }
     let from = v.beat.hear(stamp_of(bytes), now)
 
-    let before = std.mem.replace(mut v.space, move space).bodies
+    let old = std.mem.replace(mut v.space, move space)
+    // What was seen before that moment stays seen.
+    for one in old.sparks { if one.time <= v.space.time { v.space.sparks.push(one) } }
+    let before = old.bodies
     let shown = std.mem.replace(mut v.shown, [])
     for b in v.space.bodies { v.shown.push(Shown { was: place_of(b).minus(speed_of(b).times(MOMENT)), drift: NO_DRIFT }) }
     // Up to the moment where our page is, with everything we did since.
@@ -233,11 +237,11 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     let early = (1.0 - passed) * MOMENT
     ship.angle -= ship.spin * early
     let s = v.space
-    for x in [s.hull.to_f64(), s.foe_hull.to_f64(), s.mission.guard.to_f64(), s.over.to_f64(), ship.angle, s.time.to_f64() * MOMENT, STAR.x, STAR.y, blast_at(s.time), s.mission.at.to_f64(), s.mission.taken.to_f64() / TAKE.to_f64(), s.mission.opened.to_f64() / OPEN.to_f64(), s.holes.len().to_f64(), s.fires.len().to_f64(), s.shells.len().to_f64(), if s.is_awake { 1.0 } else { 0.0 }, s.mission.trail.len().to_f64(), s.swarm.len().to_f64(), s.nest.to_f64(), if s.is_roused { 1.0 } else { 0.0 }] { put(mut out, x) }
+    for x in [s.hull.to_f64(), s.foe_hull.to_f64(), s.mission.guard.to_f64(), s.over.to_f64(), ship.angle, s.time.to_f64() * MOMENT, STAR.x, STAR.y, blast_at(s.time), s.mission.at.to_f64(), s.mission.taken.to_f64() / TAKE.to_f64(), s.mission.opened.to_f64() / OPEN.to_f64(), s.holes.len().to_f64(), s.fires.len().to_f64(), s.shells.len().to_f64(), if s.is_awake { 1.0 } else { 0.0 }, s.mission.trail.len().to_f64(), s.swarm.len().to_f64(), s.nest.to_f64(), if s.is_roused { 1.0 } else { 0.0 }, s.sparks.len().to_f64()] { put(mut out, x) }
     let f = s.fit
     for x in [f.speed, f.turning, f.brakes, f.foam, f.shield, f.crates, f.made, f.up] { put(mut out, x.to_f64()) }
     put(mut out, f.charge.to_f64() / CHARGE.to_f64())
-    for gun in s.guns { for x in [gun.aim, gun.heat.to_f64() / HOT.to_f64(), if gun.is_jammed { 1.0 } else { 0.0 }] { put(mut out, x) } }
+    for gun in s.guns { for x in [gun.aim, gun.heat.to_f64() / HOT.to_f64(), if gun.is_jammed { 1.0 } else { 0.0 }, gun.load.to_f64(), number_of_make(gun.make).to_f64(), gun.steps[0].to_f64(), gun.steps[1].to_f64(), gun.steps[2].to_f64()] { put(mut out, x) } }
     for x in s.air { put(mut out, x) }
     for p in s.mission.places { for x in [p.x, p.y, number_of(p.kind), if p.is_done { 1.0 } else { 0.0 }, if p.is_free { 1.0 } else { 0.0 }, if p.is_known { 1.0 } else { 0.0 }] { put(mut out, x) } }
     for it in s.mission.nests { for x in [it.x, it.y, if it.flock == .Ticks { 0.0 } else { 1.0 }, if it.is_cleared { 1.0 } else { 0.0 }, if it.is_known { 1.0 } else { 0.0 }] { put(mut out, x) } }
@@ -260,6 +264,7 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         let to = turned(vx, vy, -ship.angle)
         for x in [one.id.to_f64(), at.x, at.y, to.x, to.y, one.hits.to_f64(), match one.does { .Fly => 0.0, .Dive => 1.0, .Digest => 2.0 }] { put(mut out, x) }
     }
+    for one in s.sparks { for x in [(s.time - one.time).to_f64() * MOMENT + passed * MOMENT, if one.is_rail { 1.0 } else { 0.0 }, one.x, one.y, one.to.x, one.to.y] { put(mut out, x) } }
     for i in 0..s.bodies.len() {
         let b = s.bodies[i]
         let at = where_shown(b, v.shown[i], passed)

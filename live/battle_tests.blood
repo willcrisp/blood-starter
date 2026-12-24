@@ -268,9 +268,14 @@ test "a whole fight looks the same after it was packed" (random: u64) {
     r.space.mission = from.mission
     r.space.foe_hull = FOE_HULL
     r.space.is_awake = true
+    r.space.fit.crates = 60
+    for k in 0..GUNNERS.len() {
+        r.space.guns[k].make = make_of(dice.below(MAKE_COUNT))
+        r.space.guns[k].steps = [dice.below(4), dice.below(4), dice.below(4)]
+    }
     let is_hurt = false
     for i in 0..4000u64 {
-        for b in mut r.space.bodies { if b.id < SHIP && dice.below(15) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(3) > 0, work: dice.below(3) > 0, pick: dice.below(16).to_u8() } } }
+        for b in mut r.space.bodies { if b.id < SHIP && dice.below(15) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(3) > 0, work: dice.below(3) > 0, pick: dice.below(PICKS + 1).to_u8() } } }
         step(mut r.space)
         if r.space.hull < HULL { is_hurt = true }
         if i % 10 != 0 { continue }
@@ -280,7 +285,9 @@ test "a whole fight looks the same after it was packed" (random: u64) {
         assert s.bodies.len() == r.space.bodies.len() && s.shells.len() == r.space.shells.len() && s.holes.len() == r.space.holes.len()
         assert s.hull == r.space.hull && s.time == r.space.time && s.shots == r.space.shots && s.volley == r.space.volley
         assert s.fires.len() == r.space.fires.len()
-        for k in 0..s.guns.len() { assert s.guns[k].aim == r.space.guns[k].aim && s.guns[k].heat == r.space.guns[k].heat && s.guns[k].is_jammed == r.space.guns[k].is_jammed }
+        for k in 0..s.guns.len() { assert s.guns[k].aim == r.space.guns[k].aim && s.guns[k].heat == r.space.guns[k].heat && s.guns[k].is_jammed == r.space.guns[k].is_jammed && s.guns[k].load == r.space.guns[k].load && s.guns[k].make == r.space.guns[k].make && s.guns[k].steps == r.space.guns[k].steps }
+        assert s.foe_hull == r.space.foe_hull && s.chip == r.space.chip && s.fit.crates == r.space.fit.crates
+        for b in r.space.bodies { if !is_ship(b.id) { assert s.find(b.id).push == b.push } }
         let m = r.space.mission
         assert s.mission.guard == m.guard && s.mission.cores() == m.cores() && s.mission.at == m.at && s.mission.taken == m.taken && s.mission.opened == m.opened
         for k in 0..STOPS { assert s.mission.places[k].x == m.places[k].x && s.mission.places[k].kind == m.places[k].kind && s.mission.places[k].is_free == m.places[k].is_free && s.mission.places[k].is_known == m.places[k].is_known }
@@ -305,7 +312,7 @@ test "a round that is aimed at the warm spot counts, from both sides, and one at
                 let ship = s.find(SHIP)
                 let build = build_of(s.mission.places[k].kind)
                 let to = turned(if is_aimed { build.heat.x } else { build.mid + build.long * 0.7 }, if is_aimed { build.heat.y } else { 0.0 }, foe.angle)
-                for i in 0..6u64 { s.shells.push(Shell { id: i, x: foe.x + to.x, y: foe.y + to.y + side * 25.0, vx: foe.vx, vy: foe.vy - side * SHELL, left: RANGE, is_ours: true }) }
+                for i in 0..6u64 { s.shells.push(Shell { id: i, x: foe.x + to.x, y: foe.y + to.y + side * 25.0, vx: foe.vx, vy: foe.vy - side * SHELL, left: RANGE, is_ours: true, step: 0 }) }
                 for _i in 0..RANGE { s.move_shells(ship, foe) }
                 assert s.shells.len() == 0 && s.foe_hull == FOE_HULL - (if is_aimed { 6 } else { 2 })
             }

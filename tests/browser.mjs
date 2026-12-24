@@ -395,21 +395,33 @@ const tests = {
     assert.equal((await places(ann)).Ann.grab, false);
   },
 
-  async "a crate from the airlock, over the belt, to faster engines"() {
+  async "a crate from the airlock, over the belt, to faster engines and one new gun"() {
     const ann = await person("crates", "Ann", "&lag=40"), bob = await person("crates", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
     const fit = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.fit)), panel = ann.locator(".workshop:not(.gone)");
-    // Two people are few, so there are crates in the airlock from the start.
-    await go(ann, 79.5, 10);
-    await go(ann, 79.5, 4);
-    await ann.keyboard.press("KeyE");
-    await until("Ann to have a crate", () => hasCrate(ann));
-    await go(ann, 79.5, 10);
-    await go(ann, 48.5, 11);
+    // Bob would knock it out of her hands if he stood in the way.
+    await go(bob, 95, 11);
+    // Two people are few, so there are crates in the airlock from the start. Whoever runs into one pushes it away, so go to where it is, and it can take more than one try.
+    for (let tries = 0; tries < 5 && (await fit(ann)).crates < 2; tries++) {
+      await go(ann, 79.5, 10);
+      const { x, y } = await ann.evaluate(() => room.draw(performance.now()).filter((one) => one.id >= 65_200).sort((a, b) => Math.abs(a.x - 79.5) - Math.abs(b.x - 79.5))[0]);
+      await go(ann, x, y + 1.9);
+      await ann.keyboard.press("KeyE");
+      await wait(500);
+      if (!(await hasCrate(ann))) continue;
+      await go(ann, 79.5, 10);
+      if (!(await hasCrate(ann))) continue;
+      await go(ann, 48.5, 11);
+      await go(ann, 48.5, 18);
+      await go(ann, 53, 18);
+      await wait(1500);
+      // Back to the hall, around the wall
+      await go(ann, 48.5, 18);
+      await go(ann, 48.5, 11);
+    }
     await go(ann, 48.5, 18);
-    await go(ann, 53, 18);
-    await until("the ship to have it, for both", async () => (await fit(ann)).crates > 0 && (await fit(bob)).crates > 0);
+    await until("the ship to have it, for both", async () => (await fit(ann)).crates > 1 && (await fit(bob)).crates > 1);
     // Whoever takes hold between two of them brings both.
     await wait(1500);
     const { crates } = await fit(ann);
@@ -423,12 +435,20 @@ const tests = {
     await ann.keyboard.press("KeyE");
     await until("faster engines, for both", async () => (await fit(ann)).speed === 1 && (await fit(bob)).speed === 1);
     assert.equal((await fit(ann)).crates, crates - 1);
-    // The shields with the mouse, until there is nothing left to spend.
+    // To the side is the first gun, up from there what it is, and to the side again the rail gun. The other five stay as they are.
+    for (const key of ["KeyD", "KeyW", "KeyD"]) await ann.keyboard.press(key);
+    await until("what it would change", async () => /100.*35.*33%.*100%.*110 m/.test(await panel.locator(".facts").textContent()));
+    await ann.keyboard.press("KeyE");
+    const makes = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.guns.map(({ make }) => make).join("")));
+    await until("one rail gun, for both", async () => (await makes(ann)) === "100000" && (await makes(bob)) === "100000");
+    // The shields with the mouse, until there is nothing left to spend: the first click only picks them.
+    await panel.locator(".whole").click();
+    await panel.locator("text=Shields").waitFor();
     for (let i = 0; i < 3; i++) {
       await panel.locator("text=Shields").click({ force: true });
       await wait(500);
     }
-    assert.deepEqual([(await fit(bob)).shield, (await fit(bob)).crates], [crates - 1, 0]);
+    assert.deepEqual([(await fit(bob)).shield, (await fit(bob)).crates], [Math.min(2, crates - 2), Math.max(0, crates - 4)]);
     await ann.keyboard.press("Space");
     await until("the panel to go", async () => !(await panel.count()));
     await go(ann, 48.5, 14);
@@ -656,9 +676,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([19, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([20, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [19, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [20, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

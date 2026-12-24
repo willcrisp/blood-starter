@@ -133,6 +133,28 @@ export function shot(on, at, loud, side) {
   tone(on, all, at, { from: about(150), till: 58, loud: 0.8, long: 0.1 });
 }
 
+/** The rail gun: a crack, and then a deep push that rolls away. */
+export function rail(on, at, loud, side) {
+  const all = spot(on, at, 1.1, loud * 0.95, side);
+  puff(on, all, at, { type: "highpass", from: 2400, loud: 0.5, long: 0.05, attack: 0.001 });
+  puff(on, all, at, { type: "lowpass", from: 2600, till: 90, loud: 0.9, long: 0.6 });
+  tone(on, all, at, { from: 190, till: 32, loud: 1, long: 0.7 });
+  tone(on, all, at, { type: "triangle", from: 1900, till: 240, loud: 0.12, long: 0.35 });
+}
+
+/** It is charged: two soft tones, only for whoever stands at it. */
+export function charged(on, at, loud, side) {
+  const all = spot(on, at, 0.3, loud * 0.16, side);
+  for (const [after, from] of [[0, 660], [0.07, 990]]) tone(on, all, at + after, { type: "triangle", from, loud: 0.7, long: 0.16, attack: 0.01 });
+}
+
+/** Lightning: a dry snap, with a few smaller ones after it. */
+export function bolt(on, at, loud, side) {
+  const all = spot(on, at, 0.32, loud * 0.5, side);
+  for (let after = 0, strong = 1; after < 0.16; after += 0.02 + Math.random() * 0.04, strong *= 0.7) puff(on, all, at + after, { from: about(3400, 0.3), till: 900, Q: 0.7, loud: strong, long: 0.035, attack: 0.001 });
+  tone(on, all, at, { type: "sawtooth", from: about(120), till: 70, loud: 0.22, long: 0.16 });
+}
+
 /** Something hit the hull. It is heard all over the ship, dull, through the steel. */
 export function hit(on, at, loud, side) {
   const all = spot(on, at, 0.75, loud * 1.05, side);
@@ -198,6 +220,13 @@ const LOOPS = {
     much.connect(roll.gain);
     noise.connect(deep).connect(roll).connect(to);
     return [[noise, ...waves], 0.6];
+  },
+  /** A flamethrower: a low roar with air in it. */
+  flame(on, to) {
+    const low = new BiquadFilterNode(on, { type: "lowpass", frequency: 480, Q: 0.8 }), high = new BiquadFilterNode(on, { type: "bandpass", frequency: 1300, Q: 0.6 }), part = new GainNode(on, { gain: 0.3 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true, playbackRate: 0.8 });
+    noise.connect(low).connect(to);
+    noise.connect(high).connect(part).connect(to);
+    return [[noise], 0.5];
   },
   /** The extinguisher. */
   spray(on, to) {
