@@ -81,19 +81,33 @@ test "the Gate: it needs three cores, someone comes for them, and it takes a whi
     assert is_through
 }
 
-test "the yard repairs, and the Cold cracks the hull of who is too late" {
+test "the yard repairs, and the blast cracks the hull of who is too late" {
     let m = Mission.new(3)
     let repaired: u64 = 0
     let cracked: u64 = 0
     for t in 1..=200u64 {
         for p in m.places.clone() { if p.kind == .Yard { if m.step(p.x, p.y, 0.0, t).is_repaired { repaired += 1 } } }
-        if m.step(cold_at(t) - 10.0, 5000.0, 0.0, t).is_cracked { cracked += 1 }
-        assert !m.step(cold_at(t) + 10.0, 5000.0, 0.0, t).is_cracked
+        if m.step(STAR.x + blast_at(t) - 10.0, STAR.y, 0.0, t).is_cracked { cracked += 1 }
+        assert !m.step(STAR.x + blast_at(t) + 10.0, STAR.y, 0.0, t).is_cracked
     }
     assert repaired == 10 && cracked == 2
     // It is at the Gate after about 15 minutes.
-    let minutes = (m.places[GATE].x + BEHIND) / COLD / 60.0
+    let minutes = (m.places[GATE].x + BEHIND) / GROWTH / 60.0
     assert minutes > 14.0 && minutes < 16.0
+}
+
+test "the blast: a ring around its star, that starts behind the ship and only grows" (random: u64) {
+    let angle = (random % 628).to_f64() / 100.0
+    assert !is_burnt(0.0, 0.0, 0) && !is_burnt(1.0 - BEHIND, 0.0, 0) && is_burnt(-1.0 - BEHIND, 0.0, 0)
+    for i in 0..20u64 {
+        let far = blast_at(i * 1000)
+        let x = STAR.x + std.f64.cos(angle) * (far - 1.0)
+        let y = STAR.y + std.f64.sin(angle) * (far - 1.0)
+        assert is_burnt(x, y, i * 1000) && is_burnt(x, y, i * 1000 + 1)
+        if i > 0 { assert !is_burnt(x, y, i * 1000 - 100) }
+    }
+    // Off to the side, one has a bit more time.
+    assert is_burnt(STAR.x + blast_at(9000) - 1.0, 0.0, 9000) && !is_burnt(STAR.x + blast_at(9000) - 1.0, 500.0, 9000)
 }
 
 test "the radar: a place is unknown until the ship comes near, before its guard does, and stays known" (random: u64) {
