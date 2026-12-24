@@ -107,7 +107,7 @@ Arcane can look for a new image and put it in place without anyone pressing Rede
 2. In Arcane's settings, under Automations, turn on polling and automatic updates, both every five minutes (`*/5 * * * *`).
 3. **Set the mode to include.** Then only apps with the label are updated. The other mode, exclude, updates every container on the server.
 
-Only an image that passed the tests is ever published from `main`, so a red check on GitHub means that nothing changes. Everyone in a room lands in the lobby at each update.
+Only an image that passed the tests is ever published from `main`, so a red check on GitHub means that nothing changes. Everyone in a room lands in the lobby at each update, and runs that wait for their crew are gone.
 
 To go back, put an older image in `compose.yaml`. Each one is also published under the full id of its commit: `ghcr.io/OWNER/REPO:COMMIT`.
 

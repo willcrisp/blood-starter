@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import http from "node:http";
+import net from "node:net";
 import path from "node:path";
 import { createRequire } from "node:module";
 
@@ -224,7 +225,7 @@ const tests = {
     await sees(ann, "Ann,Bob");
     // And a whole link
     await bob.getByPlaceholder("Have a code?").fill(`${SITE}/#codethree`);
-    await bob.click("text=Join");
+    await bob.click('text="Join"');
     await sees(bob, "Bob");
     assert.equal(new URL(bob.url()).hash, "#codethree");
   },
@@ -249,12 +250,17 @@ const tests = {
     // Who comes later goes right in.
     const cleo = await person(code, "Cleo");
     await until("Cleo to be there", async () => (await cleo.isVisible("main > canvas")) && "Cleo" in (await places(ann)));
-    await cleo.click("text=Lobby");
-    for (const page of [ann, bob, cleo]) await until("everyone to be back", () => page.isVisible(".lobby"));
-    // Once more. What was done in the first round doesn't count any more.
-    await bob.click("text=Start");
-    await until("Ann to be there again", () => isStarted(ann));
-    await until("Ann to see herself", async () => "Ann" in (await places(ann)));
+    // Who leaves only leaves alone, and finds the way back in the lobby.
+    await cleo.click("text=Exit");
+    await until("Cleo to be in a lobby of her own", () => cleo.isVisible(".lobby"));
+    assert.notEqual(new URL(cleo.url()).hash, `#${code}`);
+    await until("the others to be without her", async () => (await names(ann)) === "Ann,<b>Bob</b>");
+    assert.ok((await isStarted(ann)) && (await isStarted(bob)));
+    await cleo.waitForSelector("text=Your game is still going");
+    assert.equal(await cleo.textContent(".back span"), "On board: Ann, <b>Bob</b>");
+    assert.ok(await cleo.evaluate(() => document.querySelector("main").scrollHeight <= innerHeight), "The lobby doesn't fit");
+    await cleo.click("text=Rejoin");
+    await until("Cleo to be there again", async () => (await cleo.isVisible("main > canvas").catch(() => false)) && "Cleo" in (await places(ann)));
     const from = await places(ann);
     await ann.keyboard.down("KeyD");
     await until("Bob to see Ann move", async () => (await places(bob)).Ann?.x > from.Ann.x + 1);
@@ -830,6 +836,98 @@ const tests = {
     assert.equal(await names(ann), "Ann,Bob");
   },
 
+  async "everyone's network is gone for a while: the run waits, and everyone gets their place back"() {
+    // Something in between that stops passing things on, without closing anything, as when a phone has no signal.
+    const wires = new Set();
+    let isCut = false;
+    const between = net.createServer((near) => {
+      const far = net.connect(Number(ADDRESS.split(":")[1]), "127.0.0.1");
+      wires.add(near).add(far);
+      for (const [from, to] of [[near, far], [far, near]]) {
+        from.on("data", (data) => isCut || to.write(data));
+        from.on("error", () => {});
+        from.on("close", () => isCut || to.destroy());
+      }
+    });
+    between.listen(0, "127.0.0.1");
+    await once(between, "listening");
+    const site = `http://127.0.0.1:${between.address().port}`, crew = [];
+    try {
+      for (const name of ["Ann", "Bob"]) {
+        const page = await open("/health");
+        await page.goto(`${site}/?name=${name}#cut`);
+        await until(`${name} to connect`, () => page.evaluate(() => window.room?.online));
+        crew.push(page);
+      }
+      const [ann, bob] = crew, seconds = (page) => page.evaluate(() => (room.draw(performance.now()), room.space?.seconds ?? 0));
+      await ann.click("text=Start");
+      await until("Bob to be there", () => isStarted(bob));
+      await go(ann, 66, 13);
+      const was = (await places(ann)).Ann, from = await seconds(ann);
+      isCut = true;
+      const cutAt = Date.now();
+      for (const page of crew) await until("them to notice", () => page.isVisible("text=Connecting…"));
+      await until("a while to pass", () => Date.now() - cutAt > 14_000);
+      isCut = false;
+      for (const wire of wires) wire.destroy();
+      for (const page of crew) await until("them to be back", () => page.evaluate(() => room.online && room.people.every((one) => one.here)));
+      await wait(300);
+      assert.equal(await names(ann), "Ann,Bob");
+      const took = (await seconds(ann)) - from, now = (await places(ann)).Ann;
+      assert.ok(took < 9, `The ship went on for ${took} s without anyone`);
+      assert.ok(Math.hypot(now.x - was.x, now.y - was.y) < 1, "Ann got another place");
+    } finally {
+      isCut = false;
+      for (const wire of wires) wire.destroy();
+      between.close();
+    }
+  },
+
+  async "everyone closes the page: the run is paused, and the first screen leads back to it"() {
+    const ann = await open("/");
+    await ann.fill("#name", "Ann");
+    await ann.keyboard.press("Enter");
+    await ann.waitForSelector(".lobby");
+    assert.equal(await ann.locator(".back").isVisible(), false);
+    const code = new URL(ann.url()).hash.slice(1), said = async () => JSON.parse((await get(`/game/${code}`)).body);
+    assert.equal(await said(), null);
+    await ann.click("text=Start");
+    await until("the ship", () => isStarted(ann));
+    await go(ann, 66, 13);
+    assert.deepEqual(await said(), { names: ["Ann"] });
+    const you = await ann.evaluate(() => room.you), seconds = (page) => page.evaluate(() => (room.draw(performance.now()), room.space?.seconds ?? 0));
+    const from = await seconds(ann);
+    await ann.close();
+    await until("nobody to be on board", async () => (await said()).names.length === 0);
+    await wait(3000);
+    // The same browser, in a new tab, without the code
+    const tab = await ann.context().newPage();
+    pages.push(tab);
+    tab.problems = [];
+    await tab.goto(SITE);
+    await tab.waitForSelector("text=Your game is paused");
+    await tab.click("text=Rejoin");
+    await until("Ann to be back", () => tab.evaluate(() => window.room?.isStarted).catch(() => false));
+    await until("her to see the ship", () => seconds(tab));
+    assert.equal(new URL(tab.url()).hash, `#${code}`);
+    assert.equal(await tab.evaluate(() => room.you), you);
+    assert.ok((await places(tab)).Ann.x < 68);
+    assert.ok((await seconds(tab)) - from < 2.5, "The ship went on without her");
+    // The link alone is enough too, and a second tab next to it is somebody else.
+    await tab.close();
+    const link = await ann.context().newPage();
+    pages.push(link);
+    link.problems = [];
+    await link.goto(`${SITE}/#${code}`);
+    await until("Ann to be back by the link", () => link.evaluate(() => window.room?.isStarted));
+    assert.equal(await link.evaluate(() => room.you), you);
+    const second = await ann.context().newPage();
+    pages.push(second);
+    second.problems = [];
+    await second.goto(`${SITE}/#${code}`);
+    await until("a second one", async () => (await names(link)) === "Ann,Ann 2");
+  },
+
   async "a hidden tab doesn't keep pushing"() {
     const ann = await person("hidden", "Ann"), bob = await person("hidden", "Bob");
     await ann.click("text=Start");
@@ -850,9 +948,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([23, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([24, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [23, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [24, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

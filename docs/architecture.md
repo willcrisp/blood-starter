@@ -31,9 +31,9 @@ One thread for everyone, so there are no locks, and nothing in it may wait. Each
 1. Read what arrived, and tell the rooms.
 2. Every 50 ms, let a moment pass in every room that is started, and send everyone where the others are.
 3. Send every room that changed to everyone in it.
-4. Hang up on who is gone, and forget rooms that nobody is in.
+4. Hang up on who is gone, and forget rooms that are of no use to anyone.
 
-When no room is started, it sleeps until a message comes.
+When nobody is on board of any ship, it sleeps until a message comes.
 
 ## Two kinds of news
 
@@ -58,12 +58,26 @@ page    Hello { room, name, pass }
 server  Welcome(your number), then Room, and Sight if it is started
 ```
 
-- **The room** is what stands after the `#` in the address. The first one there makes it, and it goes away with the last one.
+- **The room** is what stands after the `#` in the address. The first one there makes it. A lobby goes away with the last one, and a run waits for them (see below).
 - **The pass** is a secret that each tab makes up for itself. Who comes back with the same one gets their place back. In the holding screen a place is
   kept for 30 seconds, and in the lobby not at all, because there is nothing to lose there. When a tab is copied, the last copy wins and the
   other one says so.
 - **A number** (`id`) belongs to one person for as long as they are in the room, and is never used again there.
 - **A round** starts with Start. What someone did in an earlier one doesn't count, however late it comes in.
+
+## Leaving and coming back
+
+Nobody is the host. The run is on the server, so it doesn't matter who drops out.
+
+- **Someone is away** when their connection is gone, or when we heard nothing from them for 3 seconds (`LOST_AFTER`), as with a phone without a signal or a tab that is hidden.
+  The others see them faintly. Their place is kept for 30 seconds after the connection has ended (`AWAY`), and after that they come in as someone new, into the same run.
+- **While everyone is away, the run stands still.** `Room.tick` only counts moments then, so that pages keep in step, and with no connection at all not even that.
+  It goes on with the first one who is back. All places are kept meanwhile, and the 30 seconds of the others begin when that one is there.
+- **It waits for a day** (`KEPT`), and at most 1,000 runs do (`WAITING` in `server/main.blood`). A run that is over doesn't wait.
+- **Exit** takes only oneself out, to a lobby of one's own.
+- **The way back.** The page keeps the code and the pass of its last run in `localStorage`. The lobby asks `/game/CODE` who is on board, which answers `{"names": ["Ann"]}`, or
+  `null` when there is no such run, and offers Rejoin. A new tab with the link of that run is the same person again, if no other tab still is: each one holds a lock (`navigator.locks`) with
+  the name of its pass.
 
 ## Messages
 
@@ -77,9 +91,10 @@ update while people are playing.
 |---|---|
 | The connection drops | The page tries again after 1/4 s, then more slowly, up to 5 s, each a bit at random so that not everybody comes at once |
 | It hangs without closing | The page sends a ping every 2 seconds, and gives up after 8 seconds of silence |
-| A tab is hidden | It draws no frames, so it says nothing. After a second, the server lets go of its keys |
+| A tab is hidden | It draws no frames, so it says nothing. After a second, the server lets go of its keys, and after 3 seconds, they are away |
+| Everyone is away | The run stands still until someone is back |
 | Someone is too slow | They miss some of where people are. Far behind, they are disconnected, and start over from now |
-| The server restarts | Rooms are gone. Everyone comes back by themselves, to an empty lobby with the same address |
+| The server restarts | Rooms are gone, also those that wait. Everyone comes back by themselves, to an empty lobby with the same address |
 | A message makes no sense | The connection ends |
 
 ## Adding to it
@@ -96,5 +111,5 @@ update while people are playing.
 
 - 16 people in a room (`PEOPLE`), and 4,000 connections. Above some tens in one room, don't send everyone to everyone any more. [movement.md](movement.md) says what to do instead.
 - One process and one thread. More rooms than one core can take means a second server and something in front that sends each room to one of them.
-- No sign-in. Whoever has the link is in, and anyone in a room can press Start and Lobby.
+- No sign-in. Whoever has the link is in, and anyone in a room can press Start.
 - Blood calls itself pre-alpha.

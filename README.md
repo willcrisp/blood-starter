@@ -34,10 +34,10 @@ you a slow connection, with 80 ms more each way: `http://127.0.0.1:7777/?name=An
 - **Joining by link or code.** The six letters after the `#` are the room, and the lobby has a box to type them in. A name is asked for once, and nobody signs in.
 - **A lobby.** Anyone can press Start, and that takes everyone along. Who comes later goes right in.
 - **Movement that feels good.** You move at once, bump into others where they really are, and nothing jumps when a guess was wrong.
-- **Coming back.** After a reload or a lost connection you have your place back, for 30 seconds.
+- **Coming back.** A run goes on when someone drops out, and they can always come back to it: by themselves after a reload or a lost connection, with the link, or with Rejoin in the lobby. When everyone is gone, it stands still, and waits for a day.
 - **One world.** Old warships in the dark, chipped red paint, and warm light where something is alive.
 
-What it doesn't have, on purpose: a database, accounts, and anything that is kept after everyone left. Rooms are only in memory.
+What it doesn't have, on purpose: a database, accounts, and anything that is kept on a disk. Rooms are only in memory, so a restart of the server, as with each update, ends every run.
 
 ## The guides
 

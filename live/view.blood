@@ -125,7 +125,7 @@ pub fn View.rename(mut v: View, name: str) {
 }
 
 pub fn View.start(mut v: View) { if v.online { v.say(.Start) } }
-pub fn View.back(mut v: View) { if v.online { v.say(.Back) } }
+pub fn View.leave(mut v: View) { if v.online { v.say(.Leave) } }
 
 /// How we push from now on.
 pub fn View.push(mut v: View, x: u8, y: u8, grab: bool, work: bool, pick: u8) { v.beat.act = Push { x: std.num.min(x, MOST), y: std.num.min(y, MOST), grab, work, pick } }

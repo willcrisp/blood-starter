@@ -4,7 +4,7 @@
 ///   1. read what arrived, and tell the rooms
 ///   2. every 50 ms, let a moment pass in every room that is started, and send everyone where the others are
 ///   3. send every room that changed to everyone in it
-///   4. hang up on who is gone, and forget rooms that nobody is in
+///   4. hang up on who is gone, and forget rooms that are of no use to anyone
 ///
 /// What happens in a room is all in `live/room.blood`. This file only has the connections.
 namespace server
@@ -21,6 +21,8 @@ const REQUEST_TIME: u64 = 10_000
 const SILENT: u64 = 90_000
 
 const LISTENER: u64 = 9_223_372_036_854_775_808
+/// How many runs may wait for someone to come back. Above that, the one that has waited longest is forgotten.
+const WAITING: u64 = 1000
 const STOP: u64 = 9_223_372_036_854_775_809
 
 @derive(Copy)
@@ -43,7 +45,7 @@ priv struct Client {
 
 priv struct Server {
     clients: Map<i32, Client>
-    /// Only in memory: a restart forgets all rooms, and pages that come back find an empty lobby.
+    /// Only in memory: a restart forgets all rooms, also those that wait, and pages that come back find an empty lobby.
     rooms: Map<str, live.Room>
     files: Map<str, File>
     /// Read the page's files again for every request, for working on them.
@@ -115,6 +117,42 @@ priv fn show(mut clients: Map<i32, Client>, rooms: Map<str, live.Room>) {
 
 // ---- Rooms ----
 
+/// Who is on board of a run, as `{"names": ["Ann"]}`, or `null` if there is none that one could come back to.
+priv fn Server.game(s: Server, code: str) -> str {
+    let .Some(room) = s.rooms.get_view(code) else { return "null" }
+    if !room.is_going() { return "null" }
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"names\":[")
+    let n: u64 = 0
+    for p in room.people {
+        if !p.is_here { continue }
+        if n > 0 { out.push_byte(',') }
+        std.json.push_str(mut out, p.name)
+        n += 1
+    }
+    out.push_str("]}")
+    out.to_str() ?? "null"
+}
+
+/// Forgets the runs that have waited longest for someone to come back, when there are too many.
+priv fn Server.make_room(mut s: Server) {
+    loop {
+        let n: u64 = 0
+        let first: u64 = std.u64.MAX
+        let oldest: str = ""
+        s.rooms.for_each { code, room =>
+            if room.empty_at == 0 { return }
+            n += 1
+            if room.empty_at < first {
+                first = room.empty_at
+                oldest = code.clone()
+            }
+        }
+        if n <= WAITING { return }
+        let _ = s.rooms.remove(oldest)
+    }
+}
+
 /// Lets someone into a room, and makes it if they are the first.
 priv fn Server.join(mut s: Server, mut c: Client, room: str, name: str, pass: str) -> bool {
     if c.id > 0 || !live.is_room(room) { return false }
@@ -151,7 +189,10 @@ priv fn Server.message(mut s: Server, mut c: Client, bytes: [u8]) -> bool {
         .Hello { room, name, pass } => return s.join(mut c, room, name, pass)
         .Rename(name) => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.rename(id, name) }) }
         .Start => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.start() }) }
-        .Back => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.back() }) }
+        .Leave => {
+            let _ = s.rooms.modify(c.room.clone(), { mut r => r.leave(id) })
+            return false
+        }
         .Push { round, n, at, x, y, grab, work, pick } => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.push(id, round, n, at, live.Push { x, y, grab, work, pick }) }) }
         .Ping => c.push(frame(.Pong))
     }
@@ -174,9 +215,13 @@ priv fn Server.request(mut s: Server, mut c: Client) needs { std.sys.Clock, std.
                 if (try read_files(s.web)) is .Ok(files) { s.files = move files }
             }
             c.stage = .Closing
-            if ask(c.inbox, head, s.files, mut c.outbox, date) is .Live { key } {
-                c.inbox.consume(end)
-                if http.write_websocket_upgrade(mut c.outbox, key, "", date) { c.stage = .Live } else { answer(mut c.outbox, 400, "The key is missing.\n", date) }
+            match ask(c.inbox, head, s.files, mut c.outbox, date) {
+                .Answered => {}
+                .Live { key } => {
+                    c.inbox.consume(end)
+                    if http.write_websocket_upgrade(mut c.outbox, key, "", date) { c.stage = .Live } else { answer(mut c.outbox, 400, "The key is missing.\n", date) }
+                }
+                .Game { code } => answer_json(mut c.outbox, s.game(code), date)
             }
         }
     }
@@ -304,9 +349,9 @@ priv fn run(mut s: Server, listener: std.os.Fd, mut poll: std.sys.Poller, stop: 
     let swept_at: u64 = 0
     let moment = live.MOMENT_MS.to_u64()
     loop {
-        // With nobody in a holding screen, there is nothing to do until a message comes.
+        // With nobody on board of any ship, there is nothing to do until a message comes.
         let is_busy = false
-        s.rooms.for_each { _, room => if room.is_started { is_busy = true } }
+        s.rooms.for_each { _, room => if room.is_started && !room.is_empty() { is_busy = true } }
         let since = now_ms() - ticked_at
         let wait_ms = if !is_busy { 1000 } else if since >= moment { 0 } else { moment - since }
         let _ = std.sys.Poll.wait(mut poll, mut ready, .Some(wait_ms * 1_000_000))?
@@ -340,6 +385,7 @@ priv fn run(mut s: Server, listener: std.os.Fd, mut poll: std.sys.Poller, stop: 
             let empty: Vec<str> = []
             s.rooms.for_each_mut { code, mut room => if !room.sweep(now) { empty.push(code.clone()) } }
             for code in empty { let _ = s.rooms.remove(code) }
+            s.make_room()
         }
         for fd in gone { s.hang_up(fd) }
         s.share()
