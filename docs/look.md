@@ -24,6 +24,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 | Window | `#ffd9a0` | Tiny windows, in short rows. They say how large a ship is. Only where there are people |
 
 - **More heat is whiter, never larger.** Dull red, then ember, then nearly white. The same for a gun, a fire and a core.
+- **The engines are the exception.** Their flames grow in length and width as they push, and have a blue core, as real rockets do. Nothing else that is hot is blue.
 - **Without power it is dark.** A room, a wreck or a dead sentinel has no light on at all.
 - **What blinks is urgent.** Nothing else on the screen blinks.
 - The sun is the same everywhere: from the upper left, a little warm, with a weak cool light from the other side. Whatever turns in the game needs soft light from straight above instead, or its shadows turn with it.
@@ -114,13 +115,14 @@ Nobody has to be told how it works, because it shows:
 
 ## Sound
 
-`web/sound.js` plays all of it. The guns and the engine room are recordings, which [sounds.md](sounds.md) lists, and the rest is made of noise and plain waves, without files.
+`web/sound.js` plays all of it. The guns, the engines and the engine room are recordings, which [sounds.md](sounds.md) lists, and the rest is made of noise and plain waves, without files.
 
 - **A touch, not a show.** One should miss a sound when it is gone, and not notice when it comes. Only a hit on the hull may startle.
 - **Small feet.** Each mech is heard as it runs, one foot of the two, lighter or duller with the floor of the room (`RINGS` in `web/hold.js`), and lower when it carries something. Those of others are heard only from nearby.
 - **Clean recordings.** One shot alone, without wind, voices or an echo of a place, cut short and as soft as everything else. Only what nobody has to be credited for (CC0).
 - **From where it is.** Everything gets quieter with distance and comes from its side.
-- **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, no music, and nothing from outside but what hits the hull.
+- **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, no music, and nothing from outside but what hits the hull, and the engines, which are heard through it.
+- **The engines are a rocket, dull from far away.** They get louder and clearer as they burn, nearer to the stern, and for whoever steers.
 - **Mixed for the middle** of the volume slider (`web/volume.js`), where it starts. Whoever wants more or less has room both ways.
 
 | Sound | When |
@@ -131,7 +133,7 @@ Nobody has to be told how it works, because it shows:
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
 | `built`, `held` | The workshop has made something, and the shields stopped a shell |
-| `hum`, `engine`, `leak`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a hole, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, and the blast once it is near |
+| `hum`, `engine`, `leak`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a hole, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the blast once it is near, and the engines as they burn |
 
 ## Colors of the page
 
