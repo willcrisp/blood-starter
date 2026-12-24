@@ -83,6 +83,18 @@ the sockets that they fit in, a wheel, crosshairs, a map. On a computer, the key
 
 Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. What someone else would need to know, they have to be told.
 
+## The star map
+
+`web/starmap.js` draws it. It should make one want to know what is out there, so it shows little, and beautifully.
+
+- **Unknown space is mist,** gray and nearly without stars. What the radar has passed over is clear and stays so: black, with many stars and thin threads of dust, blue-gray and rust. The way we came is a dotted line.
+- **The radar** is a very thin pale circle around the ship, with a mark for every 30 degrees and a weak light that goes round. Where it goes, it uncovers.
+- **Warmth is felt from afar,** but not what it is: each place, also the yard, is the same dull red smudge, a bit off from where it really is, and clearer as we come near. It is only called `SIGNAL`.
+- **What the radar finds** gets its picture and its name, and one pale ring that spreads and fades. Guards come soon after that, but not at once.
+- **Salvage** shows only once the radar has found it: half as warm as a place, with a few specks around it. It is gone from the map when nothing is left.
+- **What lies around a place** is uncovered bit by bit: the belt of stones around the rocks, the same stones that one sees outside, and splinters around the wreck.
+- **The Gate** is always there, since everyone knows about it.
+
 ## The Gate
 
 Nobody has to be told how it works, because it shows:

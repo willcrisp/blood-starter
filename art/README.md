@@ -127,6 +127,7 @@ SAMPLES=8 scripts/npcs.sh raider    # one, rough
 
 - `npcs.json` says how to place each picture, in units of the deck: the pixel to turn it around, the weak spot (`heat`), the muzzles and the flames.
 - **Warm light is the weak spot, pale light is an eye** ([docs/world.md](../docs/world.md)). Plain asteroids have neither, and so has the animal that sleeps among them.
+- `web/stone-1.webp` to `stone-3.webp` are the three asteroids, no larger than 400 pixels, for the belt around the rocks.
 - The leviathan comes in parts, so that it can bend. Each part follows the path that the head took.
 - They are lit from straight above, so that they can turn, and rather dark: with more light the reds go pink.
 

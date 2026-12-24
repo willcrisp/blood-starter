@@ -19,8 +19,11 @@ pub const OPEN: u64 = 600
 /// A guard is there when the ship is this near to its place, and gives up when it is further away than that by a bit.
 const SEEN: f64 = 400.0
 const LET_GO: f64 = 450.0
-/// What is this near to the ship shows on the star map from then on.
+/// How far the ship's radar reaches, for the star map: what it has come across stays known. It is a bit more than `SEEN`, so that one sees where a guard is before it comes, but only just.
 pub const RADAR: f64 = 480.0
+/// The ship leaves a mark on the star map where there is none within this distance, and never more than `MARKS`. That is more than fit into a run.
+const APART: f64 = 200.0
+pub const MARKS: u64 = 100
 /// The Cold starts this far behind the ship, and flies so many units in a second. The ship is three times as fast, but has to stop. A crew that knows what to do needs 7 or 8 minutes to get through, and the Cold is at the Gate after 15, so that a first run can work out.
 /// In it, the hull cracks every `FROST` moments.
 const BEHIND: f64 = 1400.0
@@ -42,6 +45,8 @@ pub struct Place {
     /// Whether its core is on board, and whether its guard is gone.
     pub is_done: bool
     pub is_free: bool
+    /// Whether the radar has seen it. Until then, the star map only has a faint warmth there. Everyone knows where the Gate is.
+    pub is_known: bool
 }
 
 /// The Gate is the last of the places. `NOWHERE` is none of them.
@@ -61,6 +66,8 @@ pub struct Mission {
     pub at: u64
     pub taken: u64
     pub opened: u64
+    /// Where the ship has been, in whole units of space, so that the star map can show what the radar has seen.
+    pub trail: Vec<Spot>
 }
 
 /// What a moment brings, for `battle.blood` to do.
@@ -90,7 +97,7 @@ priv fn pick(seed: u64, n: u64, below: u64) -> u64 {
 priv fn place(seed: u64, n: u64, column: f64, side: f64, kind: Kind) -> Place {
     let x = (pick(seed, 20 + n, 101).to_f64() - 50.0) / 300.0
     let y = (pick(seed, 40 + n, 101).to_f64() - 50.0) / 300.0
-    Place { x: (column + x) * LEG, y: (side + y) * LEG, kind, is_done: false, is_free: kind == .Yard }
+    Place { x: (column + x) * LEG, y: (side + y) * LEG, kind, is_done: false, is_free: kind == .Yard, is_known: kind == .Gate }
 }
 
 /// Salvage in a column, on one side. It hardly moves from there, so that it is never near a guard.
@@ -114,7 +121,7 @@ pub fn Mission.new(seed: u64) -> Mission {
         place(seed, 0, 0.9, up * 0.5, kinds[0]), place(seed, 1, 1.8, up, kinds[1]), place(seed, 2, 2.1, -up, .Yard)
         place(seed, 3, 2.9, 0.5, kinds[2]), place(seed, 4, 2.9, -0.5, kinds[3]), place(seed, 5, 3.9, 0.0, .Gate)
     ]
-    Mission { seed, places: move places, nests: nests_of(seed, up), guard: NOWHERE, at: NOWHERE, taken: 0, opened: 0 }
+    Mission { seed, places: move places, nests: nests_of(seed, up), guard: NOWHERE, at: NOWHERE, taken: 0, opened: 0, trail: [] }
 }
 
 /// How many cores are on board.
@@ -135,9 +142,19 @@ pub fn Mission.free(mut m: Mission) {
 
 priv fn way_to(p: Place, x: f64, y: f64) -> f64 { ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)).sqrt() }
 
+/// What the radar sees from here.
+priv fn Mission.look(mut m: Mission, x: f64, y: f64) {
+    for p in mut m.places { if way_to(p, x, y) < RADAR { p.is_known = true } }
+    // As exact as it is sent, so that pages leave the same marks.
+    let here = Spot { x: std.num.clamp(x.round(), -32_000.0, 32_000.0), y: std.num.clamp(y.round(), -32_000.0, 32_000.0) }
+    if m.trail.len() >= MARKS || m.trail.any({ s => (s.x - here.x) * (s.x - here.x) + (s.y - here.y) * (s.y - here.y) < APART * APART }) { return }
+    m.trail.push(here)
+}
+
 /// One moment, with the ship at a place in space.
 pub fn Mission.step(mut m: Mission, x: f64, y: f64, speed: f64, time: u64) -> News {
     let news = News { comes: NOWHERE, is_taken: false, leaves: false, is_repaired: false, is_cracked: x < cold_at(time) && time % FROST == 0, is_through: false }
+    m.look(x, y)
     if m.guard < STOPS && way_to(m.places[m.guard], x, y) > LET_GO {
         m.guard = NOWHERE
         news.leaves = true
