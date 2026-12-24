@@ -1,4 +1,4 @@
-/// What a run is about: the places on the star map, the cores that the crew collects there, the Cold that comes after them, and the Gate.
+/// What a run is about: the places on the star map, the cores that the crew collects there, the blast of a star that comes after them, and the Gate.
 ///
 /// It knows nothing about the fight. `battle.blood` tells it where the ship is, does what it answers (`News`), and says when a guard is
 /// gone. The whole map follows from one number (`seed`), so only that is sent, with what was done since. No clock and no dice in here either.
@@ -26,11 +26,13 @@ pub const RADAR: f64 = 480.0
 /// The ship leaves a mark on the star map where there is none within this distance, and never more than `MARKS`. That is more than fit into a run.
 const APART: f64 = 200.0
 pub const MARKS: u64 = 200
-/// The Cold starts this far behind the ship, and flies so many units in a second. The ship is three times as fast, but has to stop. A crew that knows what to do needs 7 or 8 minutes to get through, and the Cold is at the Gate after 15, so that a first run can work out.
-/// In it, the hull cracks every `FROST` moments.
+/// A star has blown up here, straight behind the ship, and its blast is a ring that grows from it. The further away the star, the straighter the ring.
+pub const STAR: Spot = Spot { x: -2400.0, y: 0.0 }
+/// The blast starts this far behind the ship, and grows by so many units in a second. The ship is three times as fast, but has to stop. A crew that goes straight and wins its fights needs 7 or 8 minutes to get through, one that takes detours up to twice that, and the blast is at the Gate after 21, so that there is time for a few. It takes a bit longer to places off to the side.
+/// In it, the hull cracks every `CRACK` moments.
 const BEHIND: f64 = 1400.0
-const COLD: f64 = 5.0
-const FROST: u64 = 100
+const GROWTH: f64 = 5.0
+const CRACK: u64 = 100
 
 /// What a place is. Whoever guards a core wants its warmth: ticks in a wreck, a sentinel at a station, raiders with a core in their hold,
 /// and one rock among others that isn't a rock. It wakes up when the core is gone. Nobody is at the yard, which repairs the hull, or at a barge, which has crates on it. At the Gate, a leviathan
@@ -85,7 +87,7 @@ pub struct News {
     /// Whether the guard that was there gives up.
     pub leaves: bool
     pub is_repaired: bool
-    /// Whether the Cold cracks the hull.
+    /// Whether the blast cracks the hull.
     pub is_cracked: bool
     /// Whether the ship goes through the Gate.
     pub is_through: bool
@@ -142,8 +144,14 @@ pub fn Mission.cores(m: Mission) -> u64 {
     n
 }
 
-/// How far the Cold has come, `time` moments after the start: everything to the left of that is dark.
-pub fn cold_at(time: u64) -> f64 { time.to_f64() * MOMENT * COLD - BEHIND }
+/// How far the blast has come from the `STAR`, `time` moments after the start.
+pub fn blast_at(time: u64) -> f64 { time.to_f64() * MOMENT * GROWTH - BEHIND - STAR.x }
+
+/// Whether the blast has reached a point in space: everything in there has burnt out.
+pub fn is_burnt(x: f64, y: f64, time: u64) -> bool {
+    let far = blast_at(time)
+    (x - STAR.x) * (x - STAR.x) + (y - STAR.y) * (y - STAR.y) < far * far
+}
 
 /// The guard is beaten, and its place free.
 pub fn Mission.free(mut m: Mission) {
@@ -164,7 +172,7 @@ priv fn Mission.look(mut m: Mission, x: f64, y: f64) {
 
 /// One moment, with the ship at a place in space.
 pub fn Mission.step(mut m: Mission, x: f64, y: f64, speed: f64, time: u64) -> News {
-    let news = News { comes: NOWHERE, is_taken: false, crates: 0, leaves: false, is_repaired: false, is_cracked: x < cold_at(time) && time % FROST == 0, is_through: false }
+    let news = News { comes: NOWHERE, is_taken: false, crates: 0, leaves: false, is_repaired: false, is_cracked: is_burnt(x, y, time) && time % CRACK == 0, is_through: false }
     m.look(x, y)
     if m.guard < STOPS && way_to(m.places[m.guard], x, y) > LET_GO {
         m.guard = NOWHERE

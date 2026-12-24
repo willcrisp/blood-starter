@@ -1,6 +1,8 @@
 // The star map, for whoever stands at it. Nobody knows what is out there: the warmth of a place can be felt from afar, but only roughly, and what it is shows once the ship's radar reaches it.
 // What the radar has seen follows from `trail` and `isKnown` in `live/mission.blood`, so everyone's map is the same, also of those who come later.
 
+import { drawBlastMap, gapTo } from "./blast.js";
+
 /** `RADAR` in live/mission.blood, and from where to where the map goes, in units of space. */
 const RADAR = 480, MAP = { left: -360, right: 5340, top: -960, bottom: 960 };
 const PALE = "191 233 255", GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / 3), NOWHERE = 255;
@@ -46,7 +48,7 @@ function noise(dice, wide, deep, first) {
 const sheet = (wide, deep) => Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(wide)), height: Math.max(1, Math.round(deep)) });
 
 /** What the map needs from the ship's screen: the canvas `c`, the `pictures` of the places, and how things are drawn there. */
-export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three }) {
+export function starMap(c, { pictures, drawPanel, say, degrees, three }) {
   let made = "", dark, deep, mask, ground, seenFor = "", spot, wasAwaited = false, picked = 0;
   /** When the map first showed each place, for the ring around what is new. */
   const news = new Map(), small = new Map();
@@ -171,8 +173,8 @@ export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three 
         const far = Math.hypot(place.x - ship.x, place.y - ship.y), off = Math.min(VAGUE, Math.max(0, far - RADAR) * CLEARING), way = diceOf(place.x + place.y * 3)() * 7;
         return { x: place.x + Math.cos(way) * off, y: place.y + Math.sin(way) * off, blur: off / VAGUE };
       };
-      // What has nothing left is only a shadow of itself, and nobody has to find it. The Cold puts the lights out.
-      const places = space.places.filter((place) => (!place.isDone || place.kind === "yard") && (place.x > space.coldX || place === gate)).sort((a, b) => a.x - b.x).map((place) => {
+      // What has nothing left is only a shadow of itself, and nobody has to find it. What the blast has reached is gone.
+      const places = space.places.filter((place) => (!place.isDone || place.kind === "yard") && (gapTo(space, place) > 0 || place === gate)).sort((a, b) => a.x - b.x).map((place) => {
         const [name, color] = place.isKnown ? NAMES[place.kind] : ["SIGNAL", "#d9774f"];
         return { ...place, ...(place.isKnown ? {} : hint(place)), name, color: place.isHard ? HARD : color };
       });
@@ -217,7 +219,8 @@ export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three 
       });
       c.stroke();
       c.setLineDash([]);
-      drawCold(x0, on({ x: space.coldX, y: 0 })[0], y0, y0 + high, 7);
+      const [bx, by] = on(space.star);
+      drawBlastMap(c, { x: bx, y: by, reach: space.blast * one }, [x0, y0, x0 + wide, y0 + high], isStill ? 0 : now);
 
       // The radar: a thin circle with a mark for every 30 degrees, and a light that goes round
       if (!isStill && c.createConicGradient) {
@@ -252,8 +255,8 @@ export function starMap(c, { pictures, drawPanel, drawCold, say, degrees, three 
         const isNew = !news.has(i);
         // Whoever opens the map for the first time isn't told that all of it is new.
         if (place.isKnown && isNew) news.set(i, news.size ? now : -Infinity);
-        const age = now - (news.get(i) ?? now), [x, y] = on(place), isCold = place.x <= space.coldX;
-        if (!place.isKnown || place.kind === "gate" || isCold) continue;
+        const age = now - (news.get(i) ?? now), [x, y] = on(place), isBurnt = gapTo(space, place) <= 0;
+        if (!place.isKnown || place.kind === "gate" || isBurnt) continue;
         const picture = pictureOf(place.kind, large * ratio);
         c.globalAlpha = Math.min(1, age / 500) * (place.isDone ? 0.4 : 1);
         if (picture) c.drawImage(picture, x - picture.width / ratio / 2, y - picture.height / ratio / 2, picture.width / ratio, picture.height / ratio);
