@@ -95,3 +95,27 @@ test "the yard repairs, and the Cold cracks the hull of who is too late" {
     let minutes = (m.places[GATE].x + BEHIND) / COLD / 60.0
     assert minutes > 14.0 && minutes < 16.0
 }
+
+test "the radar: a place is unknown until the ship comes near, before its guard does, and stays known" (random: u64) {
+    let m = Mission.new(random % 65_536)
+    let _ = m.step(0.0, 0.0, 0.0, 1)
+    for i in 0..STOPS { assert m.places[i].is_known == (i == GATE) }
+    for i in 0..GATE {
+        let p = m.places[i]
+        assert m.step(p.x - RADAR + 1.0, p.y, 16.0, 2).comes != i && m.places[i].is_known
+    }
+    let _ = m.step(0.0, 0.0, 0.0, 3)
+    for i in 0..STOPS { assert m.places[i].is_known }
+}
+
+test "the trail: marks lie apart from each other, one is always near, and there is an end to them" {
+    let m = Mission.new(5)
+    for k in 0..2u64 { for i in 0..400u64 {
+        let x = i.to_f64() * 10.0
+        let _ = m.step(x, k.to_f64() * 20.0, 16.0, i + 1)
+        assert m.trail.any({ s => (s.x - x).abs() < APART && s.y == 0.0 })
+    } }
+    assert m.trail.len() == 20
+    for i in 0..400u64 { let _ = m.step(i.to_f64() * 300.0, 90_000.0, 16.0, i + 1) }
+    assert m.trail.len() == MARKS
+}

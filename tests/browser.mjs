@@ -340,12 +340,15 @@ const tests = {
     await ann.mouse.move(450, 350);
     await ann.mouse.down();
     await until("Ann to have it", () => hasCell(ann));
-    // From now on, how far it ever gets from her, on both pages. Arms reach 2.1, and what is drawn may glide a bit further.
+    // From now on, for how long it is ever further from her than arms reach, on both pages. That is 2.1, and what is drawn may glide a bit further.
+    // When the server hangs for a moment, the picture stretches until it has caught up. A cell that was torn away stays away.
     for (const page of [ann, bob]) await page.evaluate(() => {
-      window.farthest = 0;
+      window.longest = 0;
+      let near = performance.now();
       const look = (time) => {
         const all = room.draw(time), ann = all.find((one) => one.id === room.people.find((who) => who.name === "Ann").id), cell = all.find((one) => one.id === 65_001);
-        window.farthest = Math.max(window.farthest, Math.hypot(ann.x - cell.x, ann.y - cell.y));
+        if (Math.hypot(ann.x - cell.x, ann.y - cell.y) < 2.6) near = time;
+        window.longest = Math.max(window.longest, time - near);
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
@@ -359,8 +362,8 @@ const tests = {
     await wait(500);
     assert.ok(await hasCell(ann), "she lost it");
     for (const page of [ann, bob]) {
-      const far = await page.evaluate(() => farthest);
-      assert.ok(far < 2.6, `it got ${far} away`);
+      const long = await page.evaluate(() => longest);
+      assert.ok(long < 400, `it was away for ${long} ms`);
     }
     await ann.mouse.up();
   },
@@ -454,6 +457,8 @@ const tests = {
     }, 150_000);
     await wait(300);
     const [hers, his] = [await space(ann), await space(bob)];
+    // On the way, the radar saw who is here, and everyone's map knows, with the way that they came.
+    for (const { places, trail } of [hers, his]) assert.ok(places[0].isKnown && !places[4].isKnown && trail.length > 1 && trail[0].x === 0, JSON.stringify({ places, trail }));
     assert.ok(Math.abs(hers.hull - his.hull) <= 1 && Math.abs(hers.foeHull - his.foeHull) <= 5 && his.holes.length > 0, JSON.stringify({ hers, his }));
     for (const page of [ann, bob]) {
       const { name, left } = await danger(page);
@@ -470,6 +475,8 @@ const tests = {
     const map = (page) => page.evaluate(() => (room.draw(performance.now()), JSON.stringify(room.space.places)));
     await until("a map", async () => (await map(bob)) === (await map(ann)));
     assert.equal(JSON.parse(await map(ann)).filter(({ kind, isDone }) => !isDone && kind !== "yard" && kind !== "gate").length, 4);
+    // Nobody knows yet what is there, only where the Gate is.
+    assert.deepEqual(JSON.parse(await map(ann)).filter(({ isKnown }) => isKnown).map(({ kind }) => kind), ["gate"]);
     assert.equal(await ann.locator(".cores i").count(), 3);
     // Whoever is at a post doesn't need it any more, and the other one can still read it.
     await toMap(ann);
@@ -605,9 +612,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([16, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([17, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [16, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [17, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
