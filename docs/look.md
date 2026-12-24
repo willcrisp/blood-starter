@@ -46,7 +46,9 @@ Each family has a color of its own, and a shape that can be told from the others
 - **Plates lie on each other,** with cut corners and a thin bright edge where the paint has gone. Animals too, but theirs are round.
 - **Worn, not dirty.** Paint chips at edges and corners. Scratches go the way it flies.
 - **Seen from straight above.** Look at each picture as small as it is in the game, and in gray. If one can't say what it is, the outline is wrong, and more detail won't help.
-- **Each room has a floor of its own,** always dark: greenish for the air, rusty for the engine room, brown for the guns, dusty for the supplies, blue for the star map and the helm. They are worn where people run, and dirty where they don't.
+- **Each room has a floor of its own,** always dark: greenish for the air, rusty for the engine room, brown for the guns, dusty for the supplies, blue for the star map, the helm and the airlock. They are worn where people run, and dirty where they don't.
+- **The airlock is the one room with a door to the outside.** Its hatch is in the hull, with a lamp on each side. When loot comes in, it opens, and the air goes out in a gust of white.
+- **The workshop has the belt and the machine at its end,** red with warm slits, in the corner of a gun room. Crates are iron with red straps, and never look like the tan boxes along the walls, which are only there to be looked at.
 - **Clutter is along the walls,** low and dull, and tells who lives there. The middle of a room stays free.
 - **The engine room has the largest warm light on board,** the reactor, whitest in the middle. The game adds its glow, which grows while the engines push. Everything hot in there leads to it.
 - **Doors slide open by themselves** when somebody comes near, to the engine room and to the helm, and never stop anyone. They are heard, *shh*, and louder from nearby.
@@ -78,7 +80,7 @@ Hot things are smooth and quick, cold things are slow and crisp.
 The Cinder has its roof off. The ship and the mechs are pictures from straight above, and what is drawn on top of them (rings, names, holes, shells) stays flat and bright, so that one sees at once what matters. Mechs run on their legs and turn to what they do.
 
 **What can be used has a ring in bone around it, and nothing else has.** Consoles, screens, boxes and the reactor are only there to be looked at, so they never get one. The ring is brighter when hands reach it, and a broken line when it has no power. In it, or on it, is a sign: a bolt on the cells and on
-the sockets that they fit in, a wheel, crosshairs, a map. On a computer, the key for it is above, with one word. Whoever carries a cell sees the free sockets shine. The signs are `SIGNS` in `web/use.js`.
+the sockets that they fit in, a wheel, crosshairs, a map, a gear at the workshop, a box on its belt. On a computer, the key for it is above, with one word. Whoever carries a cell sees the free sockets shine. The signs are `SIGNS` in `web/use.js`.
 
 Each post has a view of its own: the crew sees the deck, who steers sees the space around the ship, and who shoots sees far, but only along the gun. What someone else would need to know, they have to be told.
 
@@ -106,6 +108,7 @@ Nobody has to be told how it works, because it shows:
 | `step`, `take`, `drop` | Feet, and hands that close or let go |
 | `power`, `door` | A cell sits in its socket or leaves it, and a door slides |
 | `shot`, `hit` | A round leaves one of our guns, and something breaks the hull |
+| `built`, `held` | The workshop has made something, and the shields stopped a shell |
 | `hum`, `leak`, `fire`, `spray` | As long as they last: the ship, a hole, a fire, an extinguisher |
 
 ## Colors of the page

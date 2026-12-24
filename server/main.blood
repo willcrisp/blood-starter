@@ -152,7 +152,7 @@ priv fn Server.message(mut s: Server, mut c: Client, bytes: [u8]) -> bool {
         .Rename(name) => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.rename(id, name) }) }
         .Start => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.start() }) }
         .Back => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.back() }) }
-        .Push { round, n, at, x, y, grab, work } => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.push(id, round, n, at, live.Push { x, y, grab, work }) }) }
+        .Push { round, n, at, x, y, grab, work, pick } => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.push(id, round, n, at, live.Push { x, y, grab, work, pick }) }) }
         .Ping => c.push(frame(.Pong))
     }
     true

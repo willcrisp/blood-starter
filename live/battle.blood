@@ -15,6 +15,8 @@ const PLATES: u64 = 3
 const FOE_THRUST: f64 = 10.0
 const FOE_TURN: f64 = 0.6
 const SIDE: u64 = 700
+/// Our ship can get faster and brake harder, and then it does as well: by this much for each step of either.
+const KEEPS_UP: f64 = 2.0
 /// How fast the leviathan swims around us, in radians a second.
 const AROUND: f64 = 0.09
 
@@ -89,6 +91,20 @@ pub const SPRAY_REACH: f64 = 5.0
 /// Where the extinguishers are kept.
 const RACK: [Spot; 2] = [Spot { x: 88.0, y: 2.0 }, Spot { x: 93.0, y: 2.0 }]
 
+/// Where crates come to rest in the airlock, one after another, and how many the first guard leaves that is beaten. Each one after it leaves one more, up to `LOOT_MOST`.
+const ARRIVALS: [Spot; 4] = [Spot { x: 79.5, y: 2.2 }, Spot { x: 82.3, y: 2.4 }, Spot { x: 78.8, y: 4.6 }, Spot { x: 81.4, y: 4.8 }]
+const LOOT: u64 = 2
+const LOOT_MOST: u64 = 4
+/// What is on board at the start, and with one or two people, who have fewer hands for everything.
+const FIRST: u64 = 1
+const FIRST_FEW: u64 = 3
+/// The shields go all around the ship, from its engines to the tip of its bow: a box with very round corners, so long and so wide to each side of `SHIELD_X`.
+pub const SHIELD_X: f64 = 80.0
+pub const SHIELD_LONG: f64 = 130.0
+pub const SHIELD_WIDE: f64 = 24.0
+/// With foam, at its second step, a fire gets smaller by one every so many moments, and at the third, every moment. At the first it doesn't spread, and grows half as fast.
+const DAMP: u64 = 4
+
 /// What the other ship aims at, one after the other. All rooms get their share.
 const TARGETS: [Spot; 14] = [
     Spot { x: 60.0, y: 11.0 }, Spot { x: 45.0, y: 3.5 }, Spot { x: 128.0, y: 8.0 }, Spot { x: 73.0, y: 18.5 }, Spot { x: 14.0, y: 9.0 }, Spot { x: 102.0, y: 11.0 }, Spot { x: 78.0, y: 3.5 }
@@ -143,6 +159,8 @@ pub struct Space {
     /// Hits that are left.
     pub hull: u64
     pub foe_hull: u64
+    /// What was built into our ship.
+    pub fit: Fit
     /// Where to go, and what is done. The other ship is the guard from there.
     pub mission: Mission
     /// Whether the other ship has seen us, and for how long it has been burning.
@@ -161,7 +179,7 @@ pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 
 pub fn Space.new() -> Space {
     let s = Space {
         bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, UPPER.x, UPPER.y), resting(CELL + 2, CHART.x, CHART.y), resting(SHIP, 0.0, 0.0), resting(FOE, 0.0, -1000.0)], shells: [], holes: [], fires: [], air: [], guns: []
-        foe_load: PEACE, volley: false, hull: HULL, foe_hull: 0, mission: Mission.new(0), is_awake: false, burns: 0, over: 0, time: 0, shots: 0
+        foe_load: PEACE, volley: false, hull: HULL, foe_hull: 0, fit: Fit.new(), mission: Mission.new(0), is_awake: false, burns: 0, over: 0, time: 0, shots: 0
     }
     for i in 0..CANS { s.bodies.push(resting(CAN + i, RACK[i].x, RACK[i].y)) }
     for _r in ROOMS { s.air.push(1.0) }
@@ -230,7 +248,8 @@ priv fn Space.move_foe(mut s: Space, to: Spot, vx: f64, vy: f64) {
         if b.id != FOE { continue }
         let x = (to.x - b.x) * 1.5 - (b.vx - vx) * 2.2
         let y = (to.y - b.y) * 1.5 - (b.vy - vy) * 2.2
-        let part = std.num.min(1.0, FOE_THRUST / std.num.max((x * x + y * y).sqrt(), 0.001)) * MOMENT
+        let most = FOE_THRUST + KEEPS_UP * (s.fit.speed + s.fit.brakes).to_f64()
+        let part = std.num.min(1.0, most / std.num.max((x * x + y * y).sqrt(), 0.001)) * MOMENT
         b.vx += x * part
         b.vy += y * part
     }
@@ -328,6 +347,9 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
                 b.vx += (one.vx - foe.vx) * ROUND_HIT
                 b.vy += (one.vy - foe.vy) * ROUND_HIT
             }
+        } else if s.fit.up > 0 && is_in_shield(to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)) {
+            s.shells[i].left = 0
+            s.is_shielded()
         } else if one.left == 0 {
             let at = to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)
             let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
@@ -335,6 +357,46 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
         }
     }
     s.shells.retain { one => one.left > 0 }
+}
+
+priv fn is_in_shield(at: Spot) -> bool {
+    let x = (at.x - SHIELD_X) / SHIELD_LONG
+    let y = (at.y - DEEP / 2.0) / SHIELD_WIDE
+    x * x * x * x + y * y * y * y < 1.0
+}
+
+/// Something is about to hit us. Returns whether the shields held, which costs them one of what they can stop.
+pub fn Space.is_shielded(mut s: Space) -> bool {
+    if s.fit.up == 0 { return false }
+    s.fit.up -= 1
+    s.fit.charge = 0
+    true
+}
+
+/// The hatch opens, and `n` crates come into the airlock. The air in there goes out, and comes back in from the hall.
+pub fn Space.load(mut s: Space, n: u64) {
+    if n == 0 { return }
+    s.air[AIRLOCK] = 0.0
+    for _i in 0..n {
+        let at = ARRIVALS[s.fit.made % ARRIVALS.len()]
+        s.bodies.push(resting(CRATE + s.fit.made, at.x, at.y))
+        s.fit.made = (s.fit.made + 1) % 100
+    }
+}
+
+/// What there is on board when a run starts, for so many people.
+pub fn Space.stock(mut s: Space, crew: u64) {
+    s.load(if crew <= 2 { FIRST_FEW } else { FIRST })
+    s.air[AIRLOCK] = 1.0
+}
+
+/// The workshop: crates go into the ship at the end of the belt, whoever is at the bench spends them, and the shields charge.
+priv fn Space.fit_out(mut s: Space) {
+    let before = s.bodies.len()
+    s.bodies.retain { b => !(is_crate(b.id) && is_on_belt(b) && b.x > BELT_END) }
+    s.fit.crates += before - s.bodies.len()
+    if builder(s.bodies) is .Some(i) { s.fit.build(s.bodies[i].push.pick.to_u64()) }
+    s.fit.charge_up(has_power(s.bodies, SHIELD))
 }
 
 /// A shell goes off at a place that is counted from our corner. When we got out of its way, nothing happens. It makes two holes for each fire.
@@ -384,8 +446,13 @@ priv fn Space.burn(mut s: Space) {
             s.fires[i].size -= std.num.min(one.size, SPRAY)
             continue
         }
-        s.fires[i].size = std.num.min(one.size + 1, FULL)
-        if one.size < FULL || (s.time + i * 47) % SPREADS != 0 { continue }
+        // The foam comes from the ceiling. What it does to a fire, an extinguisher does much faster.
+        if s.fit.foam >= 2 {
+            if s.fit.foam > 2 || s.time % DAMP == 0 { s.fires[i].size -= std.num.min(one.size, 1) }
+            continue
+        }
+        if s.fit.foam == 0 || s.time % 2 == 0 { s.fires[i].size = std.num.min(one.size + 1, FULL) }
+        if s.fit.foam > 0 || one.size < FULL || (s.time + i * 47) % SPREADS != 0 { continue }
         // Always another way, but the same on both sides, and never through a wall.
         let way = (s.time % 1000).to_f64() * 0.7 + i.to_f64()
         let x = one.x + way.cos() * SPREAD_REACH
@@ -480,7 +547,12 @@ priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {
     let far = far_from(ship, home)
     if s.foe_hull == 0 {
         s.burns += 1
-        if s.burns >= BURNS { s.mission.free() }
+        if s.burns >= BURNS {
+            let beaten: u64 = 0
+            for p in s.mission.places { if p.is_free && p.kind != .Yard { beaten += 1 } }
+            s.mission.free()
+            s.load(std.num.min(LOOT + beaten, LOOT_MOST))
+        }
     } else if s.is_awake {
         let kind = s.mission.places[s.mission.guard].kind
         let at = station(kind, s.time)
@@ -514,7 +586,13 @@ priv fn Space.go_on(mut s: Space, ship: Body) -> bool {
         s.hull = std.num.min(s.hull + WARMTH, HULL)
         for i in 0..s.air.len() { s.air[i] = std.num.min(s.air[i] + FRESH, 1.0) }
     }
-    if news.is_repaired { s.hull = std.num.min(s.hull + 1, HULL) }
+    if news.is_repaired {
+        s.hull = std.num.min(s.hull + 1, HULL)
+        if !s.fit.is_yard_done {
+            s.fit.is_yard_done = true
+            s.load(1)
+        }
+    }
     if news.is_cracked {
         let at = TARGETS[s.time / 100 % TARGETS.len()]
         s.burst(at.x, at.y, 0.0, 0.0)
@@ -537,5 +615,6 @@ pub fn step(mut s: Space) {
     s.burn()
     s.patch()
     s.breathe()
-    run(mut s.bodies)
+    s.fit_out()
+    run(mut s.bodies, s.fit)
 }

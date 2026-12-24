@@ -4,11 +4,12 @@ namespace live
 /// How a place and a speed on board are sent: in steps of 1/400, as far as 80 from the middle, and of 1/800, up to 40.
 const PLACES: f64 = 400.0
 const SPEEDS: f64 = 800.0
-/// How many bytes the ships, each gun and each room take. After them comes what is there once, from byte `ONCE` on. Then the holes, fires, shells and bodies.
+/// How many bytes the ships, each gun and each room take. After them comes what is there once, from byte `ONCE` on, and what was built into our ship, from `FITTED` on. Then the holes, fires, shells and bodies.
 const SHIPS: u64 = 96
 const GUN: u64 = 11
-const ONCE: u64 = 184
-const ALWAYS: u64 = 208
+const ONCE: u64 = 186
+const FITTED: u64 = 210
+const ALWAYS: u64 = 216
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
@@ -42,6 +43,22 @@ priv fn push_mission(mut out: std.bytes.Bytes, m: Mission) {
     out.push_u16_le(m.opened.to_u16())
 }
 
+priv fn push_fit(mut out: std.bytes.Bytes, f: Fit) {
+    push_byte_of(mut out, f.speed + f.turning * 4 + f.brakes * 16 + (if f.is_yard_done { 64 } else { 0 }))
+    push_byte_of(mut out, f.foam + f.shield * 4 + f.up * 16)
+    for n in [f.crates, f.made] { push_byte_of(mut out, n) }
+    out.push_u16_le(f.charge.to_u16())
+}
+
+priv fn read_fit(bytes: [u8], i: u64) -> Fit {
+    let a = bytes[i].to_u64()
+    let b = bytes[i + 1].to_u64()
+    Fit {
+        speed: a % 4, turning: a / 4 % 4, brakes: a / 16 % 4, is_yard_done: a / 64 % 2 == 1, foam: b % 4, shield: b / 4 % 4, up: b / 16 % 4
+        crates: bytes[i + 2].to_u64(), made: bytes[i + 3].to_u64(), charge: two(bytes, i + 4)
+    }
+}
+
 pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     for id in [SHIP, FOE] { for b in s.bodies { if b.id == id { for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin] { push_exact(mut out, x) } } } }
     for gun in s.guns {
@@ -58,6 +75,7 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     push_byte_of(mut out, s.fires.len())
     push_byte_of(mut out, s.shells.len())
     push_mission(mut out, s.mission)
+    push_fit(mut out, s.fit)
     for hole in s.holes {
         push_part(mut out, hole.x - WIDE / 2.0, PLACES)
         push_part(mut out, hole.y - DEEP / 2.0, PLACES)
@@ -83,7 +101,7 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
         push_part(mut out, b.vy, SPEEDS)
         out.push_byte(b.push.x)
         out.push_byte(b.push.y)
-        out.push_byte((if b.push.grab { 1 } else { 0 }) + (if b.push.work { 2 } else { 0 }))
+        out.push_byte((if b.push.grab { 1 } else { 0 }) + (if b.push.work { 2 } else { 0 }) + b.push.pick * 4)
         out.push_byte((b.breath * 100.0 + 100.0).round().to_u8())
     }
 }
@@ -118,7 +136,7 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     if bytes.len() < from || (bytes.len() - from) % BODY != 0 { return .None }
     let s = Space {
         bodies: [], shells: [], holes: [], fires: [], air: [], guns: [], foe_load: bytes[once].to_u64(), hull: bytes[once + 1].to_u64(), foe_hull: bytes[once + 2].to_u64(), over: bytes[once + 3].to_u64()
-        time: two(bytes, once + 4) + two(bytes, once + 6) * 65_536, shots: two(bytes, once + 8), volley: bytes[once + 10] % 2 == 1, is_awake: bytes[once + 10] / 2 % 2 == 1, mission: read_mission(bytes, once + 16, bytes[once + 11].to_u64()), burns: bytes[once + 12].to_u64()
+        time: two(bytes, once + 4) + two(bytes, once + 6) * 65_536, shots: two(bytes, once + 8), volley: bytes[once + 10] % 2 == 1, is_awake: bytes[once + 10] / 2 % 2 == 1, mission: read_mission(bytes, once + 16, bytes[once + 11].to_u64()), burns: bytes[once + 12].to_u64(), fit: read_fit(bytes, i + FITTED)
     }
     for k in 0..GUNNERS.len() {
         let at = i + SHIPS + k * GUN
@@ -149,7 +167,7 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
         let b = resting(two(bytes, at), part(bytes, at + 2, PLACES) + WIDE / 2.0, part(bytes, at + 4, PLACES) + DEEP / 2.0)
         b.vx = part(bytes, at + 6, SPEEDS)
         b.vy = part(bytes, at + 8, SPEEDS)
-        b.push = Push { x: bytes[at + 10], y: bytes[at + 11], grab: bytes[at + 12] % 2 == 1, work: bytes[at + 12] >= 2 }
+        b.push = Push { x: bytes[at + 10], y: bytes[at + 11], grab: bytes[at + 12] % 2 == 1, work: bytes[at + 12] / 2 % 2 == 1, pick: bytes[at + 12] / 4 }
         b.breath = (bytes[at + 13].to_f64() - 100.0) / 100.0
         s.bodies.push(b)
         at += BODY

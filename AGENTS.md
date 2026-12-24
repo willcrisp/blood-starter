@@ -20,7 +20,7 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
 - Little and slow things go in `ToPage.Room`, all of it whenever some of it changes (set `is_new`). Many and fast things go in `Room.sight`.
 - Nothing in the server's loop may wait. It is one thread for everyone.
 - In `web/live.js`, take an answer (`#take`) before calling the module again. All answers share one buffer.
-- The sizes, places and numbers in `live/space.blood`, `live/battle.blood` and `live/mission.blood` (`WALLS`, `SOCKETS`, `SEAT` and so on) and `COLORS` are also in `web/hold.js`, `web/mission.js` and `web/lobby.js`, `TOUGH`, `TOUGHER` and `CORES` in `web/threat.js`, and the order of messages in `a full room` in `tests/browser.mjs`.
+- The sizes, places and numbers in `live/space.blood`, `live/battle.blood` and `live/mission.blood` (`WALLS`, `SOCKETS`, `SEAT`, `BELT`, `SHIELD_LONG` and so on) and `COLORS` are also in `web/hold.js`, `web/mission.js` and `web/lobby.js`, `TOUGH`, `TOUGHER` and `CORES` in `web/threat.js`, the order of the bars and `STEPS` of `live/fit.blood` in `web/workshop.js`, and the order of messages in `a full room` in `tests/browser.mjs`.
 - The ship's walls, piles of boxes, sockets and places to stand are also in `art/cinder/layout.json`, and in the pictures `web/ship.webp` and `web/deck-N.webp`. When one of them moves, change it there too, and render `art/cinder` again.
 - Only real people: no pretend players to fill a screen.
 - Whatever can be used gets a ring and a sign from `web/use.js`, and decoration never does. Everything has to work with the stick and the one button too.

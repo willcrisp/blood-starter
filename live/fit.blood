@@ -1,0 +1,84 @@
+/// What the crew has built into the ship in this run, in the workshop: how fast it flies, turns and brakes, foam against fires, and shields.
+///
+/// It is paid with crates. Beaten guards leave them, they come on board through the airlock, somebody drags them to the belt in the workshop, and whoever stands at the bench there
+/// spends them, one for each step. `battle.blood` brings them, and does what the foam and the shields do. No clock and no dice in here either.
+namespace live
+
+/// What can be made better, in the order of `BARS` in `web/workshop.js`, and how many steps each of them has.
+pub const SPEED_BAR: u64 = 0
+pub const TURNING_BAR: u64 = 1
+pub const BRAKES_BAR: u64 = 2
+pub const FOAM_BAR: u64 = 3
+pub const SHIELD_BAR: u64 = 4
+pub const BARS: u64 = 5
+pub const STEPS: u64 = 3
+/// Moments until the shields can stop one more shell. `charge` is sent in two bytes.
+pub const CHARGE: u64 = 300
+
+@derive(Copy)
+pub struct Fit {
+    /// How far each of them is: from 0 to `STEPS`.
+    pub speed: u64
+    pub turning: u64
+    pub brakes: u64
+    pub foam: u64
+    pub shield: u64
+    /// Crates that went in over the belt, and are not spent yet.
+    pub crates: u64
+    /// How many ever came on board, up to 99, so that each has a number of its own.
+    pub made: u64
+    /// Whether the yard has given us one.
+    pub is_yard_done: bool
+    /// How many shells the shields stop now, and for how many moments they have been charging for the next one.
+    pub up: u64
+    pub charge: u64
+}
+
+pub fn Fit.new() -> Fit { Fit { speed: 0, turning: 0, brakes: 0, foam: 0, shield: 0, crates: 0, made: 0, is_yard_done: false, up: 0, charge: 0 } }
+
+/// How fast the ship flies at most, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes take away in one.
+pub fn Fit.cruise(f: Fit) -> f64 { CRUISE + 4.0 * f.speed.to_f64() }
+pub fn Fit.turn(f: Fit) -> f64 { TURNING + 0.05 * f.turning.to_f64() }
+pub fn Fit.swing(f: Fit) -> f64 { SWING + 0.03 * f.turning.to_f64() }
+/// At most a little less than what a socket holds a cell with while someone has it in their hands (`SOCKET_GRIP`).
+pub fn Fit.braking(f: Fit) -> f64 { THRUST + 2.0 * f.brakes.to_f64() }
+
+pub fn Fit.step_of(f: Fit, bar: u64) -> u64 {
+    match bar {
+        0 => f.speed
+        1 => f.turning
+        2 => f.brakes
+        3 => f.foam
+        _ => f.shield
+    }
+}
+
+/// What someone at the bench wants: `pick` is 0 for nothing, and else says which bar should be at which step (`1 + bar * STEPS + step - 1`). As it names the step, it does the same however often it
+/// is said, and two who want the same don't pay twice.
+pub fn Fit.build(mut f: Fit, pick: u64) {
+    if pick == 0 || pick > BARS * STEPS || f.crates == 0 { return }
+    let bar = (pick - 1) / STEPS
+    if f.step_of(bar) != (pick - 1) % STEPS { return }
+    f.crates -= 1
+    match bar {
+        0 => f.speed += 1
+        1 => f.turning += 1
+        2 => f.brakes += 1
+        3 => f.foam += 1
+        _ => f.shield += 1
+    }
+}
+
+/// The shields charge, one shell after another, as long as they have power. Without it, they are gone.
+pub fn Fit.charge_up(mut f: Fit, is_on: bool) {
+    if !is_on || f.shield == 0 {
+        f.up = 0
+        f.charge = 0
+        return
+    }
+    if f.up >= f.shield { return }
+    f.charge += 1
+    if f.charge < CHARGE { return }
+    f.charge = 0
+    f.up += 1
+}

@@ -34,6 +34,8 @@ They are brave, clumsy and in each other's way. Their frames are painted by hand
 **The Cinder**: what is left of a great fire. A battlecruiser built for four hundred, with a handful on board, so there is always more to do than there are hands. It is old, patched and far too big, with six guns and power for half of what it has. It is the
 warmest thing for a long way, and it shows from afar.
 
+**The workshop** still works. It was made to build a fleet's worth of parts, and takes whatever is put on its belt. **Crates** are what guards leave behind: plates and coils of the same old fleet. What is built from them holds for one run.
+
 ## Who else is out there
 
 Three families, and everything belongs to one of them. All of them were drawn by the same warmth.
@@ -71,7 +73,7 @@ All of them are leftovers of the same fleet, built of the same plates as the Cin
 
 There are few, and they are plain. Say what to do, in as few words as a shout across a loud room.
 
-- Use: *core, cell, Gate, yard, hull, air, gun, helm, the Cold*. A cell runs the ship, a core is what you came for. Never mix them up.
+- Use: *core, cell, Gate, yard, hull, air, gun, helm, crate, workshop, shields, the Cold*. A cell runs the ship, a core is what you came for. Never mix them up.
 - The brief is one line, such as **Bring 3 cores to the Gate**. Then the reason, if there has to be one: **The Cold is behind you.**
 - Endings are one line too: **You're through** or **Gone cold**.
 - No ranks, no dates, no lore to read, no made-up units, and nothing that sounds like a manual.

@@ -364,7 +364,8 @@ if (open) {
     const up = sy < DEEP / 2, Y = (y, d) => (up ? y : DEEP - y - d);
     disc([sx, sy], 1.5, top0, 0.012, 'dark'); ring([sx, sy], 1.28, 1.42, top0 + 0.012, 0.008, 'bonedim');
     put(x - 1.3, Y(-1, 1), 2.6, 1, HIGH + 0.02, 0.1, 'gun', 0.05); put(x - 0.9, Y(0, 0.45), 1.8, 0.45, 0, 0.55, 'gun', 0.05); put(x - 0.6, Y(0.08, 0.24), 1.2, 0.24, 0.55, 0.012, 'screen', 0);
-    for (const s of [-1, 1]) { const x0 = x + s * 5.2 - 1.9; put(x0, Y(0, 0.75), 3.8, 0.75, 0, 0.2, 'dark', 0.03); for (let i = 0; i < 8; i++) { const [a, b] = [G([x0 + 0.3 + i * 0.46, Y(0.38, 0)]), 0]; tube([a[0], a[1], 0.2], [a[0], a[1], 0.52], [[0, 0.07], [0.7, 0.07], [1, 0.02]], i % 4 === 3 ? 'red' : 'bone', 10); } }
+    for (const s of x === 71 ? [-1] : [-1, 1]) { const x0 = x + s * 5.2 - 1.9; // The airlock is in the way of the other one
+      put(x0, Y(0, 0.75), 3.8, 0.75, 0, 0.2, 'dark', 0.03); for (let i = 0; i < 8; i++) { const [a, b] = [G([x0 + 0.3 + i * 0.46, Y(0.38, 0)]), 0]; tube([a[0], a[1], 0.2], [a[0], a[1], 0.52], [[0, 0.07], [0.7, 0.07], [1, 0.02]], i % 4 === 3 ? 'red' : 'bone', 10); } }
   }
   for (const y of [2.5, 19.5]) cable([[57.6, y], [56.4, y]]);
   cable([[60.4, 2.5], [69.3, 2.5]]); cable([[60.4, 19.5], [67.3, 19.5]]);
@@ -375,6 +376,17 @@ if (open) {
 
   // Supplies: extinguishers in a rack. The boxes are in clutter.js
   { const [x, y, w, d] = extinguishers; put(x, y, w, d, 0, 0.12, 'dark', 0.03); put(x, y, w, 0.2, 0, 0.62, 'gun', 0.03); const n = 6, l = w / n; for (let i = 0; i <= n; i++) put(x + i * l - (i ? (i === n ? 0.12 : 0.06) : 0), y + 0.1, 0.12, d - 0.15, 0.1, 0.3, 'gun', 0.02); for (let i = 0; i < n; i++) { const [a, b] = G([x + (i + 0.5) * l, y + 0.28]); extinguisher([a, b, 0.34], [a, b - 0.86 * U, 0.34], U); } }
+
+  // The airlock: bare plates with stripes around them, and a hatch in the hull that crates come through
+  { const [x0, y0, x1, y1] = rooms.airlock; room(rooms.airlock, ['deck3', 'deck'], 1.75, 1.6); stripes(x0 + 0.2, y0 + 0.25, x1 - x0 - 0.4, 0.5, 8); stripes(x0 + 0.2, y1 - 0.75, x1 - x0 - 0.4, 0.5, 8); for (const x of [x0 + 0.2, x1 - 0.6]) stripes(x, y0 + 0.9, 0.4, y1 - y0 - 1.8, 6);
+    put(x0 + 0.9, -1, x1 - x0 - 1.8, 1, HIGH + 0.02, 0.05, 'dark', 0.03); for (const s of [0, 1]) put(x0 + 1.1 + s * 2.45, -0.85, 2.35, 0.7, HIGH + 0.07, 0.04, 'red', 0.02); for (const x of [x0 + 0.5, x1 - 0.9]) { put(x, -1, 0.4, 1.3, HIGH + 0.02, 0.12, 'gun', 0.03); put(x + 0.12, 0.02, 0.16, 0.16, HIGH + 0.14, 0.012, 'signal', 0); } }
+
+  // The workshop: a belt that goes into the wall, a machine over its end, and a console on the hull
+  { const { stand, console: [x, y, w, d], belt: [bx, by, bw, bd] } = posts.workshop; disc(stand, 1.5, top0, 0.012, 'dark'); ring(stand, 1.28, 1.42, top0 + 0.012, 0.008, 'bonedim');
+    put(bx, by, bw, bd, top0, 0.02, 'well', 0); for (let i = 0; i < 8; i++) put(bx + 0.08 + i * 0.52, by + 0.22, 0.42, bd - 0.44, top0 + 0.02, 0.02, i % 2 ? 'gun' : 'dark', 0.01); for (const e of [by, by + bd - 0.18]) put(bx, e, bw, 0.18, top0, 0.1, 'bare', 0.012); put(bx - 0.14, by + 0.1, 0.24, bd - 0.2, top0, 0.07, 'gun', 0.02);
+    put(bx + bw - 1.1, by - 0.35, 1.1, bd + 0.7, 0.42, 0.22, 'red', 0.03); put(bx + bw - 1.18, by - 0.1, 0.14, bd + 0.2, 0.36, 0.3, 'gun', 0.02); put(bx + bw - 0.85, by + 0.1, 0.6, bd - 0.2, 0.64, 0.03, 'dark', 0.01); for (let i = 0; i < 4; i++) put(bx + bw - 0.75, by + 0.3 + i * 0.45, 0.4, 0.16, 0.67, 0.01, 'glowline', 0);
+    put(x, y, w, d, 0, 0.46, 'dark', 0.05); put(x + 0.2, y + 0.5, w - 0.4, d - 0.65, 0.46, 0.012, 'well', 0); put(x + 1.3, y + 0.56, 1.8, d - 0.8, 0.472, 0.01, 'screen', 0); for (const q of [0.3, 3.2]) put(x + q, y + 0.62, 0.9, d - 0.92, 0.472, 0.01, 'screen2', 0); for (let i = 0; i < 6; i++) put(x + 0.4 + i * 0.62, y + 0.14, 0.4, 0.2, 0.46, 0.02, i % 3 === 1 ? 'bone' : 'gun', 0.006); }
+  cable([[52.5, 4.9], [52.5, 5.9], [54.6, 5.9]]);
 
   // Navigation: a console with the map on it, in pale light
   { const { stand, console: [x, y, w, d] } = posts.navigator; put(x, y, w, d, 0, 0.46, 'dark', 0.05); put(x + 0.25, y + 0.55, w - 0.5, d - 0.75, 0.46, 0.012, 'well', 0); put(x + w / 2 - 1.3, y + 0.62, 2.6, d - 0.89, 0.472, 0.01, 'screen', 0); for (const q of [0.5, w - 1.9]) put(x + q, y + 0.7, 1.4, d - 1.05, 0.472, 0.01, 'screen2', 0); for (let i = 0; i < 9; i++) put(x + 0.5 + i * 0.68, y + 0.16, 0.42, 0.2, 0.46, 0.02, i % 4 === 1 ? 'bone' : 'gun', 0.006); disc(stand, 1.5, top0, 0.012, 'dark'); ring(stand, 1.28, 1.42, top0 + 0.012, 0.008, 'bonedim'); }
@@ -392,7 +404,7 @@ if (open) {
   for (const [x, y] of [[9.3, 11], [5.8, 7.6], [5.8, 14.4], [2.4, 8], [2.4, 14]]) lamp(x, y, '#ff7a45', 8, 0.8); lamp(8.6, 2.4, '#ffc79a', 7); lamp(8.6, 19.6, '#ffc79a', 7);
   for (let x = 30; x < 118; x += 11) lamp(x, 11, '#ffd2a0', 11);
   for (const { stand: [x, y] } of GUNS) { lamp(x - 5, y, '#ffc79a', 8); lamp(x + 6, y, '#ffc79a', 8); }
-  lamp(90, 4, '#ffb27a', 8); lamp(87, 18, '#bfe9ff', 9); lamp(95, 18.5, '#bfe9ff', 6);
+  lamp(90, 4, '#ffb27a', 8); lamp(80.5, 3, '#cfe6ff', 9); lamp(50.5, 18.4, '#ffd2a0', 7); lamp(87, 18, '#bfe9ff', 9); lamp(95, 18.5, '#bfe9ff', 6);
   for (const [x, y] of [[125, 5], [125, 16.5], [135, 11], [143, 6], [143, 16]]) lamp(x, y, '#cfe6ff', 11);
 }
 /** An extinguisher that lies from a to b, its valve at b. `k` is the length of a unit. */
@@ -413,6 +425,16 @@ if (piece === 'door') {
     for (const o of [0.5, 0.86]) { const [x, y] = G([WIDE / 2, DEEP / 2 + s * o]), k = -s; block(world(x, y, 0.59), [[-0.3, 0.02 * k], [0, 0.2 * k], [0.3, 0.02 * k], [0.3, -0.13 * k], [0, 0.05 * k], [-0.3, -0.13 * k]].map(([a, b]) => [a * U, b * U]), 0.03, 'bone', 0.006); }
     at(0, s * 0.12, 0.88, 0.2, 0.3, 0.36, 'gun', 0.02); at(0, s * 0.03, 0.8, 0.05, 0.3, 0.33, 'rubber', 0.004);
   }
+}
+
+// ---------- a crate with parts in it, instead of the ship: what the crew drags to the workshop
+if (piece === 'crate') {
+  for (const list of [V, F, K]) list.length = 0;
+  const at = (x, y, w, d, z, h, key, inset = 0.015, cut = 0) => block(world(...G([WIDE / 2 + x, DEEP / 2 + y]), z), rect(w * U, d * U, cut * U), h, key, inset);
+  at(0, 0, 1.5, 1.5, 0, 0.4, 'dark', 0.02, 0.12); at(0, 0, 1.2, 1.2, 0.4, 0.03, 'gun', 0.01, 0.06);
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) at(x * 0.58, y * 0.58, 0.42, 0.42, 0.36, 0.12, 'bone', 0.02, 0.1);
+  for (const s of [-1, 1]) { at(s * 0.62, 0, 0.2, 0.62, 0.38, 0.06, 'red', 0.012); at(0, s * 0.62, 0.62, 0.2, 0.38, 0.06, 'red', 0.012); }
+  at(0, 0, 0.74, 0.74, 0.42, 0.05, 'dark', 0.014, 0.16); for (const o of [-0.17, 0, 0.17]) at(0, o, 0.46, 0.07, 0.47, 0.012, 'glowline', 0);
 }
 
 const mesh = D.meshes.new('cinder');

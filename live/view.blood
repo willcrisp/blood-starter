@@ -128,7 +128,7 @@ pub fn View.start(mut v: View) { if v.online { v.say(.Start) } }
 pub fn View.back(mut v: View) { if v.online { v.say(.Back) } }
 
 /// How we push from now on.
-pub fn View.push(mut v: View, x: u8, y: u8, grab: bool, work: bool) { v.beat.act = Push { x: std.num.min(x, MOST), y: std.num.min(y, MOST), grab, work } }
+pub fn View.push(mut v: View, x: u8, y: u8, grab: bool, work: bool, pick: u8) { v.beat.act = Push { x: std.num.min(x, MOST), y: std.num.min(y, MOST), grab, work, pick } }
 
 // ---- Where everyone is ----
 
@@ -152,7 +152,18 @@ priv fn View.play(mut v: View, act: Push) {
         if v.space.bodies[i].id == v.you { v.space.bodies[i].push = act }
         v.shown[i].was = place_of(v.space.bodies[i])
     }
+    let ids: Vec<u64> = []
+    for b in v.space.bodies { ids.push(b.id) }
     step(mut v.space)
+    // Crates come on board, and go into the ship. Whatever is left keeps how it is drawn.
+    if ids.len() != v.space.bodies.len() || ids.len() > 0 && ids[ids.len() - 1] != v.space.bodies[ids.len() - 1].id {
+        let old = std.mem.replace(mut v.shown, [])
+        for b in v.space.bodies {
+            let new = Shown { was: place_of(b), drift: NO_DRIFT }
+            for k in 0..ids.len() { if ids[k] == b.id { new = old[k] } }
+            v.shown.push(new)
+        }
+    }
     // Who comes to somewhere else is there at once, and doesn't fly through the ship.
     for i in 0..v.space.bodies.len() {
         let b = v.space.bodies[i]
@@ -203,7 +214,7 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
 pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     while v.is_started && v.beat.is_due(now) {
         let act = v.beat.act
-        if v.beat.says(now) { v.say(.Push { round: v.round, n: v.beat.n, at: v.beat.at, x: act.x, y: act.y, grab: act.grab, work: act.work }) }
+        if v.beat.says(now) { v.say(.Push { round: v.round, n: v.beat.n, at: v.beat.at, x: act.x, y: act.y, grab: act.grab, work: act.work, pick: act.pick }) }
         v.play(act)
         v.beat.next()
     }
@@ -222,6 +233,9 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     ship.angle -= ship.spin * early
     let s = v.space
     for x in [s.hull.to_f64(), s.foe_hull.to_f64(), s.mission.guard.to_f64(), s.over.to_f64(), ship.angle, s.time.to_f64() * MOMENT, cold_at(s.time), s.mission.at.to_f64(), s.mission.taken.to_f64() / TAKE.to_f64(), s.mission.opened.to_f64() / OPEN.to_f64(), s.holes.len().to_f64(), s.fires.len().to_f64(), s.shells.len().to_f64(), if s.is_awake { 1.0 } else { 0.0 }] { put(mut out, x) }
+    let f = s.fit
+    for x in [f.speed, f.turning, f.brakes, f.foam, f.shield, f.crates, f.made, f.up] { put(mut out, x.to_f64()) }
+    put(mut out, f.charge.to_f64() / CHARGE.to_f64())
     for gun in s.guns { for x in [gun.aim, gun.heat.to_f64() / HOT.to_f64(), if gun.is_jammed { 1.0 } else { 0.0 }] { put(mut out, x) } }
     for x in s.air { put(mut out, x) }
     for p in s.mission.places { for x in [p.x, p.y, number_of(p.kind), if p.is_done { 1.0 } else { 0.0 }, if p.is_free { 1.0 } else { 0.0 }] { put(mut out, x) } }
