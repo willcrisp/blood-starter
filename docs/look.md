@@ -49,6 +49,7 @@ Each family has a color of its own, and a shape that can be told from the others
 - **Each room has a floor of its own,** always dark: greenish for the air, rusty for the engine room, brown for the guns, dusty for the supplies, blue for the star map and the helm. They are worn where people run, and dirty where they don't.
 - **Clutter is along the walls,** low and dull, and tells who lives there. The middle of a room stays free.
 - **The engine room has the largest warm light on board,** the reactor, whitest in the middle. The game adds its glow, which grows while the engines push. Everything hot in there leads to it.
+- **Doors slide open by themselves** when somebody comes near, to the engine room and to the helm, and never stop anyone. They are heard, *shh*, and louder from nearby.
 - **The helm is a bridge** for twenty officers, who are gone. Its screens show curves, circles and lines in pale light, never words or anything that one could use, and they stand still.
 - **Floors are darker than walls,** and walls darker than people. People, cells and holes have to stand out.
 
