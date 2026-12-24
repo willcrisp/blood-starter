@@ -13,7 +13,7 @@ pub const FOE: u64 = 64_001
 const FOE_THRUST: f64 = 10.0
 const FOE_TURN: f64 = 0.6
 const SIDE: u64 = 700
-/// Our ship can get faster and brake harder, and then it does as well: by this much for each step of either.
+/// Our engines and brakes can get stronger, and then it does as well: by this much for each step of either.
 const KEEPS_UP: f64 = 2.0
 /// How fast the leviathan swims around us, in radians a second.
 const AROUND: f64 = 0.09

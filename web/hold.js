@@ -521,9 +521,10 @@ export function hold(main, room) {
     const ratio = devicePixelRatio, long = Math.hypot(canvas.width, canvas.height), unit = scale * ratio;
     c.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2);
     c.rotate(-heading);
-    const wrap = (x, long) => ((x % long) + long) % long;
+    // The faster, the longer their trails, or one wouldn't see how fast it is.
+    const wrap = (x, long) => ((x % long) + long) % long, trail = 0.03 + Math.min(Math.hypot(ship.vx, ship.vy), 150) * 0.0008;
     for (const { x, y, depth } of STARS) {
-      const size = depth * 2.4 * ratio, dx = ship.vx * depth * unit * 0.03, dy = ship.vy * depth * unit * 0.03;
+      const size = depth * 2.4 * ratio, dx = ship.vx * depth * unit * trail, dy = ship.vy * depth * unit * trail;
       const sx = wrap(x * long - ship.x * depth * unit, long) - long / 2, sy = wrap(y * long - ship.y * depth * unit, long) - long / 2;
       c.strokeStyle = depth > 0.45 ? "#eadccb" : "#8a5a5e";
       c.lineWidth = size;
@@ -1362,6 +1363,16 @@ export function hold(main, room) {
       c.fillRect(px - 1, y + 6, 2, isLong ? 12 : 7);
       const round = ((at % 360) + 360) % 360;
       if (at % 30 === 0) say({ 0: "N", 90: "E", 180: "S", 270: "W" }[round] ?? round, px, y + 29, 14, round % 90 ? "#a2a2a2" : "#ff4258");
+    }
+    // Which way it really flies, when that isn't where the bow points: two small marks around the place on the tape. Further round than the tape goes, they are at its end.
+    const along = ship.vx * Math.cos(heading) + ship.vy * Math.sin(heading), across = ship.vy * Math.cos(heading) - ship.vx * Math.sin(heading), slip = Math.atan2(across, along);
+    if (along > 0 && Math.hypot(along, across) > SLOW / 2 && Math.abs(slip) > 0.05) {
+      const px = x + Math.max(16 - wide / 2, Math.min(wide / 2 - 16, slip * (180 / Math.PI) * each));
+      c.strokeStyle = "#bfe9ff";
+      c.lineWidth = 2.5;
+      c.beginPath();
+      for (const side of [-1, 1]) for (const [k, [dx, dy]] of [[5, 5], [9, 11], [5, 17]].entries()) c[k ? "lineTo" : "moveTo"](px + dx * side, y + dy);
+      c.stroke();
     }
     c.restore();
     c.fillStyle = "#ff4258";

@@ -4,8 +4,8 @@
 import { el } from "./kit.js";
 
 const STEPS = 3, ARMOR = 1 / 3;
-/** How fast the ship is without anything built in, `SLOW` in web/mission.js for 1 km/s, and how much it brakes: `CRUISE` and `THRUST` in live/space.blood. */
-const CRUISE = 16, SLOW = 6, THRUST = 7;
+/** How much faster the ship gets in a second without anything built in, and how much slower: `THRUST` in live/space.blood. `SLOW` in web/mission.js is 1 km/s. */
+const SLOW = 6, THRUST = 7;
 const degrees = (angle) => Math.round((angle * 180) / Math.PI);
 
 /** The signs of what can be made better, as lines in a square of 24 by 24. */
@@ -25,9 +25,9 @@ const LINES = {
 
 /** What the ship itself can get, in the same order as in live/fit.blood: what it is called in `space.fit`, its word, and what each step gives, of everything that is built in. */
 export const BARS = [
-  ["speed", "Speed", (step) => `${((CRUISE + 4 * step) / SLOW).toFixed(1)} km/s`],
+  ["speed", "Engines", (step) => `+${((THRUST + 1.5 * step) / SLOW).toFixed(1)} km/s each second`],
   ["turning", "Turning", (step) => `${degrees(0.25 + 0.05 * step)}°/s`],
-  ["brakes", "Brakes", (step, fit) => `${((CRUISE + 4 * fit.speed) / (THRUST + 2 * step)).toFixed(1)} s to stop`],
+  ["brakes", "Brakes", (step) => `\u2212${((THRUST + 2 * step) / SLOW).toFixed(1)} km/s each second`],
   ["foam", "Foam", (step) => ["None", "Slows fires", "Kills fires", "Kills them fast"][step]],
   ["shield", "Shields", (step) => (step ? `Stops ${step}` : "None")],
 ];

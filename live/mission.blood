@@ -26,12 +26,14 @@ pub const RADAR: f64 = 480.0
 /// The ship leaves a mark on the star map where there is none within this distance, and never more than `MARKS`. That is more than fit into a run.
 const APART: f64 = 200.0
 pub const MARKS: u64 = 200
+/// It leaves none further than this from the straight way.
+const OFF_MAP: f64 = 1500.0
 /// A star has blown up here, straight behind the ship, and its blast is a ring that grows from it. The further away the star, the straighter the ring.
 pub const STAR: Spot = Spot { x: -2400.0, y: 0.0 }
-/// The blast starts this far behind the ship, and grows by so many units in a second. The ship is three times as fast, but has to stop. A crew that goes straight and wins its fights needs 7 or 8 minutes to get through, one that takes detours up to twice that, and the blast is at the Gate after 21, so that there is time for a few. It takes a bit longer to places off to the side.
+/// The blast starts this far behind the ship, and grows by so many units in a second. The ship is much faster, but has to stop. A practiced crew that takes a detour and wins its fights needs 7 to 11 minutes to get through, and the blast is at the Gate after 16, so that there is time for a few mistakes. It takes a bit longer to places off to the side.
 /// In it, the hull cracks every `CRACK` moments.
 const BEHIND: f64 = 1400.0
-const GROWTH: f64 = 5.0
+const GROWTH: f64 = 6.5
 const CRACK: u64 = 100
 
 /// What a place is. Whoever guards a core wants its warmth: ticks in a wreck, a sentinel at a station, raiders with a core in their hold,
@@ -176,6 +178,8 @@ priv fn Mission.look(mut m: Mission, x: f64, y: f64) {
     for p in mut m.places { if way_to(p, x, y) < RADAR { p.is_known = true } }
     // As exact as it is sent, so that pages leave the same marks.
     let here = Spot { x: std.num.clamp(x.round(), -32_000.0, 32_000.0), y: std.num.clamp(y.round(), -32_000.0, 32_000.0) }
+    // Out there is nothing to see, and with no top speed one gets far.
+    if here.x < -OFF_MAP || here.x > m.places[GATE].x + OFF_MAP || here.y.abs() > OFF_MAP { return }
     if m.trail.len() >= MARKS || m.trail.any({ s => (s.x - here.x) * (s.x - here.x) + (s.y - here.y) * (s.y - here.y) < APART * APART }) { return }
     m.trail.push(here)
 }

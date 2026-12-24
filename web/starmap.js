@@ -6,6 +6,8 @@ import { drawBlastMap, gapTo } from "./blast.js";
 /** `RADAR` in live/mission.blood, and from where to where the map goes, in units of space. */
 const RADAR = 480, MAP = { left: -360, right: 5340, top: -960, bottom: 960 };
 const PALE = "191 233 255", GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / 3), NOWHERE = 255;
+/** How much slower the brakes make the ship in a second, without anything built in: `THRUST` in live/space.blood. */
+const THRUST = 7;
 /** How places are called, and their color. */
 const NAMES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], barge: ["BARGE", "#ffc46a"], gate: ["GATE", "#eadccb"], salvage: ["SALVAGE", "#d8d0c2"] };
 /** Where a tougher guard is, which one can also feel from afar: larger and hotter than the others. */
@@ -251,6 +253,19 @@ export function starMap(c, { pictures, drawPanel, say, degrees, three }) {
       c.lineTo(sx + cos * wide, sy + sin * wide);
       c.stroke();
       c.setLineDash([]);
+      // Where it would come to rest if whoever steers braked now. The navigator says when.
+      const pace = Math.hypot(ship.vx, ship.vy), rest = (pace * pace) / (2 * (THRUST + 2 * space.fit.brakes)) * one;
+      if (rest > 6) {
+        const [ux, uy] = [ship.vx / pace, ship.vy / pace], [ex, ey] = [sx + ux * rest, sy + uy * rest];
+        c.strokeStyle = `rgb(${PALE} / 0.95)`;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(sx, sy);
+        c.lineTo(ex, ey);
+        c.moveTo(ex - uy * 7, ey + ux * 7);
+        c.lineTo(ex + uy * 7, ey - ux * 7);
+        c.stroke();
+      }
 
       for (const [i, place] of space.places.entries()) {
         const isNew = !news.has(i);
@@ -334,7 +349,7 @@ export function starMap(c, { pictures, drawPanel, say, degrees, three }) {
       c.fillStyle = "#4a4e57";
       c.fillRect(x0, y0 + high, wide, 1);
       const y = y0 + high + foot / 2 + 1;
-      say(`WE FLY ${three(degrees(space.heading))}`, x0 + wide * 0.3, y, Math.min(24, wide / 18), "#a2a2a2");
+      say(`BOW ${three(degrees(space.heading))}`, x0 + wide * 0.3, y, Math.min(24, wide / 18), "#a2a2a2");
       say(`${to.name.replace("NPC ", "")} ${three(degrees(Math.atan2(to.y - ship.y, to.x - ship.x)))}`, x0 + wide * 0.7, y, Math.min(30, wide / 14), to.color);
     },
   };

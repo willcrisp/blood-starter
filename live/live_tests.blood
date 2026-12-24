@@ -286,23 +286,55 @@ test "the helm: with power, one steers, the ship keeps its speed, loose cells sl
     assert all[3].vy == 0.0 && all[3].spin == 0.0 && !has_power(all, HELM)
 }
 
-test "a turn: the ship flies where its bow points, never too fast, and stops turning when nobody turns it" {
+test "a turn: under power the ship comes round to where its bow points, and stops turning when nobody turns it" {
     let all: Vec<Body> = [
         Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 30, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
         Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
     ]
     for _i in 0..100u64 { run(mut all, Fit.new()) }
     let ship = all[2]
-    assert ship.angle > 0.7 && ship.angle < TURNING * 5.0 && (ship.vx * ship.vx + ship.vy * ship.vy).sqrt() < CRUISE + 0.01
-    all[0].push = REST
-    for _i in 0..100u64 { run(mut all, Fit.new()) }
+    assert ship.angle > 0.7 && ship.angle < TURNING * 5.0
+    all[0].push = Push { x: 15, y: 0, grab: false, work: true, pick: 0 }
+    for _i in 0..160u64 { run(mut all, Fit.new()) }
     ship = all[2]
-    let to = turned(1.0, 0.0, ship.angle)
-    assert ship.spin == 0.0 && (ship.vx - to.x * CRUISE).abs() < 0.01 && (ship.vy - to.y * CRUISE).abs() < 0.01
+    let way = turned(ship.vx, ship.vy, -ship.angle)
+    assert ship.spin == 0.0 && way.x > 60.0 && way.y.abs() < 0.01
     // A place on board and the same one in space
     let at = to_space(ship, 3.0, 4.0)
     let back = to_deck(ship, at.x, at.y)
     assert (back.x - 3.0).abs() < 0.000_001 && (back.y - 4.0).abs() < 0.000_001
+}
+
+test "space: no top speed, nothing changes without the engines, and one can turn around and burn to stop" {
+    let all: Vec<Body> = [
+        Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+    ]
+    // Each second makes it as much faster as the one before.
+    for k in 1..=30u64 {
+        for _i in 0..20u64 { run(mut all, Fit.new()) }
+        assert (all[2].vx - THRUST * k.to_f64()).abs() < 0.001
+    }
+    // It turns around, and flies on as it did.
+    all[0].push = Push { x: 30, y: 15, grab: false, work: true, pick: 0 }
+    while all[2].angle < 2.9 { run(mut all, Fit.new()) }
+    all[0].push = Push { x: 15, y: 15, grab: false, work: true, pick: 0 }
+    for _i in 0..60u64 { run(mut all, Fit.new()) }
+    assert (all[2].vx - THRUST * 30.0).abs() < 0.001 && all[2].vy.abs() < 0.001 && all[2].spin == 0.0
+    // The brakes don't work backwards, and never stop it all at once.
+    all[0].push.y = 30
+    let before = all[2].vx
+    run(mut all, Fit.new())
+    assert (all[2].vx - before).abs() < 0.5
+    // Now the engines are the brakes.
+    all[0].push.y = 0
+    for _i in 0..20u64 { run(mut all, Fit.new()) }
+    assert all[2].vx < before - THRUST * 0.9
+    // Whoever holds the brakes ends up nearly still, however fast it was.
+    all[2].angle = 0.0
+    all[0].push.y = 30
+    for _i in 0..1000u64 { run(mut all, Fit.new()) }
+    assert (all[2].vx * all[2].vx + all[2].vy * all[2].vy).sqrt() < ASTERN + 0.01
 }
 
 test "a cell that comes near a socket goes in, and one person can take it out" {

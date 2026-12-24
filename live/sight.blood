@@ -18,10 +18,10 @@ const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
 /// A mark of `Mission.trail`, in whole units of space. They come after the shells, and then the swarm and the bodies.
 const MARK: u64 = 4
-/// One of a swarm: where it is from our ship and how fast it flies along with it, in steps of 1/64 and 1/512, so as far as 512 and up to 64.
+/// One of a swarm: where it is from our ship and how fast it flies along with it, in steps of 1/64, so as far as 512 and up to 512, as our ship can come by at any speed.
 const SMALL_BYTES: u64 = 11
 const NEAR_SHIP: f64 = 64.0
-const FLYING: f64 = 512.0
+const FLYING: f64 = 64.0
 
 priv fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
 priv fn part(bytes: [u8], at: u64, scale: f64) -> f64 { (two(bytes, at).to_f64() - 32_768.0) / scale }
