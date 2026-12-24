@@ -164,10 +164,11 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .pad:not(.main) { color: var(--quiet); }
 .pad.gone { scale: .6; opacity: 0; pointer-events: none; }
 .pad:active:not(:disabled) { translate: 0; scale: .93; }
-.pad.away { --fill: var(--plate); right: 37px; bottom: 176px; width: 74px; height: 74px; color: var(--ink); background: var(--edge); font-size: 13px; }
-.pad.away svg { width: 24px; }
+.pad:is(.away, .again) { --fill: var(--plate); right: 37px; bottom: 176px; width: 74px; height: 74px; color: var(--ink); background: var(--edge); font-size: 13px; }
+.pad:is(.away, .again) svg { width: 24px; }
+.pad.again { right: 138px; bottom: 73px; }
 /* On its side, there is no room above it */
-@media (max-height: 480px) { .pad { bottom: 40px; } .pad.away { right: 138px; bottom: 40px; } .pad.away:has(+ .use.gone) { right: 14px; } .stick { translate: 92px calc(100dvh - 104px); } }
+@media (max-height: 480px) { .pad { bottom: 40px; } .pad.away { right: 138px; bottom: 40px; } .pad.away:has(+ .use.gone) { right: 14px; } .pad.again { right: 224px; bottom: 40px; } .stick { translate: 92px calc(100dvh - 104px); } }
 
 /* The mission: what to do, large at the start, and then only the cores in a corner */
 .brief { position: absolute; top: 16%; left: 0; right: 0; padding: 56px 16px; background: linear-gradient(#0000, #050507d8 30% 70%, #0000); text-align: center; pointer-events: none; text-shadow: 0 2px 0 #000, 0 0 24px #000, 0 0 60px #000; transition: opacity .8s; }

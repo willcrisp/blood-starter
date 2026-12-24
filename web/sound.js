@@ -176,6 +176,14 @@ export function boom(on, at, loud, side) {
   tone(on, all, at + 0.04, { type: "triangle", from: about(210), till: 190, loud: 0.08, long: 1.1 });
 }
 
+/** A shell goes into the main cannon: it slides in, and the breech falls shut. */
+export function shell(on, at, loud, side) {
+  const all = spot(on, at, 0.6, loud * 0.4, side);
+  puff(on, all, at, { from: 500, till: 1100, Q: 2, loud: 0.35, long: 0.2, attack: 0.08 });
+  puff(on, all, at + 0.22, { from: 900, till: 300, Q: 1.5, loud: 0.9, long: 0.07 });
+  tone(on, all, at + 0.22, { from: 130, till: 70, loud: 0.9, long: 0.2 });
+}
+
 /** The rail gun: a crack, and then a deep push that rolls away. */
 export function rail(on, at, loud, side) {
   if (clip(on, at, ["rail"], loud * 0.17, side)) return;

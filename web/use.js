@@ -17,10 +17,11 @@ export const SIGNS = {
   spray: "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z",
   build: "M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5M5.3 5.3l3.5 3.5M15.2 15.2l3.5 3.5M18.7 5.3l-3.5 3.5M8.8 15.2l-3.5 3.5",
   crate: "M4 7.5l8-4 8 4v9l-8 4-8-4zM4 7.5l8 4 8-4M12 11.5v9",
+  reload: "M19.5 12a7.5 7.5 0 1 1-2.4-5.5M17.5 2v5h-5",
   leave: "M6 6l12 12M18 6 6 18",
 };
 /** What the button says, in one word. */
-export const WORDS = { power: "No power", steer: "Steer", gun: "Gun", cannon: "Cannon", shoot: "Shoot", map: "Map", take: "Take", drop: "Drop", patch: "Patch", spray: "Spray", build: "Build", leave: "Leave" };
+export const WORDS = { power: "No power", steer: "Steer", gun: "Gun", cannon: "Cannon", shoot: "Shoot", map: "Map", take: "Take", drop: "Drop", patch: "Patch", spray: "Spray", build: "Build", reload: "Reload", leave: "Leave" };
 
 /** So far the stick goes from its middle, in pixels, and less than this part of it counts as nothing. */
 const FAR = 52, STILL = 0.16;
@@ -53,8 +54,8 @@ function pad(name, onpress, onrelease = () => {}) {
   };
 }
 
-/** The stick and the buttons. `onuse` gets what the button said when it was pressed, and `onleave` is for the small one above it, at a post. */
-export function thumbs(main, { onuse, onleave }) {
+/** The stick and the buttons. `onuse` gets what the button said when it was pressed, `onleave` is for the small one above it, at a post, and `onreload` for the one next to it, at the cannon. */
+export function thumbs(main, { onuse, onleave, onreload }) {
   const knob = el("i", {}), base = el("div", { class: "stick", ariaHidden: "true" }, knob);
   let finger = null, from = [0, 0];
   const self = {
@@ -88,12 +89,13 @@ export function thumbs(main, { onuse, onleave }) {
       base.style.translate = knob.style.translate = "";
       base.classList.remove("held");
     },
-    /** What the buttons are for now: `use` and `isOff` for the large one, and whether we are at a post, and need the stick. */
-    show({ use = null, isOff = false, isPost = false, hasStick = true }) {
+    /** What the buttons are for now: `use` and `isOff` for the large one, whether we are at a post, need the stick, and can load. */
+    show({ use = null, isOff = false, isPost = false, hasStick = true, canReload = false }) {
       main.classList.toggle("touch", self.isTouch);
       base.classList.toggle("gone", !hasStick);
       large.show(use, isOff);
       small.show(isPost ? "leave" : null);
+      again.show(canReload ? "reload" : null);
     },
   };
   const large = pad("use", (kind) => {
@@ -101,6 +103,7 @@ export function thumbs(main, { onuse, onleave }) {
     if (kind) onuse(kind);
   }, () => (self.isDown = false));
   const small = pad("away", onleave);
-  main.append(base, small.node, large.node);
+  const again = pad("again", onreload);
+  main.append(base, again.node, small.node, large.node);
   return self;
 }

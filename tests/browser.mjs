@@ -476,9 +476,27 @@ const tests = {
     await wait(1200);
     await ann.mouse.move(450, 650);
     await until("the cannon to turn there, for both", async () => (await cannon(ann)).aim > 1.4 && (await cannon(bob)).aim > 1.4);
+    // One click is one shot, however short it is, and a second one right after it isn't lost.
+    const booms = async (count) => (await sounds(ann, "boom")) === count && (await sounds(bob, "boom")) === count;
+    await ann.mouse.click(450, 650);
+    await until("a shot, for both", () => booms(1));
+    await wait(900);
+    assert.equal((await cannon(ann)).shots, 2);
+    await ann.keyboard.press("KeyR");
+    await until("it to load, for both", async () => (await cannon(ann)).load > 0.5 && (await cannon(bob)).load > 0.5);
+    await ann.mouse.click(450, 650);
+    await until("all three to be back", async () => (await cannon(ann)).shots === 3 && (await cannon(bob)).shots === 3);
+    assert.ok(await booms(1), "it shot while it was loading");
+    await ann.mouse.click(450, 650);
+    await ann.mouse.click(450, 650);
+    await until("two more", () => booms(3));
+    await wait(900);
+    assert.equal((await cannon(ann)).shots, 1);
+    await ann.keyboard.press("KeyR");
+    await until("all three again", async () => (await cannon(ann)).shots === 3);
     await ann.mouse.down();
-    await until("a shot, for both", async () => (await sounds(ann, "boom")) === 1 && (await sounds(bob, "boom")) === 1);
-    assert.ok((await cannon(ann)).load > 0.5);
+    await until("three, one after the other", () => booms(6));
+    assert.ok((await cannon(ann)).shots === 0 && (await cannon(ann)).load > 0.8);
     await ann.mouse.up();
     // Walking away is enough to leave it.
     await go(ann, 68, 8.55);
@@ -501,7 +519,11 @@ const tests = {
     await until("the cannon to point up", async () => Math.abs((await cannon()).aim + Math.PI / 2) < 0.05);
     await finger("touchEnd", 1);
     await press();
-    await until("a shot", async () => (await cannon()).load > 0);
+    await until("a shot", async () => (await cannon()).shots === 2);
+    await until("the button to load", () => page.locator(".again:not(.gone)").count());
+    await press(".again");
+    await until("it to load", async () => (await cannon()).load > 0.5);
+    assert.equal(await page.locator(".again:not(.gone)").count(), 0);
     await press(".away");
     await walk(68.5, 8.55);
     await walk(80, 8.55);
@@ -805,9 +827,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([22, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([23, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [22, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [23, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
