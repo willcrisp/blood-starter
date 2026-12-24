@@ -1,4 +1,4 @@
-/// What the crew has built into the ship in this run, in the workshop: how fast it flies, turns and brakes, foam against fires, and shields.
+/// What the crew has built into the ship in this run, in the workshop: how hard its engines push, how fast it turns and brakes, foam against fires, and shields.
 ///
 /// It is paid with crates. Beaten guards leave them, they come on board through the airlock, somebody drags them to the belt in the workshop, and whoever stands at the bench there
 /// spends them, one for each step. `battle.blood` brings them, and does what the foam and the shields do. No clock and no dice in here either.
@@ -34,8 +34,8 @@ pub struct Fit {
 
 pub fn Fit.new() -> Fit { Fit { speed: 0, turning: 0, brakes: 0, foam: 0, shield: 0, crates: 0, made: 0, up: 0, charge: 0 } }
 
-/// How fast the ship flies at most, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes take away in one.
-pub fn Fit.cruise(f: Fit) -> f64 { CRUISE + 4.0 * f.speed.to_f64() }
+/// How much faster the engines make the ship in a second, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes take away in one.
+pub fn Fit.thrust(f: Fit) -> f64 { THRUST + 1.5 * f.speed.to_f64() }
 pub fn Fit.turn(f: Fit) -> f64 { TURNING + 0.05 * f.turning.to_f64() }
 pub fn Fit.swing(f: Fit) -> f64 { SWING + 0.03 * f.turning.to_f64() }
 /// At most a little less than what a socket holds a cell with while someone has it in their hands (`SOCKET_GRIP`).

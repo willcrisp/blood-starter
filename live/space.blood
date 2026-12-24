@@ -87,8 +87,8 @@ const SOCKET_GRIP: f64 = 14.0
 pub const SEAT: Spot = Spot { x: 143.0, y: 11.0 }
 pub const SEAT_REACH: f64 = 2.6
 pub const THRUST: f64 = 7.0
-/// How fast it flies at most, ahead and back. It goes where the bow points: small engines take away what is left of another way, by this much in a second.
-pub const CRUISE: f64 = 16.0
+/// There is no top speed: as long as the engines burn, it gets faster. Only the brakes stop by themselves, once it goes back this fast, so that whoever holds them ends up nearly still.
+/// While the engines or the brakes burn, small ones at the sides take away what is left of another way, by this much in a second. Without them, it flies on as it did, wherever the bow points.
 const ASTERN: f64 = 4.0
 const SIDEWAYS: f64 = 5.0
 /// How fast it turns at most, in radians a second, and how much that changes in a second. The ship is long, so its ends go far: with more, nobody could stand at the helm.
@@ -442,8 +442,8 @@ priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
     busy
 }
 
-/// Flies the ship for `seconds`. Who steers turns it with the push to the side, and makes it faster or slower with the one up or down. It keeps its speed, as there is
-/// nothing in space to brake it. Whatever is on board stays behind, until feet, the floor or a socket take it along. That is also so when it starts or stops turning.
+/// Flies the ship for `seconds`. Who steers turns it with the push to the side, and makes it faster or slower with the one up or down. It keeps its speed and its way, as there is
+/// nothing in space to brake it, and never stops getting faster while the engines burn. Whatever is on board stays behind, until feet, the floor or a socket take it along. That is also so when it starts or stops turning.
 /// What a steady turn does is too little to matter.
 priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     let push = REST
@@ -462,9 +462,12 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
         b.angle += b.spin * seconds
         let v = turned(b.vx, b.vy, -b.angle)
         // Backwards are the brakes, as long as it still flies ahead.
-        let force = if to.y > 0.0 && v.x > 0.0 { fit.braking() } else { THRUST }
-        let ahead = std.num.clamp(v.x - to.y * force * seconds, -ASTERN, fit.cruise())
-        let aside = v.y - std.num.clamp(v.y, -SIDEWAYS * seconds, SIDEWAYS * seconds)
+        let force = if to.y <= 0.0 { fit.thrust() } else if v.x > 0.0 { fit.braking() } else { THRUST }
+        let ahead = v.x - to.y * force * seconds
+        // Whoever turned around at speed goes back much faster than the brakes ever would, and they don't change that.
+        if to.y > 0.0 { ahead = std.num.max(ahead, std.num.min(v.x, -ASTERN)) }
+        let trim = std.num.min(to.y.abs() * 1.5, 1.0) * SIDEWAYS * seconds
+        let aside = v.y - std.num.clamp(v.y, -trim, trim)
         gain = Spot { x: ahead - v.x, y: aside - v.y }
         let new = turned(ahead, aside, b.angle)
         b.vx = new.x

@@ -14,7 +14,7 @@ import { BARS, MAKES, valuesOf, workshop } from "./workshop.js";
 
 // The same as in live/space.blood and live/battle.blood.
 const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0.7, CAN = 65_100, CAN_REACH = 0.5, CRATE = 65_200, CRATE_REACH = 0.8, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
-const HULL = 20, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
+const HULL = 20, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
 const isCell = ({ id }) => id >= CELL && id < CAN, isCan = ({ id }) => id >= CAN && id < CRATE, isCrate = ({ id }) => id >= CRATE, reachOf = (it) => (isCrate(it) ? CRATE_REACH : isCan(it) ? CAN_REACH : CELL_REACH);
 /** The rooms, in the order of `air`: from where to where, and which of the `SOCKETS` gives them light. The hall, the supplies and the airlock always have some. */
 const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 76.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1], [76.5, 0, 84.5, 7]];
@@ -545,9 +545,10 @@ export function hold(main, room, { leave }) {
     const ratio = devicePixelRatio, long = Math.hypot(canvas.width, canvas.height), unit = scale * ratio;
     c.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2);
     c.rotate(-heading);
-    const wrap = (x, long) => ((x % long) + long) % long;
+    // The faster, the longer their trails, or one wouldn't see how fast it is.
+    const wrap = (x, long) => ((x % long) + long) % long, trail = 0.03 + Math.min(Math.hypot(ship.vx, ship.vy), 150) * 0.0008;
     for (const { x, y, depth } of STARS) {
-      const size = depth * 2.4 * ratio, dx = ship.vx * depth * unit * 0.03, dy = ship.vy * depth * unit * 0.03;
+      const size = depth * 2.4 * ratio, dx = ship.vx * depth * unit * trail, dy = ship.vy * depth * unit * trail;
       const sx = wrap(x * long - ship.x * depth * unit, long) - long / 2, sy = wrap(y * long - ship.y * depth * unit, long) - long / 2;
       c.strokeStyle = depth > 0.45 ? "#eadccb" : "#8a5a5e";
       c.lineWidth = size;
@@ -677,9 +678,9 @@ export function hold(main, room, { leave }) {
   /** How much each of the engines burns, from 0 to 1. A flame starts at once, but it takes a moment until it is as large as it gets. */
   const burns = { ahead: 0, brakes: 0, left: 0, right: 0 };
   function burn({ px, py, vx, vy }, space, seconds) {
-    // `px` is how it is turned, and `py` how it is slowed down. The engines never go out while it flies.
+    // `px` is how it is turned, and `py` how it is slowed down. Nothing brakes it out there, so while it only flies on, there is no more than a small light in the engines.
     const speed = Math.hypot(vx, vy);
-    const wanted = space.hull === 0 ? {} : { ahead: Math.max(-py, Math.min(1, speed / CRUISE) * 0.25), brakes: py, left: -px, right: px };
+    const wanted = space.hull === 0 ? {} : { ahead: Math.max(-py, Math.min(1, speed / 4) * 0.06), brakes: py, left: -px, right: px };
     for (const name of Object.keys(burns)) {
       const to = Math.max(0, wanted[name] ?? 0);
       burns[name] += (to - burns[name]) * (1 - Math.exp(-seconds / (name === "ahead" ? (to > burns[name] ? 0.4 : 0.55) : 0.12)));
@@ -1435,6 +1436,16 @@ export function hold(main, room, { leave }) {
       c.fillRect(px - 1, y + 6, 2, isLong ? 12 : 7);
       const round = ((at % 360) + 360) % 360;
       if (at % 30 === 0) say({ 0: "N", 90: "E", 180: "S", 270: "W" }[round] ?? round, px, y + 29, 14, round % 90 ? "#a2a2a2" : "#ff4258");
+    }
+    // Which way it really flies, when that isn't where the bow points: two small marks around the place on the tape. Further round than the tape goes, they are at its end.
+    const along = ship.vx * Math.cos(heading) + ship.vy * Math.sin(heading), across = ship.vy * Math.cos(heading) - ship.vx * Math.sin(heading), slip = Math.atan2(across, along);
+    if (along > 0 && Math.hypot(along, across) > SLOW / 2 && Math.abs(slip) > 0.05) {
+      const px = x + Math.max(16 - wide / 2, Math.min(wide / 2 - 16, slip * (180 / Math.PI) * each));
+      c.strokeStyle = "#bfe9ff";
+      c.lineWidth = 2.5;
+      c.beginPath();
+      for (const side of [-1, 1]) for (const [k, [dx, dy]] of [[5, 5], [9, 11], [5, 17]].entries()) c[k ? "lineTo" : "moveTo"](px + dx * side, y + dy);
+      c.stroke();
     }
     c.restore();
     c.fillStyle = "#ff4258";

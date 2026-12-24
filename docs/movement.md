@@ -66,6 +66,9 @@ Then draw it in `web/hold.js`, and raise `VERSION`.
 **How it feels** is mostly in two numbers: `SPEED`, and `GRIP`, how much feet can change it in a second. People start, turn and stop with the same grip, 1 g, so a stop from
 full speed takes a third of a second and a bit over a meter for real. More grip is snappier, less is ice. A ship over empty space has no grip at all, and only a push: that is a different `go`, not a different `beat`.
 
+**A ship without a top speed** (`fly`): the engines give it the same push for as long as they burn, and nothing else ever changes its speed. While they or the brakes burn, small ones at the sides bring its way round to where the bow points, so that turning
+is easy for whoever has never flown one. With hands off, it turns freely and flies on as it did, so one can turn around and burn to stop. Whoever steers sees the way it really flies as two marks on the compass, and the star map has a line to where it would come to rest if it braked now. `Sight` sends its speed exactly, and that of the swarm counted from it, so that both can be as high as they like.
+
 **A ship that people walk around in**: places on board count from the ship's corner, so when it flies, nobody's place changes. What they feel is that everything on board gets faster the other way, by as much as the ship does (`fly`).
 Feet make up for it, and a loose cell slides. The ship is a body like the others, so it gets the same prediction and smoothing, but is sent exactly, as it can be anywhere.
 

@@ -72,6 +72,7 @@ test "the bench: each crate buys one step, in order, and only for who stands the
     }
 }
 
+/// How fast it is after 6 seconds, and how many moments it takes to stop from there.
 priv fn stop_from_full(fit: Fit) -> (f64, u64) {
     let all: Vec<Body> = [at_work(1, SEAT, 15, 0, 0), resting(CELL, HELM.x, HELM.y), resting(SHIP, 0.0, 0.0)]
     for _i in 0..120u64 { run(mut all, fit) }
@@ -88,7 +89,7 @@ priv fn stop_from_full(fit: Fit) -> (f64, u64) {
     (most, took)
 }
 
-test "engines and brakes: a better ship is faster, turns faster, and still stops in the same time" {
+test "engines and brakes: a better ship gets faster sooner, turns faster, and still stops in the same time" {
     let plain = Fit.new()
     let best = plain
     best.speed = STEPS
@@ -96,7 +97,7 @@ test "engines and brakes: a better ship is faster, turns faster, and still stops
     best.turning = STEPS
     let a = stop_from_full(plain)
     let b = stop_from_full(best)
-    assert (a.0 - CRUISE).abs() < 0.01 && (b.0 - 28.0).abs() < 0.01
+    assert (a.0 - THRUST * 6.0).abs() < 0.01 && (b.0 - 11.5 * 6.0).abs() < 0.01
     assert b.1 <= a.1
     let fast = plain
     fast.speed = STEPS
