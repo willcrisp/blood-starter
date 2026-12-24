@@ -634,9 +634,9 @@ const tests = {
     await toHelm(bob);
     await bob.keyboard.press("KeyE");
     await wait(1500);
-    /** How many pixels are bright red and bright blue behind the engines. */
+    /** How many pixels are bright red and bright blue behind the engines, up to where the flames begin. */
     const fire = () => bob.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
-      const canvas = document.querySelector("main canvas"), { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width * 0.08, canvas.height), sum = [0, 0];
+      const canvas = document.querySelector("main canvas"), { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width * 0.11, canvas.height), sum = [0, 0];
       for (let i = 0; i < data.length; i += 4) {
         if (data[i] > 200) sum[0]++;
         // Not the violet of the blast, which has more red than green in it
@@ -644,17 +644,29 @@ const tests = {
       }
       done(sum);
     })));
-    const dark = await fire();
+    // The view goes from the room to the whole ship first, and the lights of the room are bright too.
+    let dark = await fire();
+    await until("the view to be still", async () => {
+      await wait(500);
+      const before = dark;
+      dark = await fire();
+      return Math.abs(dark[0] - before[0]) < 20 && Math.abs(dark[1] - before[1]) < 20;
+    });
     await bob.keyboard.down("KeyW");
     await bob.keyboard.down("KeyD");
     // They take a moment to grow, and longer where few frames are drawn.
-    await until("the flames to grow, with a blue core", async () => {
-      const lit = await fire();
-      return lit[0] > dark[0] + 100 && lit[1] > dark[1] + 50;
-    });
+    let lit;
+    try {
+      await until("the flames to grow, with a blue core", async () => {
+        lit = await fire();
+        return lit[0] > dark[0] + 100 && lit[1] > dark[1] + 50;
+      });
+    } catch (error) {
+      throw new Error(`Bright red and blue pixels: ${JSON.stringify({ dark, lit })}`, { cause: error });
+    }
+    await until("it to be too fast to take a core", async () => /^\d+\.\d km\/s$/.test(await pace(bob)));
+    // Long enough for the bow to be well ahead of the way it flies
     await wait(1000);
-    // Too fast to take a core.
-    assert.match(await pace(bob), /^\d+\.\d km\/s$/);
     for (const code of ["KeyW", "KeyD"]) await bob.keyboard.up(code);
     await wait(2000);
     const heading = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.heading));
