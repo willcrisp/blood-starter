@@ -103,8 +103,8 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0);
   }
 
-  /** The fight as `draw` last had it: `{ hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, guns: [{ aim, heat, isJammed }], air: [one for each room], places: [{ x, y, kind, isDone, isFree }], holes: [{ x, y, left }], fires: [{ x, y, size }], shells: [{ id, x, y,
-   * vx, vy, left, ours }] }` (see `Space` in `live/battle.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, and `taken` and `opened` go up to 1. */
+  /** The fight as `draw` last had it: `{ hull, foeHull, guard, isAwake, over, heading, seconds, coldX, at, taken, opened, guns: [{ aim, heat, isJammed }], air: [one for each room], places: [{ x, y, kind, isDone, isFree }], holes: [{ x, y, left }], fires: [{ x, y, size }], shells: [{ id, x, y,
+   * vx, vy, left, ours }] }` (see `Space` in `live/battle.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, `isAwake` says that the guard is after us, and `taken` and `opened` go up to 1. */
   space = null;
 
   /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, angle }]`, also the power cells and both ships. Call it for every frame, because it also
@@ -114,10 +114,10 @@ class Room {
     this.#post();
     if (!n.length) return all;
     // The same order as in `View.draw`
-    const [hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, holes, fires, shells] = n;
-    let i = 13;
+    const [hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, holes, fires, shells, isAwake] = n;
+    let i = 14;
     const next = (count, names) => Array.from({ length: count }, () => Object.fromEntries(names.map((name) => [name, n[i++]])));
-    this.space = { hull, foeHull, guard, over, heading, seconds, coldX, at, taken, opened, guns: next(6, ["aim", "heat", "isJammed"]), air: next(11, ["air"]).map(({ air }) => air) };
+    this.space = { hull, foeHull, guard, isAwake: isAwake === 1, over, heading, seconds, coldX, at, taken, opened, guns: next(6, ["aim", "heat", "isJammed"]), air: next(11, ["air"]).map(({ air }) => air) };
     this.space.places = next(PLACES, ["x", "y", "kind", "isDone", "isFree"]).map((one) => ({ ...one, kind: KINDS[one.kind], isDone: one.isDone === 1, isFree: one.isFree === 1 }));
     this.space.holes = next(holes, ["x", "y", "left"]);
     this.space.fires = next(fires, ["x", "y", "size"]);
