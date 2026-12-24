@@ -62,7 +62,7 @@ const THROW: f64 = 13.0
 pub const PATCH: u64 = 50
 pub const PATCH_REACH: f64 = 2.2
 const HOLES: u64 = 16
-/// How much of a room's air is gone in a second through a hole, how fast it evens out through a door, and what the pump gives to each room.
+/// How much of a room's air is gone in a second through a hole that nobody has patched yet, how fast it evens out through a door, and what the pump gives to each room.
 const LEAK: f64 = 0.08
 const DOOR: f64 = 0.25
 const PUMP: f64 = 0.05
@@ -424,7 +424,7 @@ priv fn Space.patch(mut s: Space) {
 priv fn Space.breathe(mut s: Space) {
     for hole in s.holes {
         let at = room_at(hole.x, hole.y)
-        s.air[at] -= LEAK * quick(at) * MOMENT
+        s.air[at] -= LEAK * hole.left.to_f64() / PATCH.to_f64() * quick(at) * MOMENT
     }
     // The hall is the first room, and all the doors go there.
     for i in 1..s.air.len() {

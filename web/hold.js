@@ -844,8 +844,10 @@ export function hold(main, room) {
       for (let i = 0; i < 14; i++) c.lineTo(x + Math.cos((i / 7) * Math.PI) * reach * (i % 2 ? 0.62 : 1), y + Math.sin((i / 7) * Math.PI) * reach * (i % 2 ? 0.62 : 1));
       c.fill();
     };
-    jagged(1.15, "#d9431f");
-    jagged(0.9, "#000");
+    // The more there is left to patch, the larger it is. A tick's bite starts small.
+    const large = 0.6 + 0.4 * (left / PATCH);
+    jagged(1.15 * large, "#d9431f");
+    jagged(0.9 * large, "#000");
     if (left >= PATCH) return;
     c.strokeStyle = "#eadccb";
     c.lineWidth = 0.22;

@@ -36,7 +36,7 @@ const PAIR: u64 = 2
 /// They are there when the ship is this near to the salvage, come when it is nearer than `ROUSE`, let go when it is further than `CALM`, and are forgotten a bit after that.
 const THERE: f64 = 400.0
 const ROUSE: f64 = 170.0
-const CALM: f64 = 300.0
+const CALM: f64 = 260.0
 const FORGET: f64 = 450.0
 /// Moments until the first one comes at the hull. After that it is `PAUSE`, and `HASTE` less for each of them, up to 12.
 const FIRST: u64 = 100
@@ -52,11 +52,14 @@ const MINE_DIVES: f64 = 9.0
 const PUSHES: f64 = 45.0
 /// For how many moments a tick keeps away after it has bitten.
 const DIGESTS: u64 = 160
-/// The holes are this far from the edge of the deck, where hands reach them, and only take so many moments to patch.
+/// With so many holes open, ticks wait until there are fewer, and half as many are enough for a crew of one or two.
+const PLENTY: u64 = 4
+/// The holes are this far from the edge of the deck, where hands reach them. They are small: they only take so many moments to patch, and leak less than others.
 const INSIDE: f64 = 1.8
-const BITE: u64 = 30
-/// What the salvage is good for: hits that our ship gets back.
+const BITE: u64 = 20
+/// What the salvage is good for: hits that our ship gets back, and air in every room.
 const SALVAGE: u64 = 2
+const FRESH_AIR: f64 = 0.4
 
 /// Where salvage drifts: some right on the way to the first core, then a detour, some in the middle, and some on one of the two ways to the Gate.
 /// `up` is on which side the first cores are, -1 or 1. All of it is far enough from the guards that nobody has to fight both.
@@ -64,7 +67,7 @@ pub fn nests_of(seed: u64, up: f64) -> Vec<Nest> {
     let is_mined = pick(seed, 60, 2) == 0
     let last = if pick(seed, 61, 2) == 0 { -0.5 } else { 0.5 }
     [
-        nest(seed, 0, 0.42, up * 0.11, .Ticks), nest(seed, 1, 1.33, -up * 0.3, if is_mined { .Mines } else { .Ticks })
+        nest(seed, 0, 0.38, up * 0.11, .Ticks), nest(seed, 1, 1.33, -up * 0.3, if is_mined { .Mines } else { .Ticks })
         nest(seed, 2, 2.4, 0.0, if is_mined { .Ticks } else { .Mines }), nest(seed, 3, 3.45, last, if pick(seed, 62, 2) == 0 { .Mines } else { .Ticks })
     ]
 }
@@ -100,6 +103,7 @@ pub fn Space.clear_nest(mut s: Space) {
     s.nest = NOWHERE
     s.is_roused = false
     s.hull = std.num.min(s.hull + SALVAGE, HULL)
+    for x in mut s.air { x = std.num.min(x + FRESH_AIR, 1.0) }
 }
 
 /// Forgets those that are lost. Call it once in each moment, after everything that hurts them.
@@ -119,9 +123,9 @@ priv fn Space.meet_nest(mut s: Space, ship: Body) {
             s.nest = NOWHERE
             s.is_roused = false
         } else if s.is_roused {
-            if far > CALM { s.is_roused = false }
+            // They are afraid of guards, and nobody has to fight both.
+            if far > CALM || s.is_awake { s.is_roused = false }
         } else if far < ROUSE && !s.is_awake {
-            // While a guard is after us, they stay out of it.
             s.is_roused = true
             s.dive_in = FIRST
         }
@@ -168,6 +172,8 @@ priv fn beside(i: u64, time: u64) -> Spot {
 priv fn Space.send_one(mut s: Space, ship: Body) {
     s.dive_in -= std.num.min(s.dive_in, 1)
     if s.dive_in > 0 { return }
+    let most = if s.crew() <= PAIR { PLENTY / 2 } else { PLENTY }
+    if s.mission.nests[s.nest].flock == .Ticks && s.holes.len() >= most { return }
     let n = s.swarm.len()
     for k in 0..n {
         let i = (s.time / 7 + k) % n
