@@ -1094,7 +1094,7 @@ export function hold(main, room) {
       c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     };
     const rocks = space.places.find(({ kind }) => kind === "rocks");
-    drawBelt(rocks.x, rocks.y, ship);
+    drawStones(rocks.x, rocks.y, ship);
     space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
       const isLit = !isDone && x > space.coldX;
@@ -1143,7 +1143,7 @@ export function hold(main, room) {
   }
 
   /** The belt of stones around the rocks, as far as one can see it. It lies deeper than we fly, so it is darker, and nobody bumps into it. */
-  function drawBelt(x, y, ship) {
+  function drawStones(x, y, ship) {
     c.globalAlpha = 0.62;
     for (const stone of ROCKS) {
       const [sx, sy] = [x + stone.x, y + stone.y], one = STONES[stone.kind], { naturalWidth: w, naturalHeight: h } = one.picture;
