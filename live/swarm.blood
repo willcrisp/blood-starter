@@ -13,6 +13,7 @@ pub enum Flock { Ticks, Mines }
 @derive(Copy)
 pub struct Nest { pub x: f64, pub y: f64, pub flock: Flock, pub is_cleared: bool, pub is_known: bool }
 
+/// How many there are on the map, up to 16. To have more, or to have them somewhere else, change this, `nests_of`, and `NESTS` in `web/live.js`.
 pub const NESTS: u64 = 4
 
 /// What a small one does: it flies along with the others, comes at the hull, or has just bitten and keeps away.

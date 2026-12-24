@@ -8,7 +8,7 @@ const SPEEDS: f64 = 800.0
 const SHIPS: u64 = 96
 const GUN: u64 = 11
 const ONCE: u64 = 184
-const ALWAYS: u64 = 212
+const ALWAYS: u64 = 215
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
@@ -62,12 +62,15 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     push_byte_of(mut out, s.fires.len())
     push_byte_of(mut out, s.shells.len())
     push_mission(mut out, s.mission)
-    let marks: u64 = 0
+    // One bit for each salvage, so there can be up to 16.
+    let cleared: u64 = 0
+    let known: u64 = 0
     for k in 0..NESTS {
-        if s.mission.nests[k].is_cleared { marks += (1u64 << k) }
-        if s.mission.nests[k].is_known { marks += (16u64 << k) }
+        if s.mission.nests[k].is_cleared { cleared += (1u64 << k) }
+        if s.mission.nests[k].is_known { known += (1u64 << k) }
     }
-    for n in [s.swarm.len(), s.nest, marks, s.dive_in] { push_byte_of(mut out, n) }
+    for n in [s.swarm.len(), s.nest, s.dive_in] { push_byte_of(mut out, n) }
+    for n in [cleared, known] { out.push_u16_le(n.to_u16()) }
     for hole in s.holes {
         push_part(mut out, hole.x - WIDE / 2.0, PLACES)
         push_part(mut out, hole.y - DEEP / 2.0, PLACES)
@@ -141,11 +144,11 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let s = Space {
         bodies: [], shells: [], holes: [], fires: [], air: [], guns: [], foe_load: bytes[once].to_u64(), hull: bytes[once + 1].to_u64(), foe_hull: bytes[once + 2].to_u64(), over: bytes[once + 3].to_u64()
         time: two(bytes, once + 4) + two(bytes, once + 6) * 65_536, shots: two(bytes, once + 8), volley: bytes[once + 10] % 2 == 1, is_awake: bytes[once + 10] / 2 % 2 == 1, mission: read_mission(bytes, once + 16, bytes[once + 11].to_u64()), burns: bytes[once + 12].to_u64()
-        swarm: [], nest, is_roused: bytes[once + 10] / 4 % 2 == 1, dive_in: bytes[once + 27].to_u64()
+        swarm: [], nest, is_roused: bytes[once + 10] / 4 % 2 == 1, dive_in: bytes[once + 26].to_u64()
     }
     for k in 0..NESTS {
-        s.mission.nests[k].is_cleared = (bytes[once + 26].to_u64() >> k) % 2 == 1
-        s.mission.nests[k].is_known = (bytes[once + 26].to_u64() >> (k + 4)) % 2 == 1
+        s.mission.nests[k].is_cleared = (two(bytes, once + 27) >> k) % 2 == 1
+        s.mission.nests[k].is_known = (two(bytes, once + 29) >> k) % 2 == 1
     }
     for k in 0..GUNNERS.len() {
         let at = i + SHIPS + k * GUN
