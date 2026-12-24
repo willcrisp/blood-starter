@@ -10,7 +10,9 @@ const GUN: u64 = 12
 const ONCE: u64 = 192
 const FITTED: u64 = 221
 const SWARMS: u64 = 227
-const ALWAYS: u64 = 235
+/// After those comes the main cannon.
+const GREAT: u64 = 235
+const ALWAYS: u64 = 244
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
@@ -95,6 +97,8 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     for n in [s.swarm.len(), s.nest, s.dive_in] { push_byte_of(mut out, n) }
     for n in [cleared, known] { out.push_u16_le(n.to_u16()) }
     push_byte_of(mut out, s.chip)
+    push_exact(mut out, s.cannon.aim)
+    push_byte_of(mut out, s.cannon.load)
     for hole in s.holes {
         push_part(mut out, hole.x - WIDE / 2.0, PLACES)
         push_part(mut out, hole.y - DEEP / 2.0, PLACES)
@@ -132,7 +136,7 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
         push_part(mut out, b.vy, SPEEDS)
         // Pushes only go up to 30, so there is room for the hands.
         out.push_byte(b.push.x + (if b.push.grab { 32 } else { 0 }) + (if b.push.work { 64 } else { 0 }))
-        out.push_byte(b.push.y)
+        out.push_byte(b.push.y + (if b.is_up { 32 } else { 0 }))
         out.push_byte(b.push.pick)
         out.push_byte((b.breath * 100.0 + 100.0).round().to_u8())
     }
@@ -178,8 +182,10 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let s = Space {
         bodies: [], shells: [], holes: [], fires: [], air: [], guns: [], foe_load: bytes[once].to_u64(), hull: bytes[once + 1].to_u64(), foe_hull: bytes[once + 2].to_u64(), over: bytes[once + 3].to_u64()
         time: two(bytes, once + 4) + two(bytes, once + 6) * 65_536, shots: two(bytes, once + 8), volley: bytes[once + 10] % 2 == 1, is_awake: bytes[once + 10] / 2 % 2 == 1, mission: read_mission(bytes, once + 16, bytes[once + 11].to_u64()), burns: bytes[once + 12].to_u64(), fit: read_fit(bytes, i + FITTED), chip: bytes[i + SWARMS + 7].to_u64(), sparks: []
+        cannon: Cannon { aim: exact(bytes, i + GREAT), load: bytes[i + GREAT + 8].to_u64() }
         swarm: [], nest, is_roused: bytes[once + 10] / 4 % 2 == 1, dive_in: bytes[i + SWARMS + 2].to_u64()
     }
+    if !is_sound(s.cannon.aim) { return .None }
     for k in 0..NESTS {
         s.mission.nests[k].is_cleared = (two(bytes, i + SWARMS + 3) >> k) % 2 == 1
         s.mission.nests[k].is_known = (two(bytes, i + SWARMS + 5) >> k) % 2 == 1
@@ -204,7 +210,7 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
         let at = i + ALWAYS + (holes + fires) * HOLE_BYTES + k * SHELL_BYTES
         let one = Shell {
             id: two(bytes, at), x: exact(bytes, at + 2), y: exact(bytes, at + 10), vx: exact(bytes, at + 18), vy: exact(bytes, at + 26)
-            left: std.num.max(bytes[at + 34].to_u64(), 1), is_ours: bytes[at + 35] > 0, step: std.num.min(std.num.max(bytes[at + 35].to_u64(), 1) - 1, STEPS)
+            left: std.num.max(bytes[at + 34].to_u64(), 1), is_ours: bytes[at + 35] > 0, step: std.num.min(std.num.max(bytes[at + 35].to_u64(), 1) - 1, BIG)
         }
         if !is_sound(one.x) || !is_sound(one.y) || !is_sound(one.vx) || !is_sound(one.vy) { return .None }
         s.shells.push(one)
@@ -215,7 +221,8 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
         let b = resting(two(bytes, at), part(bytes, at + 2, PLACES) + WIDE / 2.0, part(bytes, at + 4, PLACES) + DEEP / 2.0)
         b.vx = part(bytes, at + 6, SPEEDS)
         b.vy = part(bytes, at + 8, SPEEDS)
-        b.push = Push { x: bytes[at + 10] % 32, y: bytes[at + 11], grab: bytes[at + 10] / 32 % 2 == 1, work: bytes[at + 10] / 64 % 2 == 1, pick: bytes[at + 12] }
+        b.push = Push { x: bytes[at + 10] % 32, y: bytes[at + 11] % 32, grab: bytes[at + 10] / 32 % 2 == 1, work: bytes[at + 10] / 64 % 2 == 1, pick: bytes[at + 12] }
+        b.is_up = bytes[at + 11] / 32 % 2 == 1
         b.breath = (bytes[at + 13].to_f64() - 100.0) / 100.0
         s.bodies.push(b)
         at += BODY

@@ -4,6 +4,7 @@
 #   scripts/ship.sh deck whole-open   only what changes with the rooms: then copy deck-N.webp to web/, and ship-open.webp to web/ship.webp
 #   scripts/ship.sh door              the sliding doors, build/ship/game/door.webp
 #   scripts/ship.sh crate             what the crew drags to the workshop, build/ship/game/crate.webp
+#   scripts/ship.sh loft              the room of the main cannon, build/ship/game/loft.webp
 #   SAMPLES=6 LOOK=80,-1,118,23 scripts/ship.sh look    a rough picture of one place, build/ship/look.png
 set -eu
 cd "$(dirname "$0")/.."
@@ -14,7 +15,7 @@ mkdir -p "$out/game"
 python3 art/cinder/wear.py art/cinder/layout.json "$out/wear.png"
 session="ship-$$"
 trap 'ba --session "$session" session.shutdown > /dev/null 2>&1 || true' EXIT
-[ $# -gt 0 ] || set -- deck whole-open whole-closed door crate extinguisher
+[ $# -gt 0 ] || set -- deck whole-open whole-closed door crate loft extinguisher
 for shot in "$@"; do
   open=true piece=
   whole="{\"name\":\"$shot\",\"box\":[-52,-20,212,42],\"scale\":13}"
@@ -24,6 +25,7 @@ for shot in "$@"; do
     whole-closed) shots=$whole open=false ;;
     door) piece=door shots='{"name":"door","box":[74.5,7.5,75.5,14.5],"scale":80}' ;;
     crate) piece=crate shots='{"name":"crate","box":[74,10,76,12],"scale":80}' ;;
+    loft) piece=loft shots='{"name":"loft","box":[59,4,79,18],"scale":40}' ;;
     look) shots="{\"name\":\"look\",\"box\":[${LOOK:-80,-1,118,23}],\"scale\":40}" ;;
     extinguisher) continue ;; # Made by extinguisher.js, and doesn't change with the ship
     *) echo "There is no $shot" >&2; exit 1 ;;

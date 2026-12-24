@@ -6,7 +6,9 @@ src, out = sys.argv[1:3]
 W, H, N, SCALE = 672, 304, 8, 80
 small = lambda name: Image.open(f'{src}/{name}.png').convert('RGBa').resize((W, H), Image.LANCZOS).convert('RGBA')
 if sys.argv[3:]:
-    for name in sys.argv[3:]: small(name).save(f'{out}/gun-{name}.webp', quality=92, method=6)
+    for name in sys.argv[3:]:
+        W, H = (1176, 480) if name == 'cannon' else (672, 304) # The cannon has 60 pixels for a unit
+        small(name).save(f'{out}/gun-{name}.webp', quality=92, method=6)
     sys.exit()
 small('base').save(f'{out}/gun-base.webp', quality=92, method=6)
 # How a hot barrel looks, from cool to white

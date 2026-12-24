@@ -5,7 +5,7 @@ import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
-import { bolt, built, charged, door as slide, drop, held as stopped, hit, keep, play, power, rail, shot, step, take } from "./sound.js";
+import { bolt, boom, built, charged, door as slide, drop, held as stopped, hit, keep, play, power, rail, shot, step, take } from "./sound.js";
 import { BELT as ROCKS, starMap } from "./starmap.js";
 import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
@@ -24,10 +24,13 @@ const RINGS = [0.45, 1, 0.15, 0.6, 0.6, 0.05, 0.6, 0.6, 0.6, 0.15, 0.6, 0.8];
 const HEARS = { step: 16, hands: 22, gun: 60, trouble: 16, blast: 300 };
 /** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
 const GUNS = [[40, -1.5, 40, 3], [71, -1.5, 71, 3], [107, -1.5, 107, 3], [40, 23.5, 40, 19], [69, 23.5, 69, 19], [109, 23.5, 109, 19]].map(([x, y, sx, sy]) => ({ x, y, isUpper: y < 0, stand: { x: sx, y: sy } }));
+/** The main cannon, in the room above the hall, and the stairs up to it: `CANNON` and `STAIRS` in live/cannon.blood. `barrel` is how far its shots leave from its middle, and `halfway` is where one comes to the other floor. */
+const CANNON = { x: 66, y: 11, stand: { x: 66, y: 11 }, barrel: 9 }, STAIRS = { x: 70.5, y: 7.5, wide: 6.5, deep: 2.1, halfway: 73.75 };
+const isOnStairs = ({ id, x, y }) => id < SHIP && x > STAIRS.x && x < STAIRS.x + STAIRS.wide && y > STAIRS.y && y < STAIRS.y + STAIRS.deep;
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
 const BOTH = { left: -52, right: 214, top: -72, bottom: 78 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
 /** Whoever shoots sees far, but only what the gun points at: so many radians to each side. */
-const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.34;
+const sightOf = ({ x, y, isUpper, barrel }) => (barrel ? { left: x - 66, right: x + 66, top: y - 56, bottom: y + 56 } : { left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.34, CANNON_ARC = 0.42;
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
@@ -55,6 +58,8 @@ const MECH = {
   legs: { idle: [0, 1], run: [1, 12], work: [13, 1], down: [14, 1] },
 };
 const load = (src) => Object.assign(new Image(), { src });
+/** The turret from outside, pointing right, and the room in it, without its roof: so many pixels for a unit, and where its corner is. */
+const TURRET = { picture: load("gun-cannon.webp"), scale: 60 }, LOFT = { picture: load("loft.webp"), scale: 40, x: 59, y: 4 };
 /** The places, by their `kind`, from straight above and without any light in them: `art/places` makes them. So many of their pixels are a unit. `YARD_ARMS` is where the arms of the yard are, and at which angle. */
 const pictures = Object.fromEntries(["gate", "gate-light", "yard", "yard-light", "yard-arm", "yard-arm-light", "station", "wreck", "raider", "rocks", "barge"].map((name) => [name, load(`place-${name}.webp`)]));
 const PLACE_SCALE = 16, YARD_ARMS = [[-11, -19.2, 1.2], [12, -19.2, 1.9], [-3, 19.2, -1.9], [17, 19.2, -1.75]];
@@ -102,7 +107,7 @@ const WAIT = 300;
 export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", fire: "Fire! Get an extinguisher from the supplies", rail: "Hold to charge, let go to shoot", build: "WASD to choose, E to build, Space to leave", loot: "Crates in the airlock. Bring them to the workshop" };
+  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", cannon: "It turns slowly. Hold left click to shoot", fire: "Fire! Get an extinguisher from the supplies", rail: "Hold to charge, let go to shoot", build: "WASD to choose, E to build, Space to leave", loot: "Crates in the airlock. Bring them to the workshop" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -136,6 +141,8 @@ export function hold(main, room) {
   /** What we just chose in the workshop. It is said for a moment, so that it can't get lost between two. */
   let wish = 0, wishedAt = 0, wasPushed = [0, 0];
   const bench = workshop(main, (pick) => ([wish, wishedAt] = [pick, performance.now()]));
+  /** Where whoever is at the cannon wants it to point, which takes it a while. */
+  let cannonWay = null;
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
@@ -153,7 +160,12 @@ export function hold(main, room) {
       wasPushed = to;
       x = y = 0;
     }
-    else if (!held.size && myGun && mouse && !thumb.isTouch && room.space) {
+    else if (myGun === CANNON) {
+      // All the way around, on the shorter side, to where the mouse is or the stick points.
+      cannonWay = held.size ? null : thumb.isTouch ? (thumb.x || thumb.y ? Math.atan2(thumb.y, thumb.x) : null) : mouse ? Math.atan2((mouse[1] - top) / scale - CANNON.y, (mouse[0] - left) / scale - CANNON.x) : null;
+      if (!held.size) x = cannonWay === null || !room.space ? 0 : turn(0, cannonWay - room.space.cannon.aim, 1) / 0.05;
+      y = 0;
+    } else if (!held.size && myGun && mouse && !thumb.isTouch && room.space) {
       // The gun turns to where the mouse is.
       const [a, b] = [(mouse[0] - left) / scale - myGun.x, (mouse[1] - top) / scale - myGun.y], side = myGun.isUpper ? 1 : -1;
       if (b * side < 0) x = (side * (Math.atan2(b, a) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
@@ -270,7 +282,14 @@ export function hold(main, room) {
     }
     // Small ones that are gone
     for (const one of seen?.swarm ?? []) if (space.nest === seen.nest || !space.swarm.length) if (!space.swarm.some(({ id }) => id === one.id) && Math.abs(one.x - WIDE / 2) < 200) flashes.push({ x: one.x, y: one.y, at: now, size: 3.4 });
-    if (seen) for (const one of space.shells) if (one.ours && !seen.shells.some(({ id }) => id === one.id)) play(shot, ...from(one, HEARS.gun));
+    if (seen) for (const one of space.shells) if (one.ours && !seen.shells.some(({ id }) => id === one.id)) {
+      if (!one.isBig) play(shot, ...from(one, HEARS.gun));
+      else {
+        play(boom, ...from(CANNON, HEARS.gun * 3));
+        cannonShown.shotAt = now;
+        shake = Math.max(shake, 0.5);
+      }
+    }
     if (seen && space.fit.up < seen.fit.up) for (const one of [...seen.shells.filter((one) => !one.ours && !space.shells.some(({ id }) => id === one.id)), ...seen.swarm.filter((one) => one.does === "dive" && !space.swarm.some(({ id }) => id === one.id))]) {
       const way = Math.atan2((one.y - DEEP / 2) / SHIELD.wide, (one.x - SHIELD.x) / SHIELD.long);
       strikes.push({ way, at: now });
@@ -285,7 +304,7 @@ export function hold(main, room) {
       play(slide, ...from({ x: 80.5, y: 0 }, 60), true);
     }
     // Our rounds that are gone before their time have hit.
-    for (const one of seen?.shells ?? []) if (one.ours && one.left > 0.12 && !space.shells.some(({ id }) => id === one.id)) flashes.push({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: space.foeHull < seen.foeHull ? 2.6 : 1.1 });
+    for (const one of seen?.shells ?? []) if (one.ours && one.left > 0.12 && !space.shells.some(({ id }) => id === one.id)) flashes.push({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: one.isBig ? 10 : space.foeHull < seen.foeHull ? 2.6 : 1.1 });
     // The shot of a rail gun goes on through the guard, so the flash is where it passed the middle of it.
     for (const { isRail, age, x, y, toX, toY } of space.sparks) if (isRail && age < 0.12 && seen && space.foeHull < seen.foeHull) {
       const long = Math.hypot(toX - x, toY - y), far = ((foe.x - x) * (toX - x) + (foe.y - y) * (toY - y)) / long;
@@ -309,22 +328,25 @@ export function hold(main, room) {
     const loose = all.filter((one) => one.id >= CELL), cells = loose.filter(isCell), ship = all.find((one) => one.id === SHIP), foe = all.find((one) => one.id === FOE), space = room.space;
     const powered = SOCKETS.map((socket) => cells.some((cell) => near(cell, socket, SEATED)));
     // As in `pilot` in space.blood.
-    const at = (spot, isOn = true) => (isOn ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, spot, SEAT_REACH)) : null);
-    const pilot = at(SEAT, powered[3]), gunners = GUNS.map((gun) => at(gun.stand, powered[gun.isUpper ? 0 : 1])), navigator = at(NAVIGATOR, powered[4]), builder = at(BENCH);
-    const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && one !== builder && !gunners.includes(one) ? loose.filter((it) => !isOnBelt(it) && near(one, it, REACH + reachOf(it) + ARM)) : []);
+    const at = (spot, isOn = true) => (isOn ? all.find((one) => one.id < SHIP && one.work && !one.isUp && one.breath >= 0 && near(one, spot, SEAT_REACH)) : null);
+    const pilot = at(SEAT, powered[3]), gunners = GUNS.map((gun) => at(gun.stand, powered[gun.isUpper ? 0 : 1])), navigator = at(NAVIGATOR, powered[4]), builder = at(BENCH), cannoneer = all.find((one) => one.id < SHIP && one.work && one.isUp && one.breath >= 0 && near(one, CANNON, SEAT_REACH));
+    const heldBy = (one) => (one.grab && !one.isUp && one.breath >= 0 && one !== pilot && one !== builder && !gunners.includes(one) ? loose.filter((it) => !isOnBelt(it) && near(one, it, REACH + reachOf(it) + ARM)) : []);
     /** The fire that someone with an extinguisher sprays. */
     const sprayed = (one) => (one.work && heldBy(one).some(isCan) ? space.fires.find((fire) => near(one, fire, SPRAY_REACH) && roomAt(fire) === roomAt(one)) : undefined);
     /** Where there is something to do as long as it has power, and who does it already. */
-    const posts = [{ kind: "steer", stand: SEAT, isOn: powered[3], by: pilot }, { kind: "map", stand: NAVIGATOR, isOn: powered[4], by: navigator }, { kind: "build", stand: BENCH, isOn: true, by: builder }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, isOn: powered[gun.isUpper ? 0 : 1], by: gunners[i] }))].map((one) => ({ ...one, x: one.stand.x, y: one.stand.y }));
+    const posts = [{ kind: "steer", stand: SEAT, isOn: powered[3], by: pilot }, { kind: "map", stand: NAVIGATOR, isOn: powered[4], by: navigator }, { kind: "build", stand: BENCH, isOn: true, by: builder }, { kind: "cannon", stand: CANNON.stand, isOn: true, by: cannoneer, isUp: true }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, isOn: powered[gun.isUpper ? 0 : 1], by: gunners[i] }))].map((one) => ({ isUp: false, ...one, x: one.stand.x, y: one.stand.y }));
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
     // Everyone sees how it ends.
-    const gun = GUNS[me ? gunners.indexOf(me) : -1] ?? null, isNarrow = Boolean(gun) && !space?.over, isWide = Boolean(me && me === pilot) || space?.over > 0, view = isNarrow ? sightOf(gun) : isWide ? BOTH : DECK;
+    const gun = me && me === cannoneer ? CANNON : (GUNS[me ? gunners.indexOf(me) : -1] ?? null), built = gun && gun !== CANNON && space ? space.guns[GUNS.indexOf(gun)] : null, isNarrow = Boolean(gun) && !space?.over, isWide = Boolean(me && me === pilot) || space?.over > 0, view = isNarrow ? sightOf(gun) : isWide ? BOTH : DECK;
     scale += ((isNarrow ? fit(sightOf(gun)) : isWide ? wide : base) - scale) * part;
     narrow += ((isNarrow ? 1 : 0) - narrow) * part;
     const to = [place(width, view.left, view.right, me?.x ?? WIDE / 2), place(height, view.top, view.bottom, me?.y ?? DEEP / 2)];
     left += (to[0] - left) * part;
     top += (to[1] - top) * part;
+    // Who is upstairs sees the room there, and from outside, the turret has its roof on.
+    loft += ((me?.isUp && !gun && !space?.over ? 1 : 0) - loft) * (isPlaced ? 1 - Math.exp(-9 * seconds) : 1);
+    roof += ((gun || isWide ? 1 : me?.isUp ? 0.28 : 0.1) - roof) * part;
     isPlaced = Boolean(me);
     if (gun) lastGun = gun;
     if (space && foe) notice(space, foe, now);
@@ -334,11 +356,11 @@ export function hold(main, room) {
       myGun = gun;
       isNavigator = powered[4] && me.work && me.breath >= 0 && near(me, NAVIGATOR, SEAT_REACH);
       isBuilder = me === builder && !space.over;
-      const mine = heldBy(me), post = me === pilot ? "steer" : gun ? "gun" : isNavigator ? "map" : isBuilder ? "build" : null, isMoving = Math.hypot(me.vx, me.vy) > 3;
+      const mine = heldBy(me), post = me === pilot ? "steer" : gun === CANNON ? "cannon" : gun ? "gun" : isNavigator ? "map" : isBuilder ? "build" : null, isMoving = Math.hypot(me.vx, me.vy) > 3;
       // At the gun, E is the trigger.
       if (mine.length || gun) gripAt = now;
       else if (now - gripAt > WAIT) isGripped = false;
-      const hole = space.holes.find((hole) => near(me, hole, PATCH_REACH)), fire = me.breath >= 0 && mine.some(isCan) ? space.fires.find((fire) => near(me, fire, SPRAY_REACH) && roomAt(fire) === roomAt(me)) : undefined;
+      const hole = space.holes.find((hole) => !me.isUp && near(me, hole, PATCH_REACH)), fire = me.breath >= 0 && mine.some(isCan) ? space.fires.find((fire) => near(me, fire, SPRAY_REACH) && roomAt(fire) === roomAt(me)) : undefined;
       // What the button began ends by itself: when it is done, when we are not there any more, or when the power is gone.
       if (job) {
         if (job.kind === "patch" ? hole && !post : job.kind === "spray" ? fire && !post : post === job.kind) job.at = now;
@@ -351,7 +373,7 @@ export function hold(main, room) {
       }
       // What there is to do here. Space goes to a post before anything else, so the button does too.
       const nearest = (all, reach) => all.filter((one) => near(me, one, reach(one))).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-      const place = nearest(posts.filter((one) => !one.by), () => SEAT_REACH), it = nearest(loose.filter((one) => !isOnBelt(one)), (one) => REACH + reachOf(one) + ARM);
+      const place = nearest(posts.filter((one) => !one.by && one.isUp === me.isUp), () => SEAT_REACH), it = nearest(loose.filter((one) => !me.isUp && !isOnBelt(one)), (one) => REACH + reachOf(one) + ARM);
       const closer = place?.isOn && it && Math.hypot(it.x - me.x, it.y - me.y) < Math.hypot(place.stand.x - me.x, place.stand.y - me.y);
       if (space.over || me.breath < 0) offer = null;
       else if (post) offer = null;
@@ -368,13 +390,14 @@ export function hold(main, room) {
       if (isMoving) toDo.delete("run");
       if (lastPost && !post) toDo.delete(lastPost);
       lastPost = post;
-      if (gun && space.guns[GUNS.indexOf(gun)].heat > 0.1) toDo.delete(space.guns[GUNS.indexOf(gun)].make === RAIL ? "rail" : "gun");
+      if (built?.heat > 0.1) toDo.delete(built.make === RAIL ? "rail" : "gun");
+      if (gun === CANNON && space.cannon.load > 0.5 && isClicked) toDo.delete("cannon");
       if (mine.some(isCan)) toDo.delete("fire");
       if (loose.some(isOnBelt) || space.fit.crates) toDo.delete("loot");
       if (lastHeld && !mine.length) toDo.delete("drop");
       lastHeld = mine.length;
       // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
-      const next = space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("loot") && loose.some(isCrate) ? "loot" : gun && space.guns[GUNS.indexOf(gun)].make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
+      const next = space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("loot") && loose.some(isCrate) ? "loot" : built?.make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
       if (next && hints[next] !== hint.textContent) hint.textContent = hints[next];
       hint.classList.toggle("gone", !next);
     }
@@ -421,7 +444,8 @@ export function hold(main, room) {
     drawLast(now);
     drawHatch(now);
     drawWheel(powered[3], ship);
-    for (const one of posts) if (!one.by) drawPost(one, offer?.at === one.stand);
+    drawWay();
+    for (const one of posts) if (!one.by && !one.isUp) drawPost(one, offer?.at === one.stand);
     for (const fire of space.fires) {
       drawFire(fire, now);
       if (space.fit.foam) drawFoam(fire, space.fit.foam, now);
@@ -429,19 +453,26 @@ export function hold(main, room) {
     const inHands = new Set(all.filter((one) => one.id < SHIP).flatMap(heldBy));
     for (const one of loose) if (!inHands.has(one) && !isOnBelt(one)) drawReady(one, offer?.kind === "take" && offer.at.id === one.id);
     for (const one of loose) isCrate(one) ? drawCrate(one, now) : isCell(one) ? drawCell(one) : drawCan(one, all.find((who) => who.id < SHIP && heldBy(who).includes(one)));
-    for (const one of all) if (known.has(one.id)) {
-      const cell = heldBy(one)[0], hole = one.work && one.breath >= 0 && space.holes.find((hole) => near(one, hole, PATCH_REACH));
+    /** Someone, as much as one `sees` of them. */
+    const drawOne = (one, sees = 1) => {
+      const cell = heldBy(one)[0], hole = one.work && !one.isUp && one.breath >= 0 && space.holes.find((hole) => near(one, hole, PATCH_REACH));
       const fire = sprayed(one), can = fire && heldBy(one).find(isCan), aimed = GUNS[gunners.indexOf(one)];
       if (fire) drawSpray(can, fire, now);
-      const [does, to] = one === pilot ? ["hold", WHEEL] : aimed ? ["hold", aimed] : one === navigator ? ["work", CONSOLE] : one === builder ? ["work", DESK] : fire ? ["carry", fire] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
-      drawRunner(one, known.get(one.id), seconds, does, to);
-    }
+      const [does, to] = one === pilot ? ["hold", WHEEL] : one === cannoneer ? ["hold", { x: one.x + Math.cos(space.cannon.aim) * 9, y: one.y + Math.sin(space.cannon.aim) * 9 }] : aimed ? ["hold", aimed] : one === navigator ? ["work", CONSOLE] : one === builder ? ["work", DESK] : fire ? ["carry", fire] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
+      drawRunner(one, known.get(one.id), seconds, does, to, sees);
+    };
+    const crew = all.filter((one) => known.has(one.id));
+    for (const one of crew) if (!one.isUp && !isOnStairs(one)) drawOne(one);
     GUNS.forEach((gun, i) => drawGun(gun, space.guns[i], barrels[i], powered[gun.isUpper ? 0 : 1], gunners[i], seconds, now));
+    // The floor above, and who is there. From below, one hardly sees them, the less the further up the stairs they are.
+    if (loft > 0.01) drawLoft(posts.find((one) => one.isUp), offer);
+    for (const one of crew) if (one.isUp || isOnStairs(one)) drawOne(one, one.isUp ? loft + (1 - loft) * (1 - 0.6 * Math.min(1, (STAIRS.halfway - one.x) / 3)) : 1);
+    drawCannon(space.cannon, cannoneer, gun === CANNON, seconds, now);
     drawShield(space.fit, now);
     for (const shell of space.shells) drawShell(shell);
     for (const spark of space.sparks) spark.isRail ? drawBeam(spark) : drawBolt(spark, now);
     for (const flash of flashes) drawFlash(flash, now);
-    for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
+    for (const one of crew) drawName(one, known.get(one.id), one.isUp === Boolean(me?.isUp) ? 1 : 0.45);
     if (offer && !thumb.isTouch && !me?.work) drawKey(offer);
     if (narrow > 0.01) drawDark();
     if (gapTo(space, ship) < 0) drawGlare(ship, space, now, true);
@@ -682,6 +713,107 @@ export function hold(main, room) {
     c.fill();
     drawRing(x, y, 1.6, isNear && isOn, isOn);
     drawSign(kind, x, y, 1.7, isOn ? (isNear ? "#fff" : "#eadccb") : "#eadccb60");
+  }
+
+  /** What is at the foot of the stairs: where they lead, in the same letters as the names of the sockets, and an arrow that way. */
+  function drawWay() {
+    c.font = "1.6px Anton, sans-serif";
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.fillStyle = "#d8d0c2";
+    c.fillText("CANNON", 80, 8.7);
+    c.strokeStyle = "#d8d0c2";
+    c.lineWidth = 0.2;
+    c.lineCap = "butt";
+    c.beginPath();
+    for (const x of [78.4, 79]) for (const [dx, dy] of [[0.45, -0.55], [0, 0], [0.45, 0.55]]) c[dy < 0 ? "moveTo" : "lineTo"](x + dx, 8.65 + dy);
+    c.stroke();
+  }
+
+  /** How much of the room of the cannon one sees, and how much of its roof, both up to 1. */
+  let loft = 0, roof = 0;
+  /** The room upstairs. The deck below gets dark meanwhile. */
+  function drawLoft(post, offer) {
+    const { picture, scale: zoom, x, y } = LOFT;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 0.66 * loft;
+    c.fillStyle = "#050507";
+    c.fillRect(0, 0, canvas.width, canvas.height);
+    c.restore();
+    c.globalAlpha = loft;
+    c.imageSmoothingQuality = "high";
+    if (picture.naturalWidth) c.drawImage(picture, x, y, picture.naturalWidth / zoom, picture.naturalHeight / zoom);
+    if (!post.by && loft > 0.5) drawPost(post, offer?.at === post.stand);
+    c.globalAlpha = 1;
+  }
+
+  /** The main cannon as it is shown: where it points, and when it last shot. */
+  const cannonShown = { aim: null, shotAt: -Infinity, load: 0, smoke: [] };
+  /** The main cannon, from outside. Whoever is at it also sees how far it has loaded, as a line around it, and which way it still has to turn. */
+  function drawCannon({ aim, load }, gunner, isMine, seconds, now) {
+    const shown = cannonShown, { picture, scale: zoom } = TURRET, { x, y, barrel } = CANNON, since = now - shown.shotAt, isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    shown.aim = shown.aim === null ? aim : turn(shown.aim, aim, 1 - Math.exp(-25 * seconds));
+    if (load === 0 && shown.load > 0 && gunner) play(charged, ...from(CANNON, 8));
+    shown.load = load;
+    if (since < 260) for (let i = 0; i < 2; i++) shown.smoke.push({ way: shown.aim + (Math.random() - 0.5) * 0.24, far: barrel + Math.random() * 2, at: now, speed: 1.5 + Math.random() * 3 });
+    shown.smoke = shown.smoke.filter((one) => now - one.at < 1400);
+    const alpha = Math.max(roof, 0.9 * Math.max(0, 1 - since / 300));
+    c.save();
+    c.translate(x, y);
+    if (isMine) {
+      // How far it has loaded, and a mark where it is wanted to point
+      c.lineCap = "butt";
+      c.lineWidth = 0.35;
+      c.strokeStyle = "#eadccb30";
+      c.beginPath();
+      c.arc(0, 0, 6.6, 0, 7);
+      c.stroke();
+      c.strokeStyle = load > 0 ? "#eadccb" : "#ff8a3c";
+      c.beginPath();
+      c.arc(0, 0, 6.6, -Math.PI / 2, -Math.PI / 2 + (1 - load) * Math.PI * 2);
+      c.stroke();
+      if (cannonWay !== null && Math.abs(turn(0, cannonWay - aim, 1)) > 0.03) {
+        c.lineWidth = 0.5;
+        c.strokeStyle = "#eadccb";
+        c.beginPath();
+        for (const [far, aside] of [[13, -0.035], [14.4, 0], [13, 0.035]]) c.lineTo(Math.cos(cannonWay + aside) * far, Math.sin(cannonWay + aside) * far);
+        c.stroke();
+      }
+    }
+    c.rotate(shown.aim);
+    if (isMine) {
+      c.strokeStyle = "#eadccb60";
+      c.lineWidth = 0.14;
+      c.setLineDash([0.8, 1.4]);
+      c.beginPath();
+      c.moveTo(barrel + 1.5, 0);
+      c.lineTo(75, 0);
+      c.stroke();
+      c.setLineDash([]);
+    }
+    c.globalAlpha = alpha;
+    // It jumps back after a shot, and comes forward again slowly.
+    const back = isStill || since > 900 ? 0 : 0.9 * Math.min(1, since / 40) * (1 - since / 900) ** 2, [wide, deep] = [picture.naturalWidth / zoom, picture.naturalHeight / zoom];
+    c.imageSmoothingQuality = "high";
+    if (wide) c.drawImage(picture, -wide / 2 - back, -deep / 2, wide, deep);
+    if (since < 150) {
+      c.globalCompositeOperation = "lighter";
+      for (const aside of [-1.15, 0, 1.15]) {
+        halo(barrel + 0.8, aside, 3.6, "#ff8a3c", 0.8 * (1 - since / 150));
+        halo(barrel + 0.6, aside, 1.6, "#fff0d8", 1 - since / 150);
+      }
+    }
+    c.restore();
+    for (const { way, far, at, speed } of shown.smoke) {
+      const age = (now - at) / 1400, long = far + speed * age;
+      c.globalAlpha = 0.13 * (1 - age);
+      c.fillStyle = "#cfd2d8";
+      c.beginPath();
+      c.arc(x + Math.cos(way) * long, y + Math.sin(way) * long, 0.6 + age * 1.8, 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = 1;
   }
 
   /** Around something that one can take along. */
@@ -934,12 +1066,12 @@ export function hold(main, room) {
   const dark = document.createElement("canvas");
   /** All that the gunner doesn't see: everything but a cone in front of the gun, and a little around it. It is drawn small, which makes its edges soft. */
   function drawDark() {
-    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, k = GUNS.indexOf(lastGun), { aim } = barrels[k], wide = room.space.guns[k].make === FLAMES ? valuesOf(room.space.guns[k])[2] * 0.6 : 0, x = (left + lastGun.x * scale) * part, y = (top + lastGun.y * scale) * part;
+    const d = dark.getContext("2d"), part = 0.25, unit = scale * part, k = GUNS.indexOf(lastGun), isCannon = k < 0, { aim } = isCannon ? cannonShown : barrels[k], wide = isCannon ? CANNON_ARC : room.space.guns[k].make === FLAMES ? valuesOf(room.space.guns[k])[2] * 0.6 : 0, x = (left + lastGun.x * scale) * part, y = (top + lastGun.y * scale) * part;
     [dark.width, dark.height] = [width, height].map((long) => Math.ceil(long * part));
     d.fillStyle = "#050406";
     d.fillRect(0, 0, dark.width, dark.height);
     d.globalCompositeOperation = "destination-out";
-    const far = 60 * unit, light = d.createRadialGradient(x, y, 0, x, y, far);
+    const far = (isCannon ? 78 : 60) * unit, light = d.createRadialGradient(x, y, 0, x, y, far);
     [[0, "#000"], [0.7, "#000"], [1, "#0000"]].forEach((stop) => light.addColorStop(...stop));
     d.fillStyle = light;
     for (let i = 0; i < 8; i++) {
@@ -950,14 +1082,15 @@ export function hold(main, room) {
       d.arc(x, y, far, aim - aside, aim + aside);
       d.fill();
     }
-    const near = d.createRadialGradient(x, y, 2 * unit, x, y, 6 * unit);
+    const near = d.createRadialGradient(x, y, (isCannon ? 7 : 2) * unit, x, y, (isCannon ? 16 : 6) * unit);
     near.addColorStop(0, "#000");
     near.addColorStop(1, "#0000");
     d.globalAlpha = 1;
     d.fillStyle = near;
     d.fillRect(0, 0, dark.width, dark.height);
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    c.globalAlpha = narrow * 0.95;
+    // From the top of the ship, one also sees a little of what is not in front of the cannon.
+    c.globalAlpha = narrow * (isCannon ? 0.58 : 0.95);
     c.imageSmoothingEnabled = true;
     c.drawImage(dark, 0, 0, width, height);
     c.globalAlpha = 1;
@@ -1031,12 +1164,18 @@ export function hold(main, room) {
   }
 
   /** A shell and its trail. Where one of theirs goes off, a ring closes in, so that one can get away. */
-  function drawShell({ x, y, vx, vy, left, ours }) {
-    const long = ours ? 0.05 : 0.12, trail = c.createLinearGradient(x, y, x - vx * long, y - vy * long);
-    trail.addColorStop(0, ours ? "#eadccb" : "#ff4258");
+  function drawShell({ x, y, vx, vy, left, ours, isBig }) {
+    if (isBig) {
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      halo(x, y, 2.6, "#ff8a3c", 0.7);
+      c.restore();
+    }
+    const long = isBig ? 0.13 : ours ? 0.05 : 0.12, trail = c.createLinearGradient(x, y, x - vx * long, y - vy * long);
+    trail.addColorStop(0, isBig ? "#fff0d8" : ours ? "#eadccb" : "#ff4258");
     trail.addColorStop(1, "#ff425800");
     c.strokeStyle = trail;
-    c.lineWidth = ours ? 0.22 : 0.5;
+    c.lineWidth = isBig ? 0.9 : ours ? 0.22 : 0.5;
     c.lineCap = "round";
     c.beginPath();
     c.moveTo(x, y);
@@ -1642,7 +1781,7 @@ export function hold(main, room) {
   }
 
   /** Someone from above. The legs go where they run, as fast as the floor goes by, and the body looks at what they do (`does`, at the place `to`). */
-  function drawRunner({ id, x, y, vx, vy, breath }, { color, here }, seconds, does, to) {
+  function drawRunner({ id, x, y, vx, vy, breath }, { color, here }, seconds, does, to, sees = 1) {
     const speed = Math.hypot(vx, vy), isRunning = speed > 0.5, part = 1 - Math.exp(-14 * seconds);
     const gait = gaits.get(id) ?? { legs: Math.PI / 2, body: Math.PI / 2, far: 0, worked: 0, sinceStep: 0, stepAt: 0 };
     gaits.set(id, gait);
@@ -1658,7 +1797,7 @@ export function hold(main, room) {
     if (breath >= 0) listenToSteps(gait, { id, x, y }, isRunning ? speed * seconds : 0, does === "carry");
     const round = gait.far / MECH.stride, move = breath < 0 ? "down" : does === "carry" && !isRunning ? "hold" : does ?? (isRunning ? "run" : "idle");
     const pose = { legs: breath < 0 ? "down" : isRunning ? "run" : does ? "work" : "idle", body: move };
-    c.globalAlpha = here ? 1 : 0.35;
+    c.globalAlpha = (here ? 1 : 0.35) * sees;
     c.fillStyle = "#0006";
     c.beginPath();
     c.arc(x + 0.08, y + 0.15, REACH, 0, 7);
@@ -1707,12 +1846,12 @@ export function hold(main, room) {
     drawSign("power", x, y, 0.95, "#2a0616", 3);
   }
 
-  function drawName({ x, y }, { name, here }) {
+  function drawName({ x, y }, { name, here }, sees = 1) {
     const size = Math.max(12 / scale, 0.42);
     c.font = `600 ${size}px "IBM Plex Mono", monospace`;
     c.textAlign = "center";
     c.textBaseline = "top";
-    c.globalAlpha = here ? 1 : 0.5;
+    c.globalAlpha = (here ? 1 : 0.5) * sees;
     c.lineWidth = size * 0.35;
     c.lineJoin = "round";
     c.strokeStyle = "#0b0a0a";

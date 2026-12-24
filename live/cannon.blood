@@ -1,0 +1,100 @@
+/// The main cannon on top of the ship, and the way up to it: a staircase in the hall, and a small room above that, inside of the turret.
+///
+/// Whoever is up there (`Body.is_up`) is above everyone else: they can't touch each other or each other's things, the walls below don't count for them, and neither do holes, fires and blasts. Nothing that is loose comes up.
+/// The cannon needs no power, points anywhere, and hits harder than all other guns. What it costs is the way: the stairs are slow, and up there one can't do anything else.
+///
+/// Like everything that `step` calls, this has no clock and no dice.
+namespace live
+
+/// The stairs, along the upper wall of the hall. One comes in from the right, and is on the upper floor past the middle, where `is_up` changes. A rail is on the side of the hall.
+pub const STAIRS: Wall = Wall { x: 70.5, y: 7.5, wide: 6.5, deep: 2.1 }
+const HALFWAY: f64 = 73.75
+const RAILS: [Wall; 2] = [Wall { x: 70.5, y: 9.6, wide: 6.5, deep: 0.3 }, Wall { x: 70.2, y: 7.5, wide: 0.3, deep: 2.4 }]
+/// For what is loose, they are only something in the way. Their corner in the hall is cut off, from `CORNER` up to the right for `CUT` each way, or a crate that someone drags along the hall would hang on it.
+const STEPS_UP: [Wall; 2] = [Wall { x: 70.2, y: 6.5, wide: 5.3, deep: 3.4 }, Wall { x: 70.2, y: 6.5, wide: 6.8, deep: 1.9 }]
+const CORNER: Spot = Spot { x: 75.5, y: 9.9 }
+const CUT: f64 = 1.5
+/// How much of their speed people have on them.
+const CLIMB: f64 = 0.4
+/// What is around the room above, which goes from 61.5 to 70.5 and from 6.5 to 15.5, and around the upper half of the stairs. Thick, as there is nothing behind it.
+const LOFT: [Wall; 5] = [
+    Wall { x: 58.5, y: 3.5, wide: 3.0, deep: 15.0 }, Wall { x: 58.5, y: 3.5, wide: 12.0, deep: 3.0 }, Wall { x: 58.5, y: 15.5, wide: 12.0, deep: 3.0 }
+    Wall { x: 70.5, y: 3.5, wide: 8.0, deep: 4.0 }, Wall { x: 70.5, y: 9.6, wide: 8.0, deep: 8.9 }
+]
+
+/// What the cannon turns around, which is also where to stand. How fast it turns in a second: a gun at the side takes less than half as long for the same.
+pub const CANNON: Spot = Spot { x: 66.0, y: 11.0 }
+const CANNON_TURN: f64 = 0.5
+/// Moments between two shots. It loads by itself, also when nobody is there. Sent as one byte.
+pub const CANNON_LOAD: u64 = 120
+/// What a shot does, in hundredths of a hit. Armor doesn't matter. Small ones that are within `BURST` of where it goes off are hit as well.
+const CANNON_DAMAGE: u64 = 1600
+const BURST: f64 = 9.0
+/// Its shells leave from the end of the barrels, fly a little faster than those of the Gatling, and are gone after so many moments. As `Shell.step`, they have a number that no step of a Gatling has.
+const CANNON_BARREL: f64 = 9.0
+const CANNON_SHELL: f64 = 60.0
+const CANNON_RANGE: u64 = 30
+pub const BIG: u64 = 4
+const CANNON_KICK: f64 = 0.8
+
+/// Which way it points, as `Gun.aim`, but all around, and the moments until it can shoot.
+@derive(Copy)
+pub struct Cannon { pub aim: f64, pub load: u64 }
+
+pub fn Cannon.new() -> Cannon { Cannon { aim: 0.0, load: 0 } }
+
+pub fn is_on_stairs(b: Body) -> bool { b.id < SHIP && b.x > STAIRS.x && b.x < STAIRS.x + STAIRS.wide && b.y > STAIRS.y && b.y < STAIRS.y + STAIRS.deep }
+
+/// On the stairs, where someone is says which floor they are on.
+priv fn climb(mut b: Body) { if is_on_stairs(b) { b.is_up = b.x < HALFWAY } }
+
+/// Keeps a loose thing out of the stairs.
+priv fn stay_off_stairs(mut b: Body) {
+    stay_out(mut b, STEPS_UP)
+    let x = b.x - CORNER.x
+    let y = b.y - CORNER.y
+    if x > y && x - y < CUT * 2.0 && x > 0.0 - CUT && y > 0.0 - CUT * 2.0 { block(mut b, SLANT, SLANT, reach_of(b) - (x + y) * SLANT) }
+}
+
+/// Whether a place in the hall has the stairs over it, or the narrow gap behind them.
+priv fn is_under_stairs(x: f64, y: f64) -> bool { x > STAIRS.x - 0.3 && x < STAIRS.x + STAIRS.wide && y > STAIRS.y - 0.5 && y < CORNER.y }
+
+/// Whether two can't touch: one is above the other, or they squeeze past each other on the stairs, which are too narrow for two.
+priv fn is_past(a: Body, b: Body) -> bool { a.is_up != b.is_up || is_on_stairs(a) || is_on_stairs(b) }
+
+/// Which of the `ROOMS` someone gets their air from. The room above is open to the hall.
+pub fn room_of(b: Body) -> u64 { if b.is_up { 0 } else { room_at(b.x, b.y) } }
+
+/// Who works the cannon: the first one who works up there.
+pub fn cannoneer(all: Vec<Body>) -> Option<u64> {
+    for i in 0..all.len() {
+        let b = all[i]
+        if b.id < SHIP && b.is_up && b.push.work && b.breath >= 0.0 && far_from(b, CANNON) < SEAT_REACH { return .Some(i) }
+    }
+    .None
+}
+
+/// Whoever is at the cannon turns it, to the right with a push to the right, and shoots while they also grab.
+pub fn Space.work_cannon(mut s: Space, ship: Body) {
+    s.cannon.load -= std.num.min(s.cannon.load, 1)
+    let .Some(i) = cannoneer(s.bodies) else { return }
+    s.cannon.aim += wanted(s.bodies[i].push).x * CANNON_TURN * MOMENT
+    if !s.bodies[i].push.grab || s.cannon.load > 0 { return }
+    s.cannon.load = CANNON_LOAD
+    s.shots += 1
+    let x = s.cannon.aim.cos()
+    let y = s.cannon.aim.sin()
+    let from = to_space(ship, CANNON.x + x * CANNON_BARREL, CANNON.y + y * CANNON_BARREL)
+    let v = turned(x * CANNON_SHELL, y * CANNON_SHELL, ship.angle)
+    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: CANNON_RANGE, is_ours: true, step: BIG })
+    s.shove(-x * CANNON_KICK, -y * CANNON_KICK)
+}
+
+/// One of its shells goes off at a place in space, among small ones.
+pub fn Space.blow(mut s: Space, x: f64, y: f64) {
+    for i in 0..s.swarm.len() {
+        let dx = s.swarm[i].x - x
+        let dy = s.swarm[i].y - y
+        if dx * dx + dy * dy < BURST * BURST { s.hurt(i, small_hits(CANNON_DAMAGE)) }
+    }
+}

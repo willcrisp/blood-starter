@@ -122,7 +122,7 @@ priv fn build_of(kind: Kind) -> Build {
     }
 }
 
-/// A shell in space. Theirs goes off after `left` moments, wherever it is then. `step` is how much damage one of ours does (see `round_damage`).
+/// A shell in space. Theirs goes off after `left` moments, wherever it is then. `step` is how much damage one of ours does (see `round_damage`), and `BIG` for the main cannon.
 @derive(Copy)
 pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub step: u64 }
 
@@ -143,6 +143,7 @@ pub struct Space {
     pub air: Vec<f64>
     /// In the order of `GUNNERS`.
     pub guns: Vec<Gun>
+    pub cannon: Cannon
     /// Moments until their gun can shoot.
     pub foe_load: u64
     /// Whether their second shell is still to come.
@@ -175,11 +176,11 @@ pub struct Space {
 }
 
 /// Something that rests at a place on board, or a ship.
-pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, angle: 0.0, spin: 0.0 } }
+pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 } }
 
 pub fn Space.new() -> Space {
     let s = Space {
-        bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, UPPER.x, UPPER.y), resting(CELL + 2, CHART.x, CHART.y), resting(SHIP, 0.0, 0.0), resting(FOE, 0.0, -1000.0)], shells: [], holes: [], fires: [], air: [], guns: []
+        bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, UPPER.x, UPPER.y), resting(CELL + 2, CHART.x, CHART.y), resting(SHIP, 0.0, 0.0), resting(FOE, 0.0, -1000.0)], shells: [], holes: [], fires: [], air: [], guns: [], cannon: Cannon.new()
         foe_load: PEACE, volley: false, swarm: [], nest: NOWHERE, is_roused: false, dive_in: 0, hull: HULL, foe_hull: 0, chip: 0, sparks: [], fit: Fit.new(), mission: Mission.new(0), is_awake: false, burns: 0, over: 0, time: 0, shots: 0
     }
     for i in 0..CANS { s.bodies.push(resting(CAN + i, RACK[i].x, RACK[i].y)) }
@@ -293,8 +294,9 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
         let one = s.shells[i]
         if one.is_ours {
             // The small ones are at the end of this moment already.
-            if s.nearest_small(one.x, one.y, SMALL_REACH) is .Some(k) {
-                s.hurt(k, round_hits(one.step))
+            let is_big = one.step == BIG
+            if s.nearest_small(one.x, one.y, if is_big { SMALL_REACH + 1.5 } else { SMALL_REACH }) is .Some(k) {
+                if is_big { s.blow(one.x, one.y) } else { s.hurt(k, round_hits(one.step)) }
                 s.shells[i].left = 0
                 continue
             }
@@ -313,9 +315,12 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
             let gy = build.heat.y - at.y
             let ahead = (gx * v.x + gy * v.y) / (v.x * v.x + v.y * v.y)
             let missed = (gx * v.y - gy * v.x).abs() / (v.x * v.x + v.y * v.y).sqrt()
-            if !is_hot && ahead > 0.0 && missed < build.hot { continue }
+            if !is_big && !is_hot && ahead > 0.0 && missed < build.hot { continue }
             s.shells[i].left = 0
-            s.wound(round_damage(one.step, is_hot))
+            if is_big {
+                s.blow(one.x, one.y)
+                s.wound(CANNON_DAMAGE)
+            } else { s.wound(round_damage(one.step, is_hot)) }
             for b in mut s.bodies {
                 if b.id != FOE { continue }
                 b.vx += (one.vx - foe.vx) * ROUND_HIT
@@ -382,7 +387,7 @@ pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
     if s.hull % 3 == 0 { s.kindle(at.x, at.y) } else { s.tear(at.x, at.y, PATCH) }
     s.shove(vx * HIT, vy * HIT)
     for b in mut s.bodies {
-        if is_ship(b.id) { continue }
+        if is_ship(b.id) || b.is_up { continue }
         let dx = b.x - x
         let dy = b.y - y
         let far = std.num.max((dx * dx + dy * dy).sqrt(), 0.1)
@@ -403,7 +408,8 @@ pub fn Space.tear(mut s: Space, x: f64, y: f64, left: u64) {
 
 /// The same place, or when nobody's hands get there, because it is behind boxes or in a corner, the nearest one that they do.
 priv fn in_reach(x: f64, y: f64) -> Spot {
-    let me = resting(1, x, y)
+    // Whoever is on the stairs is soon above everything, so what is under them is reached from the hall.
+    let me = resting(1, x, if is_under_stairs(x, y) { CORNER.y + REACH } else { y })
     // Out of one wall can be into the next.
     for _i in 0..4u64 { stay(mut me) }
     let far = far_from(me, Spot { x, y })
@@ -484,9 +490,9 @@ priv fn Space.breathe(mut s: Space) {
     for x in mut s.air { x = std.num.clamp(x + more, 0.0, 1.0) }
     for b in mut s.bodies {
         if is_ship(b.id) { continue }
-        let at = room_at(b.x, b.y)
+        let at = room_of(b)
         for hole in s.holes {
-            if room_at(hole.x, hole.y) != at { continue }
+            if b.is_up || room_at(hole.x, hole.y) != at { continue }
             let x = hole.x - b.x
             let y = hole.y - b.y
             let far = (x * x + y * y).sqrt()
@@ -496,13 +502,14 @@ priv fn Space.breathe(mut s: Space) {
             b.vy += y * pull
         }
         if is_loose(b.id) { continue }
-        let is_hot = s.fires.any({ one => far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
+        let is_hot = !b.is_up && s.fires.any({ one => far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
         if b.breath < 0.0 {
             b.breath += MOMENT / OUT
             // They come to in the hall.
             if b.breath >= 0.0 {
                 b.x = std.num.clamp(b.x, 28.0, 114.0)
                 b.y = 11.0
+                b.is_up = false
                 b.vx = 0.0
                 b.vy = 0.0
                 b.breath = 0.4
@@ -597,6 +604,7 @@ pub fn step(mut s: Space) {
         s.over += 1
     } else {
         for k in 0..s.guns.len() { s.work_gun(ship, foe, k) }
+        s.work_cannon(ship)
         s.meet_foe(ship, foe)
     }
     s.move_swarm(ship)
