@@ -332,6 +332,39 @@ const tests = {
     assert.ok(!(await hasCell(ann)), "it came along after the button was up");
   },
 
+  async "a wall doesn't take the power cell out of someone's hands"() {
+    const ann = await person("wall", "Ann", "&lag=60"), bob = await person("wall", "Bob");
+    await bob.click("text=Start");
+    for (const page of [ann, bob]) await until("the start", () => isStarted(page));
+    await toCell(ann);
+    await ann.mouse.move(450, 350);
+    await ann.mouse.down();
+    await until("Ann to have it", () => hasCell(ann));
+    // From now on, how far it ever gets from her, on both pages. Arms reach 2.1, and what is drawn may glide a bit further.
+    for (const page of [ann, bob]) await page.evaluate(() => {
+      window.farthest = 0;
+      const look = (time) => {
+        const all = room.draw(time), ann = all.find((one) => one.id === room.people.find((who) => who.name === "Ann").id), cell = all.find((one) => one.id === 65_001);
+        window.farthest = Math.max(window.farthest, Math.hypot(ann.x - cell.x, ann.y - cell.y));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    // Out through the door, and then to and fro at its posts at full speed, where the cell catches on them.
+    for (const keys of ["S", "S", "DW", "AW", "S", "AS", "W", "D", "AS", "W", "A", "DS", "W", "DW", "AS", "D", "W", "AS", "DS", "AW"]) {
+      for (const key of keys) await ann.keyboard.down(`Key${key}`);
+      await wait(600);
+      for (const key of keys) await ann.keyboard.up(`Key${key}`);
+    }
+    await wait(500);
+    assert.ok(await hasCell(ann), "she lost it");
+    for (const page of [ann, bob]) {
+      const far = await page.evaluate(() => farthest);
+      assert.ok(far < 2.6, `it got ${far} away`);
+    }
+    await ann.mouse.up();
+  },
+
   async "carrying a power cell with E, and not with Space"() {
     const ann = await person("toggle", "Ann", "&lag=40");
     await ann.click("text=Start");
@@ -572,9 +605,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([15, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([16, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [15, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [16, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

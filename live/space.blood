@@ -113,11 +113,16 @@ const SLIDE: f64 = 5.0
 /// How far hands reach from someone to the cell, from edge to edge.
 pub const ARM: f64 = 0.5
 /// Arms pull the cell close and along, the harder the further it is and the more it goes another way, but never harder than `ARMS`. That
-/// is a little more than feet can push, so nobody loses it by running, and two who pull against each other get nowhere. When it is knocked away faster than `SLIP`, hands can't hold it.
+/// is a little more than feet can push, so nobody loses it by running, and two who pull against each other get nowhere. When somebody knocks it away faster than `SLIP`, hands can't hold it.
 const PULL: f64 = 60.0
 const STEADY: f64 = 20.0
 const ARMS: f64 = 36.0
 const SLIP: f64 = 3.5
+/// Walls never tear it out of someone's hands (`keep`). Arms get no longer than `STRETCH`, and what they hold no faster than `GIVE` against them. Both are less than what `hold` lets go at,
+/// by more than feet and a socket can change before hands pull again, and than the rounding on the way to a page. `KEEPS` is how often hands and walls take turns at most, until both have what they want.
+const STRETCH: f64 = 0.4
+const GIVE: f64 = 2.0
+const KEEPS: u64 = 12
 /// Each moment is taken in parts, so that nobody jumps through anybody.
 const PARTS: u64 = 2
 
@@ -208,7 +213,7 @@ priv fn go(mut b: Body, is_busy: bool, is_held: bool, seconds: f64) {
 }
 
 /// Someone holds on to a cell or something else that is loose, for `seconds`. Nothing remembers who holds it: whoever grabs and is near enough does, also several at once.
-/// So it is lost as soon as it is torn out of their reach.
+/// So it is lost as soon as it is torn out of their reach, by somebody who bumps into them or by a blast. Walls can't do that: see `keep`.
 priv fn hold(mut all: Vec<Body>, who: u64, cell: u64, seconds: f64) {
     let x = all[cell].x - all[who].x
     let y = all[cell].y - all[who].y
@@ -230,11 +235,62 @@ priv fn hold(mut all: Vec<Body>, who: u64, cell: u64, seconds: f64) {
     all[cell].vy -= fy * part / weight
 }
 
+/// Whether someone has it in their hands: near enough, and not knocked away.
+priv fn has_hold(who: Body, it: Body) -> bool {
+    let dvx = it.vx - who.vx
+    let dvy = it.vy - who.vy
+    far_apart(who, it) <= REACH + reach_of(it) + ARM && dvx * dvx + dvy * dvy <= SLIP * SLIP
+}
+
+/// Whether `keep` has nothing left to do, or hardly anything.
+priv fn is_kept(who: Body, it: Body) -> bool {
+    let dvx = it.vx - who.vx
+    let dvy = it.vy - who.vy
+    let most = GIVE + 0.1
+    far_apart(who, it) <= REACH + reach_of(it) + STRETCH + 0.01 && dvx * dvx + dvy * dvy <= most * most
+}
+
+/// Arms are like a short rope: when a wall stops one end, the other end feels it. The lighter one gives way more, and what one gives, the other gets.
+priv fn keep(mut all: Vec<Body>, who: u64, it: u64) {
+    let weight = weight_of(all[it])
+    let a = weight / (1.0 + weight)
+    let b = 1.0 / (1.0 + weight)
+    let x = all[it].x - all[who].x
+    let y = all[it].y - all[who].y
+    let far = (x * x + y * y).sqrt()
+    let over = far - REACH - reach_of(all[it]) - STRETCH
+    if over > 0.0 {
+        let nx = x / far
+        let ny = y / far
+        all[who].x += nx * over * a
+        all[who].y += ny * over * a
+        all[it].x -= nx * over * b
+        all[it].y -= ny * over * b
+        let away = (all[it].vx - all[who].vx) * nx + (all[it].vy - all[who].vy) * ny
+        if away > 0.0 {
+            all[who].vx += nx * away * a
+            all[who].vy += ny * away * a
+            all[it].vx -= nx * away * b
+            all[it].vy -= ny * away * b
+        }
+    }
+    let dvx = all[it].vx - all[who].vx
+    let dvy = all[it].vy - all[who].vy
+    let speed = (dvx * dvx + dvy * dvy).sqrt()
+    if speed <= GIVE { return }
+    let cut = 1.0 - GIVE / speed
+    all[who].vx += dvx * cut * a
+    all[who].vy += dvy * cut * a
+    all[it].vx -= dvx * cut * b
+    all[it].vy -= dvy * cut * b
+}
+
 /// Puts a body that is `deep` in a wall out of it, towards `nx`, `ny`. It keeps the speed that it has along the wall.
 priv fn block(mut b: Body, nx: f64, ny: f64, deep: f64) {
-    if deep <= 0.0 { return }
-    b.x += nx * deep
-    b.y += ny * deep
+    // Whoever only touches it can't move into it either.
+    if deep <= -0.000_001 { return }
+    b.x += nx * std.num.max(deep, 0.0)
+    b.y += ny * std.num.max(deep, 0.0)
     let into = b.vx * nx + b.vy * ny
     if into >= 0.0 { return }
     b.vx -= nx * into
@@ -389,6 +445,21 @@ pub fn run(mut all: Vec<Body>) {
         }
         // Every pair once. That is fine for a room. For hundreds, look only at those in the squares around (see docs/movement.md).
         for i in 0..all.len() { for k in i + 1..all.len() { if !is_ship(all[i].id) && !is_ship(all[k].id) { meet(mut all, i, k) } } }
+        // Who holds what, before the walls get in the way.
+        let busy = at_posts(all)
+        let held: Vec<(u64, u64)> = []
+        for i in 0..all.len() {
+            if !grabs(all[i]) || busy.any({ who => who == i }) { continue }
+            for k in 0..all.len() { if is_loose(all[k].id) && has_hold(all[i], all[k]) { held.push((i, k)) } }
+        }
         for b in mut all { if !is_ship(b.id) { stay(mut b) } }
+        for _k in 0..KEEPS {
+            if !held.any({ pair => !is_kept(all[pair.0], all[pair.1]) }) { break }
+            for pair in held { keep(mut all, pair.0, pair.1) }
+            for pair in held {
+                stay(mut all[pair.0])
+                stay(mut all[pair.1])
+            }
+        }
     }
 }
