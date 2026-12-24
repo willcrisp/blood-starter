@@ -608,7 +608,7 @@ const tests = {
       }));
     });
     assert.ok(all.length > 0);
-    for (const { name, kind, long } of all) assert.ok(kind === "audio/mpeg" && long > 0.2, `${name}: ${kind}, ${long} s`);
+    for (const { name, kind, long } of all) assert.ok(kind === "audio/mpeg" && long > 0.1, `${name}: ${kind}, ${long} s`);
     // What goes round has to be long enough for it.
     assert.ok(all.find((one) => one.name === "flame").long > 4.2);
   },

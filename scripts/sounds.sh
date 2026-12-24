@@ -5,11 +5,11 @@ set -eu
 from=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
 
-# cut NAME FILE START LONG PITCH FADE MORE: one voice, higher or lower by PITCH, that dies away in the last FADE seconds and is as loud at its peak as all others.
+# cut NAME FILE START LONG PITCH FADE MORE CURVE: one voice, higher or lower by PITCH, that dies away in the last FADE seconds and is as loud at its peak as all others.
 cut() {
   out="web/sound-$1.mp3" raw=$(mktemp --suffix=.wav)
   start=$(awk "BEGIN { print $4 - $6 }")
-  ffmpeg -v error -y -ss "$3" -i "$from/$2" -af "aformat=channel_layouts=mono,aresample=44100,asetrate=44100*$5,aresample=44100,$7,atrim=0:$4,afade=in:d=0.001,afade=out:st=$start:d=$6" "$raw"
+  ffmpeg -v error -y -ss "$3" -i "$from/$2" -af "aformat=channel_layouts=mono,aresample=44100,asetrate=44100*$5,aresample=44100,$7,atrim=0:$4,afade=in:d=0.001,afade=out:st=$start:d=$6:curve=${8:-tri}" "$raw"
   save "$raw" "$out"
 }
 
@@ -20,8 +20,8 @@ save() {
   rm "$1"
 }
 
-# The Gatling. It is short, because the next round comes after a tenth of a second or less.
-cut shot 50cal.mp3 0.018 0.3 0.85 0.24 "highpass=f=45,lowpass=f=7000"
+# The Gatling. It dies away fast, because the next round comes after a tenth of a second or less, and one should hear each.
+cut shot 50cal.mp3 0.022 0.16 0.85 0.158 "highpass=f=45,lowpass=f=7000" cub
 cut rail railgun.mp3 0.02 1.9 0.9 1.5 "highpass=f=35"
 # Sparks an octave lower, or they are only a hiss.
 cut bolt-1 sparks.mp3 0.924 0.5 0.5 0.3 "highpass=f=120,lowpass=f=9000"

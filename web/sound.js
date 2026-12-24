@@ -154,7 +154,7 @@ export function power(on, at, loud, side, isOn) {
 
 /** One round leaves one of our guns. They come many times a second, so each is only a thump. */
 export function shot(on, at, loud, side) {
-  if (clip(on, at, ["shot"], loud * 0.13, side, 0.07)) return;
+  if (clip(on, at, ["shot"], loud * 0.31, side, 0.07)) return;
   const all = spot(on, at, 0.14, loud * 0.55, side);
   puff(on, all, at, { type: "lowpass", from: about(1500), till: 260, loud: 0.8, long: 0.075 });
   tone(on, all, at, { from: about(150), till: 58, loud: 0.8, long: 0.1 });
