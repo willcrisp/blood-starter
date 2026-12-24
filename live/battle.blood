@@ -298,19 +298,19 @@ priv fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
     s.shove(-x * KICK, -y * KICK)
 }
 
-/// The other ship shoots at one place on board after another, less often when we are few. It counts on us going on as we do now, so it
+/// The other ship shoots at one place on board after another, about half as often at a crew of one or two, who can't shoot and mend at once. It counts on us going on as we do now, so it
 /// misses when we don't.
 priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     if s.foe_load > 0 { s.foe_load -= 1 }
     // Not from below us.
     if s.foe_load > 0 || !is_beside(to_deck(ship, foe.x, foe.y).y) { return }
-    let crew: u64 = 0
-    for b in s.bodies { if b.id < SHIP { crew += 1 } }
+    let crew = s.crew()
+    let is_pair = crew <= PAIR
     // Mostly two soon after each other, at different rooms: getting out of the way of one can mean the other.
     let build = build_of(s.mission.places[s.mission.guard].kind)
-    s.volley = build.is_double && !s.volley
+    s.volley = build.is_double && !s.volley && !is_pair
     let pause = 340 - std.num.min(crew, 5) * 20
-    s.foe_load = if s.volley { 10 } else if build.is_double { std.num.min(pause, 250) } else { pause / 2 }
+    s.foe_load = if s.volley { 10 } else if build.is_double || is_pair { std.num.min(pause, 250) } else { pause / 2 }
     s.shots += 1
     let to = TARGETS[s.time / 10 * 5 % TARGETS.len()]
     let at = to_space(ship, to.x, to.y)
@@ -417,7 +417,7 @@ pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
     if !is_aboard(x, y) || s.hull == 0 { return }
     s.hull -= 1
     let at = beside_reactor(x, y)
-    if s.hull % 3 == 0 { s.kindle(at.x, at.y) } else if s.holes.len() < HOLES { s.holes.push(Hole { x: at.x, y: at.y, left: PATCH }) }
+    if s.hull % 3 == 0 { s.kindle(at.x, at.y) } else { s.tear(at.x, at.y, PATCH) }
     s.shove(vx * HIT, vy * HIT)
     for b in mut s.bodies {
         if is_ship(b.id) { continue }
@@ -430,6 +430,24 @@ pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
         b.vx += dx * speed
         b.vy += dy * speed
     }
+}
+
+/// A new hole, that takes so many moments to patch.
+pub fn Space.tear(mut s: Space, x: f64, y: f64, left: u64) {
+    if s.holes.len() >= HOLES { return }
+    let at = in_reach(x, y)
+    s.holes.push(Hole { x: at.x, y: at.y, left })
+}
+
+/// The same place, or when nobody's hands get there, because it is behind boxes or in a corner, the nearest one that they do.
+priv fn in_reach(x: f64, y: f64) -> Spot {
+    let me = resting(1, x, y)
+    // Out of one wall can be into the next.
+    for _i in 0..4u64 { stay(mut me) }
+    let far = far_from(me, Spot { x, y })
+    let near = PATCH_REACH - 0.3
+    if far <= near { return Spot { x, y } }
+    Spot { x: me.x + (x - me.x) / far * near, y: me.y + (y - me.y) / far * near }
 }
 
 /// A new fire, unless there is one already.

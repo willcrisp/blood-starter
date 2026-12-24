@@ -200,7 +200,7 @@ priv fn Space.send_one(mut s: Space, ship: Body) {
 
 /// A tick has reached the hull, at a place that is counted from our corner. It only makes a hole.
 priv fn Space.bite(mut s: Space, x: f64, y: f64) {
-    if s.holes.len() < HOLES { s.holes.push(Hole { x, y, left: BITE }) }
+    s.tear(x, y, BITE)
 }
 
 /// Moves all of them on by one moment.

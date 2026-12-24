@@ -120,6 +120,23 @@ test "the guns below: they turn to the right as well, shoot down, and need the o
     for one in s.shells { assert one.is_ours && one.vy > 0.0 && one.vx > 0.0 }
 }
 
+test "every hole is where hands reach it, also behind boxes and in corners" {
+    for i in 0..300u64 {
+        for k in 0..44u64 {
+            let x = i.to_f64() * 0.5 + 0.2
+            let y = k.to_f64() * 0.5 + 0.2
+            if !is_aboard(x, y) { continue }
+            let at = in_reach(x, y)
+            // Whoever wants to get there stands here, out of all walls.
+            let me = resting(1, at.x, at.y)
+            for _j in 0..4u64 { stay(mut me) }
+            let is_free = me.clone()
+            stay(mut is_free)
+            assert (is_free.x - me.x).abs() + (is_free.y - me.y).abs() < 0.1 && far_from(me, at) < PATCH_REACH - 0.1
+        }
+    }
+}
+
 test "a fire grows, spreads and hurts, one puts it out with an extinguisher, and it goes out without air" {
     let s = alone(77.0, 4.0)
     s.kindle(78.5, 4.0)
