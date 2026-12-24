@@ -3,7 +3,7 @@
 import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
-import { mission, verdict } from "./mission.js";
+import { mission, SLOW, verdict } from "./mission.js";
 import { door as slide, drop, hit, keep, play, power, shot, step, take } from "./sound.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
@@ -910,15 +910,24 @@ export function hold(main, room) {
     c.fillRect(x + cut, y - 1, wide - cut * 2, 3);
   }
 
-  function say(text, x, y, size, color, font = "Anton, sans-serif") {
+  function say(text, x, y, size, color, font = "Anton, sans-serif", align = "center") {
     c.font = `${size}px ${font}`;
-    c.textAlign = "center";
+    c.textAlign = align;
     c.textBaseline = "middle";
     c.fillStyle = color;
     c.fillText(text, x, y);
   }
 
-  /** The helmsman's compass: a tape that goes by under a mark. Where to go is for the navigator to say, until the Gate is awake: that one has a ring on the tape, for the mark to be in. */
+  /** How fast that is, as a number and its unit, with a minus when it goes back. The ship is large and space is larger, so these are not the meters on board:
+   *  below 1 km/s, it is slow enough to take a core. */
+  function paceOf({ vx, vy }, heading) {
+    // A bit more, so that what is 1 km/s but for the last digit is shown as that.
+    const meters = (Math.hypot(vx, vy) * 1000) / SLOW + 0.01, isBack = vx * Math.cos(heading) + vy * Math.sin(heading) < 0;
+    const [number, unit] = meters < 1000 ? [Math.floor(meters / 10) * 10, "m/s"] : [(Math.floor(meters / 100) / 10).toFixed(1), "km/s"];
+    return [(isBack && meters >= 10 ? "\u2212" : "") + number, unit];
+  }
+
+  /** What the helmsman goes by: a compass, as a tape that goes by under a mark, and how fast the ship is. Where to go is for the navigator to say, until the Gate is awake: that one has a ring on the tape, for the mark to be in. */
   function drawCompass(ship, space, now) {
     const { heading } = space, wide = Math.min(440, width - 230), x = width / 2, y = 12, ahead = (heading * 180) / Math.PI + 90, each = wide / 90;
     drawPanel(x - wide / 2, y, wide, 74);
@@ -938,7 +947,11 @@ export function hold(main, room) {
     c.beginPath();
     for (const [px, py] of [[x - 7, y - 2], [x + 7, y - 2], [x, y + 10]]) c.lineTo(px, py);
     c.fill();
-    say(three(degrees(heading)), x, y + 55, 26, "#f2f2f2");
+    // Side by side, and smaller on a phone. The number ends where its unit begins, so that neither moves when it gets longer.
+    const size = Math.min(26, wide / 6.5), aside = Math.min(70, wide / 4), [number, unit] = paceOf(ship, heading);
+    say(three(degrees(heading)), x - aside, y + 55, size, "#f2f2f2");
+    say(number, x + aside + 2, y + 55, size, "#f2f2f2", undefined, "right");
+    say(unit, x + aside + 6, y + 57, size * 0.46, "#a2a2a2", '"IBM Plex Mono", monospace', "left");
     if (!isAwaited(space)) return;
     const gate = gateOf(space), way = Math.atan2(gate.y - ship.y, gate.x - ship.x) - heading, off = Math.atan2(Math.sin(way), Math.cos(way)) * (180 / Math.PI) * each, edge = wide / 2 - 20;
     // Inside of it, every way is right.

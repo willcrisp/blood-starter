@@ -75,6 +75,20 @@ const isStarted = (page) => page.evaluate(() => room.isStarted);
 /** Where the page has everyone, by name. */
 const places = (page) => page.evaluate(() => Object.fromEntries(room.draw(performance.now()).map((one) => [room.people.find((who) => who.id === one.id)?.name, one])));
 
+/** How fast the ship is, as who steers reads it below the compass, such as "1.2 km/s". */
+const pace = (page) => page.evaluate(() => new Promise((done) => {
+  const canvas = CanvasRenderingContext2D.prototype, write = canvas.fillText;
+  let number = "";
+  canvas.fillText = function (text, ...where) {
+    if (/^k?m\/s$/.test(text)) {
+      canvas.fillText = write;
+      done(`${number} ${text}`);
+    }
+    number = text;
+    return write.call(this, text, ...where);
+  };
+}));
+
 /** Someone or something on board or in space, by its number. */
 const thing = (page, id) => page.evaluate((id) => room.draw(performance.now()).find((one) => one.id === id), id);
 
@@ -318,6 +332,39 @@ const tests = {
     assert.ok(!(await hasCell(ann)), "it came along after the button was up");
   },
 
+  async "a wall doesn't take the power cell out of someone's hands"() {
+    const ann = await person("wall", "Ann", "&lag=60"), bob = await person("wall", "Bob");
+    await bob.click("text=Start");
+    for (const page of [ann, bob]) await until("the start", () => isStarted(page));
+    await toCell(ann);
+    await ann.mouse.move(450, 350);
+    await ann.mouse.down();
+    await until("Ann to have it", () => hasCell(ann));
+    // From now on, how far it ever gets from her, on both pages. Arms reach 2.1, and what is drawn may glide a bit further.
+    for (const page of [ann, bob]) await page.evaluate(() => {
+      window.farthest = 0;
+      const look = (time) => {
+        const all = room.draw(time), ann = all.find((one) => one.id === room.people.find((who) => who.name === "Ann").id), cell = all.find((one) => one.id === 65_001);
+        window.farthest = Math.max(window.farthest, Math.hypot(ann.x - cell.x, ann.y - cell.y));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    // Out through the door, and then to and fro at its posts at full speed, where the cell catches on them.
+    for (const keys of ["S", "S", "DW", "AW", "S", "AS", "W", "D", "AS", "W", "A", "DS", "W", "DW", "AS", "D", "W", "AS", "DS", "AW"]) {
+      for (const key of keys) await ann.keyboard.down(`Key${key}`);
+      await wait(600);
+      for (const key of keys) await ann.keyboard.up(`Key${key}`);
+    }
+    await wait(500);
+    assert.ok(await hasCell(ann), "she lost it");
+    for (const page of [ann, bob]) {
+      const far = await page.evaluate(() => farthest);
+      assert.ok(far < 2.6, `it got ${far} away`);
+    }
+    await ann.mouse.up();
+  },
+
   async "carrying a power cell with E, and not with Space"() {
     const ann = await person("toggle", "Ann", "&lag=40");
     await ann.click("text=Start");
@@ -350,6 +397,8 @@ const tests = {
     await bob.keyboard.down("KeyW");
     await bob.keyboard.down("KeyD");
     await wait(1700);
+    // Too fast to take a core.
+    assert.match(await pace(bob), /^[12]\.\d km\/s$/);
     for (const code of ["KeyW", "KeyD", "Space"]) await bob.keyboard.up(code);
     await wait(2000);
     const heading = (page) => page.evaluate(() => (room.draw(performance.now()), room.space.heading));
@@ -556,9 +605,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([15, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([16, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [15, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [16, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
@@ -653,9 +702,13 @@ const tests = {
     await finger("touchMove", 1, 100, 660);
     await until("the bow to go down", async () => (await ship()).heading > heading + 0.1);
     assert.ok(Math.hypot((await ship()).vx, (await ship()).vy) < 1, "turning made it faster");
+    assert.equal(await pace(page), "0 m/s");
     await finger("touchMove", 1, 160, 600);
     await until("the ship to fly", async () => Math.hypot((await ship()).vx, (await ship()).vy) > 5);
+    await until("the most it can do", async () => (await pace(page)) === "2.6 km/s");
     await finger("touchMove", 1, 40, 600);
+    await until("the ship to go back", async () => /^\u2212\d+ m\/s$/.test(await pace(page)));
+    await finger("touchMove", 1, 160, 600);
     await until("the ship to stop", async () => Math.hypot((await ship()).vx, (await ship()).vy) < 1);
     await finger("touchEnd", 1);
   },

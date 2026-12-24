@@ -71,6 +71,7 @@ Feet make up for it, and a loose cell slides. The ship is a body like the others
 
 **Things that people hold** need no owner that somebody has to decide about. Whoever grabs and is near enough pulls with their arms, several at once if they like, and who holds the power cell follows from where
 everyone is (`hold`). So a page knows it as soon as the server does, and a tug of war needs no rule of its own.
+Arms are a short rope (`keep`): when a wall stops the cell, whoever drags it is stopped too, and swings around it, but never loses it. Only somebody who bumps into them, or a blast, knocks it loose.
 
 **NPCs** should not be a surprise either. Two ways worked: let both sides work out what they do as part of `step`, as the other ship does here (it goes by the number of the moment and of its shots), or let the server decide half a second ahead and send it
 along.

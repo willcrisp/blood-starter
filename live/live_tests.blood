@@ -209,6 +209,47 @@ test "the cell: one drags it slowly, two are faster, equals get nowhere, and it 
     assert up[4].vx > 10.0 && up[1].x > 72.0 && (up[0].x - up[1].x).abs() < REACH + CELL_REACH + ARM
 }
 
+test "a wall never takes a thing out of someone's hands, however they run" (random: u64) {
+    let dice = std.rand.seeded(random % 1_000_000)
+    // From the fans, one of two places in the hall, or the bridge, with a cell or an extinguisher.
+    let id = if dice.below(2) == 0 { CELL } else { CAN }
+    let places: Vec<f64> = [-16.0, 0.0, 45.0, 90.0]
+    let from = places[dice.below(4)]
+    let all: Vec<Body> = [grabber(1, from, 15), cell_at(from + 1.7)]
+    all[1].id = id
+    for _i in 0..1200u64 {
+        if dice.below(15) == 0 { all[0].push = Push { x: (dice.below(3) * 15).to_u8(), y: (dice.below(3) * 15).to_u8(), grab: true, work: false } }
+        run(mut all)
+        assert has_hold(all[0], all[1])
+        for b in all { assert b.x >= reach_of(b) && b.x <= WIDE - reach_of(b) && b.y >= reach_of(b) && b.y <= DEEP - reach_of(b) }
+    }
+}
+
+test "a cell that catches on a door post stops who drags it, and comes along when they go around" {
+    // Up through the door into a gun room, with the cell too far to the left.
+    let all: Vec<Body> = [grabber(1, 1.2, 15), cell_at(0.0)]
+    all[0].y = 9.0
+    all[1].y = 10.3
+    all[1].x = 28.6
+    all[0].x = 30.0
+    all[0].push = Push { x: 15, y: 0, grab: true, work: false }
+    for _i in 0..60u64 {
+        run(mut all)
+        assert has_hold(all[0], all[1])
+    }
+    all[0].push = Push { x: 30, y: 0, grab: true, work: false }
+    for _i in 0..60u64 { run(mut all) }
+    assert has_hold(all[0], all[1]) && all[1].y < 6.5
+    // Whoever lets go is free at once.
+    all[0].push = Push { x: 30, y: 30, grab: false, work: false }
+    let is_free = false
+    for _i in 0..20u64 {
+        run(mut all)
+        if !has_hold(all[0], all[1]) { is_free = true }
+    }
+    assert is_free
+}
+
 test "who runs into the one with the cell can knock it loose" {
     // Running along the hall, into the one who holds it.
     let all: Vec<Body> = [
