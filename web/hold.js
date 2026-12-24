@@ -5,6 +5,7 @@ import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
 import { built, door as slide, drop, held as stopped, hit, keep, play, power, shot, step, take } from "./sound.js";
+import { BELT as ROCKS, starMap } from "./starmap.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
 import { BARS, workshop } from "./workshop.js";
@@ -27,9 +28,8 @@ const BOTH = { left: -52, right: 214, top: -72, bottom: 78 }, AROUND = [44, 36],
 const sightOf = ({ x, isUpper }) => ({ left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.24;
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
-/** How places are called on the map, and their color. Those with a core glow. The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
-const PLACES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"] };
-const MAP = { left: -360, right: 3480, top: -660, bottom: 660 }, NEAR = 45, GATE_REACH = 90, CORES = 3, FROST = "#bfe9ff", NOWHERE = 255;
+/** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
+const NEAR = 45, GATE_REACH = 90, CORES = 3, FROST = "#bfe9ff", NOWHERE = 255;
 /** The Gate is the last of the places. Its three sockets are this far from its middle, the first one at the top. It wakes up as soon as there is a core for each of them on board. */
 const gateOf = ({ places }) => places.at(-1), coresOf = ({ places }) => places.filter((one) => one.isDone).length, isAwaited = (space) => coresOf(space) >= CORES;
 const GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / CORES), GATE_RING = 60;
@@ -58,6 +58,8 @@ const pictures = Object.fromEntries(["gate", "gate-light", "yard", "yard-light",
 const PLACE_SCALE = 16, YARD_ARMS = [[-11, -19.2, 1.2], [12, -19.2, 1.9], [-3, 19.2, -1.9], [17, 19.2, -1.75]];
 /** What sleeps among the rocks: how it is drawn there, and where from the middle of the place, as in `home_of` in `live/battle.blood`. */
 const SLEEPER = { picture: load("maw-asleep.webp"), scale: 30.367, origin: [675.9, 485.1], x: 28, y: 15 };
+/** The stones of the belt around the rocks, as pictures from `art/npcs`: each as it is, and a small one for those that are far away. */
+const STONES = [1, 2, 3].map((k) => ({ picture: load(`stone-${k}.webp`), small: null }));
 /** The sheets, `[legs, body]`, of the colors that were needed so far. */
 const mechs = new Map();
 /** The ship from straight above, without its roof: `art/cruiser.js` makes it. The whole of it, and then the deck in three pieces, which are sharper. For each: so many pixels
@@ -106,13 +108,14 @@ export function hold(main, room) {
   const goal = mission(main, room), danger = threat(main);
   canvas.focus({ preventScroll: true });
   const c = canvas.getContext("2d");
+  const map = starMap(c, { pictures, drawPanel, drawCold, say, degrees: (angle) => degrees(angle), three: (n) => three(n) });
 
   // ---- Pushing ----
 
   // Left click grabs while it is down, and E until it is pressed again or the cell is lost: `gripAt` is when we last had one. Space works.
   // On a touch screen, there is a stick, and one button for whatever is near (`offer`). There, `job` is what we are at, until it is done or we leave: nobody has to hold it down.
   const held = new Set();
-  let aim = null, mouse = null, picked = 0, myGun = null, isNavigator = false, isBuilder = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
+  let aim = null, mouse = null, myGun = null, isNavigator = false, isBuilder = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
   let job = null, offer = null, takenFrom = null;
   const thumb = thumbs(main, {
     onuse(kind) {
@@ -158,7 +161,7 @@ export function hold(main, room) {
     if (event.code in KEYS || event.code === "Space" || event.code === "KeyE") thumb.isTouch = false;
     if (event.code in KEYS) {
       held.add(event.code);
-      if (isNavigator && !event.repeat) picked += KEYS[event.code][0] + KEYS[event.code][1];
+      if (isNavigator && !event.repeat) map.turn(KEYS[event.code][0] + KEYS[event.code][1]);
       if (isBuilder && !event.repeat) bench.move(KEYS[event.code][0] + KEYS[event.code][1]);
       // Until it moves again.
       mouse = null;
@@ -1021,114 +1024,11 @@ export function hold(main, room) {
     c.globalAlpha = 1;
   }
 
-  let wasAwaited = false;
-  /** The star map: where we are and where we fly, the places one could go to, and which way the one is that the mouse or the keys point at. */
+  /** The star map, and where whoever comes after us is in space, as the page has it on our deck. */
   function drawMap(ship, foe, space, now) {
-    const deep = Math.min(height - 90, ((width - 24) * (MAP.bottom - MAP.top)) / (MAP.right - MAP.left) + 64), one = (deep - 64) / (MAP.bottom - MAP.top), wide = (MAP.right - MAP.left) * one;
+    const [fx, fy] = [foe.x - WIDE / 2, foe.y - DEEP / 2], [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)];
     // On a phone on its side, the button to leave is next to it.
-    const x0 = Math.min((width - wide) / 2, Math.max(12, width - wide - (thumb.isTouch && height < 480 ? 102 : 0))), y0 = (height - deep) / 2, on = ({ x, y }) => [x0 + (x - MAP.left) * one, y0 + (y - MAP.top) * one];
-    drawPanel(x0, y0, wide, deep);
-    c.fillStyle = "#ffffff0c";
-    for (let x = 0; x < MAP.right; x += 400) c.fillRect(on({ x, y: 0 })[0], y0 + 4, 1, deep - 68);
-    for (let y = -400; y < MAP.bottom; y += 400) c.fillRect(x0 + 2, on({ x: 0, y })[1], wide - 4, 1);
-    // What has nothing left is only a shadow of itself, and nobody has to find it. The Cold puts the lights out.
-    const [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)];
-    const places = space.places.filter((one) => !one.isDone && (one.x > space.coldX || one.kind === "gate")).map((one) => ({ ...one, name: PLACES[one.kind][0], color: PLACES[one.kind][1] }));
-    places.sort((a, b) => a.x - b.x);
-    const [sx, sy] = on(ship), at = aim ?? mouse, cores = coresOf(space);
-    // With all the cores on board, there is one way left, so it is the first to be shown.
-    if (cores >= CORES && !wasAwaited) picked = places.findIndex((one) => one.kind === "gate");
-    wasAwaited = cores >= CORES;
-    if (at) {
-      const far = places.map((one) => Math.hypot(on(one)[0] - at[0], on(one)[1] - at[1]));
-      picked = far.indexOf(Math.min(...far));
-    }
-    const to = places[((picked % places.length) + places.length) % places.length], [tx, ty] = on(to);
-    c.save();
-    c.beginPath();
-    c.rect(x0 + 2, y0 + 4, wide - 4, deep - 68);
-    c.clip();
-    for (const one of space.places.filter((one) => one.isDone)) {
-      c.fillStyle = "#4a4d55";
-      c.fillRect(on(one)[0] - 3, on(one)[1] - 3, 6, 6);
-    }
-    drawCold(x0 + 2, on({ x: space.coldX, y: 0 })[0], y0 + 4, y0 + deep - 64, 7);
-    // Where we fly
-    c.lineWidth = 2;
-    c.strokeStyle = "#a2a2a2";
-    c.setLineDash([3, 7]);
-    c.beginPath();
-    c.moveTo(sx, sy);
-    c.lineTo(sx + cos * wide, sy + sin * wide);
-    c.stroke();
-    c.setLineDash([]);
-    c.strokeStyle = to.color;
-    c.beginPath();
-    c.moveTo(sx, sy);
-    c.lineTo(tx, ty);
-    c.stroke();
-    for (const place of places) {
-      const [x, y] = on(place), size = place === to ? 11 : 8;
-      c.strokeStyle = c.fillStyle = place.color;
-      c.lineWidth = 3;
-      c.beginPath();
-      if (place.kind === "gate") c.arc(x, y, size, 0, 7);
-      else if (place.kind === "yard") c.rect(x - size, y - size, size * 2, size * 2);
-      else for (const [px, py] of [[0, -size], [size, 0], [0, size], [-size, 0]]) c.lineTo(x + px, y + py);
-      c.closePath();
-      c.fillStyle = "#0b0c0f";
-      c.fill();
-      c.stroke();
-      if (place.kind !== "yard" && place.kind !== "gate") {
-        // The one warm light that says there is something to get
-        c.fillStyle = "#ffe2b8";
-        c.beginPath();
-        c.arc(x, y, size * 0.32, 0, 7);
-        c.fill();
-      }
-      if (place.kind === "gate") {
-        // Its sockets, and for how many of them there is a core on board
-        GATE_SOCKETS.forEach((way, k) => {
-          c.fillStyle = k < cores ? "#ff6a2c" : "#0b0c0f";
-          c.lineWidth = 1.5;
-          c.beginPath();
-          c.arc(x + Math.cos(way) * size, y + Math.sin(way) * size, 4, 0, 7);
-          c.fill();
-          c.stroke();
-        });
-        if (cores >= CORES) {
-          c.strokeStyle = "#ff8a3c";
-          c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 500);
-          c.beginPath();
-          c.arc(x, y, size + 8, 0, 7);
-          c.stroke();
-          c.globalAlpha = 1;
-        }
-      }
-      say(place.name, x, y + size + 13 + (place.kind === "gate" ? 6 : 0), 13, place === to ? "#f2f2f2" : "#a2a2a2");
-    }
-    // Whoever comes after us is where they are.
-    if (space.guard < NOWHERE && space.foeHull > 0) {
-      const [fx, fy] = [foe.x - WIDE / 2, foe.y - DEEP / 2], [x, y] = on({ x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos });
-      c.fillStyle = "#ff4258";
-      c.beginPath();
-      c.arc(x, y, 4 + Math.sin(now / 150), 0, 7);
-      c.fill();
-    }
-    c.translate(sx, sy);
-    c.rotate(space.heading);
-    c.fillStyle = "#dc1f3a";
-    c.strokeStyle = "#0b0c0f";
-    c.lineWidth = 2;
-    c.beginPath();
-    for (const [px, py] of [[17, 0], [-8, -6], [-13, -9], [-10, 0], [-13, 9], [-8, 6]]) c.lineTo(px, py);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.restore();
-    const [say1, say2] = [x0 + wide * 0.3, x0 + wide * 0.7], y = y0 + deep - 30;
-    say(`WE FLY ${three(degrees(space.heading))}`, say1, y, Math.min(24, wide / 18), "#a2a2a2");
-    say(`${to.name.replace("NPC ", "")} ${three(degrees(Math.atan2(to.y - ship.y, to.x - ship.x)))}`, say2, y, Math.min(30, wide / 14), to.color);
+    map.draw(ship, { x: ship.x + fx * cos - fy * sin, y: ship.y + fx * sin + fy * cos }, space, coresOf(space), aim ?? mouse, now, { width, height, beside: thumb.isTouch && height < 480 ? 102 : 0 });
   }
 
   // ---- What is out there ----
@@ -1193,6 +1093,8 @@ export function hold(main, room) {
       c.fillStyle = light;
       c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     };
+    const rocks = space.places.find(({ kind }) => kind === "rocks");
+    drawBelt(rocks.x, rocks.y, ship);
     space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
       const isLit = !isDone && x > space.coldX;
@@ -1238,6 +1140,23 @@ export function hold(main, room) {
     });
     drawCold(ship.x - 400, Math.min(space.coldX, ship.x + 400), ship.y - 400, ship.y + 400, 0.8);
     c.restore();
+  }
+
+  /** The belt of stones around the rocks, as far as one can see it. It lies deeper than we fly, so it is darker, and nobody bumps into it. */
+  function drawBelt(x, y, ship) {
+    c.globalAlpha = 0.62;
+    for (const stone of ROCKS) {
+      const [sx, sy] = [x + stone.x, y + stone.y], one = STONES[stone.kind], { naturalWidth: w, naturalHeight: h } = one.picture;
+      if (!w || Math.hypot(sx - ship.x, sy - ship.y) > 260) continue;
+      one.small ??= shrink(one.picture, 0.2);
+      const long = stone.size / Math.max(w, h), isSmall = stone.size * scale * devicePixelRatio < 110;
+      c.save();
+      c.translate(sx, sy);
+      c.rotate(stone.turn);
+      c.drawImage(isSmall ? one.small : one.picture, (-w * long) / 2, (-h * long) / 2, w * long, h * long);
+      c.restore();
+    }
+    c.globalAlpha = 1;
   }
 
   /** The Gate, around 0, 0. Its sockets show how many cores it still needs. With all of them on board, it glows a little and has the outline of our ship in its middle, turned as we are: that is where to stop.

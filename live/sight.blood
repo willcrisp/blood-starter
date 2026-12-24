@@ -8,11 +8,13 @@ const SPEEDS: f64 = 800.0
 const SHIPS: u64 = 96
 const GUN: u64 = 11
 const ONCE: u64 = 186
-const FITTED: u64 = 210
-const ALWAYS: u64 = 216
+const FITTED: u64 = 212
+const ALWAYS: u64 = 218
 const HOLE_BYTES: u64 = 5
 const SHELL_BYTES: u64 = 36
 const BODY: u64 = 14
+/// A mark of `Mission.trail`, in whole units of space. They come between the shells and the bodies.
+const MARK: u64 = 4
 
 priv fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
 priv fn part(bytes: [u8], at: u64, scale: f64) -> f64 { (two(bytes, at).to_f64() - 32_768.0) / scale }
@@ -28,19 +30,22 @@ priv fn exact(bytes: [u8], at: u64) -> f64 {
 
 priv fn push_byte_of(mut out: std.bytes.Bytes, n: u64) { out.push_byte(std.num.min(n, 255).to_u8()) }
 
-/// The map follows from the seed, so for each place only two bits go: whether its core is on board, and whether its guard is gone. `guard` is further up.
+/// The map follows from the seed, so for each place only three bits go: whether its core is on board, whether its guard is gone, and whether the radar has seen it. `guard` is further up.
 priv fn push_mission(mut out: std.bytes.Bytes, m: Mission) {
     let done: u64 = 0
     let free: u64 = 0
+    let known: u64 = 0
     let bit: u64 = 1
     for p in m.places {
         if p.is_done { done += bit }
         if p.is_free { free += bit }
+        if p.is_known { known += bit }
         bit *= 2
     }
     out.push_u16_le(m.seed.to_u16())
     for n in [done, free, m.at, m.taken] { push_byte_of(mut out, n) }
     out.push_u16_le(m.opened.to_u16())
+    for n in [known, m.trail.len()] { push_byte_of(mut out, n) }
 }
 
 priv fn push_fit(mut out: std.bytes.Bytes, f: Fit) {
@@ -92,6 +97,10 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
         push_byte_of(mut out, one.left)
         out.push_byte(if one.is_ours { 1 } else { 0 })
     }
+    for mark in s.mission.trail {
+        push_part(mut out, mark.x, 1.0)
+        push_part(mut out, mark.y, 1.0)
+    }
     for b in s.bodies {
         if is_ship(b.id) { continue }
         out.push_u16_le(b.id.to_u16())
@@ -112,11 +121,14 @@ priv fn read_mission(bytes: [u8], i: u64, guard: u64) -> Mission {
     let m = Mission.new(two(bytes, i))
     let done = bytes[i + 2].to_u64()
     let free = bytes[i + 3].to_u64()
+    let known = bytes[i + 8].to_u64()
     for p in mut m.places {
         p.is_done = done % 2 == 1
         p.is_free = free % 2 == 1
+        p.is_known = known % 2 == 1
         done = done / 2
         free = free / 2
+        known = known / 2
     }
     m.guard = guard
     m.at = bytes[i + 4].to_u64()
@@ -132,7 +144,9 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
     let holes = bytes[once + 13].to_u64()
     let fires = bytes[once + 14].to_u64()
     let shells = bytes[once + 15].to_u64()
-    let from = i + ALWAYS + (holes + fires) * HOLE_BYTES + shells * SHELL_BYTES
+    let marks = bytes[once + 25].to_u64()
+    let trail = i + ALWAYS + (holes + fires) * HOLE_BYTES + shells * SHELL_BYTES
+    let from = trail + marks * MARK
     if bytes.len() < from || (bytes.len() - from) % BODY != 0 { return .None }
     let s = Space {
         bodies: [], shells: [], holes: [], fires: [], air: [], guns: [], foe_load: bytes[once].to_u64(), hull: bytes[once + 1].to_u64(), foe_hull: bytes[once + 2].to_u64(), over: bytes[once + 3].to_u64()
@@ -162,6 +176,7 @@ pub fn read_space(bytes: [u8], i: u64) -> Option<Space> {
         if !is_sound(one.x) || !is_sound(one.y) || !is_sound(one.vx) || !is_sound(one.vy) { return .None }
         s.shells.push(one)
     }
+    for k in 0..marks { s.mission.trail.push(Spot { x: part(bytes, trail + k * MARK, 1.0), y: part(bytes, trail + k * MARK + 2, 1.0) }) }
     let at = from
     while at < bytes.len() {
         let b = resting(two(bytes, at), part(bytes, at + 2, PLACES) + WIDE / 2.0, part(bytes, at + 4, PLACES) + DEEP / 2.0)
