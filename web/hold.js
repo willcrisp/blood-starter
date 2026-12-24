@@ -3,6 +3,7 @@
 import { drawBlast, gapTo, paintBlast, VIOLET } from "./blast.js";
 import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
+import { fires, glows } from "./fire.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
 import { bolt, boom, built, burst, charged, door as slide, drop, dry, echo, held as stopped, hit, keep, play, power, rail, shell, shot, step, take } from "./sound.js";
@@ -132,14 +133,6 @@ const WAIT = 300;
 
 /** How many puffs a flame of an engine has at a time. */
 const PUFFS = 26;
-/** Soft round lights to paint flames with. */
-const glows = Object.fromEntries(Object.entries({ blue: "#2f6bff", pale: "#bfe0ff", white: "#ffe2b8", yellow: "#ff8a3a", ember: "#e03a18" }).map(([name, color]) => {
-  const canvas = el("canvas", { width: 64, height: 64 }), c = canvas.getContext("2d"), light = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  for (const [at, part] of [[0, "ff"], [0.3, "b0"], [0.6, "48"], [0.85, "0c"], [1, "00"]]) light.addColorStop(at, color + part);
-  c.fillStyle = light;
-  c.fillRect(0, 0, 64, 64);
-  return [name, canvas];
-}));
 
 export function hold(main, room, { leave }) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays." });
@@ -154,7 +147,7 @@ export function hold(main, room, { leave }) {
   paintBlast();
   const goal = mission(main, room), danger = threat(main);
   canvas.focus({ preventScroll: true });
-  const c = canvas.getContext("2d"), pests = swarm(c);
+  const c = canvas.getContext("2d"), pests = swarm(c), blaze = fires(c);
   const map = starMap(c, { pictures, drawPanel, say, degrees: (angle) => degrees(angle), three: (n) => three(n) });
 
   // ---- Pushing ----
@@ -532,6 +525,7 @@ export function hold(main, room, { leave }) {
     sound(all, powered, heldBy, nozzleOf, space, now);
     drawRack();
     moveFoam(all, nozzleOf, now, seconds);
+    blaze.drawFloor(space.fires, now);
     for (const hole of space.holes) drawHole(hole);
     const hasCell = Boolean(me) && heldBy(me).some(isCell), hasCrate = Boolean(me) && heldBy(me).some(isCrate);
     SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i], hasCell && (i !== 5 || space.fit.shield > 0), now));
@@ -541,10 +535,8 @@ export function hold(main, room, { leave }) {
     drawWheel(powered[3], ship);
     drawWay();
     for (const one of posts) if (!one.by && !one.isUp) drawPost(one, offer?.at === one.stand);
-    for (const fire of space.fires) {
-      drawFire(fire, now);
-      if (space.fit.foam) drawFoam(fire, space.fit.foam, now);
-    }
+    blaze.draw(({ x, y }, far) => left + (x + far) * scale > 0 && top + (y + far) * scale > 0 && left + (x - far) * scale < width && top + (y - far) * scale < height);
+    if (space.fit.foam) for (const fire of space.fires) drawFoam(fire, space.fit.foam, now);
     drawFloorFoam();
     const inHands = new Set(all.filter((one) => one.id < SHIP).flatMap(heldBy));
     for (const one of loose) if (!inHands.has(one) && !isOnBelt(one)) drawReady(one, offer?.kind === "take" && offer.at.id === one.id);
@@ -1762,28 +1754,6 @@ export function hold(main, room, { leave }) {
     c.restore();
   }
   const dims = ROOMS.map(() => 0);
-
-  /** A fire: small, and it lights the floor around it. The larger it is, the whiter in the middle. */
-  function drawFire({ x, y, size }, now) {
-    const reach = 0.8 + size * 0.9, light = c.createRadialGradient(x, y, 0, x, y, reach * 3.4);
-    ["#ff6a2c70", "#ff4a2628", "#ff4a2600"].forEach((color, i) => light.addColorStop(i / 2, color));
-    c.fillStyle = light;
-    c.fillRect(x - reach * 3.4, y - reach * 3.4, reach * 6.8, reach * 6.8);
-    c.fillStyle = "#0a0607a0";
-    c.beginPath();
-    c.arc(x, y, reach * 1.05, 0, 7);
-    c.fill();
-    // Tongues that reach out and shrink again, each in its own time.
-    for (const [part, color] of [[1, "#c8301a"], [0.72, "#ff6a2c"], [0.42, size > 0.6 ? "#ffe2b8" : "#ffb05a"]]) {
-      c.fillStyle = color;
-      c.beginPath();
-      for (let i = 0; i < 18; i++) {
-        const long = reach * part * (i % 2 ? 0.55 : 0.85 + 0.3 * Math.sin(now / (90 + i * 7) + i * 2.4 + x)), angle = (i / 9) * Math.PI + Math.sin(now / 340 + i) * 0.12;
-        c.lineTo(x + Math.cos(angle) * long, y + Math.sin(angle) * long);
-      }
-      c.fill();
-    }
-  }
 
   /** Foam that falls on a fire from the ceiling, more with each step. */
   function drawFoam({ x, y }, foam, now) {

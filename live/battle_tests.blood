@@ -177,7 +177,7 @@ test "every hole is where hands reach it, also behind boxes and in corners" {
 
 test "a fire grows, spreads and hurts, one puts it out with foam, and it goes out without air" {
     let s = alone(77.0, 4.0)
-    s.kindle(78.5, 4.0)
+    let _ = s.kindle(78.5, 4.0, 50)
     let is_out = false
     for i in 0..400u64 {
         if i % 200 == 0 { s.foe_load = 250 }
@@ -185,7 +185,7 @@ test "a fire grows, spreads and hurts, one puts it out with foam, and it goes ou
         if s.find(1).breath < 0.0 { is_out = true }
     }
     assert s.fires.len() > 0 && s.fires[0].size == FULL && is_out
-    for _i in 0..600u64 {
+    for _i in 0..900u64 {
         s.foe_load = 250
         step(mut s)
     }
@@ -202,12 +202,33 @@ test "a fire grows, spreads and hurts, one puts it out with foam, and it goes ou
     assert s.fires.len() == 0
     let open = found()
     open.foe_load = 250
-    open.kindle(105.0, 3.0)
+    let _ = open.kindle(105.0, 3.0, 50)
     for _i in 0..20u64 {
         open.air[6] = 0.05
         step(mut open)
     }
     assert open.fires.len() == 0
+}
+
+test "fire creeps on slowly: from an ember next to it, never through a wall, and there is time to put it out" {
+    for at in [Spot { x: 77.0, y: 4.0 }, Spot { x: 60.0, y: 11.0 }, Spot { x: 14.0, y: 9.0 }, Spot { x: 105.0, y: 4.0 }] {
+        let s = Space.new()
+        let _ = s.kindle(at.x, at.y, KINDLED)
+        let most: u64 = 1
+        for i in 0..1600u64 {
+            s.foe_load = 250
+            let before = s.fires.len()
+            step(mut s)
+            // One that is new is hardly there yet.
+            if s.fires.len() > before { assert s.fires[s.fires.len() - 1].size <= EMBER + 1 }
+            most = std.num.max(most, s.fires.len())
+            // Not in the first quarter of a minute, and no more than a few within a minute.
+            if i < 300 { assert most == 1 }
+            if i < 1200 { assert most <= 4 }
+            for one in s.fires { assert room_at(one.x, one.y) == room_at(at.x, at.y) }
+        }
+        assert most > 1
+    }
 }
 
 test "every guard comes to both sides" {

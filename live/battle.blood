@@ -87,13 +87,17 @@ const BREATH: f64 = 10.0
 const BURNT: f64 = 4.0
 const OUT: f64 = 5.0
 
-/// Fires: they grow by one each moment until they are at `FULL`, and then set fire to what is near, once every `SPREADS` moments. They eat air, and go out without it, so a hole helps
-/// against them. In the heat, breath runs out. Who sprays with an extinguisher takes away `SPRAY` in a moment from every fire that is no further away than `SPRAY_REACH`, and no further to the side than `ASIDE_FOAM`, which is the
+/// Fires: they grow by one every `GROWS` moments until they are at `FULL`, and then creep on: once every `SPREADS` moments, something right next to them starts to glow, from nothing. So one that nobody puts out
+/// slowly takes the whole room, but there is time to run there. They eat air, and go out without it, so a hole helps against them. Near one that is no longer just an ember, breath runs out. Who sprays with an extinguisher takes away `SPRAY` in a moment from every fire that is no further away than `SPRAY_REACH`, and no further to the side than `ASIDE_FOAM`, which is the
 /// cosine of that angle, or closer than `CLOSE`. A full one lasts for `FOAM` moments, also when it hits nothing.
 pub const FULL: u64 = 200
 const KINDLED: u64 = 50
-const SPREADS: u64 = 240
-const SPREAD_REACH: f64 = 3.2
+const GROWS: u64 = 2
+const SPREADS: u64 = 800
+const SPREAD_REACH: f64 = 2.6
+/// How many ways a fire tries to spread, one after another, until there is one without a wall or another fire.
+const TRIES: u64 = 5
+const EMBER: u64 = 1
 const FIRES: u64 = 12
 const EATS: f64 = 0.03
 const NO_FIRE: f64 = 0.12
@@ -453,7 +457,7 @@ pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
         // Inside, now in the room behind the hull and then in the hall.
         let deep = if pick(s.mission.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else { IN_ROOM }
         let there = beside_reactor(x, if y < DEEP / 2.0 { std.num.max(y, deep) } else { std.num.min(y, DEEP - deep) })
-        s.kindle(there.x, there.y)
+        let _ = s.kindle(there.x, there.y, KINDLED)
     } else { s.tear(at.x, at.y, PATCH) }
     s.shove(vx * HIT, vy * HIT)
     for b in mut s.bodies {
@@ -488,10 +492,11 @@ priv fn in_reach(x: f64, y: f64) -> Spot {
     Spot { x: me.x + (x - me.x) / far * near, y: me.y + (y - me.y) / far * near }
 }
 
-/// A new fire, unless there is one already.
-pub fn Space.kindle(mut s: Space, x: f64, y: f64) {
-    if s.fires.len() >= FIRES || s.fires.any({ one => (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) < 4.0 }) { return }
-    s.fires.push(Fire { x, y, size: KINDLED })
+/// A new fire, so large, unless there is one already. Whether there is a new one now.
+pub fn Space.kindle(mut s: Space, x: f64, y: f64, size: u64) -> bool {
+    if s.fires.len() >= FIRES || s.fires.any({ one => (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) < 4.0 }) { return false }
+    s.fires.push(Fire { x, y, size })
+    true
 }
 
 /// Whoever sprays uses up the foam, and it takes away from every fire that it gets to. It doesn't go through walls. An empty extinguisher is thrown out once nobody holds it any more.
@@ -535,13 +540,16 @@ priv fn Space.burn(mut s: Space) {
             if s.fit.foam > 2 || s.time % DAMP == 0 { s.fires[i].size -= std.num.min(one.size, 1) }
             continue
         }
-        if s.fit.foam == 0 || s.time % 2 == 0 { s.fires[i].size = std.num.min(one.size + 1, FULL) }
+        if s.time % (if s.fit.foam == 0 { GROWS } else { GROWS * 2 }) == 0 { s.fires[i].size = std.num.min(one.size + 1, FULL) }
         if s.fit.foam > 0 || one.size < FULL || (s.time + i * 47) % SPREADS != 0 { continue }
         // Always another way, but the same on both sides, and never through a wall.
         let way = (s.time % 1000).to_f64() * 0.7 + i.to_f64()
-        let x = one.x + way.cos() * SPREAD_REACH
-        let y = one.y + way.sin() * SPREAD_REACH
-        if is_aboard(x, y) && room_at(x, y) == at { s.kindle(x, y) }
+        for k in 0..TRIES {
+            let to = way + k.to_f64() * 2.4
+            let x = one.x + to.cos() * SPREAD_REACH
+            let y = one.y + to.sin() * SPREAD_REACH
+            if is_aboard(x, y) && room_at(x, y) == at && s.kindle(x, y, EMBER) { break }
+        }
     }
     s.fires.retain { one => one.size > 0 }
 }
@@ -587,7 +595,7 @@ priv fn Space.breathe(mut s: Space) {
             b.vy += y * pull
         }
         if is_loose(b.id) { continue }
-        let is_hot = !b.is_up && s.fires.any({ one => far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
+        let is_hot = !b.is_up && s.fires.any({ one => one.size >= KINDLED / 2 && far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
         if b.breath < 0.0 {
             b.breath += MOMENT / OUT
             // They come to in the hall.

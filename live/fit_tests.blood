@@ -116,10 +116,10 @@ test "foam: at each step, a fire has less of a chance" {
     for foam in 0..=STEPS {
         let s = Space.new()
         s.fit.foam = foam
-        s.kindle(110.0, 11.0)
+        let _ = s.kindle(110.0, 11.0, 50)
         for _i in 0..150u64 { step(mut s) }
         sizes.push(if s.fires.len() > 0 { s.fires[0].size } else { 0 })
-        for _i in 0..500u64 { step(mut s) }
+        for _i in 0..1100u64 { step(mut s) }
         counts.push(s.fires.len())
     }
     assert sizes[0] > sizes[1] && sizes[1] > sizes[2] && sizes[3] == 0

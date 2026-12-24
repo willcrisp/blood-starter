@@ -71,7 +71,7 @@ Each family has a color of its own, and a shape that can be told from the others
 | A hole | Black with a torn edge of ember |
 | No air | The room gets darker and frost grows in from the walls. It blinks when one can no longer breathe |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
-| Fire | Ember and small, and it lights the floor around it |
+| Fire | Tongues of flame that lick up and away, whitest at their root, with sparks and thin dark smoke, and it lights the floor around it. It starts as a few embers, and creeps on to the floor next to it. Where it was, the floor stays black for a while, with cracks that still glow. Foam turns its smoke white |
 | Foam | White and soft. It lies on the floor for a while. A thin white line around an extinguisher shows how much is left, red when that is little |
 | The blast | See below |
 
