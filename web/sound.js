@@ -1,4 +1,4 @@
-// The sounds of the game. The guns, the engine room and the steps are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
+// The sounds of the game. The guns, the engines, the engine room and the steps are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
 // hull may startle. A browser only lets a page be heard after somebody touched it or pressed a key.
 
 let context = null;
@@ -96,7 +96,7 @@ function puff(on, to, at, { type = "bandpass", from, till = from, Q = 1, loud, l
 
 /** The recordings, from `web/sound-NAME.mp3`. docs/sounds.md says where they are from. */
 const STEPS = [1, 2, 3, 4, 5, 6].map((n) => `step-${n}`);
-export const CLIPS = [...STEPS, "gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "charge", "engine"];
+export const CLIPS = [...STEPS, "gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "charge", "engine", "thrust"];
 const clips = new Map();
 let loading = null;
 /** Loads the recordings. Until one is there, its sound is made of noise and waves, or for steps and what goes on and on, there is none. */
@@ -240,7 +240,7 @@ function cracks(on) {
   return sound;
 }
 
-/** Each gives what makes it, how loud it is at most, and how many seconds it takes to come and go, and what sets its pitch, if something does. Or nothing when it can't be heard yet. */
+/** Each gives what makes it, how loud it is at most, and how many seconds it takes to come and go, and what sets its pitch or how clear it is, if something does. Or nothing when it can't be heard yet. */
 const LOOPS = {
   /** The engines, far away in the steel: two low waves that beat slowly against each other, and air in the pipes. */
   hum(on, to) {
@@ -279,6 +279,14 @@ const LOOPS = {
     const roar = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 0.2 + 2.70505 });
     roar.connect(to);
     return [[roar], 0.15, 0.015];
+  },
+  /** The engines burn: a rocket, dull through the steel when they only just burn or are far away, and with all of its fire when they push. */
+  thrust(on, to) {
+    const buffer = clips.get("thrust");
+    if (!buffer) return null;
+    const fire = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 9.2 }), dull = new BiquadFilterNode(on, { type: "lowpass", frequency: 260, Q: 0.3 });
+    fire.connect(dull).connect(to);
+    return [[fire], 0.3, 0.1, dull.detune];
   },
   /** The rail gun charges: a buzz that rises with its pitch, and stays up there while it is full. */
   charge(on, to) {
