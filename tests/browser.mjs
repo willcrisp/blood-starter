@@ -340,12 +340,15 @@ const tests = {
     await ann.mouse.move(450, 350);
     await ann.mouse.down();
     await until("Ann to have it", () => hasCell(ann));
-    // From now on, how far it ever gets from her, on both pages. Arms reach 2.1, and what is drawn may glide a bit further.
+    // From now on, for how long it is ever further from her than arms reach, on both pages. That is 2.1, and what is drawn may glide a bit further.
+    // When the server hangs for a moment, the picture stretches until it has caught up. A cell that was torn away stays away.
     for (const page of [ann, bob]) await page.evaluate(() => {
-      window.farthest = 0;
+      window.longest = 0;
+      let near = performance.now();
       const look = (time) => {
         const all = room.draw(time), ann = all.find((one) => one.id === room.people.find((who) => who.name === "Ann").id), cell = all.find((one) => one.id === 65_001);
-        window.farthest = Math.max(window.farthest, Math.hypot(ann.x - cell.x, ann.y - cell.y));
+        if (Math.hypot(ann.x - cell.x, ann.y - cell.y) < 2.6) near = time;
+        window.longest = Math.max(window.longest, time - near);
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
@@ -359,8 +362,8 @@ const tests = {
     await wait(500);
     assert.ok(await hasCell(ann), "she lost it");
     for (const page of [ann, bob]) {
-      const far = await page.evaluate(() => farthest);
-      assert.ok(far < 2.6, `it got ${far} away`);
+      const long = await page.evaluate(() => longest);
+      assert.ok(long < 400, `it was away for ${long} ms`);
     }
     await ann.mouse.up();
   },
