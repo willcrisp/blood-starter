@@ -4,6 +4,7 @@ import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, verdict } from "./mission.js";
+import { playDoor } from "./sound.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
 
@@ -54,6 +55,9 @@ const mechs = new Map();
 const PICTURES = [["ship.webp", 13, -52, -20], ["deck-0.webp", 40, -4, -8], ["deck-1.webp", 40, 49, -8], ["deck-2.webp", 40, 102, -8]].map(([src, scale, x, y]) => ({ picture: load(src), scale, x, y }));
 /** The Gatling cannon, pointing right: `art/gun` makes it. The turret, the barrels, and how they glow, which has 8 pictures in a row that are a sixth of a turn together. */
 const GUN = { wide: 672, deep: 304, scale: 80, pictures: ["base", "barrels", "hot"].map((part) => load(`gun-${part}.webp`)) };
+/** The sliding doors to the engine room and to the helm: the middle of each, and how far it goes to both sides. They open by themselves and stop nobody, so only the page knows of them. The picture has
+ * both halves, shut, with 80 pixels for a unit. `opens` is how near somebody has to be, and `hears` how far one hears it. */
+const DOORS = [{ x: 11.5, y: 11, half: 3.5 }, { x: 118.5, y: 11, half: 3 }], DOOR = { picture: load("door.webp"), scale: 80, wide: 1, half: 3.5, opens: 5, hears: 30 };
 const CAN_PICTURE = { picture: load("extinguisher.webp"), wide: 2 };
 /** Those who come for us, from straight above, with the front to the right: so many pixels for a unit, the pixel that they turn around, and how far they reach to the side. `eye` and `heat` are places
  * that glow, `[x, y, reach]`. They are as large as `build_of` in live/battle.blood says. */
@@ -332,6 +336,8 @@ export function hold(main, room) {
     c.globalAlpha = 1;
     const known = new Map(room.people.map((one) => [one.id, one]));
     for (const id of gaits.keys()) if (!known.has(id)) gaits.delete(id);
+    moveDoors(all, now, seconds);
+    drawDoors();
     ROOMS.forEach((one, i) => drawThin(one, space.air[i]));
     drawDim(powered);
     drawReactor(ship, now, seconds);
@@ -385,6 +391,47 @@ export function hold(main, room) {
       c.lineTo(sx + dx + 0.01, sy + dy);
       c.stroke();
     }
+  }
+
+  /** Doors open for whoever comes near, and for a cell that slides through, and shut half a second after the last one. */
+  function moveDoors(all, now, seconds) {
+    DOORS.forEach(({ x, y, half }, i) => {
+      const door = doors[i], isNear = all.some((one) => {
+        if (one.id >= SHIP && one.id < CELL) return false;
+        // What lies still in its socket close by doesn't keep a door open.
+        const reach = one.id < SHIP || Math.hypot(one.vx, one.vy) > 1 ? DOOR.opens : 1.5;
+        return Math.abs(one.x - x) < reach && Math.abs(one.y - y) < half + reach / 2;
+      });
+      if (isNear) door.nearAt = now;
+      const isOpening = now - door.nearAt < 500;
+      if (door.isOpening !== undefined && door.isOpening !== isOpening && me) playDoor(isOpening, Math.max(0, 1 - Math.hypot(me.x - x, me.y - y) / DOOR.hears) ** 1.5, (x - me.x) / 20);
+      // Whoever comes on board finds them as they are.
+      if (door.isOpening === undefined) door.part = isOpening ? 1 : 0;
+      door.isOpening = isOpening;
+      door.part = Math.max(0, Math.min(1, door.part + (isOpening ? seconds / 0.27 : -seconds / 0.4)));
+    });
+  }
+  const doors = DOORS.map(() => ({ part: 0, nearAt: -Infinity, isOpening: undefined }));
+
+  /** The halves slide into the wall on both sides, and an edge of each still shows. */
+  function drawDoors() {
+    const { picture, scale: zoom, wide, half: long } = DOOR;
+    if (!picture.naturalWidth) return;
+    DOORS.forEach(({ x, y, half }, i) => {
+      const { part } = doors[i], off = part * part * (3 - 2 * part) * (half - 0.25);
+      c.save();
+      c.beginPath();
+      c.rect(x - 2, y - half, 4, half * 2);
+      c.clip();
+      for (const side of [-1, 1]) {
+        const top = side < 0 ? y - long - off : y + off;
+        // Its shadow falls to the lower right, as from the walls
+        c.fillStyle = "#04040a90";
+        c.fillRect(x - wide / 2 + 0.1, top + 0.25, wide + 0.45, long);
+        c.drawImage(picture, 0, side < 0 ? 0 : long * zoom, wide * zoom, long * zoom, x - wide / 2, top, wide, long);
+      }
+      c.restore();
+    });
   }
 
   /** The reactor glows in every room's dark, and more while the engines push. It breathes slowly: what blinks is urgent. */
