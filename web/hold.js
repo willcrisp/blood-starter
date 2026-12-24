@@ -5,18 +5,21 @@ import { el } from "./kit.js";
 import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
-import { door as slide, drop, hit, keep, play, power, shot, step, take } from "./sound.js";
-import { BELT, starMap } from "./starmap.js";
+import { built, door as slide, drop, held as stopped, hit, keep, play, power, shot, step, take } from "./sound.js";
+import { BELT as ROCKS, starMap } from "./starmap.js";
+import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
+import { BARS, workshop } from "./workshop.js";
 
 // The same as in live/space.blood and live/battle.blood.
-const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0.7, CAN = 65_100, CAN_REACH = 0.5, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
+const WIDE = 150, DEEP = 22, REACH = 0.9, BOW = 8, CELL = 65_000, CELL_REACH = 0.7, CAN = 65_100, CAN_REACH = 0.5, CRATE = 65_200, CRATE_REACH = 0.8, ARM = 0.5, SHIP = 64_000, FOE = 64_001;
 const HULL = 20, CRUISE = 16, BARREL = 4, PATCH = 50, PATCH_REACH = 2.2, SPRAY_REACH = 5, THIN = 0.25;
-/** The rooms, in the order of `air`: from where to where, and which of the `SOCKETS` gives them light. The hall and the supplies always have some. */
-const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 84.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1]];
+const isCell = ({ id }) => id >= CELL && id < CAN, isCan = ({ id }) => id >= CAN && id < CRATE, isCrate = ({ id }) => id >= CRATE, reachOf = (it) => (isCrate(it) ? CRATE_REACH : isCan(it) ? CAN_REACH : CELL_REACH);
+/** The rooms, in the order of `air`: from where to where, and which of the `SOCKETS` gives them light. The hall, the supplies and the airlock always have some. */
+const ROOMS = [[24.5, 7, 118.5, 15], [0, 0, 24.5, 22, 2], [118.5, 0, 150, 22, 3], [24.5, 0, 55.5, 7, 0], [55.5, 0, 76.5, 7, 0], [84.5, 0, 96.5, 7], [96.5, 0, 118.5, 7, 0], [24.5, 15, 55.5, 22, 1], [55.5, 15, 79.5, 22, 1], [79.5, 15, 100.5, 22, 4], [100.5, 15, 118.5, 22, 1], [76.5, 0, 84.5, 7]];
 /** How much the floor of each of the `ROOMS` rings when someone runs on it, from 0 to 1: most in the engine room, and hardly in the supplies, at the star map and at the helm. */
-const RINGS = [0.45, 1, 0.15, 0.6, 0.6, 0.05, 0.6, 0.6, 0.6, 0.15, 0.6];
+const RINGS = [0.45, 1, 0.15, 0.6, 0.6, 0.05, 0.6, 0.6, 0.6, 0.15, 0.6, 0.8];
 /** How far one hears someone else's steps, what hands do, the guns, holes and fires, and the blast of the star, in units. */
 const HEARS = { step: 16, hands: 22, gun: 60, trouble: 16, blast: 300 };
 /** Our guns: what each turns around, and where to stand. The first three are on the upper side, and point up. */
@@ -35,7 +38,11 @@ const GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / COR
 const SEAT = { x: 143, y: 11 }, WHEEL = { x: 145.5, y: 11 }, SEAT_REACH = 2.6, SEATED = 0.4;
 /** The reactor in the engine room, `REACTOR` in live/space.blood, and how far its light goes. The rest of it is in the picture. */
 const REACTOR = { x: 5.8, y: 11, core: 1.8, light: 7 };
-const SOCKETS = [{ x: 59, y: 2.5, name: "Guns", at: [63.6, 2.5] }, { x: 59, y: 19.5, name: "Guns", at: [63.6, 19.5] }, { x: 16.2, y: 11, name: "Air", at: [20.6, 11] }, { x: 124, y: 17, name: "Helm", at: [128.8, 17] }, { x: 97, y: 19.5, name: "Map", at: [93.2, 19.5] }];
+const SOCKETS = [{ x: 59, y: 2.5, name: "Guns", at: [63.6, 2.5] }, { x: 59, y: 19.5, name: "Guns", at: [63.6, 19.5] }, { x: 16.2, y: 11, name: "Air", at: [20.6, 11] }, { x: 124, y: 17, name: "Helm", at: [128.8, 17] }, { x: 97, y: 19.5, name: "Map", at: [93.2, 19.5] }, { x: 52.5, y: 3.5, name: "Shields", at: [48.4, 3.5] }];
+/** The workshop: where to stand, its desk, and the belt that takes crates into the ship, up to where the machine hides them. `HATCH` is the outer door of the airlock, in the hull. */
+const BENCH = { x: 49, y: 19 }, DESK = { x: 49, y: 21.2 }, BELT = { x: 50.8, y: 17, wide: 4.2, deep: 2.2, hidden: 53.9 }, HATCH = { x0: 78.1, x1: 82.9, long: 1600 };
+/** The shields, `SHIELD_LONG` and `SHIELD_WIDE` in live/battle.blood. */
+const SHIELD = { x: 80, long: 130, wide: 24 };
 /** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
  * steers or shoots sees everything that is theirs to see. */
 const LEAST = 14;
@@ -65,6 +72,7 @@ const GUN = { wide: 672, deep: 304, scale: 80, pictures: ["base", "barrels", "ho
 /** The sliding doors to the engine room and to the helm: the middle of each, and how far it goes to both sides. They open by themselves and stop nobody, so only the page knows of them. The picture has
  * both halves, shut, with 80 pixels for a unit. `opens` is how near somebody has to be, and `hears` how far one hears it. */
 const DOORS = [{ x: 11.5, y: 11, half: 3.5 }, { x: 118.5, y: 11, half: 3 }], DOOR = { picture: load("door.webp"), scale: 80, wide: 1, half: 3.5, opens: 5, hears: 30 };
+const CRATE_PICTURE = { picture: load("crate.webp"), wide: 2 };
 const CAN_PICTURE = { picture: load("extinguisher.webp"), wide: 2 };
 /** Those who come for us, from straight above, with the front to the right: so many pixels for a unit, the pixel that they turn around, and how far they reach to the side. `eye` and `heat` are places
  * that glow, `[x, y, reach]`. They are as large as `build_of` in live/battle.blood says. */
@@ -92,7 +100,7 @@ const WAIT = 300;
 export function hold(main, room) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, hold the left mouse button or press E to grab, and hold Space to steer, shoot or patch." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", fire: "Fire! Get an extinguisher from the supplies" };
+  const hints = { run: "Run with WASD", steer: "W and S for speed, A and D to turn", map: "A and D go from place to place", gun: "Hold left click to shoot, until it is too hot", fire: "Fire! Get an extinguisher from the supplies", build: "W and S to choose, E to build, Space to leave", loot: "Crates in the airlock. Bring them to the workshop" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   main.append(canvas, el("button", { class: "leave", title: "Takes everyone back to the lobby", onclick: () => room.back() }, "Lobby"), hint);
@@ -102,7 +110,7 @@ export function hold(main, room) {
   paintBlast();
   const goal = mission(main, room), danger = threat(main);
   canvas.focus({ preventScroll: true });
-  const c = canvas.getContext("2d");
+  const c = canvas.getContext("2d"), pests = swarm(c);
   const map = starMap(c, { pictures, drawPanel, say, degrees: (angle) => degrees(angle), three: (n) => three(n) });
 
   // ---- Pushing ----
@@ -110,11 +118,12 @@ export function hold(main, room) {
   // Left click grabs while it is down, and E until it is pressed again or the cell is lost: `gripAt` is when we last had one. Space works.
   // On a touch screen, there is a stick, and one button for whatever is near (`offer`). There, `job` is what we are at, until it is done or we leave: nobody has to hold it down.
   const held = new Set();
-  let aim = null, mouse = null, myGun = null, isNavigator = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
+  let aim = null, mouse = null, myGun = null, isNavigator = false, isBuilder = false, me = null, isClicked = false, isGripped = false, gripAt = 0, isWorking = false;
   let job = null, offer = null, takenFrom = null;
   const thumb = thumbs(main, {
     onuse(kind) {
-      if (kind === "take" || kind === "drop") {
+      if (isBuilder && kind === "build") bench.build();
+      else if (kind === "take" || kind === "drop") {
         [isGripped, gripAt] = [kind === "take", performance.now()];
         // The socket that it comes out of must not get it back at once.
         takenFrom = SOCKETS.find((socket) => offer && Math.hypot(offer.at.x - socket.x, offer.at.y - socket.y) < 0.9) ?? null;
@@ -122,6 +131,9 @@ export function hold(main, room) {
     },
     onleave: () => (job = null),
   });
+  /** What we just chose in the workshop. It is said for a moment, so that it can't get lost between two. */
+  let wish = 0, wishedAt = 0, wasPushed = 0;
+  const bench = workshop(main, (pick) => ([wish, wishedAt] = [pick, performance.now()]));
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
@@ -132,12 +144,19 @@ export function hold(main, room) {
     if (thumb.isTouch && !held.size) [x, y] = lastPost === "steer" ? [thumb.y, -thumb.x] : [thumb.x, thumb.y];
     // At the star map one stands still, and the keys go from place to place.
     if (isNavigator) x = y = 0;
+    else if (isBuilder) {
+      // With the stick, one bar each time that it is pushed.
+      const to = Math.abs(thumb.y) > 0.6 ? Math.sign(thumb.y) : 0;
+      if (thumb.isTouch && to && to !== wasPushed) bench.move(to);
+      wasPushed = to;
+      x = y = 0;
+    }
     else if (!held.size && myGun && mouse && !thumb.isTouch && room.space) {
       // The gun turns to where the mouse is.
       const [a, b] = [(mouse[0] - left) / scale - myGun.x, (mouse[1] - top) / scale - myGun.y], side = myGun.isUpper ? 1 : -1;
       if (b * side < 0) x = (side * (Math.atan2(b, a) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
     }
-    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || Boolean(myGun && job && thumb.isDown), isWorking || job !== null);
+    room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || Boolean(myGun && job && thumb.isDown), isWorking || job !== null, performance.now() - wishedAt < 300 ? wish : 0);
   }
   const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
   listen(window, "keydown", (event) => {
@@ -146,10 +165,18 @@ export function hold(main, room) {
     if (event.code in KEYS) {
       held.add(event.code);
       if (isNavigator && !event.repeat) map.turn(KEYS[event.code][0] + KEYS[event.code][1]);
+      if (isBuilder && !event.repeat) bench.move(KEYS[event.code][0] + KEYS[event.code][1]);
       // Until it moves again.
       mouse = null;
     }
-    else if (event.code === "Space") isWorking = true;
+    else if (isBuilder && (event.code === "KeyE" || event.code === "Enter")) event.repeat || bench.build();
+    else if (event.code === "Space") {
+      // In the workshop nobody has to hold it: once to begin, and once more to leave.
+      if (!event.repeat && isBuilder) job = null;
+      else if (!event.repeat && offer?.kind !== "spray" && offer?.kind !== "patch" && me && Math.hypot(me.x - BENCH.x, me.y - BENCH.y) < SEAT_REACH) job = { kind: "build", at: performance.now() };
+      isWorking = !isBuilder;
+    }
+    else if (isBuilder && event.code === "Escape") job = null;
     else if (event.code !== "KeyE") return;
     else if (!event.repeat) [isGripped, gripAt] = [!isGripped, performance.now()];
     event.preventDefault();
@@ -225,14 +252,36 @@ export function hold(main, room) {
 
   /** Flashes where something was hit: `{ x, y, at, size }`, and what we saw last, to know when that is. */
   let flashes = [], seen = null, shake = 0;
+  /** When the hatch of the airlock last opened, when the belt last took a crate in, and where on the shields something was stopped. */
+  let hatchAt = -Infinity, beltAt = -Infinity, strikes = [];
   function notice(space, foe, now) {
     if (seen && space.hull < seen.hull) {
       const hole = space.holes.at(-1);
       if (hole) flashes.push({ x: hole.x, y: hole.y, at: now, size: 5 });
       shake = 1;
       play(hit, 0.7, hole ? from(hole, 60)[1] : 0);
+    } else if (seen && space.holes.length > seen.holes.length) {
+      // A tick has bitten through: a hole, but no blow
+      const hole = space.holes.at(-1), [loud, side] = from(hole, 60);
+      flashes.push({ x: hole.x, y: hole.y, at: now, size: 2.4 });
+      play(hit, 0.35 * loud, side);
     }
+    // Small ones that are gone
+    for (const one of seen?.swarm ?? []) if (space.nest === seen.nest || !space.swarm.length) if (!space.swarm.some(({ id }) => id === one.id) && Math.abs(one.x - WIDE / 2) < 200) flashes.push({ x: one.x, y: one.y, at: now, size: 3.4 });
     if (seen) for (const one of space.shells) if (one.ours && !seen.shells.some(({ id }) => id === one.id)) play(shot, ...from(one, HEARS.gun));
+    if (seen && space.fit.up < seen.fit.up) for (const one of [...seen.shells.filter((one) => !one.ours && !space.shells.some(({ id }) => id === one.id)), ...seen.swarm.filter((one) => one.does === "dive" && !space.swarm.some(({ id }) => id === one.id))]) {
+      const way = Math.atan2((one.y - DEEP / 2) / SHIELD.wide, (one.x - SHIELD.x) / SHIELD.long);
+      strikes.push({ way, at: now });
+      play(stopped, 0.8, from(one, 60)[1]);
+    }
+    // One more step of something. Only who stands near hears it, and who is far away sees the ship get better.
+    if (seen && BARS.some(([name]) => space.fit[name] > seen.fit[name])) play(built, ...from(BENCH, 40));
+    if (seen && space.fit.crates > seen.fit.crates) beltAt = now;
+    if (seen && space.fit.crates > seen.fit.crates) play(power, ...from(BELT, HEARS.hands), true);
+    if (seen && space.fit.made !== seen.fit.made && space.seconds > 1) {
+      hatchAt = now;
+      play(slide, ...from({ x: 80.5, y: 0 }, 60), true);
+    }
     // Our rounds that are gone before their time have hit.
     for (const one of seen?.shells ?? []) if (one.ours && one.left > 0.12 && !space.shells.some(({ id }) => id === one.id)) flashes.push({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: space.foeHull < seen.foeHull ? 2.6 : 1.1 });
     // Whichever is lost goes up in flames.
@@ -250,16 +299,16 @@ export function hold(main, room) {
     push();
     const all = room.draw(now), near = (one, to, far) => Math.hypot(one.x - to.x, one.y - to.y) < far;
     me = all.find((one) => one.id === room.you) ?? null;
-    const loose = all.filter((one) => one.id >= CELL), cells = loose.filter((one) => one.id < CAN), ship = all.find((one) => one.id === SHIP), foe = all.find((one) => one.id === FOE), space = room.space;
+    const loose = all.filter((one) => one.id >= CELL), cells = loose.filter(isCell), ship = all.find((one) => one.id === SHIP), foe = all.find((one) => one.id === FOE), space = room.space;
     const powered = SOCKETS.map((socket) => cells.some((cell) => near(cell, socket, SEATED)));
     // As in `pilot` in space.blood.
     const at = (spot, isOn = true) => (isOn ? all.find((one) => one.id < SHIP && one.work && one.breath >= 0 && near(one, spot, SEAT_REACH)) : null);
-    const pilot = at(SEAT, powered[3]), gunners = GUNS.map((gun) => at(gun.stand, powered[gun.isUpper ? 0 : 1])), navigator = at(NAVIGATOR, powered[4]);
-    const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && !gunners.includes(one) ? loose.filter((it) => near(one, it, REACH + (it.id < CAN ? CELL_REACH : CAN_REACH) + ARM)) : []);
+    const pilot = at(SEAT, powered[3]), gunners = GUNS.map((gun) => at(gun.stand, powered[gun.isUpper ? 0 : 1])), navigator = at(NAVIGATOR, powered[4]), builder = at(BENCH);
+    const heldBy = (one) => (one.grab && one.breath >= 0 && one !== pilot && one !== builder && !gunners.includes(one) ? loose.filter((it) => !isOnBelt(it) && near(one, it, REACH + reachOf(it) + ARM)) : []);
     /** The fire that someone with an extinguisher sprays. */
-    const sprayed = (one) => (one.work && heldBy(one).some((it) => it.id >= CAN) ? space.fires.find((fire) => near(one, fire, SPRAY_REACH) && roomAt(fire) === roomAt(one)) : undefined);
+    const sprayed = (one) => (one.work && heldBy(one).some(isCan) ? space.fires.find((fire) => near(one, fire, SPRAY_REACH) && roomAt(fire) === roomAt(one)) : undefined);
     /** Where there is something to do as long as it has power, and who does it already. */
-    const posts = [{ kind: "steer", stand: SEAT, isOn: powered[3], by: pilot }, { kind: "map", stand: NAVIGATOR, isOn: powered[4], by: navigator }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, isOn: powered[gun.isUpper ? 0 : 1], by: gunners[i] }))].map((one) => ({ ...one, x: one.stand.x, y: one.stand.y }));
+    const posts = [{ kind: "steer", stand: SEAT, isOn: powered[3], by: pilot }, { kind: "map", stand: NAVIGATOR, isOn: powered[4], by: navigator }, { kind: "build", stand: BENCH, isOn: true, by: builder }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, isOn: powered[gun.isUpper ? 0 : 1], by: gunners[i] }))].map((one) => ({ ...one, x: one.stand.x, y: one.stand.y }));
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
     // Everyone sees how it ends.
@@ -273,28 +322,29 @@ export function hold(main, room) {
     if (gun) lastGun = gun;
     if (space && foe) notice(space, foe, now);
     if (space) danger.update(space, Boolean(me && me === pilot));
-    if (space && ship) goal.update(space, ship, Boolean(me && Math.hypot(me.vx, me.vy) > 3), Boolean(me && (me === pilot || gun || isNavigator)));
+    if (space && ship) goal.update(space, ship, Boolean(me && Math.hypot(me.vx, me.vy) > 3), Boolean(me && (me === pilot || gun || isNavigator || isBuilder)));
     if (me) {
       myGun = gun;
       isNavigator = powered[4] && me.work && me.breath >= 0 && near(me, NAVIGATOR, SEAT_REACH);
-      const mine = heldBy(me), post = me === pilot ? "steer" : gun ? "gun" : isNavigator ? "map" : null, isMoving = Math.hypot(me.vx, me.vy) > 3;
+      isBuilder = me === builder && !space.over;
+      const mine = heldBy(me), post = me === pilot ? "steer" : gun ? "gun" : isNavigator ? "map" : isBuilder ? "build" : null, isMoving = Math.hypot(me.vx, me.vy) > 3;
       // At the gun, E is the trigger.
       if (mine.length || gun) gripAt = now;
       else if (now - gripAt > WAIT) isGripped = false;
-      const hole = space.holes.find((hole) => near(me, hole, PATCH_REACH)), fire = me.breath >= 0 && mine.some((it) => it.id >= CAN) ? space.fires.find((fire) => near(me, fire, SPRAY_REACH) && roomAt(fire) === roomAt(me)) : undefined;
+      const hole = space.holes.find((hole) => near(me, hole, PATCH_REACH)), fire = me.breath >= 0 && mine.some(isCan) ? space.fires.find((fire) => near(me, fire, SPRAY_REACH) && roomAt(fire) === roomAt(me)) : undefined;
       // What the button began ends by itself: when it is done, when we are not there any more, or when the power is gone.
       if (job) {
         if (job.kind === "patch" ? hole && !post : job.kind === "spray" ? fire && !post : post === job.kind) job.at = now;
         else if (post || now - job.at > WAIT) job = null;
       }
       // A finger can't feel when a cell is in its place, so there the socket takes it.
-      if (thumb.isTouch && isGripped) for (const cell of mine) if (cell.id < CAN) {
+      if (thumb.isTouch && isGripped) for (const cell of mine) if (isCell(cell)) {
         if (takenFrom && !near(cell, takenFrom, 2)) takenFrom = null;
         if (SOCKETS.some((socket) => socket !== takenFrom && near(cell, socket, 0.9))) isGripped = false;
       }
       // What there is to do here. Space goes to a post before anything else, so the button does too.
       const nearest = (all, reach) => all.filter((one) => near(me, one, reach(one))).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-      const place = nearest(posts.filter((one) => !one.by), () => SEAT_REACH), it = nearest(loose, (one) => REACH + (one.id < CAN ? CELL_REACH : CAN_REACH) + ARM);
+      const place = nearest(posts.filter((one) => !one.by), () => SEAT_REACH), it = nearest(loose.filter((one) => !isOnBelt(one)), (one) => REACH + reachOf(one) + ARM);
       const closer = place?.isOn && it && Math.hypot(it.x - me.x, it.y - me.y) < Math.hypot(place.stand.x - me.x, place.stand.y - me.y);
       if (space.over || me.breath < 0) offer = null;
       else if (post) offer = null;
@@ -307,20 +357,22 @@ export function hold(main, room) {
       else offer = null;
       // To patch and to spray end by themselves or when one walks away, so there is nothing to press meanwhile.
       const isRepair = job?.kind === "patch" || job?.kind === "spray";
-      thumb.show({ use: isRepair ? job.kind : gun && job ? "shoot" : post || job ? null : offer?.kind, isOff: isRepair || offer?.kind === "power", isPost: Boolean(job) && !isRepair, hasStick: !isNavigator && !space.over });
+      thumb.show({ use: isRepair ? job.kind : gun && job ? "shoot" : isBuilder && job ? "build" : post || job ? null : offer?.kind, isOff: isRepair || offer?.kind === "power" || (isBuilder && !bench.canBuild()), isPost: Boolean(job) && !isRepair, hasStick: !isNavigator && !space.over });
       if (isMoving) toDo.delete("run");
       if (lastPost && !post) toDo.delete(lastPost);
       lastPost = post;
       if (gun && space.guns[GUNS.indexOf(gun)].heat > 0.1) toDo.delete("gun");
-      if (mine.some((it) => it.id >= CAN)) toDo.delete("fire");
+      if (mine.some(isCan)) toDo.delete("fire");
+      if (loose.some(isOnBelt) || space.fit.crates) toDo.delete("loot");
       if (lastHeld && !mine.length) toDo.delete("drop");
       lastHeld = mine.length;
       // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
-      const next = space.fires.length && !post && toDo.has("fire") ? "fire" : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
+      const next = space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("loot") && loose.some(isCrate) ? "loot" : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
       if (next && hints[next] !== hint.textContent) hint.textContent = hints[next];
       hint.classList.toggle("gone", !next);
     }
 
+    if (space) bench.update(space.fit, isBuilder && Boolean(me));
     const ratio = devicePixelRatio;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
@@ -337,6 +389,7 @@ export function hold(main, room) {
     drawFlames(ship, now, ratio);
     drawPlaces(ship, space.heading, now);
     if (space.guard < NOWHERE) drawFoe(foe, space, now);
+    if (space.swarm.length) pests.draw(space, onDeck(space.nests[space.nest], ship, space.heading), now);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
     const [whole] = sheets, isNear = scale > wide * 1.2;
@@ -355,22 +408,29 @@ export function hold(main, room) {
     drawReactor(ship, now, seconds);
     sound(all, powered, heldBy, sprayed, space, now);
     for (const hole of space.holes) drawHole(hole);
-    const hasCell = Boolean(me) && heldBy(me).some((it) => it.id < CAN);
-    SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i], hasCell, now));
+    const hasCell = Boolean(me) && heldBy(me).some(isCell), hasCrate = Boolean(me) && heldBy(me).some(isCrate);
+    SOCKETS.forEach((socket, i) => drawSocket(socket, powered[i], hasCell && (i !== 5 || space.fit.shield > 0), now));
+    drawBelt(hasCrate, loose.some(isOnBelt), now);
+    drawLast(now);
+    drawHatch(now);
     drawWheel(powered[3], ship);
     for (const one of posts) if (!one.by) drawPost(one, offer?.at === one.stand);
-    for (const fire of space.fires) drawFire(fire, now);
+    for (const fire of space.fires) {
+      drawFire(fire, now);
+      if (space.fit.foam) drawFoam(fire, space.fit.foam, now);
+    }
     const inHands = new Set(all.filter((one) => one.id < SHIP).flatMap(heldBy));
-    for (const one of loose) if (!inHands.has(one)) drawReady(one, offer?.kind === "take" && offer.at.id === one.id);
-    for (const one of loose) one.id < CAN ? drawCell(one) : drawCan(one, all.find((who) => who.id < SHIP && heldBy(who).includes(one)));
+    for (const one of loose) if (!inHands.has(one) && !isOnBelt(one)) drawReady(one, offer?.kind === "take" && offer.at.id === one.id);
+    for (const one of loose) isCrate(one) ? drawCrate(one, now) : isCell(one) ? drawCell(one) : drawCan(one, all.find((who) => who.id < SHIP && heldBy(who).includes(one)));
     for (const one of all) if (known.has(one.id)) {
       const cell = heldBy(one)[0], hole = one.work && one.breath >= 0 && space.holes.find((hole) => near(one, hole, PATCH_REACH));
-      const fire = sprayed(one), can = fire && heldBy(one).find((it) => it.id >= CAN), aimed = GUNS[gunners.indexOf(one)];
+      const fire = sprayed(one), can = fire && heldBy(one).find(isCan), aimed = GUNS[gunners.indexOf(one)];
       if (fire) drawSpray(can, fire, now);
-      const [does, to] = one === pilot ? ["hold", WHEEL] : aimed ? ["hold", aimed] : one === navigator ? ["work", CONSOLE] : fire ? ["carry", fire] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
+      const [does, to] = one === pilot ? ["hold", WHEEL] : aimed ? ["hold", aimed] : one === navigator ? ["work", CONSOLE] : one === builder ? ["work", DESK] : fire ? ["carry", fire] : cell ? ["carry", cell] : hole ? ["work", hole] : [];
       drawRunner(one, known.get(one.id), seconds, does, to);
     }
     GUNS.forEach((gun, i) => drawGun(gun, space.guns[i], barrels[i], powered[gun.isUpper ? 0 : 1], gunners[i], seconds, now));
+    drawShield(space.fit, now);
     for (const shell of space.shells) drawShell(shell);
     for (const flash of flashes) drawFlash(flash, now);
     for (const one of all) if (known.has(one.id)) drawName(one, known.get(one.id));
@@ -384,6 +444,12 @@ export function hold(main, room) {
     if (space.over) return;
     if (me && me === pilot) drawCompass(ship, space, now);
     else if (isNavigator) drawMap(ship, foe, space, now);
+  }
+
+  /** Where a place in space is on our deck, or would be if that went on. */
+  function onDeck({ x, y }, ship, heading) {
+    const [dx, dy, sin, cos] = [x - ship.x, y - ship.y, Math.sin(heading), Math.cos(heading)];
+    return { x: WIDE / 2 + dx * cos + dy * sin, y: DEEP / 2 - dx * sin + dy * cos };
   }
 
   /** Stars go by as the ship flies, the near ones faster. */
@@ -610,8 +676,8 @@ export function hold(main, room) {
   }
 
   /** Around something that one can take along. */
-  function drawReady({ id, x, y }, isNear) {
-    drawRing(x, y, (id < CAN ? CELL_REACH : CAN_REACH) + 0.35, isNear);
+  function drawReady(it, isNear) {
+    drawRing(it.x, it.y, reachOf(it) + (isCrate(it) ? 0.5 : 0.35), isNear);
   }
 
   /** The key for what is near, above it, with one word. On a phone, the button says it. */
@@ -838,8 +904,10 @@ export function hold(main, room) {
       for (let i = 0; i < 14; i++) c.lineTo(x + Math.cos((i / 7) * Math.PI) * reach * (i % 2 ? 0.62 : 1), y + Math.sin((i / 7) * Math.PI) * reach * (i % 2 ? 0.62 : 1));
       c.fill();
     };
-    jagged(1.15, "#d9431f");
-    jagged(0.9, "#000");
+    // The more there is left to patch, the larger it is. A tick's bite starts small.
+    const large = 0.6 + 0.4 * (left / PATCH);
+    jagged(1.15 * large, "#d9431f");
+    jagged(0.9 * large, "#000");
     if (left >= PATCH) return;
     c.strokeStyle = "#eadccb";
     c.lineWidth = 0.22;
@@ -1040,8 +1108,15 @@ export function hold(main, room) {
       c.fillStyle = light;
       c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
     };
+    for (const it of space.nests) {
+      if (Math.hypot(it.x - ship.x, it.y - ship.y) > 260) continue;
+      c.save();
+      c.translate(it.x, it.y);
+      pests.drawSalvage(it, gapTo(space, it) <= 0, now);
+      c.restore();
+    }
     const rocks = space.places.find(({ kind }) => kind === "rocks");
-    drawBelt(rocks.x, rocks.y, ship);
+    drawStones(rocks.x, rocks.y, ship);
     space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
       if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
       const isBurnt = gapTo(space, { x, y }) <= 0, isLit = !isDone && !isBurnt;
@@ -1090,9 +1165,9 @@ export function hold(main, room) {
   }
 
   /** The belt of stones around the rocks, as far as one can see it. It lies deeper than we fly, so it is darker, and nobody bumps into it. */
-  function drawBelt(x, y, ship) {
+  function drawStones(x, y, ship) {
     c.globalAlpha = 0.62;
-    for (const stone of BELT) {
+    for (const stone of ROCKS) {
       const [sx, sy] = [x + stone.x, y + stone.y], one = STONES[stone.kind], { naturalWidth: w, naturalHeight: h } = one.picture;
       if (!w || Math.hypot(sx - ship.x, sy - ship.y) > 260) continue;
       one.small ??= shrink(one.picture, 0.2);
@@ -1223,6 +1298,19 @@ export function hold(main, room) {
     }
   }
 
+  /** Foam that falls on a fire from the ceiling, more with each step. */
+  function drawFoam({ x, y }, foam, now) {
+    c.fillStyle = "#eef4f8";
+    for (let i = 0; i < foam * 5; i++) {
+      const part = (now / 700 + i * 0.37) % 1, way = i * 2.4, far = 0.5 + ((i * 0.61) % 1) * 1.1;
+      c.globalAlpha = 0.55 * (1 - part);
+      c.beginPath();
+      c.arc(x + Math.cos(way) * far, y + Math.sin(way) * far, 0.1 + part * 0.25, 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
   /** A fire extinguisher, with its hose to the right. */
   function drawCan({ x, y }, holder) {
     const picture = CAN_PICTURE.picture, wide = CAN_PICTURE.wide;
@@ -1233,6 +1321,94 @@ export function hold(main, room) {
     c.rotate(holder ? Math.atan2(y - holder.y, x - holder.x) : -0.6);
     c.drawImage(picture, -wide / 2, -wide / 2, wide, wide);
     c.restore();
+  }
+
+  /** A crate. When it has just come through the hatch, it still slides in, and the machine at the end of the belt hides it. */
+  function drawCrate(it, now) {
+    const { picture, wide } = CRATE_PICTURE, x = it.x, isNew = now - hatchAt < HATCH.long && roomAt(it) === 11;
+    if (!picture.naturalWidth) return;
+    const part = isNew ? Math.min(1, Math.max(0, (now - hatchAt - 250) / 800)) : 1, y = it.y - (1 - part) ** 2 * (it.y + 2.2);
+    c.save();
+    c.beginPath();
+    c.rect(x - wide, y - wide, (isOnBelt(it) ? Math.min(x + wide, BELT.hidden) : x + wide) - x + wide, wide * 2);
+    c.clip();
+    c.globalAlpha = part && 1;
+    c.drawImage(picture, x - wide / 2, y - wide / 2, wide, wide);
+    c.restore();
+  }
+
+  /** The belt in the workshop. While somebody brings a crate, and while one is on it, arrows run along it. */
+  function drawBelt(isWanted, isBusy, now) {
+    const { x, y, wide, deep, hidden } = BELT, mid = y + deep / 2;
+    if (!isBusy) {
+      drawRing(x + 1, mid, 1, isWanted);
+      drawSign("crate", x + 1, mid, 1.2, isWanted ? "#fff" : "#eadccb");
+      if (isWanted) drawRing(x + 1, mid, 1.35 + 0.2 * Math.sin(now / 300), false);
+    }
+    if (!isWanted && !isBusy) return;
+    c.save();
+    c.beginPath();
+    c.rect(x, y, hidden - x, deep);
+    c.clip();
+    c.strokeStyle = "#eadccb90";
+    c.lineWidth = 0.16;
+    c.beginPath();
+    for (let i = -1; i < wide; i++) {
+      const at = x + i + ((now / 1000) * 3) % 1;
+      c.moveTo(at, mid - 0.6);
+      c.lineTo(at + 0.4, mid);
+      c.lineTo(at, mid + 0.6);
+    }
+    if (isBusy) c.stroke();
+    c.restore();
+  }
+
+  /** The rest of the way of a crate that is in the ship already, under the machine. */
+  function drawLast(now) {
+    const { x, y, deep, hidden } = BELT, part = (now - beltAt) / 400, { picture, wide } = CRATE_PICTURE;
+    if (part > 1 || !picture.naturalWidth) return;
+    c.save();
+    c.beginPath();
+    c.rect(x, y - 1, hidden - x, deep + 2);
+    c.clip();
+    c.drawImage(picture, 53.6 + part * 1.2 - wide / 2, y + deep / 2 - wide / 2, wide, wide);
+    c.restore();
+  }
+
+  /** The hatch in the hull, for as long as it is open: black, with the cold at its edge. */
+  function drawHatch(now) {
+    const part = (now - hatchAt) / HATCH.long;
+    if (part > 1) return;
+    const { x0, x1 } = HATCH, half = ((x1 - x0) / 2) * Math.min(1, part * 6, (1 - part) * 5), mid = (x0 + x1) / 2;
+    c.fillStyle = "#000";
+    c.fillRect(mid - half, -1, half * 2, 1);
+    c.fillStyle = "#bfe9ff70";
+    c.fillRect(mid - half, -0.08, half * 2, 0.16);
+  }
+
+  /** The shields: a thin warm line around the ship for each shell that they stop, and one that grows while they charge for the next. Where something hits them, they light up. */
+  function drawShield({ up, shield, charge }, now) {
+    const line = (grow, from, to, color, thick) => {
+      c.strokeStyle = color;
+      c.lineWidth = Math.max(thick, 1.2 / scale);
+      c.beginPath();
+      // Small steps, as the corners are where it bends most.
+      const steps = Math.ceil((to - from) * 30);
+      for (let i = 0; i <= steps; i++) {
+        const way = from + ((to - from) * i) / steps, x = Math.cos(way), y = Math.sin(way), far = (x ** 4 + y ** 4) ** -0.25;
+        c.lineTo(SHIELD.x + x * far * (SHIELD.long + grow), DEEP / 2 + y * far * (SHIELD.wide + grow));
+      }
+      c.stroke();
+    };
+    for (let i = 0; i < up; i++) line(i * 1.1, 0, Math.PI * 2, "#ff8a3c70", 0.18);
+    if (shield > up && charge > 0) line(up * 1.1, -Math.PI / 2, -Math.PI / 2 + charge * Math.PI * 2, "#ff8a3c30", 0.14);
+    strikes = strikes.filter((one) => now - one.at < 700);
+    for (const { way, at } of strikes) {
+      const part = (now - at) / 700, wide = 0.05 + 0.22 * part;
+      c.globalAlpha = 1 - part;
+      line(0, way - wide, way + wide, "#ffe2b8", 1.1 * (1 - part) + 0.2);
+      c.globalAlpha = 1;
+    }
   }
 
   /** What comes out of it, on its way to the fire. */
@@ -1390,6 +1566,8 @@ export function hold(main, room) {
 }
 
 /** The edge of the deck, and which of the `ROOMS` a place is in. */
+/** A crate that is almost there is on it too, and out of everyone's hands. */
+const isOnBelt = ({ id, x, y }) => id >= CRATE && x > BELT.x - 1.2 && x < BELT.x + BELT.wide && y > BELT.y - 1.2 && y < BELT.y + BELT.deep + 1.2;
 const BOARD = [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]];
 const roomAt = ({ x, y }) => ROOMS.findIndex(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1);
 

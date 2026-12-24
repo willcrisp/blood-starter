@@ -11,6 +11,7 @@ for i in range(3):
     im.crop((S, 0, S + n, im.height)).save(f'{out}/deck-{i}.webp', quality=88, method=6)
     files.append({'file': f'deck-{i}.webp', 'x': (xs[i] + 4) * S, 'size': [n, im.height]})
 if os.path.exists(f'{src}/door.png'): Image.open(f'{src}/door.png').convert('RGBA').save(f'{out}/door.webp', quality=92, method=6)
+if os.path.exists(f'{src}/crate.png'): Image.open(f'{src}/crate.png').convert('RGBA').save(f'{out}/crate.webp', quality=92, method=6)
 size = None
 for k in ('closed', 'open'):
     if not os.path.exists(f'{src}/whole-{k}.png'): continue

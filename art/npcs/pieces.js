@@ -204,9 +204,22 @@ function mine() {
   return [done('mine')];
 }
 
+// ---------------------------------------------------------------- salvage: a cargo pod of the old fleet that broke open, with one warm light still on
+function pod() {
+  reseed(58);
+  const side = (w, h) => prof(w, w * 0.8, h * 0.6, -h * 0.5, -h), h = loft([[-2.6, side(0.75, 0.75)], [-2.2, side(1.05, 1)], [1.3, side(1.05, 1)], [1.7, side(0.9, 0.85)]], 'dark');
+  for (const k of [0, 1, 7]) plate(h, k, -2.2, 1.3, k ? 1 : 2, (x) => (x < -1.2 ? 'red' : pick(['hull', 'red', 'bone', 'bare'])), { long: [0.5, 1.1], thick: [0.05, 0.12], skip: 0.1, busy: 0.7, lights: 0 });
+  for (const x of [-2.25, -0.5, 1.25]) block(world(x, 0, 0.62), rect(0.2, 1.75), 0.16, 'bare', 0.03);
+  // The end that tore off: bent ribs, and what fell out of it
+  for (const [y, l, t] of [[-0.8, 1.1, 0.2], [-0.35, 0.6, -0.1], [0.2, 0.9, 0.15], [0.75, 1.3, -0.25]]) tube([1.6, y, 0.1], [1.7 + l, y + t, 0.05], [[0, 0.07], [1, 0.04]], 'gun', 6);
+  for (const [x, y, l, k, t] of [[3.3, 0.35, 0.75, 'hull', 0.5], [2.9, -1.35, 0.6, 'red', -0.4], [3.9, -0.6, 0.5, 'bone', 1.1], [0.4, 1.75, 0.6, 'hull', 0.3]]) { block(world(x, y, -0.2, t), rect(l, l * 0.8, 0.05), 0.5, k, 0.05); block(world(x, y, 0.3, t), rect(l * 0.16, l * 0.7), 0.04, 'dark', 0.01); }
+  block(world(-0.5, 0, 0.72), rect(0.75, 0.55, 0.12), 0.1, 'dark', 0.03); block(world(-0.5, 0, 0.82), rect(0.5, 0.3, 0.08), 0.03, 'hot', 0.01);
+  return [done('pod')];
+}
+
 export const pieces = {
   raider: { make: raider, units: 75 }, sentinel: { make: sentinel, units: 50 }, leviathan: { make: leviathan, units: 200, split: true }, tick: { make: tick(false), units: 7 }, 'tick-fed': { make: tick(true), units: 7 },
-  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 },
+  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, pod: { make: pod, units: 18 },
 };
 /** The leviathan along a bent line, for pictures. */
 export function pose(parts, { n = 9, amp = 0.32, phase = 0 } = {}) {

@@ -1,0 +1,261 @@
+/// Swarms: many small enemies around salvage that drifts between the places on the map. They have no name and no bar at the top of the screen, and nobody has to go there.
+///
+/// There are two kinds. Ticks bite holes that let the air out, but take no hull, and come again when they have digested. Mines go off at the hull or at the shields, once. Both fly around our ship together, now on one side and then on
+/// the other, and come at the hull one after the other, so there is always one that is worth shooting at. A swarm is larger the more cores are on board, and smaller for a crew of one or two.
+///
+/// All damage goes through `Space.hurt`, and `Space.nearest_small` finds one. Like all of `step`, this has no clock and no dice.
+namespace live
+
+@derive(Copy, Eq)
+pub enum Flock { Ticks, Mines }
+
+/// Salvage, and who sits around it. It `is_known` once our radar has reached it.
+@derive(Copy)
+pub struct Nest { pub x: f64, pub y: f64, pub flock: Flock, pub is_cleared: bool, pub is_known: bool }
+
+/// How many there are on the map, up to 16. To have more, or to have them somewhere else, change this, `nests_of`, and `NESTS` in `web/live.js`.
+pub const NESTS: u64 = 4
+
+/// What a small one does: it flies along with the others, comes at the hull, or has just bitten and keeps away.
+@derive(Copy, Eq)
+pub enum Does { Fly, Dive, Digest }
+
+/// One of them, in space. `left` is for how many more moments it digests.
+@derive(Copy)
+pub struct Small { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hits: u64, pub does: Does, pub left: u64 }
+
+/// How many rounds each takes, and how far from its middle they hit, in units.
+const TICK_HITS: u64 = 2
+const MINE_HITS: u64 = 2
+pub const SMALL_REACH: f64 = 2.8
+/// How many there are without a core on board, how many more for each core, and at most.
+const FEW: u64 = 6
+const MORE: u64 = 4
+pub const SMALLS: u64 = 18
+/// A crew this small meets only half of them, and has half as much time again between two that come at the hull.
+const PAIR: u64 = 2
+/// They are there when the ship is this near to the salvage, come when it is nearer than `ROUSE`, let go when it is further than `CALM`, and are forgotten a bit after that.
+const THERE: f64 = 400.0
+const ROUSE: f64 = 170.0
+const CALM: f64 = 260.0
+const FORGET: f64 = 450.0
+/// Moments until the first one comes at the hull. After that it is `PAUSE`, and `HASTE` less for each of them, up to 12.
+const SOON: u64 = 100
+const PAUSE: u64 = 130
+const HASTE: u64 = 5
+/// How many moments they are on one side of the ship, and how far from the hull.
+const TURNS: u64 = 400
+const ASIDE_BY: f64 = 25.0
+/// How fast they fly, come at the hull, and how much that changes in a second. Mines are slow, and never get excited.
+const FLIES: f64 = 22.0
+const DIVES: f64 = 15.0
+const MINE_DIVES: f64 = 9.0
+const PUSHES: f64 = 45.0
+/// For how many moments a tick keeps away after it has bitten.
+const DIGESTS: u64 = 160
+/// With so many holes open, ticks wait until there are fewer, and half as many are enough for a crew of one or two.
+const PLENTY: u64 = 4
+/// The holes are this far from the edge of the deck, where hands reach them. They are small: they only take so many moments to patch, and leak less than others.
+const INSIDE: f64 = 1.8
+const BITE: u64 = 20
+/// What the salvage is good for: crates that come into the airlock, and air in every other room.
+const SALVAGE: u64 = 1
+const FRESH_AIR: f64 = 0.4
+
+/// Where salvage drifts: some right on the way to the first core, then a detour, some in the middle, and some on one of the two ways to the Gate.
+/// `up` is on which side the first cores are, -1 or 1. All of it is far enough from the guards that nobody has to fight both.
+pub fn nests_of(seed: u64, up: f64) -> Vec<Nest> {
+    let is_mined = pick(seed, 60, 2) == 0
+    let last = if pick(seed, 61, 2) == 0 { -0.5 } else { 0.5 }
+    [
+        nest(seed, 0, 0.38, up * 0.11, .Ticks), nest(seed, 1, 1.33, -up * 0.3, if is_mined { .Mines } else { .Ticks })
+        nest(seed, 2, 2.4, 0.0, if is_mined { .Ticks } else { .Mines }), nest(seed, 3, 3.45, last, if pick(seed, 62, 2) == 0 { .Mines } else { .Ticks })
+    ]
+}
+
+/// How many small ones there are, for a crew with so many cores.
+priv fn how_many(flock: Flock, cores: u64, crew: u64) -> u64 {
+    let n = FEW + MORE * cores
+    if flock == .Mines { n = (n + 1) / 2 }
+    if crew <= PAIR { n = (n + 1) / 2 }
+    std.num.min(n, SMALLS)
+}
+
+/// The index of the nearest one in `Space.swarm` that is alive and no further than `reach` from a place in space.
+pub fn Space.nearest_small(s: Space, x: f64, y: f64, reach: f64) -> Option<u64> {
+    let best = reach * reach
+    let found: Option<u64> = .None
+    for i in 0..s.swarm.len() {
+        let one = s.swarm[i]
+        let far = (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y)
+        if one.hits == 0 || far > best { continue }
+        best = far
+        found = .Some(i)
+    }
+    found
+}
+
+/// Takes hits from one of them. It stays in the list until `sweep_swarm`, at the end of the moment, so no index changes before.
+pub fn Space.hurt(mut s: Space, i: u64, amount: u64) { s.swarm[i].hits -= std.num.min(s.swarm[i].hits, amount) }
+
+/// The last one is gone, and the salvage is ours.
+pub fn Space.clear_nest(mut s: Space) {
+    s.mission.nests[s.nest].is_cleared = true
+    s.nest = NOWHERE
+    s.is_roused = false
+    for x in mut s.air { x = std.num.min(x + FRESH_AIR, 1.0) }
+    s.load(SALVAGE)
+}
+
+/// Forgets those that are lost. Call it once in each moment, after everything that hurts them.
+pub fn Space.sweep_swarm(mut s: Space) {
+    if s.swarm.len() == 0 { return }
+    s.swarm.retain { one => one.hits > 0 }
+    if s.swarm.len() == 0 && s.hull > 0 { s.clear_nest() }
+}
+
+/// Whether they are there, and whether they come.
+priv fn Space.meet_nest(mut s: Space, ship: Body) {
+    for it in mut s.mission.nests { if far_from(ship, Spot { x: it.x, y: it.y }) < RADAR { it.is_known = true } }
+    if s.nest < NESTS {
+        let far = far_from(ship, Spot { x: s.mission.nests[s.nest].x, y: s.mission.nests[s.nest].y })
+        if far > FORGET {
+            s.swarm = []
+            s.nest = NOWHERE
+            s.is_roused = false
+        } else if s.is_roused {
+            // They are afraid of guards, and nobody has to fight both.
+            if far > CALM || s.has_guard() { s.is_roused = false }
+        } else if far < ROUSE && !s.has_guard() {
+            s.is_roused = true
+            s.dive_in = SOON
+        }
+        return
+    }
+    for k in 0..NESTS {
+        let it = s.mission.nests[k]
+        // The blast takes what nobody came for.
+        if it.is_cleared || is_burnt(it.x, it.y, s.time) || far_from(ship, Spot { x: it.x, y: it.y }) > THERE { continue }
+        s.nest = k
+        for i in 0..how_many(it.flock, s.mission.cores(), s.crew()) {
+            let at = around(it, i, s.time)
+            s.swarm.push(Small { id: i, x: at.x, y: at.y, vx: 0.0, vy: 0.0, hits: if it.flock == .Ticks { TICK_HITS } else { MINE_HITS }, does: .Fly, left: 0 })
+        }
+        return
+    }
+}
+
+/// Whether a guard is after us. `is_awake` alone stays as it was when that one is gone.
+priv fn Space.has_guard(s: Space) -> bool { s.is_awake && s.mission.guard < STOPS && s.foe_hull > 0 }
+
+/// How many people are on board.
+priv fn Space.crew(s: Space) -> u64 {
+    let n: u64 = 0
+    for b in s.bodies { if b.id < SHIP { n += 1 } }
+    n
+}
+
+/// Where one of them sits while nobody comes near: in a ring around the salvage that turns slowly.
+priv fn around(it: Nest, i: u64, time: u64) -> Spot {
+    let way = i.to_f64() * 2.4 + time.to_f64() * MOMENT * 0.12
+    let far = 14.0 + (i % 3).to_f64() * 4.5
+    Spot { x: it.x + way.cos() * far, y: it.y + way.sin() * far }
+}
+
+/// And where it flies next to our ship, counted from our corner: each on a way of its own around the middle of the swarm.
+priv fn beside(i: u64, time: u64) -> Spot {
+    let t = time.to_f64() * MOMENT
+    let n = i.to_f64()
+    let side = if time / TURNS % 2 == 0 { -1.0 } else { 1.0 }
+    let way = n * 2.4 + t * (0.45 + (i % 3).to_f64() * 0.12)
+    let far = 4.0 + 3.4 * n.sqrt()
+    Spot { x: WIDE / 2.0 + 36.0 * (t * 0.17).sin() + way.cos() * far * 2.6, y: DEEP / 2.0 + side * (DEEP / 2.0 + ASIDE_BY) + way.sin() * far * 0.7 }
+}
+
+/// Sends the next one at the hull. They take turns, and only from where nothing hides them.
+priv fn Space.send_one(mut s: Space, ship: Body) {
+    s.dive_in -= std.num.min(s.dive_in, 1)
+    if s.dive_in > 0 { return }
+    let most = if s.crew() <= PAIR { PLENTY / 2 } else { PLENTY }
+    if s.mission.nests[s.nest].flock == .Ticks && s.holes.len() >= most { return }
+    let n = s.swarm.len()
+    for k in 0..n {
+        let i = (s.time / 7 + k) % n
+        let one = s.swarm[i]
+        let y = to_deck(ship, one.x, one.y).y
+        if one.does != .Fly || (y > -10.0 && y < DEEP + 10.0) { continue }
+        s.swarm[i].does = .Dive
+        s.dive_in = PAUSE - HASTE * std.num.min(n, 12)
+        if s.crew() <= PAIR { s.dive_in = s.dive_in * 3 / 2 }
+        return
+    }
+}
+
+/// A tick has reached the hull, at a place that is counted from our corner. It only makes a hole.
+priv fn Space.bite(mut s: Space, x: f64, y: f64) {
+    if s.holes.len() < HOLES { s.holes.push(Hole { x, y, left: BITE }) }
+}
+
+/// Moves all of them on by one moment.
+pub fn Space.move_swarm(mut s: Space, ship: Body) {
+    let is_fight = s.hull > 0 && s.over == 0
+    if is_fight { s.meet_nest(ship) }
+    if s.swarm.len() == 0 { return }
+    let it = s.mission.nests[s.nest]
+    let is_tick = it.flock == .Ticks
+    if is_fight && s.is_roused { s.send_one(ship) }
+    for i in 0..s.swarm.len() {
+        let one = s.swarm[i]
+        let deck = to_deck(ship, one.x, one.y)
+        if !s.is_roused || !is_fight { one.does = .Fly }
+        if one.does == .Digest {
+            one.left -= std.num.min(one.left, 1)
+            if one.left == 0 { one.does = .Fly }
+        }
+        let to = around(it, one.id, s.time)
+        let with = Spot { x: 0.0, y: 0.0 }
+        let speed = FLIES
+        if s.is_roused {
+            let at = beside(one.id, s.time)
+            if one.does == .Dive {
+                // Straight at the hull next to it
+                let is_above = deck.y < DEEP / 2.0
+                at = Spot { x: std.num.clamp(deck.x, 14.0, 136.0), y: if is_above { 0.0 } else { DEEP } }
+                speed = if is_tick { DIVES } else { MINE_DIVES }
+                // The shields stop a mine like a shell, and ticks slip through.
+                if !is_tick && is_in_shield(deck) && s.is_shielded() {
+                    s.swarm[i].hits = 0
+                    continue
+                }
+                let dx = deck.x - at.x
+                let dy = deck.y - at.y
+                if dx * dx + dy * dy < 4.0 {
+                    let y = if is_above { INSIDE } else { DEEP - INSIDE }
+                    if is_tick {
+                        s.bite(at.x, y)
+                        one.does = .Digest
+                        one.left = DIGESTS
+                    } else {
+                        s.burst(at.x, y, 0.0, if is_above { MINE_DIVES } else { -MINE_DIVES })
+                        one.hits = 0
+                    }
+                }
+            }
+            to = to_space(ship, at.x, at.y)
+            with = Spot { x: ship.vx, y: ship.vy }
+        }
+        // At full speed until it is nearly there, except for who wants to hit something.
+        let x = to.x - one.x
+        let y = to.y - one.y
+        let far = std.num.max((x * x + y * y).sqrt(), 0.001)
+        let fast = if one.does == .Dive { speed } else { std.num.min(far * 1.5, speed) }
+        let dvx = x / far * fast + with.x - one.vx
+        let dvy = y / far * fast + with.y - one.vy
+        let part = std.num.min(1.0, PUSHES * MOMENT / std.num.max((dvx * dvx + dvy * dvy).sqrt(), 0.001))
+        one.vx += dvx * part
+        one.vy += dvy * part
+        one.x += one.vx * MOMENT
+        one.y += one.vy * MOMENT
+        s.swarm[i] = one
+    }
+}

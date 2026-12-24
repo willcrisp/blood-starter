@@ -7,7 +7,7 @@ import { drawBlastMap, gapTo } from "./blast.js";
 const RADAR = 480, MAP = { left: -360, right: 3480, top: -660, bottom: 660 };
 const PALE = "191 233 255", GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / 3), NOWHERE = 255;
 /** How places are called, and their color. */
-const NAMES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"] };
+const NAMES = { wreck: ["WRECK", "#ff6a2c"], station: ["STATION", "#ff6a2c"], raider: ["NPC RAIDER", "#ff6a2c"], rocks: ["ROCKS", "#ff6a2c"], yard: ["YARD", "#7fc0ff"], gate: ["GATE", "#eadccb"], salvage: ["SALVAGE", "#d8d0c2"] };
 /** How far from the truth a warmth seems to be at most, in units of space, and how much of that is left for each unit until the radar has it. */
 const VAGUE = 130, CLEARING = 0.35;
 /** So many milliseconds the radar takes to go round, and the ring around something new to fade. */
@@ -172,7 +172,8 @@ export function starMap(c, { pictures, drawPanel, say, degrees, three }) {
         return { x: place.x + Math.cos(way) * off, y: place.y + Math.sin(way) * off, blur: off / VAGUE };
       };
       // What has nothing left is only a shadow of itself, and nobody has to find it. What the blast has reached is gone.
-      const places = space.places.filter((place) => !place.isDone && (gapTo(space, place) > 0 || place === gate)).sort((a, b) => a.x - b.x).map((place) => {
+      const salvage = space.nests.filter((one) => one.isKnown && !one.isCleared).map((one) => ({ ...one, kind: "salvage" }));
+      const places = [...space.places, ...salvage].filter((place) => !place.isDone && (gapTo(space, place) > 0 || place === gate)).sort((a, b) => a.x - b.x).map((place) => {
         const [name, color] = place.isKnown ? NAMES[place.kind] : ["SIGNAL", "#d9774f"];
         return { ...place, ...(place.isKnown ? {} : hint(place)), name, color };
       });
@@ -263,7 +264,7 @@ export function starMap(c, { pictures, drawPanel, say, degrees, three }) {
       }
 
       // The way to the one that is picked
-      const away = Math.hypot(tx - sx, ty - sy), edge = to.kind === "gate" || to.isKnown ? large * 0.62 : vague(to.blur);
+      const away = Math.hypot(tx - sx, ty - sy), edge = to.kind === "salvage" ? large * 0.4 : to.kind === "gate" || to.isKnown ? large * 0.62 : vague(to.blur);
       if (away > edge + 20) {
         c.globalAlpha = 0.75;
         c.lineWidth = 1.5;
@@ -289,13 +290,22 @@ export function starMap(c, { pictures, drawPanel, say, degrees, three }) {
             ring(x, y, far, 1.2, "#d9774f");
             c.setLineDash([]);
           }
+        } else if (place.kind === "salvage") {
+          // Less of the same warmth, and the small ones around it
+          glow(x, y, large * 0.15, "rgb(255 226 184 / 0.9)", "rgb(255 106 44 / 0.45)");
+          c.fillStyle = "#a2a2a2";
+          for (let k = 0; k < 6; k++) {
+            const way = k * 1.05 + place.x + (isStill ? 0 : now / 9000), far = large * (0.2 + (k % 3) * 0.045);
+            c.fillRect(x + Math.cos(way) * far - 0.75, y + Math.sin(way) * far - 0.75, 1.5, 1.5);
+          }
+          if (isPicked) ring(x, y, large * 0.4, 1.2, place.color);
         } else {
           // The one warm light that says there is something to get
           if (place.kind !== "yard") glow(x, y, large * 0.24, "rgb(255 226 184 / 1)", "rgb(255 106 44 / 0.6)");
           else glow(x, y, large * 0.24, "rgb(191 233 255 / 0.9)", "rgb(127 192 255 / 0.4)");
           if (isPicked) ring(x, y, large * 0.62, 1.2, place.color);
         }
-        if (place.isKnown) label(place.name, x, y + large * 0.62 + 11, isPicked);
+        if (place.isKnown) label(place.name, x, y + large * (place.kind === "salvage" ? 0.4 : 0.62) + 11, isPicked);
       }
       // Whoever comes after us is where they are.
       if (space.guard < NOWHERE && space.foeHull > 0) {

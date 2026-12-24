@@ -60,6 +60,8 @@ pub struct Mission {
     /// Up to 65535.
     pub seed: u64
     pub places: Vec<Place>
+    /// Salvage between them, with a swarm around it (`swarm.blood`).
+    pub nests: Vec<Nest>
     /// The place whose guard is there now, or `NOWHERE`.
     pub guard: u64
     /// The place where the crew is taking a core, or `NOWHERE`, and for how many moments. `opened` is the same for the Gate.
@@ -100,6 +102,13 @@ priv fn place(seed: u64, n: u64, column: f64, side: f64, kind: Kind) -> Place {
     Place { x: (column + x) * LEG, y: (side + y) * LEG, kind, is_done: false, is_free: kind == .Yard, is_known: kind == .Gate }
 }
 
+/// Salvage in a column, on one side. It hardly moves from there, so that it is never near a guard.
+priv fn nest(seed: u64, n: u64, column: f64, side: f64, flock: Flock) -> Nest {
+    let x = (pick(seed, 70 + n, 101).to_f64() - 50.0) / 1000.0
+    let y = (pick(seed, 80 + n, 101).to_f64() - 50.0) / 1000.0
+    Nest { x: (column + x) * LEG, y: (side + y) * LEG, flock, is_cleared: false, is_known: false }
+}
+
 /// One core on the way, one across from the yard, two across from each other, and then the Gate. So there is a choice, and every detour costs time.
 pub fn Mission.new(seed: u64) -> Mission {
     let kinds: Vec<Kind> = [.Wreck, .Station, .Raider, .Rocks]
@@ -114,7 +123,7 @@ pub fn Mission.new(seed: u64) -> Mission {
         place(seed, 0, 0.9, up * 0.5, kinds[0]), place(seed, 1, 1.8, up, kinds[1]), place(seed, 2, 2.1, -up, .Yard)
         place(seed, 3, 2.9, 0.5, kinds[2]), place(seed, 4, 2.9, -0.5, kinds[3]), place(seed, 5, 3.9, 0.0, .Gate)
     ]
-    Mission { seed, places: move places, guard: NOWHERE, at: NOWHERE, taken: 0, opened: 0, trail: [] }
+    Mission { seed, places: move places, nests: nests_of(seed, up), guard: NOWHERE, at: NOWHERE, taken: 0, opened: 0, trail: [] }
 }
 
 /// How many cores are on board.
