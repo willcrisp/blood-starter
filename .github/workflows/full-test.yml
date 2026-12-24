@@ -1,0 +1,44 @@
+# Every test, also those with real browsers, on four machines. Only runs when somebody starts it: Actions > Full test > Run workflow.
+# It publishes nothing, and nothing waits for it.
+name: Full test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang 19 and Blood
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-19 lld-19
+          sudo ln -sf /usr/bin/wasm-ld-19 /usr/local/bin/wasm-ld
+          curl -fsSL -o /tmp/install.sh https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install.sh
+          sh /tmp/install.sh --version 0.0.19
+      - run: scripts/test.sh quick
+
+  browsers:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clang 19 and Blood
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-19 lld-19
+          sudo ln -sf /usr/bin/wasm-ld-19 /usr/local/bin/wasm-ld
+          curl -fsSL -o /tmp/install.sh https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install.sh
+          sh /tmp/install.sh --version 0.0.19
+      - name: Install a browser
+        run: npm install --prefix tests && npx --prefix tests playwright install --with-deps chromium
+      - run: scripts/test.sh browsers
+        env:
+          PART: ${{ matrix.part }}/4
