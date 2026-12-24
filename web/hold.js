@@ -30,9 +30,9 @@ const CANNON = { x: 66, y: 11, stand: { x: 66, y: 11 }, barrel: 9 }, STAIRS = { 
 const SHOTS = 3, RELOAD = 1, canReload = ({ shots }) => shots > 0 && shots < SHOTS;
 const isOnStairs = ({ id, x, y }) => id < SHIP && x > STAIRS.x && x < STAIRS.x + STAIRS.wide && y > STAIRS.y && y < STAIRS.y + STAIRS.deep;
 /** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
-const BOTH = { left: -52, right: 214, top: -72, bottom: 78 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
+const BOTH = { left: -52, right: 214, top: -74, bottom: 92 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
 /** Whoever shoots sees far, but only what the gun points at: so many radians to each side. */
-const sightOf = ({ x, y, isUpper, barrel }) => (barrel ? { left: x - 66, right: x + 66, top: y - 56, bottom: y + 56 } : { left: x - 42, right: x + 42, top: isUpper ? -54 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 54 }), ARC = 0.34, CANNON_ARC = 0.42;
+const sightOf = ({ x, y, isUpper, barrel }) => (barrel ? { left: x - 88, right: x + 88, top: y - 76, bottom: y + 76 } : { left: x - 56, right: x + 56, top: isUpper ? -74 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 74 }), ARC = 0.34, CANNON_ARC = 0.42;
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
 /** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
@@ -84,20 +84,34 @@ const DOORS = [{ x: 11.5, y: 11, half: 3.5 }, { x: 118.5, y: 11, half: 3 }], DOO
 const CRATE_PICTURE = { picture: load("crate.webp"), wide: 2 };
 const CAN_PICTURE = { picture: load("extinguisher.webp"), wide: 2 };
 /** Those who come for us, from straight above, with the front to the right: so many pixels for a unit, the pixel that they turn around, and how far they reach to the side. `eye` and `heat` are places
- * that glow, `[x, y, reach]`. They are as large as `build_of` in live/battle.blood says. */
+ * that glow, `[x, y, reach]`. `sinks` is how far from our hull it begins to go down, to get under us, and where it is all the way down. They are as large as `build_of` in live/battle.blood says, and `sinks` is from `depth` there. */
 const FOES = {
-  raider: { parts: { all: ["raider", 894.7, 392.8] }, scale: 23.667, deep: 16, heat: [-23.97, -10.78, 4.84] },
-  station: { parts: { all: ["sentinel", 616.9, 644] }, scale: 27.41, deep: 24, heat: [-9.42, 0, 4.26] },
-  rocks: { parts: { all: ["maw", 672.7, 509.6] }, scale: 30.392, deep: 17, heat: [0, 0, 3.11] },
-  wreck: { parts: { all: ["tick", 195.1, 214], fed: ["tick-fed", 195.1, 214] }, scale: 57.931, deep: 13 },
-  gate: { parts: { head: ["leviathan-head", 338.4, 283], body0: ["leviathan-body0", 254.4, 327], body1: ["leviathan-body1", 162, 327], body2: ["leviathan-body2", 252.3, 327], body3: ["leviathan-body3", 249.9, 327], tail: ["leviathan-tail", 754, 247] }, scale: 15.63, deep: 20 },
+  raider: { parts: { all: ["raider", 894.7, 392.8] }, scale: 23.667, deep: 16, sinks: [41, 22.5], heat: [-23.97, -10.78, 4.84] },
+  station: { parts: { all: ["sentinel", 616.9, 644] }, scale: 27.41, deep: 24, sinks: [46, 25], heat: [-9.42, 0, 4.26] },
+  rocks: { parts: { all: ["maw", 672.7, 509.6] }, scale: 30.392, deep: 17, sinks: [38, 21], heat: [0, 0, 3.11] },
+  wreck: { parts: { all: ["tick", 195.1, 214], fed: ["tick-fed", 195.1, 214] }, scale: 57.931, deep: 13, sinks: [18, 11] },
+  gate: { parts: { head: ["leviathan-head", 338.4, 283], body0: ["leviathan-body0", 254.4, 327], body1: ["leviathan-body1", 162, 327], body2: ["leviathan-body2", 252.3, 327], body3: ["leviathan-body3", 249.9, 327], tail: ["leviathan-tail", 754, 247] }, scale: 15.63, deep: 20, sinks: [16, 6] },
 };
+/** How far below us something is that wants to get under the ship, from 0 to 1, as `depth` in live/battle.blood says. The two numbers are the ends of the hull. */
+const depthOf = ({ sinks: [up, down] }, x, y) => Math.max(0, Math.min(1, (up - Math.hypot(Math.max(-50 - x, x - 210, 0), Math.max(-y, y - DEEP, 0))) / (up - down)));
+/** All the way down, it looks so large, and so much of it is lost in the dark. */
+const SUNK = { size: 0.5, dark: 0.78 };
 /** The leviathan from its tail to its head: which part, how far behind the head it follows, and how large it is. */
 const SPINE = [["tail", 141.7, 0.775], ["body0", 127.6, 0.8], ["body3", 113.5, 0.825], ["body0", 99.4, 0.85], ["body3", 85.3, 0.875], ["body0", 71.3, 0.9], ["body3", 57.2, 0.925], ["body2", 43.1, 0.95], ["body1", 29, 0.975], ["body0", 15, 1], ["head", 0, 1]];
 /** How many ticks there are when nobody has shot at them yet, and how many rounds each one takes. */
 const TICKS = 13, TICK_HULL = 5;
 /** The picture of a part, from when it is first needed. */
 const pictureOf = (part) => (part[3] ??= load(`foe-${part[0]}.webp`));
+/** The same in the color of the dark, to lay over it when it is below us. It is only a shape, so it can be small. */
+function shadeOf(part) {
+  if (part[4]) return part[4];
+  const picture = pictureOf(part), shade = shrink(picture, 0.25), d = shade.getContext("2d");
+  d.setTransform(1, 0, 0, 1, 0, 0);
+  d.globalCompositeOperation = "source-in";
+  d.fillStyle = "#07080d";
+  d.fillRect(0, 0, shade.width, shade.height);
+  return (part[4] = shade);
+}
 /** Where flames come out, `[x, y, half their width]`: from the engines, from the tips of the bow to brake, and from the upper side of the hull. The lower side is the same. */
 const ENGINES = [[-46.7, -4, 2.2], [-43.8, 5.17, 2.4], [-43.8, 11, 2.4], [-43.8, 16.83, 2.4], [-46.7, 26, 2.2]], BRAKES = [[206, 7.6, 0.7], [206, 14.4, 0.7]], SIDES = [[-12, -3, 0.9], [138, -3, 0.9]];
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
@@ -1107,7 +1121,7 @@ export function hold(main, room, { leave }) {
     d.fillStyle = "#050406";
     d.fillRect(0, 0, dark.width, dark.height);
     d.globalCompositeOperation = "destination-out";
-    const far = (isCannon ? 78 : 60) * unit, light = d.createRadialGradient(x, y, 0, x, y, far);
+    const far = (isCannon ? 100 : 86) * unit, light = d.createRadialGradient(x, y, 0, x, y, far);
     [[0, "#000"], [0.7, "#000"], [1, "#0000"]].forEach((stop) => light.addColorStop(...stop));
     d.fillStyle = light;
     for (let i = 0; i < 8; i++) {
@@ -1140,16 +1154,24 @@ export function hold(main, room, { leave }) {
     const { kind } = space.places[space.guard], foe = FOES[kind] ?? FOES.raider, hull = space.foeHull;
     if (foeShown.kind !== kind) foeShown = { kind, trail: [], lostAt: 0 };
     if (hull > 0) foeShown.lostAt = now;
+    // On its way below us, all of it gets smaller towards its middle, and darker. Then it can't be hit, and passes under the hull.
+    const deep = depthOf(foe, x, y), far = 1 - (1 - SUNK.size) * deep;
     const part = (one, px, py, way, size = 1, alpha = 1) => {
       const picture = pictureOf(one);
       if (!picture.naturalWidth) return;
-      const unit = foe.scale / size;
+      // The leviathan is long, so each part of it has a depth of its own. They stay where they are, or there would be gaps between them.
+      const isLong = kind === "gate", low = isLong ? depthOf(foe, px, py) : deep, unit = foe.scale / size / (isLong ? 1 - 0.12 * low : far), [wide, tall] = [picture.naturalWidth / unit, picture.naturalHeight / unit];
       c.save();
-      c.translate(px, py);
+      if (isLong) c.translate(px, py);
+      else c.translate(x + (px - x) * far, y + (py - y) * far);
       c.rotate(way);
       c.globalAlpha = alpha * gone;
       c.imageSmoothingQuality = "high";
-      c.drawImage(picture, -one[1] / unit, -one[2] / unit, picture.naturalWidth / unit, picture.naturalHeight / unit);
+      c.drawImage(picture, -one[1] / unit, -one[2] / unit, wide, tall);
+      if (low) {
+        c.globalAlpha *= SUNK.dark * low;
+        c.drawImage(shadeOf(one), -one[1] / unit, -one[2] / unit, wide, tall);
+      }
       c.restore();
     };
     // What is lost burns out.
@@ -1167,9 +1189,9 @@ export function hold(main, room, { leave }) {
     } else part(foe.parts.all, x, y, angle);
     c.globalAlpha = 1;
     if (foe.heat && hull > 0) {
-      const [hx, hy, reach] = foe.heat, [gx, gy] = [x + hx * Math.cos(angle) - hy * Math.sin(angle), y + hx * Math.sin(angle) + hy * Math.cos(angle)], light = c.createRadialGradient(gx, gy, 0, gx, gy, reach * 2.6);
+      const [hx, hy, reach] = foe.heat.map((one) => (kind === "gate" ? one : one * far)), [gx, gy] = [x + hx * Math.cos(angle) - hy * Math.sin(angle), y + hx * Math.sin(angle) + hy * Math.cos(angle)], light = c.createRadialGradient(gx, gy, 0, gx, gy, reach * 2.6);
       ["#ff6a2c55", "#ff4a2622", "#ff4a2600"].forEach((color, i) => light.addColorStop(i / 2, color));
-      c.globalAlpha = 0.8 + 0.2 * Math.sin(now / 420);
+      c.globalAlpha = (0.8 + 0.2 * Math.sin(now / 420)) * (1 - 0.8 * deep);
       c.fillStyle = light;
       c.fillRect(gx - reach * 2.6, gy - reach * 2.6, reach * 5.2, reach * 5.2);
       c.globalAlpha = 1;

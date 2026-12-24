@@ -15,8 +15,13 @@ const FOE_TURN: f64 = 0.6
 const SIDE: u64 = 700
 /// Our ship can get faster and brake harder, and then it does as well: by this much for each step of either.
 const KEEPS_UP: f64 = 2.0
-/// How fast the leviathan swims around us, in radians a second.
+/// How fast the leviathan swims around us, in radians a second, and how far ahead and behind of `SHIELD_X`: around the tip of the bow and the engines, never below them.
 const AROUND: f64 = 0.09
+const AROUND_LONG: f64 = 160.0
+
+/// From the engines to the tip of the bow, which are longer than the deck.
+const HULL_LEFT: f64 = -50.0
+const HULL_RIGHT: f64 = 210.0
 
 /// What our guns turn around, outside of the hull, in the order of `GUNNERS`.
 pub const PIVOTS: [Spot; 6] = [Spot { x: 40.0, y: -1.5 }, Spot { x: 71.0, y: -1.5 }, Spot { x: 107.0, y: -1.5 }, Spot { x: 40.0, y: 23.5 }, Spot { x: 69.0, y: 23.5 }, Spot { x: 109.0, y: 23.5 }]
@@ -40,15 +45,15 @@ const TURN: f64 = 1.2
 const ASIDE: f64 = 0.8
 /// Shots leave from `BARREL` ahead. The Gatling's rounds are as fast as `SHELL`. What else each make of gun can do is in `guns.blood`.
 const BARREL: f64 = 4.0
-const SHELL: f64 = 50.0
+const SHELL: f64 = 62.0
 /// How far apart the rounds go, in radians, and after how many moments they are gone.
 const SPREAD: f64 = 0.02
-const RANGE: u64 = 18
+const RANGE: u64 = 23
 /// Shooting makes a gun hotter. At `HOT` it is jammed until it is all cold again, which takes longer than when one stops before. It is sent as one byte.
 pub const HOT: u64 = 200
 const COOL: u64 = 3
 const COOL_JAMMED: u64 = 2
-const FOE_SHELL: f64 = 20.0
+const FOE_SHELL: f64 = 28.0
 /// How much slower the ship gets when it shoots, and how much of its speed a shell that hits gives to it.
 const KICK: f64 = 0.02
 const HIT: f64 = 0.08
@@ -108,6 +113,7 @@ const TARGETS: [Spot; 14] = [
 
 /// What a guard is like: `long` and `deep` say how far it reaches from `mid`, which is on the line from its tail to its head, and `heat` is its warm spot, `hot` wide. All of it counts from what it turns
 /// around, with the front to the right. It shoots from `mouth`, `off` is how far from our hull it stays, and `looks` whether it turns to us and doesn't fly alongside. `is_double` ones shoot twice.
+/// The large ones stay so far away that there is always space between them and us. Only the ticks come close.
 @derive(Copy)
 pub struct Build { pub mid: f64, pub long: f64, pub deep: f64, pub heat: Spot, pub hot: f64, pub mouth: Spot, pub off: f64, pub looks: bool, pub is_double: bool }
 
@@ -115,10 +121,10 @@ pub struct Build { pub mid: f64, pub long: f64, pub deep: f64, pub heat: Spot, p
 priv fn build_of(kind: Kind) -> Build {
     match kind {
         .Wreck => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 22.0, looks: true, is_double: true }
-        .Station => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 36.0, looks: true, is_double: false }
-        .Rocks => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 27.0, looks: true, is_double: true }
-        .Gate => Build { mid: -60.0, long: 82.0, deep: 15.0, heat: Spot { x: -29.0, y: 0.0 }, hot: 5.6, mouth: Spot { x: 16.4, y: 0.0 }, off: 36.0, looks: false, is_double: true }
-        _ => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 30.0, looks: false, is_double: true }
+        .Station => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 50.0, looks: true, is_double: false }
+        .Rocks => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 42.0, looks: true, is_double: true }
+        .Gate => Build { mid: -60.0, long: 82.0, deep: 15.0, heat: Spot { x: -29.0, y: 0.0 }, hot: 5.6, mouth: Spot { x: 16.4, y: 0.0 }, off: 50.0, looks: false, is_double: true }
+        _ => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 45.0, looks: false, is_double: true }
     }
 }
 
@@ -218,7 +224,7 @@ priv fn is_aboard(x: f64, y: f64) -> bool { x > 0.0 && x < WIDE && y > 0.0 && y 
 priv fn station(kind: Kind, time: u64) -> Spot {
     let t = time.to_f64() * MOMENT
     let far = DEEP / 2.0 + build_of(kind).off
-    if kind == .Gate { return Spot { x: WIDE / 2.0 + 125.0 * (t * AROUND).sin(), y: DEEP / 2.0 - far * (t * AROUND).cos() } }
+    if kind == .Gate { return Spot { x: SHIELD_X + AROUND_LONG * (t * AROUND).sin(), y: DEEP / 2.0 - far * (t * AROUND).cos() } }
     let side = if time / SIDE % 2 == 0 { -1.0 } else { 1.0 }
     Spot { x: WIDE / 2.0 + 34.0 * (t * 0.13).sin(), y: DEEP / 2.0 + side * (far + 3.0 * (t * 0.23).sin()) }
 }
@@ -232,8 +238,21 @@ priv fn look(kind: Kind, time: u64, at: Spot) -> Spot {
     Spot { x: next.x - now.x, y: next.y - now.y }
 }
 
-/// Whether a place is so far from our ship that nothing hides it.
-priv fn is_beside(y: f64) -> bool { y < -14.0 || y > DEEP + 14.0 }
+/// How far below us a guard is at a place that is counted from our corner: 0 is as high as we are, and at 1 it is deep enough to pass under the hull. It is down there before it gets to us, so it never
+/// looks as if it rams us, and comes up again on the other side. The same as `depthOf` in `web/hold.js`, which draws it smaller and darker the deeper it is.
+priv fn depth(kind: Kind, at: Spot) -> f64 {
+    let x = std.num.max(std.num.max(HULL_LEFT - at.x, at.x - HULL_RIGHT), 0.0)
+    let y = std.num.max(std.num.max(0.0 - at.y, at.y - DEEP), 0.0)
+    let far = (x * x + y * y).sqrt()
+    let off = build_of(kind).off
+    // The leviathan is nearer to us at the bow and the engines, but still next to us.
+    let up = if kind == .Gate { 16.0 } else { off - 4.0 }
+    let down = if kind == .Gate { 6.0 } else { off / 2.0 }
+    std.num.clamp((up - far) / (up - down), 0.0, 1.0)
+}
+
+/// Whether the guard is below us. Then nothing that it or we shoot gets to the other.
+pub fn Space.is_below(s: Space, ship: Body, foe: Body) -> bool { s.mission.guard < STOPS && depth(s.mission.places[s.mission.guard].kind, to_deck(ship, foe.x, foe.y)) > 0.5 }
 
 /// Our ship gets this much faster at once, as seen on board, and what is on board stays behind.
 pub fn Space.shove(mut s: Space, x: f64, y: f64) {
@@ -262,8 +281,7 @@ priv fn Space.move_foe(mut s: Space, to: Spot, vx: f64, vy: f64) {
 /// misses when we don't.
 priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
     if s.foe_load > 0 { s.foe_load -= 1 }
-    // Not from below us.
-    if s.foe_load > 0 || !is_beside(to_deck(ship, foe.x, foe.y).y) { return }
+    if s.foe_load > 0 || s.is_below(ship, foe) { return }
     let crew = s.crew()
     let is_pair = crew <= PAIR
     // Mostly two soon after each other, at different rooms: getting out of the way of one can mean the other.
@@ -304,7 +322,7 @@ pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
             // Where the ship is at the end of this moment, as the shell is there already.
             let x = one.x - foe.x - foe.vx * MOMENT
             let y = one.y - foe.y - foe.vy * MOMENT
-            if s.foe_hull == 0 || s.mission.guard >= STOPS { continue }
+            if !s.has_foe(ship, foe) { continue }
             let build = build_of(s.mission.places[s.mission.guard].kind)
             let at = turned(x, y, -foe.angle)
             let is_hot = (at.x - build.heat.x) * (at.x - build.heat.x) + (at.y - build.heat.y) * (at.y - build.heat.y) < build.hot * build.hot

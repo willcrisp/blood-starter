@@ -40,7 +40,7 @@ const RAIL_KICK: f64 = 0.7
 /// Lightning: moments between two bolts, how many things each hits, how far it goes to the first and from there to the next, and how far to the side of where the gun points.
 const LIGHTNING_LOAD: [u64; 4] = [10, 8, 6, 5]
 const LIGHTNING_JUMPS: [u64; 4] = [2, 3, 4, 6]
-const LIGHTNING_REACH: f64 = 46.0
+const LIGHTNING_REACH: f64 = 60.0
 const LEAP: f64 = 24.0
 const SNAP: f64 = 0.5
 const LIGHTNING_HEAT: u64 = 8
@@ -187,12 +187,12 @@ pub fn Space.wound(mut s: Space, damage: u64) {
     s.chip = if s.foe_hull == 0 { 0 } else { all % 100 }
 }
 
-/// Whether there is a guard that can be hit.
-priv fn Space.has_foe(s: Space) -> bool { s.foe_hull > 0 && s.mission.guard < STOPS }
+/// Whether there is a guard that can be hit, which it can't while it is below us.
+pub fn Space.has_foe(s: Space, ship: Body, foe: Body) -> bool { s.foe_hull > 0 && s.mission.guard < STOPS && !s.is_below(ship, foe) }
 
 /// How far it is from a place on board or next to it to the guard, along a way. `wide` is how much further to each side it still counts. More than `reach` if it isn't there.
 priv fn Space.far_to_foe(s: Space, ship: Body, foe: Body, from: Spot, way: f64, reach: f64, wide: f64) -> f64 {
-    if !s.has_foe() { return reach + 1.0 }
+    if !s.has_foe(ship, foe) { return reach + 1.0 }
     let build = build_of(s.mission.places[s.mission.guard].kind)
     // Everything as the guard sees it, with its middle in the middle.
     let start = to_space(ship, from.x, from.y)
@@ -261,7 +261,7 @@ priv fn Space.strike(mut s: Space, ship: Body, foe: Body, k: u64, gun: Gun) -> b
             to = there
         }
         let is_foe = false
-        if !has_hit_foe && s.has_foe() {
+        if !has_hit_foe && s.has_foe(ship, foe) {
             let build = build_of(s.mission.places[s.mission.guard].kind)
             let mid = turned(build.mid, 0.0, foe.angle)
             let there = to_deck(ship, foe.x + mid.x, foe.y + mid.y)

@@ -118,7 +118,7 @@ test "lightning: it bursts shells that come for us, and jumps on to the guard" {
 }
 
 test "the flamethrower: it burns what is close, further with each step, and gets too hot" {
-    let s = in_front(.Flame, [0, 0, 0], 30.0)
+    let s = in_front(.Flame, [0, 0, 0], 34.0)
     pull(mut s, true)
     shoot_for(mut s, 20)
     assert taken(s) == FLAME_DAMAGE[0] * 5
