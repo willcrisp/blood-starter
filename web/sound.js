@@ -1,9 +1,10 @@
-// The sounds of the game, made of noise and plain waves, so there are no files to load. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
+// The sounds of the game. The guns are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
 // hull may startle. A browser only lets a page be heard after somebody touched it or pressed a key.
 
 let context = null;
 const wake = () => {
   context ??= new AudioContext();
+  fetchClips(context);
   // iPhones also stop it when a call comes in, so this is for every touch.
   if (context.state !== "running") context.resume().catch(() => {});
 };
@@ -93,6 +94,31 @@ function puff(on, to, at, { type = "bandpass", from, till = from, Q = 1, loud, l
   air.stop(at + long + 0.01);
 }
 
+/** The recordings, from `web/sound-NAME.mp3`. docs/sounds.md says where they are from. */
+export const CLIPS = ["shot", "rail", "bolt-1", "bolt-2", "flame"];
+const clips = new Map();
+let loading = null;
+/** Loads the recordings. Until one is there, its sound is made of noise and waves, as all others are. */
+export function fetchClips(on) {
+  loading ??= Promise.all(CLIPS.map(async (name) => {
+    try {
+      const answer = await fetch(new URL(`sound-${name}.mp3`, import.meta.url));
+      if (answer.ok) clips.set(name, await on.decodeAudioData(await answer.arrayBuffer()));
+    } catch {}
+  }));
+  return loading;
+}
+
+/** Plays one of the recordings `names`, any of them, a little higher or lower each time. False when it isn't there. */
+function clip(on, at, names, loud, side, part = 0.04) {
+  const buffer = clips.get(names[Math.floor(Math.random() * names.length)]);
+  if (!buffer) return false;
+  const playbackRate = about(1, part), source = new AudioBufferSourceNode(on, { buffer, playbackRate });
+  source.connect(spot(on, at, buffer.duration / playbackRate + 0.02, loud, side));
+  source.start(at);
+  return true;
+}
+
 const about = (x, part = 0.1) => x * (1 + (Math.random() * 2 - 1) * part);
 
 /** A small metal foot comes down. `ring` is how much the floor rings, from 0 for a soft one to 1 for a grating, and `isHeavy` is for who carries something. No two are the same. */
@@ -128,6 +154,7 @@ export function power(on, at, loud, side, isOn) {
 
 /** One round leaves one of our guns. They come many times a second, so each is only a thump. */
 export function shot(on, at, loud, side) {
+  if (clip(on, at, ["shot"], loud * 0.13, side, 0.07)) return;
   const all = spot(on, at, 0.14, loud * 0.55, side);
   puff(on, all, at, { type: "lowpass", from: about(1500), till: 260, loud: 0.8, long: 0.075 });
   tone(on, all, at, { from: about(150), till: 58, loud: 0.8, long: 0.1 });
@@ -135,6 +162,7 @@ export function shot(on, at, loud, side) {
 
 /** The rail gun: a crack, and then a deep push that rolls away. */
 export function rail(on, at, loud, side) {
+  if (clip(on, at, ["rail"], loud * 0.17, side)) return;
   const all = spot(on, at, 1.1, loud * 0.95, side);
   puff(on, all, at, { type: "highpass", from: 2400, loud: 0.5, long: 0.05, attack: 0.001 });
   puff(on, all, at, { type: "lowpass", from: 2600, till: 90, loud: 0.9, long: 0.6 });
@@ -150,6 +178,7 @@ export function charged(on, at, loud, side) {
 
 /** Lightning: a dry snap, with a few smaller ones after it. */
 export function bolt(on, at, loud, side) {
+  if (clip(on, at, ["bolt-1", "bolt-2"], loud * 0.5, side)) return;
   const all = spot(on, at, 0.36, loud * 0.9, side);
   for (let after = 0, strong = 1; after < 0.16; after += 0.02 + Math.random() * 0.04, strong *= 0.7) puff(on, all, at + after, { from: about(3400, 0.3), till: 900, Q: 0.7, loud: strong, long: 0.06, attack: 0.001 });
   tone(on, all, at, { type: "sawtooth", from: about(120), till: 70, loud: 0.3, long: 0.2 });
@@ -223,6 +252,13 @@ const LOOPS = {
   },
   /** A flamethrower: a low roar with air in it. */
   flame(on, to) {
+    const buffer = clips.get("flame");
+    if (buffer) {
+      // 4 seconds go round, and what the file has before and after them is the same again.
+      const burner = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 4.2 });
+      burner.connect(to);
+      return [[burner], 0.31];
+    }
     const low = new BiquadFilterNode(on, { type: "lowpass", frequency: 480, Q: 0.8 }), high = new BiquadFilterNode(on, { type: "bandpass", frequency: 1300, Q: 0.6 }), part = new GainNode(on, { gain: 0.3 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true, playbackRate: 0.8 });
     noise.connect(low).connect(to);
     noise.connect(high).connect(part).connect(to);

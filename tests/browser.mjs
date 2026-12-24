@@ -598,6 +598,21 @@ const tests = {
     assert.equal(await sounds(bob, "step"), bobs);
   },
 
+  async "the recordings of the guns are there, and can be played"() {
+    const page = await open("/");
+    const all = await page.evaluate(async () => {
+      const { CLIPS } = await import("./sound.js"), on = new OfflineAudioContext(1, 1, 44100);
+      return Promise.all(CLIPS.map(async (name) => {
+        const answer = await fetch(`sound-${name}.mp3`), kind = answer.headers.get("Content-Type");
+        return { name, kind, long: (await on.decodeAudioData(await answer.arrayBuffer())).duration };
+      }));
+    });
+    assert.ok(all.length > 0);
+    for (const { name, kind, long } of all) assert.ok(kind === "audio/mpeg" && long > 0.2, `${name}: ${kind}, ${long} s`);
+    // What goes round has to be long enough for it.
+    assert.ok(all.find((one) => one.name === "flame").long > 4.2);
+  },
+
   async "the volume, with a finger and with keys, is remembered"() {
     const { page } = await phone("volume"), slider = page.locator(".volume input");
     assert.equal(await slider.isVisible(), false);

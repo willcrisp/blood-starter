@@ -18,6 +18,7 @@ priv fn kind_of(name: str) -> str {
     if name.ends_with(".png") { return "image/png" }
     if name.ends_with(".jpg") { return "image/jpeg" }
     if name.ends_with(".webp") { return "image/webp" }
+    if name.ends_with(".mp3") { return "audio/mpeg" }
     if name.ends_with(".woff2") { return "font/woff2" }
     if name.ends_with(".txt") { return "text/plain; charset=utf-8" }
     if name.ends_with(".json") || name.ends_with(".webmanifest") { return "application/json" }

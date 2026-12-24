@@ -50,6 +50,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | [art/README.md](art/README.md) | Making 3D models and isometric pictures with Baku, a Blender without a window |
 | [docs/world.md](docs/world.md) | The story: who the crew are, who wants what they have, and the words to use |
 | [docs/look.md](docs/look.md) | How that world looks: light, paint, shapes, danger, and the page around it |
+| [docs/sounds.md](docs/sounds.md) | Where the recordings of the guns are from, their license, and how to add one |
 | [docs/explored.md](docs/explored.md) | What we built and measured before this, and what we would do again |
 | [docs/hosting.md](docs/hosting.md) | Putting an app online with Arcane and Traefik |
 
@@ -70,7 +71,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
-| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `starmap.js` is the star map, `blast.js` is the blast of the star, `workshop.js` is the console in the workshop, `sound.js` makes the sounds, `volume.js` says how loud, `swarm.js` draws the swarms, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
+| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `starmap.js` is the star map, `blast.js` is the blast of the star, `workshop.js` is the console in the workshop, `sound.js` makes the sounds and plays the recordings in `sound-*.mp3`, `volume.js` says how loud, `swarm.js` draws the swarms, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
 | `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
 | `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |
