@@ -779,7 +779,7 @@ const tests = {
     const { x, y, width, height } = await slider.boundingBox();
     await page.touchscreen.tap(x + width - 4, y + height / 2);
     assert.equal(await slider.inputValue(), "100");
-    assert.ok((await sounds(page, "step")) > 0);
+    assert.ok((await sounds(page, "take")) > 0);
     // The arrow keys are for the slider while it has the focus, and then for the ship again.
     const before = (await places(page)).Ann;
     await slider.focus();

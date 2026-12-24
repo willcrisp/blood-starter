@@ -49,4 +49,10 @@ cut echo cram.mp3 3.4 2.2 1 1.7 "highpass=f=45,lowpass=f=9000"
 around charge charge.mp3 0 0.831791 0.05 "highpass=f=80,lowpass=f=9000"
 # The engine room. What is a little higher than the hum is made louder, or phones would play nothing.
 around engine engine.mp3 1.1 10.6 0.8 "highpass=f=35,equalizer=f=220:t=o:w=1.5:g=7,lowpass=f=2500"
+# Six steps on a metal floor: `START:LOUDER` for each, so that all of them are as loud as each other, which they would not be with the same peak.
+n=1
+for one in 3.31:1.28 4.53:1.31 5.75:1.28 6.83:1.44 10.57:1.49 11.72:1.33; do
+  ffmpeg -v error -y -ss "${one%:*}" -i "$from/steps.mp3" -af "aformat=channel_layouts=mono,aresample=44100,highpass=f=45,atrim=0:0.26,afade=in:d=0.002,afade=out:st=0.07:d=0.19,afade=out:st=0.07:d=0.19,volume=${one#*:}" -map_metadata -1 -c:a libmp3lame -b:a 96k "web/sound-step-$n.mp3"
+  n=$((n + 1))
+done
 ls -l web/sound-*.mp3
