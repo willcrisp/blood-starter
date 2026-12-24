@@ -5,7 +5,7 @@ import { ending, prepare } from "./ending.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
 import { built, door as slide, drop, held as stopped, hit, keep, play, power, shot, step, take } from "./sound.js";
-import { BELT as ASTEROIDS, starMap } from "./starmap.js";
+import { BELT as ROCKS, starMap } from "./starmap.js";
 import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
 import { SIGNS, thumbs, WORDS } from "./use.js";
@@ -1169,7 +1169,7 @@ export function hold(main, room) {
   /** The belt of stones around the rocks, as far as one can see it. It lies deeper than we fly, so it is darker, and nobody bumps into it. */
   function drawStones(x, y, ship) {
     c.globalAlpha = 0.62;
-    for (const stone of ASTEROIDS) {
+    for (const stone of ROCKS) {
       const [sx, sy] = [x + stone.x, y + stone.y], one = STONES[stone.kind], { naturalWidth: w, naturalHeight: h } = one.picture;
       if (!w || Math.hypot(sx - ship.x, sy - ship.y) > 260) continue;
       one.small ??= shrink(one.picture, 0.2);
