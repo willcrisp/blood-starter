@@ -1,0 +1,138 @@
+/// Scrap: whatever we shoot leaves some, and the ship picks it up by flying through it. It stays where it was left, so whoever steers has to go there. Close to the hull, it comes by itself.
+///
+/// All of it goes into one bar (`Score.scrap`), and each time that is full, the whole ship is one level up: a little more damage for every gun (`Space.gun_strength`), and a little more hull (`Fit.most_hull`). Nobody has to choose anything.
+/// Like all of `step`, this has no clock and no dice.
+namespace live
+
+/// A piece in space, or a pile of them: what it is `worth`, and for how many more seconds it is there.
+@derive(Copy, std.Json)
+pub struct Scrap { pub id: u64, pub x: f64, pub y: f64, pub worth: u64, pub left: u64 }
+
+/// How many pieces there are at most. All of them are in every message.
+pub const SCRAPS: u64 = 100
+/// What falls so near to another piece makes that one larger, up to what a byte can say. When there are too many, the oldest is gone.
+const PILES: f64 = 9.0
+const MOST_WORTH: u64 = 250
+const LASTS: u64 = 75
+/// So many pieces a large one leaves.
+const SCATTERS: u64 = 8
+/// How far from the hull scrap starts to come to us, how fast, and how near it is taken.
+const DRAWN: f64 = 16.0
+const COMES_IN: f64 = 46.0
+const TAKEN: f64 = 2.5
+/// What the first level takes, and how much more each one takes than the one before.
+const FIRST: u64 = 14
+const STEEPER: u64 = 7
+/// What each level gives: percent of damage for every gun, and hull, which is there at once.
+pub const LEVEL_DAMAGE: u64 = 6
+pub const LEVEL_HULL: u64 = 25
+pub const LEVELS: u64 = 200
+
+/// What so many levels take together, and the level that so much scrap makes.
+pub fn scrap_for(level: u64) -> u64 { level * FIRST + level * (std.num.max(level, 1) - 1) / 2 * STEEPER }
+pub fn level_of(scrap: u64) -> u64 {
+    let level: u64 = 0
+    while level < LEVELS && scrap_for(level + 1) <= scrap { level += 1 }
+    level
+}
+
+/// Something that was shot leaves scrap at a place in space.
+pub fn Space.leave_scrap(mut s: Space, x: f64, y: f64, worth: u64) {
+    for one in mut s.scraps {
+        if (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) > PILES * PILES || one.worth + worth > MOST_WORTH { continue }
+        one.worth += worth
+        one.left = LASTS
+        return
+    }
+    if s.scraps.len() >= SCRAPS { let _ = s.scraps.remove(0) ?? return }
+    s.scraps.push(Scrap { id: s.scrapped, x, y, worth: std.num.min(worth, MOST_WORTH), left: LASTS })
+    s.scrapped = (s.scrapped + 1) % 65_536
+}
+
+/// The same for a large one: several pieces, all around.
+pub fn Space.scatter(mut s: Space, x: f64, y: f64, worth: u64) {
+    for i in 0..SCATTERS {
+        let way = i.to_f64() * 2.4
+        let far = 6.0 + i.to_f64() * 3.2
+        s.leave_scrap(x + way.cos() * far, y + way.sin() * far, (worth + i) / SCATTERS)
+    }
+}
+
+/// How fast a piece moves: not at all, or, when it is near to our hull, straight to that, however fast we fly.
+priv fn Space.drawn(s: Space, ship: Body, one: Scrap) -> Spot {
+    if s.hull == 0 { return Spot { x: 0.0, y: 0.0 } }
+    let deck = to_deck(ship, one.x, one.y)
+    if !is_near_hull(deck, DRAWN * s.fit.scrap_reach()) { return Spot { x: 0.0, y: 0.0 } }
+    let x = std.num.clamp(deck.x, HULL_LEFT + 6.0, HULL_RIGHT - 6.0) - deck.x
+    let y = DEEP / 2.0 - deck.y
+    let far = std.num.max((x * x + y * y).sqrt(), 0.001)
+    let v = turned(x / far * COMES_IN, y / far * COMES_IN, ship.angle)
+    Spot { x: v.x + ship.vx, y: v.y + ship.vy }
+}
+
+/// Moves all of it on by one moment, and takes in what is there.
+pub fn Space.gather(mut s: Space, ship: Body) {
+    let got: u64 = 0
+    for i in 0..s.scraps.len() {
+        let one = s.scraps[i]
+        let v = s.drawn(ship, one)
+        one.x += v.x * MOMENT
+        one.y += v.y * MOMENT
+        if (s.time + one.id) % 20 == 0 { one.left -= std.num.min(one.left, 1) }
+        if s.hull > 0 && s.over == 0 && is_near_hull(to_deck(ship, one.x, one.y), TAKEN) {
+            got += one.worth
+            one.left = 0
+        }
+        s.scraps[i] = one
+    }
+    s.scraps.retain { one => one.left > 0 }
+    if got == 0 { return }
+    s.score.scrap += got
+    let before = s.fit.level
+    s.fit.level = level_of(s.score.scrap)
+    s.mend((s.fit.level - before) * LEVEL_HULL)
+}
+
+/// How places are sent: from the middle of the storm, in steps of 1/16, so up to 2048.
+const OUT_THERE: f64 = 16.0
+
+/// The level isn't sent, as the scrap that we have says it. `Score.scrap` is, in here.
+priv fn push_scrap(mut out: std.bytes.Bytes, s: Space) {
+    out.push_u32_le(s.score.scrap.to_u32())
+    push_nn(mut out, s.scrapped)
+    push_n(mut out, s.scraps.len())
+    for one in s.scraps {
+        push_nn(mut out, one.id)
+        push_part(mut out, one.x, OUT_THERE)
+        push_part(mut out, one.y, OUT_THERE)
+        push_n(mut out, one.worth)
+        push_n(mut out, one.left)
+    }
+}
+priv fn read_scrap(bytes: [u8], mut at: u64, mut s: Space) {
+    s.score.scrap = read_nn(bytes, mut at)
+    s.score.scrap += read_nn(bytes, mut at) * 65_536
+    s.fit.level = level_of(s.score.scrap)
+    s.scrapped = read_nn(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let id = read_nn(bytes, mut at)
+        let x = read_part(bytes, mut at, OUT_THERE)
+        let y = read_part(bytes, mut at, OUT_THERE)
+        let worth = read_n(bytes, mut at)
+        s.scraps.push(Scrap { id, x, y, worth, left: read_n(bytes, mut at) })
+    }
+}
+/// The page also gets where each piece is in space, for the map, and how full the bar to the next level is.
+priv fn put_scrap(mut out: std.bytes.Bytes, s: Space, f: Frame) {
+    put_n(mut out, s.score.scrap)
+    put_n(mut out, s.fit.level)
+    let from = scrap_for(s.fit.level)
+    put(mut out, (s.score.scrap - from).to_f64() / (scrap_for(s.fit.level + 1) - from).to_f64())
+    put_n(mut out, s.scraps.len())
+    for one in s.scraps {
+        put_n(mut out, one.id)
+        let v = s.drawn(f.ship, one)
+        put_flying(mut out, f, one.x, one.y, v.x, v.y)
+        for x in [one.worth.to_f64(), one.left.to_f64(), one.x, one.y] { put(mut out, x) }
+    }
+}

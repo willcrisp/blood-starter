@@ -141,6 +141,7 @@ priv fn View.rest(mut v: View) {
     v.space.bodies = []
     v.space.shells = []
     v.space.swarm = []
+    v.space.scraps = []
     v.space.sparks = []
     v.space.bosses = []
     v.space.fires = []

@@ -108,6 +108,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             b.burns += 1
             if b.burns >= BURNS {
                 crates += b.crates
+                s.scatter(b.x, b.y, if b.is_timed { 60 } else { 30 })
                 s.score.beat(b.is_timed, b.seen)
                 s.feast()
                 // That was the one that kept us here.
