@@ -23,6 +23,8 @@ export const REACTORS = [{ x: 5, y: 5 }, { x: 5, y: 17 }], CORE = 1.6, LIGHT = 7
 export const HATCH = { x0: 19.1, x1: 23.9, long: 1600 };
 /** Where flames come out, `[x, y, half their width]`: from the engines, from the bow to brake, and from the upper side of the hull. The lower side is the same. */
 const ENGINES = [[-32.9, -4.1, 3.4], [-32.9, 26.1, 3.4], [-28, 7.5, 2.6], [-28, 14.5, 2.6]], BRAKES = [[103, 7.3, 0.9], [103, 14.7, 0.9]], SIDES = [[-10, -9, 1.2], [84, -1.2, 1.2]];
+/** Which of the upgrades is how many hits the shields stop. */
+const SHIELD_STEPS = 4;
 const SHIELD = { x: 35, long: 80, wide: 27 };
 /** Doors open by themselves and stop nobody, so only the page knows of them: the middle of each, and how far it goes to both sides. */
 const DOORS = [{ x: 14.5, y: 11, half: 3.5 }, { x: 56.5, y: 11, half: 3.5 }], DOOR = { picture: load("door.webp"), scale: 80, wide: 1, half: 3.5, opens: 5, hears: 30 };
@@ -266,7 +268,8 @@ export function ship(view, { halo }, { play, from }) {
   };
 
   /** The shields: a thin warm line around the ship for each shell that they stop, and one that grows while they charge for the next. Where something hits them, they light up. */
-  function drawShield({ up, shield, charge }, now) {
+  function drawShield({ up, steps, charge }, now) {
+    const shield = steps[SHIELD_STEPS];
     const line = (grow, from, to, color, thick) => {
       c.strokeStyle = color;
       c.lineWidth = Math.max(thick, 1.2 / view.scale);

@@ -99,7 +99,7 @@ test "the repair station mends the hull, but never more than there can be" {
     assert s.hull == HULL - 10
     quiet(mut s, 100)
     assert s.hull == HULL
-    s.fit.hull = 1
+    s.fit.steps[PLATES] = 1
     quiet(mut s, 10)
     assert s.hull == HULL + 5
 }
@@ -236,29 +236,6 @@ test "a mini boss waits at its place, comes when we are near, and goes home when
     assert !s.bosses[0].is_awake && (s.bosses[0].x - 600.0).abs() < 20.0
 }
 
-test "a crate comes in through the airlock, someone carries it to a station, and it does something there" {
-    let s = alone(DROPS[1])
-    s.load(1)
-    let crate = s.find(CRATE)
-    assert room_at(crate.x, crate.y) == 1
-    for b in mut s.bodies {
-        if b.id == 1 {
-            b.x = ARRIVALS[0].x
-            b.y = ARRIVALS[0].y + 1.8
-        }
-    }
-    says(mut s, Push { x: 15, y: 30, grab: true, work: false, pick: 0 })
-    let time: u64 = 0
-    while s.opened == 0 {
-        // The bench is in the way, so they step aside at the end.
-        if s.find(1).y > 17.0 { says(mut s, Push { x: 30, y: 30, grab: true, work: false, pick: 0 }) }
-        quiet(mut s, 1)
-        time += 1
-        assert time < 200
-    }
-    assert !s.bodies.any({ b => is_crate(b.id) }) && s.guns.any({ gun => gun.steps[0] + gun.steps[1] + gun.steps[2] == 1 })
-}
-
 test "a fire takes from the hull, hurts who stands in it, stays in its room, and foam puts it out" {
     let s = alone(Spot { x: 8.0, y: 11.0 })
     says(mut s, REST)
@@ -300,6 +277,8 @@ priv fn busy(seed: u64) -> Space {
     s.bodies.push(resting(2, SEAT.x, SEAT.y))
     s.time = MINUTE * 9
     s.load(3)
+    for i in 0..UPGRADES { s.fit.steps[i] = pick(seed, i, most_steps(i) + 1) % 7 }
+    s.fit.steps[SHIELD] = 1
     s.bring(.Maw, false, Spot { x: 500.0, y: 20.0 }, 5000, 2)
     s.bring(.Raider, true, Spot { x: 200.0, y: 20.0 }, 70_000, 2)
     for k in 0..GUNNERS.len() { s.guns[k].make = make_of(seed / 7 % 4) }

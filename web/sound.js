@@ -233,6 +233,37 @@ export function built(on, at, loud, side) {
   for (const [after, from] of [[0.2, 220], [0.3, 330]]) tone(on, all, at + after, { type: "triangle", from, loud: 0.5, long: 0.5, attack: 0.01 });
 }
 
+/** Cards come out of a crate: its lid springs open, and three plates slide out, one after another. */
+export function cards(on, at, loud, side) {
+  const all = spot(on, at, 0.9, loud * 0.4, side);
+  puff(on, all, at, { from: 500, till: 1500, Q: 1.5, loud: 0.8, long: 0.12 });
+  tone(on, all, at, { from: 180, till: 110, loud: 0.7, long: 0.16 });
+  for (const [after, from] of [[0.14, 520], [0.21, 620], [0.28, 780]]) {
+    puff(on, all, at + after, { from: 2400, Q: 2, loud: 0.5, long: 0.05 });
+    tone(on, all, at + after, { type: "triangle", from, loud: 0.3, long: 0.28, attack: 0.006 });
+  }
+}
+
+/** Three, two, one: a soft knock on steel, higher for the last one. */
+export function tick(on, at, loud, side, isLast) {
+  const all = spot(on, at, 0.25, loud * 0.35, side);
+  tone(on, all, at, { type: "triangle", from: isLast ? 660 : 440, loud: 0.8, long: 0.18 });
+  puff(on, all, at, { from: 1800, Q: 2.5, loud: 0.4, long: 0.025 });
+}
+
+/** Someone throws a crate: arms and air, and no more. */
+export function toss(on, at, loud, side) {
+  const all = spot(on, at, 0.4, loud * 0.42, side);
+  puff(on, all, at, { from: 420, till: 1300, Q: 1.2, loud: 0.8, long: 0.26, attack: 0.07 });
+}
+
+/** A wave goes out from the ship: a deep push, and air that rolls away with it. */
+export function wave(on, at, loud, side) {
+  const all = spot(on, at, 1.2, loud * 0.8, side);
+  tone(on, all, at, { from: 150, till: 34, loud: 1, long: 0.8, attack: 0.01 });
+  puff(on, all, at, { type: "lowpass", from: 2200, till: 160, loud: 0.7, long: 0.9, attack: 0.03 });
+}
+
 /** The shields took a shell: a deep, soft thud outside, with no steel in it. */
 export function held(on, at, loud, side) {
   const all = spot(on, at, 0.6, loud * 0.7, side);

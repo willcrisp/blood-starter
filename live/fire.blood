@@ -44,8 +44,8 @@ pub fn Space.spray(mut s: Space) {
         let can: Option<u64> = .None
         for k in 0..s.bodies.len() { if can.is_none() && is_can(s.bodies[k].id) && s.bodies[k].breath > 0.0 && has_hold(me, s.bodies[k]) { can = .Some(k) } }
         let .Some(k) = can else { continue }
-        // Always a whole hundredth, as it is sent.
-        s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM
+        // Always a whole hundredth, as it is sent. With more foam in it, it only goes down every other moment, or less often.
+        if s.time % s.fit.foam() == 0 { s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM }
         let way = way_of(me.push)
         for one in mut s.fires {
             let x = one.x - me.x
@@ -77,6 +77,7 @@ pub fn Space.burn(mut s: Space) {
             if is_aboard(x, y) && room_at(x, y) == room_at(one.x, one.y) && s.kindle(x, y, EMBER) { break }
         }
     }
+    if s.fit.has(SPRINKLERS) && s.time % 3 > 0 { for one in mut s.fires { one.size -= std.num.min(one.size, 1) } }
 }
 
 /// Whoever stands in a fire gets out of breath, passes out, and comes to again.

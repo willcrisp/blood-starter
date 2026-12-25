@@ -20,7 +20,8 @@ pub fn Space.is_shielded(mut s: Space) -> bool {
     if s.fit.up == 0 { return false }
     s.fit.up -= 1
     s.fit.charge = 0
+    if s.fit.up == 0 && s.fit.has(SHOCKWAVE) { s.push_away() }
     true
 }
 
-pub fn Space.repair(mut s: Space) { if s.time % MENDS == 0 && worker_at(s.bodies, REPAIR) is .Some(_) { s.mend(1) } }
+pub fn Space.repair(mut s: Space) { if s.time % MENDS == 0 && worker_at(s.bodies, REPAIR) is .Some(_) { s.mend(s.fit.mending()) } }
