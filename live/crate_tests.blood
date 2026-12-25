@@ -54,6 +54,15 @@ test "someone lifts a crate, runs as fast as without it, keeps it in every bump,
     assert !is_loaded(s.find(1)) && s.bodies.any({ b => b.id == CRATE })
 }
 
+test "nobody has to stand exactly where a crate comes down" {
+    let s = hauling([Spot { x: 24.0, y: 14.6 }, Spot { x: 35.0, y: 16.8 }], Spot { x: 25.0, y: 14.6 })
+    does(mut s, 1, LIFTS)
+    quiet(mut s, 2)
+    does(mut s, 1, picks(1))
+    quiet(mut s, 20)
+    assert is_loaded(s.find(2))
+}
+
 test "a thrown crate is caught by whoever has free hands, stops at walls, and goes right into a station" {
     let s = hauling([Spot { x: 20.0, y: 11.0 }, Spot { x: 31.0, y: 11.0 }], Spot { x: 21.0, y: 11.0 })
     does(mut s, 1, LIFTS)
