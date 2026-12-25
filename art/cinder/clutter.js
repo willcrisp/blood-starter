@@ -83,6 +83,24 @@ export function furnish(kit, layout) {
   function shells([x, y, w, d]) { box(place(x + w / 2, y + d / 2), 0, 0, w, d, 0, 0.1, 'dark', 0.02, 0.06); const n = floor((w - 0.3) / 0.3); for (let i = 0; i < n; i++) bottle(x + 0.3 + i * 0.3, y + d / 2, d - 0.24, 0.135, y < 11 ? PI / 2 : -PI / 2, i % 5 === 2 ? 'red' : 'bonedim', 'bare', Z + 0.09); for (const s of [0.24, 0.76]) box(place(x + w / 2, y + d * s), 0, 0, w, 0.09, 0.08, 0.13, 'gun', 0.01); }
   /** A mattress with a blanket and a pillow: somebody sleeps next to the gun. */
   function bunk([x, y, w, d], key) { const f = place(x + w / 2, y + d / 2); box(f, 0, 0, w, d, 0, 0.16, 'gun', 0.02, 0.05); box(f, 0, 0, w - 0.14, d - 0.14, 0.15, 0.08, 'canvas', 0.035, 0.08); box(f, w * 0.14, 0, w * 0.62, d - 0.08, 0.2, 0.05, key, 0.03, 0.1); box(f, -w * 0.15, 0, 0.3, d - 0.1, 0.22, 0.045, 'paper', 0.02, 0.05); box(f, -w * 0.37, 0.02, w * 0.16, d * 0.62, 0.22, 0.06, 'paper', 0.035, 0.08); }
+  const looking = (x, y, angle) => { const f = place(x, y); const c = cos(angle), s = sin(angle), u = [c, s, 0]; return { ...f, u, v: [s, -c, 0] }; }; // -v points to where its people look
+  /** The reactor, with its shield, its rods and what holds them down. */
+  function reactor([rx, ry], reach) {
+    const on = (a, r) => [rx + cos(a) * r, ry + sin(a) * r];
+    // Its floor: bars all around, over the dark
+    ring([rx, ry], reach, reach + 0.42, Z, 0.012, 'dark', 0, 1, 48);
+    // The shield: thick plates in a ring, some of them red, with bolts
+    ring([rx, ry], 0, reach, Z, 0.16, 'dark', 0, 1, 48);
+    for (let i = 0; i < 12; i++) { ring([rx, ry], 1.98, reach - 0.04, 0.1, i % 3 === 0 ? 0.52 : 0.46, i % 3 === 0 ? 'red' : i % 3 === 1 ? 'hull' : 'dark', (i + 0.05) / 12, (i + 0.95) / 12, 6); for (const o of [0.25, 0.75]) { const [x, y] = on(((i + o) / 12) * 2 * PI, 2.42); round_(place(x, y, i % 3 === 0 ? 0.62 : 0.56), 0, 0, 0.07, 0, 0.022, 'edge', 0.006, 6); } }
+    ring([rx, ry], 1.8, 1.98, 0.1, 0.5, 'gun', 0, 1, 48); ring([rx, ry], 0, 1.8, 0.1, 0.12, 'well', 0, 1, 40);
+    // The rods, whiter to the middle, where it is hottest
+    for (let i = -5; i <= 5; i++) for (let k = -5; k <= 5; k++) { const x = (i + k / 2) * 0.37, y = k * 0.37 * 0.866, q = hypot(x, y); if (q > 1.66) continue; const f = place(rx + x, ry + y, 0.2); round_(f, 0, 0, 0.165, 0, 0.12, 'gun', 0.01, 10); round_(f, 0, 0, 0.125, 0.118, 0.02, (i * 7 + k * 3) % 11 === 5 ? 'pit' : q < 0.5 ? 'rod0' : q < 0.95 ? 'rod1' : q < 1.35 ? 'rod2' : 'rod3', 0.004, 10); }
+    // What holds it down: three arms over the top, with a drive for the rods where they meet
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * 2 * PI + PI / 2, f = { ...place(rx, ry, 0.56) }, u = [cos(a), -sin(a), 0]; const g = { ...f, u, v: [-u[1], u[0], 0] }; box(g, 1.02, 0, 2.0, 0.2, 0, 0.07, 'dark', 0.015); box(g, 1.02, 0, 1.6, 0.06, 0.068, 0.012, 'edge', 0.004); box(g, 2.12, 0, 0.66, 0.74, -0.02, 0.16, 'bare', 0.03, 0.12); box(g, 2.12, 0, 0.36, 0.42, 0.138, 0.03, 'bonedim', 0.008, 0.06); }
+    round_(place(rx, ry, 0.56), 0, 0, 0.34, 0, 0.13, 'bare', 0.03, 18); round_(place(rx, ry, 0.69), 0, 0, 0.2, 0, 0.03, 'red', 0.008, 12);
+  }
+  if (kit.arrange) return kit.arrange({ place, box, round_, hose, loom, coil, crate, drum, bottle, casings, grate, hatch, patch, pipe, wrench, toolbox, mug, sheet, bucket, sack, stool, cabinets, stack, drums, shells, bunk, screen, keys, console_, looking, reactor });
+
   const [supLeft, supRight, airUp, airLow, bunkUp, up2, up3, up4, low1, low2, low3, helmUp, helmLow, nav] = layout.piles;
   const goods = ['crate', 'crate', 'crate2', 'bare', 'crate', 'hull'];
   stack(supLeft, { high: 0.36, second: 1, third: 0.75, keys: goods, sizes: [1.25, 1.9] }); stack(supRight, { high: 0.36, second: 0.95, third: 0.75, keys: goods, sizes: [1.25, 1.9] });
@@ -159,7 +177,6 @@ export function furnish(kit, layout) {
   }
   /** An officer's seat, that looks to -y: worn, and bolted to a rail. */
   function chair(f) { round_(f, 0, 0, 0.3, 0, 0.02, 'gun', 0.005, 12); box(f, 0, -0.02, 0.76, 0.72, 0.05, 0.13, 'cushion', 0.03, 0.12); box(f, 0, 0.36, 0.84, 0.2, 0.05, 0.36, 'dark', 0.03, 0.06); box(f, 0, 0.31, 0.6, 0.1, 0.3, 0.075, 'red', 0.015, 0.02); for (const s of [-1, 1]) box(f, s * 0.45, 0.02, 0.13, 0.56, 0.05, 0.2, 'gun', 0.015, 0.02); }
-  const looking = (x, y, angle) => { const f = place(x, y); const c = cos(angle), s = sin(angle), u = [c, s, 0]; return { ...f, u, v: [s, -c, 0] }; }; // -v points to where its people look
   // Three rows on the upper side and two on the lower one, with a way to the helm between them. Their people looked to the bow
   for (const [x, y, w, d] of layout.consoles) { const f = looking(x + 1.62, y + d / 2, -PI / 2); console_(f, d, 1.32, 0.5, [-1.3, 0, 1.3]); for (const s of [-1, 1]) box(f, s * (d / 2 - 0.05), 0.42, 0.1, w - 0.1, 0, 0.3, 'red', 0.02); }
   // Along both sides of the hull, and around the bow
@@ -178,20 +195,10 @@ export function furnish(kit, layout) {
   mug(134.6, 18.4); mug(128.2, 6.5, 'red'); sheet(129.6, 2.6, 0.45, 0.6, 0.3); sheet(135.3, 3.4, 0.45, 0.6, -0.5); sheet(140.2, 19.6, 0.45, 0.6, 0.9); toolbox(126.6, 20.3, 0.1, 'hull'); wrench(128, 20.2, 0.4);
 
   // ---------- the engine room: the reactor, and one engine on each side that goes out through the stern
-  const { at: [rx, ry], reach } = layout.reactor, on = (a, r) => [rx + cos(a) * r, ry + sin(a) * r];
+  const { at: [rx, ry], reach } = layout.reactor;
   /** A tube along x or y, from one place to another at height z, that gets thicker and thinner: [[t, radius], ...] in units. */
   const barrel = (a, b, z, rs, key, n = 20) => tube([...G(a), z], [...G(b), z], rs.map(([t, r]) => [t, r * U]), key, n);
-  // Its floor: bars all around, over the dark
-  ring([rx, ry], reach, reach + 0.42, Z, 0.012, 'dark', 0, 1, 48);
-  // The shield: thick plates in a ring, some of them red, with bolts
-  ring([rx, ry], 0, reach, Z, 0.16, 'dark', 0, 1, 48);
-  for (let i = 0; i < 12; i++) { ring([rx, ry], 1.98, reach - 0.04, 0.1, i % 3 === 0 ? 0.52 : 0.46, i % 3 === 0 ? 'red' : i % 3 === 1 ? 'hull' : 'dark', (i + 0.05) / 12, (i + 0.95) / 12, 6); for (const o of [0.25, 0.75]) { const [x, y] = on(((i + o) / 12) * 2 * PI, 2.42); round_(place(x, y, i % 3 === 0 ? 0.62 : 0.56), 0, 0, 0.07, 0, 0.022, 'edge', 0.006, 6); } }
-  ring([rx, ry], 1.8, 1.98, 0.1, 0.5, 'gun', 0, 1, 48); ring([rx, ry], 0, 1.8, 0.1, 0.12, 'well', 0, 1, 40);
-  // The rods, whiter to the middle, where it is hottest
-  for (let i = -5; i <= 5; i++) for (let k = -5; k <= 5; k++) { const x = (i + k / 2) * 0.37, y = k * 0.37 * 0.866, q = hypot(x, y); if (q > 1.66) continue; const f = place(rx + x, ry + y, 0.2); round_(f, 0, 0, 0.165, 0, 0.12, 'gun', 0.01, 10); round_(f, 0, 0, 0.125, 0.118, 0.02, (i * 7 + k * 3) % 11 === 5 ? 'pit' : q < 0.5 ? 'rod0' : q < 0.95 ? 'rod1' : q < 1.35 ? 'rod2' : 'rod3', 0.004, 10); }
-  // What holds it down: three arms over the top, with a drive for the rods where they meet
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * 2 * PI + PI / 2, f = { ...place(rx, ry, 0.56) }, u = [cos(a), -sin(a), 0]; const g = { ...f, u, v: [-u[1], u[0], 0] }; box(g, 1.02, 0, 2.0, 0.2, 0, 0.07, 'dark', 0.015); box(g, 1.02, 0, 1.6, 0.06, 0.068, 0.012, 'edge', 0.004); box(g, 2.12, 0, 0.66, 0.74, -0.02, 0.16, 'bare', 0.03, 0.12); box(g, 2.12, 0, 0.36, 0.42, 0.138, 0.03, 'bonedim', 0.008, 0.06); }
-  round_(place(rx, ry, 0.56), 0, 0, 0.34, 0, 0.13, 'bare', 0.03, 18); round_(place(rx, ry, 0.69), 0, 0, 0.2, 0, 0.03, 'red', 0.008, 12);
+  reactor([rx, ry], reach);
   // Hot pipes in the floor, from the reactor to the engines
   for (const s of [-1, 1]) for (const x of [rx - 0.75, rx + 0.75]) { const y0 = s < 0 ? 5.9 : ry + 2.5, d = 2.6, f = place(x, y0 + d / 2, Z); box(f, 0, 0, 0.72, d, 0, 0.004, 'well', 0); box(f, 0, 0, 0.3, d, 0.004, 0.004, 'rod3', 0); box(f, 0, 0, 0.1, d, 0.008, 0.002, 'rod2', 0); for (let i = 0; i < 12; i++) box(f, 0, (i - 5.5) * (d / 12), 0.74, 0.08, 0.004, 0.016, 'floorbar', 0.003); for (const q of [-1, 1]) box(f, q * 0.38, 0, 0.09, d, 0, 0.022, 'dark', 0.004); }
   const [upper, lower, stern] = layout.engines;

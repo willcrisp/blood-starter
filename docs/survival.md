@@ -10,7 +10,7 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 
 | Part | Rules | Page | Where to start |
 |---|---|---|---|
-| The ship's rooms and sizes | `live/ship.blood` | `web/ship.js` | Pictures go in `PICTURES`: `{ src, scale, x, y }`, with `scale` in pixels a unit and `x, y` the place of the upper left corner on deck. The first one is the ship from outside. While there are none, `drawPlain` draws boxes. |
+| The ship's rooms and sizes | `live/ship.blood` | `web/ship.js` | The same places are in `art/ember/layout.json`, which the pictures are rendered from (`SHIP=ember scripts/ship.sh`). If a wall or a post moves, change all three and render again. |
 | What moves on board, and how the ship flies | `live/space.blood` | `web/crew.js`, `web/spring.js` | `run`, `fly` |
 | Storm and clock | `live/storm.blood` | `web/storm.js`, `web/clock.js` | `storm_at`: how far away the storm is at each moment |
 | Health and repair | `live/health.blood` | `web/clock.js`, `web/damage.js` | All damage to our ship goes through `Space.harm`, all repair through `Space.mend` |
