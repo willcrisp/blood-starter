@@ -266,15 +266,15 @@ test "who runs into the one with the cell can knock it loose" {
     assert is_loose
 }
 
-test "the helm: with power, one steers, the ship keeps its speed, loose cells slide and those in a socket stay" {
+test "the helm: with power, one steers, the ship keeps its speed, and cells stay where they are" {
     let all: Vec<Body> = [
         Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: Push { x: 15, y: 0, grab: false, work: true, pick: 0 }, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
         Body { id: CELL + 1, x: 75.0, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
     ]
     for _i in 0..20u64 { run(mut all, Fit.new()) }
     assert (all[3].vx - THRUST).abs() < 0.001 && all[3].vy == 0.0 && all[3].x > 3.0
-    // Who steers doesn't run, and the ship goes to the right under the loose cell.
-    assert (all[0].x - SEAT.x).abs() < 0.1 && has_power(all, HELM) && all[2].x < 74.5
+    // Who steers doesn't run, and the loose cell goes along with the ship.
+    assert (all[0].x - SEAT.x).abs() < 0.1 && has_power(all, HELM) && all[2].x == 75.0 && all[2].y == 11.0
     all[0].push = REST
     for _i in 0..20u64 { run(mut all, Fit.new()) }
     assert (all[3].vx - THRUST).abs() < 0.001
@@ -284,6 +284,29 @@ test "the helm: with power, one steers, the ship keeps its speed, loose cells sl
     all[0].push = Push { x: 30, y: 15, grab: false, work: true, pick: 0 }
     for _i in 0..5u64 { run(mut all, Fit.new()) }
     assert all[3].vy == 0.0 && all[3].spin == 0.0 && !has_power(all, HELM)
+}
+
+test "what is loose stays where it is, however the ship flies, and can still be dragged" {
+    let fit = Fit.new()
+    fit.speed = 3
+    let all: Vec<Body> = [
+        Body { id: 1, x: SEAT.x, y: SEAT.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: CELL, x: HELM.x, y: HELM.y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: SHIP, x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: CELL + 1, x: 75.0, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: CAN, x: 121.5, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }, Body { id: CRATE, x: 30.0, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+        Body { id: 2, x: 28.0, y: 11.0, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 }
+    ]
+    // Ahead, ahead in a turn, a turn the other way with the brakes on
+    for way in [Push { x: 15, y: 0, grab: false, work: true, pick: 0 }, Push { x: 30, y: 0, grab: false, work: true, pick: 0 }, Push { x: 0, y: 30, grab: false, work: true, pick: 0 }] {
+        all[0].push = way
+        for _i in 0..60u64 { run(mut all, fit) }
+        assert all[2].push == way
+        assert all[3].x == 75.0 && all[3].y == 11.0 && all[4].x == 121.5 && all[4].y == 11.0 && all[5].x == 30.0 && all[5].y == 11.0
+    }
+    // At full power, someone takes the crate along towards the bow.
+    all[0].push = Push { x: 15, y: 0, grab: false, work: true, pick: 0 }
+    all[6].push = Push { x: 30, y: 15, grab: true, work: false, pick: 0 }
+    for _i in 0..40u64 { run(mut all, fit) }
+    assert all[5].x > 36.0 && has_hold(all[6], all[5])
 }
 
 test "a turn: under power the ship comes round to where its bow points, and stops turning when nobody turns it" {
