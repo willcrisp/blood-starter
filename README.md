@@ -1,15 +1,15 @@
 # Blood starter
 
 A small, clean start for apps and games that several people are in at the same time, written in
-[Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a ship together. There, everyone
-runs around on foot, the moment you press a key, also on a slow connection. The guns on each side, the air pump, the helm, the star map and the shields need power, and there are only three
-power cells to drag between them, with E to take one and E to let go, or with the left mouse button held down. Everything else is done with E too: once to begin, and once more, or walking away, to stop. At the wheel, one
-steers by a compass and the speed below it. The ship has no top speed: it gets faster for as long as the engines burn, flies on when they don't, wherever the bow points, and has to brake in time. At the star map, one finds the way and where the ship would come to rest if it braked now, and tells the one at the wheel, and at one of the six guns, the left button shoots until it is too hot. A staircase in the hall goes up to the main cannon, which needs no cell, points anywhere and hits much harder, but turns slowly. It has three shots, one for each click or all of them with the button held, and then takes 9 seconds to load, which R starts early. Up there one is far from everything else. What can be used has a pale ring around it, and shows its key when one is near. On a phone, there is a stick, and one button that comes up next to those things.
+[Blood](https://blood-lang.org/). You pick a nickname, meet in a lobby, and board a small ship together, in the middle of a storm. For 30 minutes, more and more comes at it, and the crew has to hold out.
 
-**The ship gets better during a run.** Whoever beats a guard gets its cargo: the hatch of the airlock opens, and crates come in. Someone has to drag them to the workshop and onto the belt, which takes them into the ship. At the console next to it, each crate buys one step: engines, turning, brakes, foam that puts out fires by itself, or shields, which stop a shell for each step and need a cell. Or it goes into one of the six guns, and only that one: it stays a Gatling or becomes a rail gun, lightning or a flamethrower, and each of those has three things to make better, with the numbers next to them. All of it lasts one run. A crew of one or two starts with three crates, a larger one with one.
+**On board,** everyone runs around on foot, the moment they press a key, also on a slow connection. There is a wheel at the bow, a gun on each side, a cannon upstairs, and a place to repair in the engine room. E begins and ends all of it, and E takes and puts down what can be carried. The left button shoots, at the cannon R loads, and M shows the map. On a phone there is a stick, and a button that comes up next to those things. What can be used has a pale ring around it.
 
-**A run** takes about 10 minutes, or less for the few who make it along the straight way. Three cores have to get to the Gate. There are seven out there, which the star map only knows as faint signals until the ship's radar reaches them. The first is easy for everyone. Then there is a straight way, which is short, with two signals that burn hot: their guards take far more than others, shoot nearly twice as often, and have little on board. The two ways around it are longer, with weaker guards that have three crates each, barges with crates and nobody there, and a yard for repairs. Most cores have a guard, whose name and strength everyone on board sees at the top of the screen, with NPC next to it, and whose shells make holes that let the air out, until someone patches them, and fires, until someone comes with an extinguisher. There are three in the supplies. E takes one, holding the left button sprays foam to where the mouse points, for 5 seconds in all, and then it is empty and thrown out. More of them come in with the crates: two from a wreck, one from a barge or from salvage, up to six on board. To take a core, the ship has to stop next to it. A
-star has blown up behind the ship, and its blast breaks the hull of who is too slow. Between the places drifts salvage, with a swarm around it: ticks that bite holes, or mines that go off at the hull. Whoever shoots all of them gets some air, and a crate for the workshop. They have no name on the screen, and nobody has to go there. With three cores on board, the Gate wakes up, and its light shows the way. The ship has to stop inside of it, where its outline is, and the crew has to hold out for half a minute until light has gone once around the ring. Then they are through.
+**Outside,** there is no top speed: the ship gets faster while the engines burn, flies on when they don't, and turns quickly enough to dodge. The storm around it eats the hull. A swarm comes all the time, larger every minute, and at 5, 10, 15, 20 and 25 minutes someone large. Beating the last one, the leviathan, wins the run. The one bar at the top is what the ship still takes, and at 0 the run is lost.
+
+**The ship gets better during a run.** Beaten bosses leave crates, which come in through the airlock. Someone carries each to where it should help: the engine room for the ship, the workstation for the guns, or the helm for the crew. Shells start fires now and then, which burn away the hull until someone comes with an extinguisher.
+
+This is being built: [docs/survival.md](docs/survival.md) says what is there and what isn't yet.
 
 > **Before you write any Blood, read [skills/blood/SKILL.md](skills/blood/SKILL.md).** The language is young and changes fast, so what you or your AI remember of it is probably wrong.
 
@@ -43,6 +43,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 
 | | |
 |---|---|
+| [docs/survival.md](docs/survival.md) | The parts of the game, who owns which file, and how to add to them |
 | [docs/architecture.md](docs/architecture.md) | How it fits together: one set of rules in Blood that the server and the page both run |
 | [docs/movement.md](docs/movement.md) | How movement feels immediate with a server that decides, and how to use that for your own game |
 | [docs/blood.md](docs/blood.md) | Working in Blood: the commands, and what cost us time |
@@ -59,13 +60,9 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | | |
 |---|---|
 | `live/` | The rules. No sockets, clocks or files, so all of it can be tested. |
-| `live/space.blood` | What moves, and how. **The first file to change.** |
-| `live/mission.blood` | What a run is about: the map, the cores, the blast of the star and the Gate, and how long all of that takes |
-| `live/battle.blood` | The fight: our guns, the other ship, shells, holes, fires and air. How hard it is, is in the numbers at its top. |
-| `live/swarm.blood` | The swarms: where they are, how many, how they fly and come at the hull. `Space.hurt` is all damage to them. |
-| `live/cannon.blood` | The main cannon, and the stairs up to it |
-| `live/guns.blood` | Our guns: the four makes, what each step gives them, and how they shoot |
-| `live/fit.blood` | What the workshop has made of the ship: each step, what it does, and what it costs |
+| `live/battle.blood` | `Space`, which is everything in a run, and `step`, which is the whole game in one place. **Read it first.** |
+| `live/space.blood`, `live/ship.blood` | What moves on board and how the ship flies, and where its rooms and posts are |
+| `live/storm.blood`, `health.blood`, `guns.blood`, `cannon.blood`, `shells.blood`, `swarm.blood`, `bosses.blood`, `fire.blood`, `crates.blood`, `fit.blood`, `score.blood` | One part of the game each |
 | `live/sight.blood` | How all of that is packed, 20 times a second |
 | `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
 | `live/room.blood`, `live/view.blood` | A room on the server, and what one page knows of it |
@@ -73,7 +70,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
-| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, `mission.js` says what to do, `starmap.js` is the star map, `blast.js` is the blast of the star, `damage.js` what hits do to the ship, `workshop.js` is the console in the workshop, `sound.js` makes the sounds and plays the recordings in `sound-*.mp3`, `volume.js` says how loud, `fire.js` are the fires on board, `swarm.js` draws the swarms, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
+| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, and most parts of the game have a file with their name that draws them. `sound.js` makes the sounds and plays the recordings in `sound-*.mp3`, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
 | `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
 | `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |
@@ -81,7 +78,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 ## Make it yours
 
 1. Copy this repository, and change the title in `web/index.html` and the name in `compose.yaml`.
-2. Change `live/space.blood`: what someone does, what moves, and how. [docs/movement.md](docs/movement.md) says what to watch out for.
+2. Change `live/space.blood` and `step` in `live/battle.blood`: what someone does, what moves, and how. [docs/movement.md](docs/movement.md) says what to watch out for.
 3. Draw it in `web/hold.js`.
 
 Settings are environment variables: `ADDRESS` (`127.0.0.1:7777`), `WEB` (`build/web`), `DATA` (a folder for runs that are going on; without it, none are saved), and `DEV=1` to read the files in `WEB` again at every request.

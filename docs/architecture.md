@@ -44,7 +44,7 @@ It helps to decide early which kind something is.
 | For example | Who is here, names, whether it started | Where everyone is |
 | Message | `ToPage.Room` | `ToPage.Sight` |
 | When | Whenever any of it changes | Every 50 ms |
-| What | All of it, every time | All of it, every time, packed by hand: 255 bytes with both ships, the guns, the cannon, the air, the mission and what the workshop has built, 5 for each hole or fire, 36 for each shell, 4 for each mark on the way we came, 11 for each of a swarm, and 14 for each body |
+| What | All of it, every time | All of it, every time, packed by hand in `live/sight.blood` |
 | When someone is behind | They get it anyway | They miss it, and the next one has everything again |
 
 Neither ever says what changed, only how things are. So there is nothing to get out of step, and coming back after a lost connection is the same as
@@ -87,7 +87,6 @@ After an update, the new server reads them, and each run waits for its crew. If 
 - `live/save.blood` makes the text and reads it. It has the names of everything, so a later version can read it. **A new field in `Space`, or in anything in it, needs a default** (`pub foam: u64 = 0`), or
   every update that has it ends all runs. A test fails without one.
 - A file is removed before its run is used, and written anew 10 seconds later. So a run that would stop the server does that twice at most.
-- The map isn't taken from the file but from its seed, because pages do the same.
 
 ## Messages
 

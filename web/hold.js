@@ -458,7 +458,7 @@ export function hold(main, room, { leave }) {
     // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
     const next = can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
     if (next && hints[next] && hints[next] !== hint.textContent) hint.textContent = hints[next];
-    hint.classList.toggle("gone", !next || !hints[next]);
+    hint.classList.toggle("gone", !next || !hints[next] || space.over > 0);
   }
 
   // ---- Space ----
