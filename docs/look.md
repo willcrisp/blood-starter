@@ -73,7 +73,9 @@ Each family has a color of its own, and a shape that can be told from the others
 | A hit | White for a moment, then a torn cloud of fire that cools to ember and dark smoke. It flies off, away from the hull, with sparks, and pieces of plates that tumble on into space. The ship gets one knock the other way. The hull stays black there for a while, and glows in its cracks at first. `web/damage.js` draws it, and all else that blows up |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
 | Fire | Tongues of flame that lick up and away, whitest at their root, with sparks and thin dark smoke, and it lights the floor around it. It starts as a few embers, and creeps on to the floor next to it. Where it was, the floor stays black for a while, with cracks that still glow. Foam turns its smoke white |
-| Foam | White and soft. It lies on the floor for a while. A thin white line around an extinguisher shows how much is left, red when that is little |
+| A post that burns | Its ring is gone, and a flame in ember blinks there. Whoever is at a post and sees the ship from far away gets that flame for one fire in each room. The end of the ship's bar glows and blinks as long as anything burns |
+| Foam | White and soft. It lies on the floor for a while. A thin white line around an extinguisher shows how much is left, red when that is little. Free places in the rack have a drop in them, brighter for whoever carries one |
+| Repair | White-hot sparks at the station in the engine room, and outside at the oldest mark on the hull, which goes sooner. The end of the bar is white meanwhile |
 | The storm | See below |
 
 **The storm** is beautiful and far too large, and the ship is in the calm in its middle. It is the only violet light in the game, so that nobody takes it for a weak spot. `web/storm.js` draws it.
@@ -116,7 +118,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
 | `built`, `held` | A crate was opened, and the shields stopped a shell |
-| `hum`, `engine`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the storm once it is near, and the engines as they burn |
+| `hum`, `engine`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust`, `weld` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the storm once it is near, the engines as they burn, and someone who repairs |
 
 ## Colors of the page
 

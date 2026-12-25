@@ -9,7 +9,7 @@ pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64
 const SHELLS: u64 = 250
 /// Moments that theirs still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
 const FLIES_ON: u64 = 20
-/// One hit in so many starts a fire, along the hull or in the middle.
+/// One hit in so many starts a fire (`Space.ignite`).
 const FIERY: u64 = 3
 /// How much of its speed a shell that hits gives to our ship, and a round to a large one.
 const HIT: f64 = 0.04
@@ -95,8 +95,7 @@ priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64) {
     s.harm(hurts)
     s.shove(v.x * HIT, v.y * HIT)
     if pick(s.seed + s.time, 90, FIERY) > 0 { return }
-    let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
-    let _ = s.kindle(inside.x, y, KINDLED)
+    s.ignite(inside)
 }
 
 /// Our ship gets this much faster at once, as seen on board, and what is on board stays behind a little.

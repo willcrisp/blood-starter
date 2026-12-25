@@ -269,6 +269,14 @@ const LOOPS = {
     pops.connect(soft).connect(to);
     return [[pops], 0.4];
   },
+  /** Someone welds at the repair station: sharp cracks over a low buzz. */
+  weld(on, to) {
+    const sharp = new BiquadFilterNode(on, { type: "highpass", frequency: 2200 }), dull = new BiquadFilterNode(on, { type: "lowpass", frequency: 420 }), part = new GainNode(on, { gain: 0.05 });
+    const pops = new AudioBufferSourceNode(on, { buffer: cracks(on), loop: true, playbackRate: 2.3 }), buzz = new OscillatorNode(on, { type: "sawtooth", frequency: 100 });
+    pops.connect(sharp).connect(to);
+    buzz.connect(dull).connect(part).connect(to);
+    return [[pops, buzz], 0.35];
+  },
   /** The storm, once it is near: it comes through the hull, very low, and rolls. */
   roar(on, to) {
     const deep = new BiquadFilterNode(on, { type: "lowpass", frequency: 130, Q: 0.4 }), roll = new GainNode(on, { gain: 0.7 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true, playbackRate: 0.6 });

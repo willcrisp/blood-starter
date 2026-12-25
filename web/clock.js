@@ -1,5 +1,6 @@
 // What everyone sees at the top of the screen: how long the run goes on already, when the next of the large ones comes, and what the ship still takes. The numbers are from `live/storm.blood`, `live/health.blood` and `COMING` in `live/bosses.blood`.
 
+import { isBlaze } from "./fire.js";
 import { el } from "./kit.js";
 import { clockOf } from "./paint.js";
 
@@ -16,8 +17,8 @@ export function clock(main) {
   main.append(el("section", { class: "top" }, time, el("div", { class: "line", ariaHidden: "true" }, done, ...marks), health));
   let was = null, shown = "";
   return {
-    /** Call it for every frame. */
-    update({ seconds, hull, fit, over }) {
+    /** Call it for every frame. `isMending` is whether someone is at the repair station and there is something to do. */
+    update({ seconds, hull, fit, over, fires }, isMending) {
       const text = clockOf(seconds);
       if (text !== shown) {
         time.textContent = shown = text;
@@ -25,6 +26,9 @@ export function clock(main) {
         time.classList.toggle("late", seconds >= END && !over);
         marks.forEach((mark, i) => (mark.className = seconds >= COMING[i] ? "past" : seconds >= COMING[i] - 15 ? "soon" : ""));
       }
+      // Its end is hot while something on board burns it away, and bright while someone repairs.
+      health.classList.toggle("burning", !over && fires.some(isBlaze));
+      health.classList.toggle("mending", isMending);
       if (hull === was) return;
       const part = Math.min(1, hull / fit.mostHull);
       // What was just lost stays there for a moment, hot, and then goes after it.
