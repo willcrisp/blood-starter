@@ -82,8 +82,7 @@ const SEATED: f64 = 0.4
 const CATCH: f64 = 45.0
 const SOCKET_GRIP: f64 = 14.0
 
-/// Where to stand to steer the ship, how near that has to be, and how much faster it gets in a second:
-/// more than `SLIDE`, so that loose cells slide, and little enough to still drag one against it.
+/// Where to stand to steer the ship, how near that has to be, and how much faster it gets in a second: little enough that feet hold against it.
 pub const SEAT: Spot = Spot { x: 143.0, y: 11.0 }
 pub const SEAT_REACH: f64 = 2.6
 pub const THRUST: f64 = 7.0
@@ -460,7 +459,7 @@ priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
 }
 
 /// Flies the ship for `seconds`. Who steers turns it with the push to the side, and makes it faster or slower with the one up or down. It keeps its speed and its way, as there is
-/// nothing in space to brake it, and never stops getting faster while the engines burn. Whatever is on board stays behind, until feet, the floor or a socket take it along. That is also so when it starts or stops turning.
+/// nothing in space to brake it, and never stops getting faster while the engines burn. People feel that, also when it starts or stops turning, and their feet hold against it. Cells, extinguishers and crates share all of it, so they stay where somebody left them.
 /// What a steady turn does is too little to matter.
 priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     let push = REST
@@ -492,8 +491,10 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     }
     for i in 0..all.len() {
         if is_ship(all[i].id) { continue }
-        all[i].vx += (all[i].y - DEEP / 2.0) * swing - gain.x
-        all[i].vy -= (all[i].x - WIDE / 2.0) * swing + gain.y
+        if !is_loose(all[i].id) {
+            all[i].vx += (all[i].y - DEEP / 2.0) * swing - gain.x
+            all[i].vy -= (all[i].x - WIDE / 2.0) * swing + gain.y
+        }
         let is_held = is_free(all[i]) && all.any({ b => grabs(b) && far_apart(b, all[i]) <= REACH + reach_of(all[i]) + ARM })
         go(mut all[i], busy.any({ who => who == i }), is_held, seconds)
     }
