@@ -340,38 +340,39 @@ const tests = {
     assert.ok(!(await hasIt(ann, CAN)), "it came along after the button was up");
   },
 
-  async "a wall doesn't take a crate out of someone's hands"() {
+  async "a wall doesn't take an extinguisher out of someone's hands"() {
     const ann = await person("wall", "Ann", "&lag=60"), bob = await person("wall", "Bob");
     await bob.click("text=Start");
     await change([ann, bob], (space, who) => {
-      space.bodies.push({ ...space.bodies.at(-1), id: CRATE, x: 21.5, y: 2.2, vx: 0, vy: 0 });
+      space.bodies = space.bodies.filter(({ id }) => id < CRATE);
+      Object.assign(space.bodies.find(({ id }) => id === CAN), { x: 21.5, y: 2.2 });
       Object.assign(who("Ann"), { x: 21.5, y: 4.1 });
       Object.assign(who("Bob"), { x: 40, y: 18 });
     });
     await ann.mouse.move(450, 350);
     await ann.mouse.down();
-    await until("Ann to have it", () => hasIt(ann, CRATE));
+    await until("Ann to have it", () => hasIt(ann, CAN));
     // From now on, for how long it is ever further from her than arms reach, on both pages. That is 2.2, and what is drawn may glide a bit further.
-    // When the server hangs for a moment, the picture stretches until it has caught up. A crate that was torn away stays away.
+    // When the server hangs for a moment, the picture stretches until it has caught up. One that was torn away stays away.
     for (const page of [ann, bob]) await page.evaluate((id) => {
       window.longest = 0;
       let near = performance.now();
       const look = (time) => {
-        const all = room.draw(time), ann = all.find((one) => one.id === room.people.find((who) => who.name === "Ann").id), crate = all.find((one) => one.id === id);
-        if (Math.hypot(ann.x - crate.x, ann.y - crate.y) < 2.8) near = time;
+        const all = room.draw(time), ann = all.find((one) => one.id === room.people.find((who) => who.name === "Ann").id), it = all.find((one) => one.id === id);
+        if (Math.hypot(ann.x - it.x, ann.y - it.y) < 2.8) near = time;
         window.longest = Math.max(window.longest, time - near);
         requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
-    }, CRATE);
-    // Out through the door, and then to and fro at its posts at full speed, where the crate catches on them.
+    }, CAN);
+    // Out through the door, and then to and fro at its posts at full speed, where it catches on them.
     for (const keys of ["S", "S", "DW", "AW", "S", "AS", "W", "D", "AS", "W", "A", "DS", "W", "DW", "AS", "D", "W", "AS", "DS", "AW"]) {
       for (const key of keys) await ann.keyboard.down(`Key${key}`);
       await wait(600);
       for (const key of keys) await ann.keyboard.up(`Key${key}`);
     }
     await wait(500);
-    assert.ok((await run(ann)).opened > 0 || (await hasIt(ann, CRATE)), "she lost it");
+    assert.ok(await hasIt(ann, CAN), "she lost it");
     for (const page of [ann, bob]) {
       const long = await page.evaluate(() => longest);
       assert.ok(long < 400, `it was away for ${long} ms`);
@@ -558,28 +559,47 @@ const tests = {
     assert.equal((await places(page)).Ann.isUp, false);
   },
 
-  async "a crate from the airlock, carried to the workstation, makes a gun better, and a rail gun is heard"() {
+  async "a crate: lifted, thrown to someone else, carried to the workstation, and voted on, and a rail gun is heard"() {
     const ann = await person("crates", "Ann", "&lag=40"), bob = await person("crates", "Bob");
     await ann.click("text=Start");
-    // As if they had beaten someone, and one of the guns had been changed.
+    await until("the first crates", async () => (await run(bob))?.made === 2);
     await change([ann, bob], (space, who) => {
-      space.bodies.push({ ...space.bodies.at(-1), id: CRATE, x: 21.5, y: 2.2, vx: 0, vy: 0 });
-      space.made = 1;
       space.guns[1].make = "Rail";
-      Object.assign(who("Ann"), { x: 21.5, y: 4.1 });
-      Object.assign(who("Bob"), { x: 38, y: 11 });
+      space.bodies = space.bodies.filter(({ id }) => id <= CRATE);
+      Object.assign(space.bodies.find(({ id }) => id === CRATE), { x: 21.5, y: 10 });
+      Object.assign(who("Ann"), { x: 21.5, y: 11.8 });
+      Object.assign(who("Bob"), { x: 32, y: 11.8 });
     });
-    const steps = async (page) => (await run(page)).guns.flatMap((gun) => gun.steps).reduce((sum, n) => sum + n, 0);
-    assert.equal(await steps(ann), 0);
     await ann.keyboard.press("KeyE");
-    await until("her to have it", async () => (await places(ann)).Ann.grab && (await hasIt(ann, CRATE)));
-    await go(ann, 21.5, 11);
-    // She walks ahead of it, over the workstation.
-    await ann.keyboard.down("KeyS");
-    await until("it to be opened, for both", async () => (await run(ann)).opened === 1 && (await run(bob)).opened === 1);
-    await ann.keyboard.up("KeyS");
-    assert.ok((await steps(ann)) === 1 && (await steps(bob)) === 1);
+    await until("her to have it, for both", async () => (await places(ann)).Ann.load === 1 && (await places(bob)).Ann.load === 1);
+    // A click throws it to where the mouse is, and whoever has free hands there catches it.
+    const [x, y] = await ann.evaluate(() => [innerWidth / 2 + 200, innerHeight / 2]);
+    await ann.mouse.move(x, y);
+    await ann.mouse.down();
+    await ann.mouse.up();
+    await until("Bob to catch it", async () => (await places(ann)).Bob.load === 1 && !(await places(ann)).Ann.load);
+    // Down and up again
+    await bob.keyboard.press("KeyE");
+    await until("it to lie there", async () => !(await places(bob)).Bob.load && Boolean(await thing(bob, CRATE)));
+    await wait(300);
+    await bob.keyboard.press("KeyE");
+    await until("him to have it again", async () => (await places(bob)).Bob.load === 1);
+    await go(bob, 26, 15);
+    await bob.keyboard.down("KeyA");
+    await bob.keyboard.down("KeyS");
+    for (const page of [ann, bob]) await page.waitForSelector(".card");
+    for (const key of ["KeyA", "KeyS"]) await bob.keyboard.up(key);
     assert.ok(!(await thing(bob, CRATE)), "it is still there");
+    const { seconds, vote } = await run(ann);
+    assert.ok(vote.station === 1 && vote.chosen === 0 && vote.cards.length === (await ann.locator(".card").count()));
+    await wait(600);
+    await ann.keyboard.press("Digit1");
+    await until("Bob to see her vote", async () => (await bob.locator(".card").first().textContent()).includes("Ann"));
+    assert.equal((await run(bob)).vote.chosen, 0);
+    await bob.locator(".card").first().click();
+    await until("it to be chosen, for both", async () => (await run(ann)).vote.chosen === 1 && (await run(bob)).vote.chosen === 1);
+    assert.equal((await run(bob)).seconds, seconds);
+    await until("it to go on", async () => (await run(ann)).seconds > seconds && !(await ann.locator(".cards").count()));
     // One hears it charge for as long as the button is down, and then the shot.
     await go(bob, 42, 18.5);
     await bob.keyboard.press("KeyE");
@@ -933,9 +953,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([32, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([33, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [32, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [33, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
@@ -1027,6 +1047,26 @@ const tests = {
     assert.equal(await left(), rest, "it goes on without a finger");
     await press(".away");
     await until("it to be down", async () => (await says(".use")) === "Take" && (await says(".away")) === "");
+  },
+
+  async "a phone with a crate: the large button throws it into a station, and a tap votes"() {
+    const { page, finger, walk, press } = await phone("tossing");
+    await change([page], (space, who) => {
+      Object.assign(space.bodies.find(({ id }) => id === CRATE), { x: 21.5, y: 9.5 });
+      Object.assign(who("Ann"), { x: 21.5, y: 11 });
+    });
+    const button = page.locator(".use:not(.gone)");
+    await until("the button to say Take", async () => (await button.count()) && (await button.textContent()) === "Take");
+    await press();
+    await until("the button to say Throw", async () => (await button.count()) && (await button.textContent()) === "Throw");
+    // The way she ran last is about the way to the engine room.
+    await walk(20, 11.2);
+    await press();
+    await page.waitForSelector(".card");
+    assert.equal((await run(page)).vote.station, 0);
+    await wait(700);
+    await press(".card:nth-child(3)");
+    await until("it to be chosen", async () => (await run(page)).vote.chosen === 3);
   },
 
   async "a phone at the helm: the bow goes where the thumb goes"() {

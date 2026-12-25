@@ -40,6 +40,8 @@ const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRig
 const ENDING = 40;
 /** How long E still waits for something to come near, in milliseconds. */
 const WAIT = 300;
+/** So long, what is over in a moment is still said, in milliseconds. On a bad connection, something shorter could get lost. */
+const SAID = 220;
 
 export function hold(main, room, { leave }) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map." });
@@ -73,7 +75,7 @@ export function hold(main, room, { leave }) {
   // E uses whatever is near (`offer`), and pressed again, it stops. Nobody has to hold it down. On a touch screen, there is a stick, and one button that does the same.
   // `job` is what we are at, until it is done or we leave. What E took stays in our hands (`isGripped`) until E lets go or it is lost: `gripAt` is when we last had it. Left click grabs while it is down.
   const held = new Set();
-  let mouse = null, myGun = null, isClicked = false, isGripped = false, gripAt = 0, isMapOpen = false;
+  let mouse = null, myGun = null, isClicked = false, isGripped = false, gripAt = 0, takenAt = 0, isMapOpen = false;
   // With an extinguisher in our hands (`can`), left click sprays to where the mouse is (`pointer`). On a phone, it is the button, and foam goes to the nearest fire, or else to where we ran last (`facing`).
   let can = null, isSpraying = false, isThrown = false, pointer = null, facing = 0;
   let job = null, offer = null;
@@ -86,7 +88,7 @@ export function hold(main, room, { leave }) {
     if (kind === "throw") fling();
     else if (kind === "drop" && me?.load) say(PUT_DOWN);
     else if (kind === "dash") return;
-    else if (kind === "take" || kind === "drop") [isGripped, gripAt] = [kind === "take", performance.now()];
+    else if (kind === "take" || kind === "drop") [isGripped, gripAt, takenAt] = [kind === "take", performance.now(), performance.now()];
     else if (kind === "spray") isSpraying = true;
     else if (!job) job = { kind, at: performance.now() };
   }
@@ -166,9 +168,7 @@ export function hold(main, room, { leave }) {
   function pickNow() {
     if (deal.isOpen) return deal.vote;
     if (isSpraying && can && !job) return sprayWay();
-    // It is done once the crate is gone, or the next one would fly off at once.
-    if (wish !== RELOAD && !me?.load || performance.now() - wishedAt > 300) wish = 0;
-    return wish;
+    return performance.now() - wishedAt < SAID ? wish : 0;
   }
   /** Which way we spray, as `pick` in live/space.blood says it. */
   function sprayWay() {
@@ -480,7 +480,7 @@ export function hold(main, room, { leave }) {
   function serve(me, { near, posts, people, loose, heldBy, space }) {
     const mine = heldBy(me), post = posts.find((one) => one.by === me)?.kind ?? null, isMoving = Math.hypot(me.vx, me.vy) > 3, now = performance.now();
     // It is on our shoulder by itself, so hands are free for the next thing.
-    if (me.load) isGripped = false;
+    if (me.load && now - takenAt > SAID) isGripped = false;
     if (mine.length) gripAt = now;
     else if (now - gripAt > WAIT) isGripped = false;
     can = mine.filter(isCan).sort((a, b) => b.breath - a.breath)[0] ?? null;

@@ -3,8 +3,8 @@
 import { isStill } from "./paint.js";
 import { DEEP, WIDE } from "./ship.js";
 
-/** The same as `WAVE_REACH` and `TAIL_LONG` there, and `DASH` and `DASH_LOAD` in live/fit.blood, in moments. */
-const WAVE = { reach: 125, long: 650 }, TAIL = { from: -25, long: 85 }, DASH = 14, DASH_LOAD = 160;
+/** The same as `WAVE_REACH` there, and `DASH` and `DASH_LOAD` in live/fit.blood, in moments. */
+const WAVE = { reach: 125, long: 650 }, TAIL = { from: -32.5, long: 78 }, DASH = 14, DASH_LOAD = 160;
 
 /** Whether the afterburner burns. */
 export const isDashing = ({ dash }) => dash > DASH_LOAD - DASH;
@@ -39,7 +39,7 @@ export function powers(view) {
         // One long flame from each engine, that melt into each other.
         const flicker = isStill() ? 1 : 1 + 0.07 * Math.sin(now / 21) + 0.05 * Math.sin(now / 9), long = TAIL.long * burns * flicker;
         for (const [wide, color, hot] of [[1, "#ff4a26", 0.34], [0.72, "#ff8a3c", 0.4], [0.42, "#ffe2b8", 0.62]]) for (const side of [-1, 1]) {
-          const mid = y + side * 13, light = c.createLinearGradient(TAIL.from, 0, TAIL.from - long, 0);
+          const mid = y + side * 15, light = c.createLinearGradient(TAIL.from, 0, TAIL.from - long, 0);
           light.addColorStop(0, color);
           light.addColorStop(0.55, `${color}90`);
           light.addColorStop(1, `${color}00`);

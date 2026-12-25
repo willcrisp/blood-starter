@@ -32,7 +32,7 @@ export function cards(main, room, { onopen, onchoose, ontick }) {
       const { name, line, rank, sign, place, steps, more, times } = (vote.station === GUNS ? gunCard : fitCard)(card, space), votes = el("span", { class: "votes" });
       // How far this path is, and how far it would be then. When all of them are lit, what is at its end can turn up.
       const path = steps === undefined ? "" : el("span", { class: "path", ariaHidden: "true" }, ...Array.from({ length: FULL_AFTER }, (_, k) => el("i", { class: k < steps ? "on" : k < steps + more ? "new" : "" })));
-      const button = el("button", { class: `card ${RANKS[rank]}`, onclick: () => pick(i + 1) }, el("kbd", { ariaHidden: "true" }, String(i + 1)), drawSign(sign), el("small", {}, place), el("b", {}, name, times > 1 ? el("em", {}, ` ×${times}`) : ""), el("span", { class: "line" }, line), path, votes);
+      const button = el("button", { class: `card ${RANKS[rank]}`, onclick: () => pick(i + 1) }, el("kbd", { ariaHidden: "true" }, String(i + 1)), drawSign(sign), el("small", {}, place), el("b", {}, name, times > 1 ? el("em", {}, ` ×${times}`) : ""), el("span", { class: "says" }, line), path, votes);
       button.style.animationDelay = `${i * 70}ms`;
       return { button, votes };
     });
@@ -78,7 +78,6 @@ export function cards(main, room, { onopen, onchoose, ontick }) {
       all.forEach(({ button, votes }, i) => {
         button.classList.toggle("mine", (chosen || mine) === i + 1);
         button.classList.toggle("lost", chosen > 0 && chosen !== i + 1);
-        if (chosen) return;
         // Our own at once, and those of the others as they come.
         const fans = room.people.filter(({ id }) => (id === room.you ? mine : (people.find((one) => one.id === id)?.pick ?? 0) - VOTES) === i + 1), key = fans.map(({ id, name }) => id + name).join();
         if (votes.dataset.key === key) return;
