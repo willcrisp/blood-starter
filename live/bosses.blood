@@ -54,7 +54,7 @@ pub fn build_of(kind: Kind) -> Build {
     match kind {
         .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 7000, crates: 3 }
         .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 10_000, crates: 4 }
-        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 14_000, crates: 5 }
+        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 104.0, looks: true, is_double: true, hull: 14_000, crates: 5 }
         .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 19_000, crates: 6 }
         .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 30_000, crates: 0 }
     }
@@ -118,8 +118,9 @@ const APART: f64 = 17.0
 const SALVO: u64 = 4
 const LANE_SHELL: f64 = 45.0
 const LANE_HURTS: u64 = 35
-/// For so long before it aims, it comes to our side.
+/// For so long before it aims, it comes to our side, and nearer.
 const COMES_ALONG: u64 = 90
+const ALONGSIDE: f64 = 82.0
 /// The sentinel stops following, and turns with a beam from its eye, so long and so fast, in radians a second. It begins `BEHIND_US` behind us, so whoever flies on ahead of it gets away. As long as it burns on the hull, it takes `BEAM_HURTS` every `BEAM_EVERY` moments.
 const BEAM_LONG: f64 = 240.0
 const SWEEPS: f64 = 0.24
@@ -129,8 +130,8 @@ const BEAM_HURTS: u64 = 12
 /// Each sac of the nest lets out a tick every `HATCHES` moments, as long as there are fewer than `CROWD` around. They sit so far from its middle, and reach so far, before `Boss.size`. The same as in `web/bosses.js`.
 const HATCHES: u64 = 100
 const CROWD: u64 = 100
-const SAC_OFF: f64 = 8.4
-const SAC_REACH: f64 = 3.4
+const SAC_OFF: f64 = 8.5
+const SAC_REACH: f64 = 3.3
 /// The maw pulls us in by so much more speed in a second. When our hull is as near to its mouth as `JAWS`, it bites. A shell of the main cannon in its open mouth, which is so wide, does `CHOKES` times as much, and shuts it.
 const SUCKS: f64 = 5.0
 const JAWS: f64 = 18.0
@@ -146,10 +147,10 @@ const TIGHT: f64 = 78.0
 const PULLS: f64 = 1.7
 const SWIMS: f64 = 0.28
 const PIECE_FIRST: f64 = 58.0
-const PIECE_NEXT: f64 = 87.0
+const PIECE_NEXT: f64 = 72.0
 const PIECE_REACH: f64 = 10.0
 const PRESS_EVERY: u64 = 5
-const PRESSES: u64 = 9
+const PRESSES: u64 = 7
 const SHOVES: f64 = 16.0
 /// A part takes one of so many shares of the whole hull, and when it breaks, that costs it one of so many more.
 const PART_SHARE: u64 = 8
@@ -226,13 +227,14 @@ priv fn Space.schedule(mut s: Space, ship: Body) {
 /// Where one wants to be around us: it flies in a circle, so that it is never long on one side. A raider that is about to shoot with all it has comes to the side of our ship that is nearer, and stays there.
 priv fn Boss.station(b: Boss, ship: Body, time: u64) -> Spot {
     let way = time.to_f64() * MOMENT * AROUND + b.id.to_f64() * 2.4
+    let off = b.build().off
     if b.is_timed && b.kind == .Raider {
+        if b.act > 0 || b.left < COMES_ALONG { off = ALONGSIDE }
         if b.act > 0 { way = b.way } else if b.left < COMES_ALONG {
             let at = turned(b.x - ship.x, b.y - ship.y, -ship.angle)
             way = ship.angle + (if at.y < 0.0 { OUTWARD } else { -OUTWARD })
         }
     }
-    let off = b.build().off
     Spot { x: ship.x + way.cos() * off, y: ship.y + way.sin() * off }
 }
 
