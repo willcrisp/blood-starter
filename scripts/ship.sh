@@ -26,7 +26,7 @@ for shot in "$@"; do
   whole="{\"name\":\"$shot\",\"box\":[-52,-20,212,42],\"scale\":13}"
   [ "$ship" = cinder ] || whole="{\"name\":\"$shot\",\"box\":[-42,-20,112,42],\"scale\":13}"
   case "$ship $shot" in
-    'ember deck') shots='{"name":"deck-0","box":[-5,-8,37,30],"scale":40},{"name":"deck-1","box":[35,-8,81,30],"scale":40}' ;;
+    'ember deck') shots='{"name":"deck-0","box":[-13,-8,37,30],"scale":40},{"name":"deck-1","box":[35,-8,89,30],"scale":40}' ;;
     'ember loft') piece=loft shots='{"name":"loft","box":[31,4,51,18],"scale":40}' ;;
     *' deck') shots='{"name":"deck-0","box":[-5,-8,50,30],"scale":40},{"name":"deck-1","box":[48,-8,103,30],"scale":40},{"name":"deck-2","box":[101,-8,155,30],"scale":40}' ;;
     *' whole-open') shots=$whole ;;

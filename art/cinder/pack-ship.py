@@ -4,13 +4,13 @@ from PIL import Image
 src, out = sys.argv[1:3]
 ember = sys.argv[3:] == ['ember']  # The small ship: its pictures are called ember-*.webp
 S, W, B = 40, 13, [-42, -20, 112, 42] if ember else [-52, -20, 212, 42]
-xs, files, pre = [-4, 36, 80] if ember else [-4, 49, 102, 154], [], 'ember-' if ember else ''
+xs, files, pre = [-12, 36, 88] if ember else [-4, 49, 102, 154], [], 'ember-' if ember else ''
 for i in range(len(xs) - 1):
     if not os.path.exists(f'{src}/deck-{i}.png'): continue
     im = Image.open(f'{src}/deck-{i}.png').convert('RGBA')
     n = (xs[i + 1] - xs[i]) * S
     im.crop((S, 0, S + n, im.height)).save(f'{out}/{pre}deck-{i}.webp', quality=88, method=6)
-    files.append({'file': f'{pre}deck-{i}.webp', 'x': (xs[i] + 4) * S, 'size': [n, im.height]})
+    files.append({'file': f'{pre}deck-{i}.webp', 'x': (xs[i] - xs[0]) * S, 'size': [n, im.height]})
 if os.path.exists(f'{src}/door.png'): Image.open(f'{src}/door.png').convert('RGBA').save(f'{out}/door.webp', quality=92, method=6)
 if os.path.exists(f'{src}/crate.png'): Image.open(f'{src}/crate.png').convert('RGBA').save(f'{out}/crate.webp', quality=92, method=6)
 if os.path.exists(f'{src}/loft.png'): Image.open(f'{src}/loft.png').convert('RGBA').save(f'{out}/{pre}loft.webp', quality=90, method=6)

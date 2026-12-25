@@ -4,7 +4,7 @@ import { glows } from "./fire.js";
 import { isStill, load, shrink } from "./paint.js";
 import { door as slide } from "./sound.js";
 
-export const WIDE = 76, DEEP = 22, BOW = 8;
+export const WIDE = 76, DEEP = 22;
 /** How near to a post one has to be. */
 export const SEAT_REACH = 2.6;
 export const SEAT = { x: 69, y: 11 }, WHEEL = { x: 71.5, y: 11 };
@@ -27,19 +27,16 @@ const SHIELD = { x: 35, long: 80, wide: 27 };
 /** Doors open by themselves and stop nobody, so only the page knows of them: the middle of each, and how far it goes to both sides. */
 const DOORS = [{ x: 14.5, y: 11, half: 3.5 }, { x: 56.5, y: 11, half: 3.5 }], DOOR = { picture: load("door.webp"), scale: 80, wide: 1, half: 3.5, opens: 5, hears: 30 };
 /** The room of the cannon, without its roof. */
-const LOFT = { picture: load("loft.webp"), scale: 40, x: 31, y: 4 };
+const LOFT = { picture: load("ember-loft.webp"), scale: 40, x: 31, y: 4 };
 
 /** The rooms, `[x0, y0, x1, y1]`: the engine room, the airlock, the helm and the hall. */
 const ROOMS = [[0, 0, 14.5, 22], [14.5, 0, 28.5, 7], [56.5, 0, 76, 22], [14.5, 0, 56.5, 22]];
-/** The walls, and then what stands in the way: piles along the hull, the consoles, the bench of the workstation and the rack. */
+/** The walls between the rooms, which stop foam. What else stands in the way is only in live/ship.blood and in the pictures. */
 const WALLS = [[14, 0, 1, 7.5], [14, 14.5, 1, 7.5], [56, 0, 1, 7.5], [56, 14.5, 1, 7.5], [28, 0, 1, 7.5], [15, 6.5, 3.5, 1], [24.5, 6.5, 3.5, 1]];
-const THINGS = [[29, 0, 5, 1.2], [30, 20.8, 5, 1.2], [47, 20.8, 6, 1.2], [57, 0, 1.3, 4.5], [57, 17.8, 1.2, 4.2], [60.4, 2.6, 2.3, 4], [60.4, 15.4, 2.3, 4], [0, 9.4, 1.6, 3.2], [16.5, 20.7, 10, 1.3], [48.5, 0, 6.5, 1.2]];
-/** The edge of the deck. */
-const BOARD = [[0, 0], [WIDE - BOW, 0], [WIDE, BOW], [WIDE, DEEP - BOW], [WIDE - BOW, DEEP], [0, DEEP]];
 
-/** Pictures of the ship from straight above, without its roof: `{ src, scale, x, y }`, with so many pixels for a unit and the place of their corner on the deck. First the whole ship, and then pieces of the
- * deck, which are sharper. As long as there are none, `drawPlain` stands in for them. */
-const PICTURES = [].map((one) => ({ ...one, picture: load(one.src) }));
+/** The ship from straight above, without its roof: `art/ember` makes it. First the whole of it, and then the deck in two pieces, which are sharper. For each: so many pixels for a unit, and the place of
+ * its corner on the deck. */
+const PICTURES = [["ember-ship.webp", 13, -42, -20], ["ember-deck-0.webp", 40, -12, -8], ["ember-deck-1.webp", 40, 36, -8]].map(([src, scale, x, y]) => ({ picture: load(src), scale, x, y }));
 
 /** How far the hull reaches to each side of its middle, `half_of_hull` in live/ship.blood. */
 export const halfOf = (x) => (x < 12 ? 20 : x < 80 ? 14 : 14 - (10 * (x - 80)) / 23);
@@ -63,7 +60,7 @@ const PUFFS = 26;
 export function ship(view, { halo }, { play, from }) {
   const { c } = view;
   /** The pictures as large as they are drawn now. */
-  let sheets = [], plain = null;
+  let sheets = [];
 
   /** Call it when the size of the screen has changed. */
   function resize() {
@@ -75,96 +72,10 @@ export function ship(view, { halo }, { play, from }) {
   /** Resolves with each picture that has come. */
   const onload = (then) => PICTURES.forEach(({ picture }) => picture.decode().then(then, () => {}));
 
-  /** A plain ship, until there are pictures: the hull in dark steel, a lighter deck, and boxes for what stands there. */
-  function drawPlain() {
-    plain ??= (() => {
-      const zoom = 20, canvas = Object.assign(document.createElement("canvas"), { width: 140 * zoom, height: 42 * zoom }), d = canvas.getContext("2d");
-      d.setTransform(zoom, 0, 0, zoom, 34 * zoom, 10 * zoom);
-      const path = (points) => {
-        d.beginPath();
-        for (const [x, y] of points) d.lineTo(x, y);
-        d.closePath();
-      }, both = (upper) => [...upper, ...upper.map(([x, y]) => [x, DEEP - y]).reverse()];
-      const steel = d.createLinearGradient(0, -9, 0, 31);
-      ["#4a505c", "#2b3039", "#1a1d24"].forEach((color, i) => steel.addColorStop(i / 2, color));
-      // The engines and the nozzles, then the hull
-      d.fillStyle = "#14161b";
-      for (const [x, y, half] of ENGINES) d.fillRect(x, y - half, 8, half * 2);
-      path(both([[-28, -8.4], [-8, -9], [10, -7.5], [14, -3], [78, -3], [103, 6.6], [103, 8]]));
-      d.fillStyle = steel;
-      d.fill();
-      d.lineWidth = 0.25;
-      d.strokeStyle = "#747c8a";
-      d.stroke();
-      d.strokeStyle = "#0c0e12";
-      d.lineWidth = 0.15;
-      for (let x = -20; x < 95; x += 7.5) {
-        d.beginPath();
-        d.moveTo(x, 11 - halfOf(x));
-        d.lineTo(x, 11 + halfOf(x));
-        d.save();
-        d.clip;
-        d.restore();
-      }
-      d.fillStyle = "#7d1c24";
-      d.fillRect(-14, -8.2, 12, 1.2);
-      d.fillRect(-14, 29, 12, 1.2);
-      // The deck, a room at a time
-      d.save();
-      path(BOARD);
-      d.fillStyle = "#23262d";
-      d.fill();
-      d.clip();
-      for (const [i, color] of [[3, "#2b2f37"], [0, "#2a2427"], [1, "#262c33"], [2, "#262c35"]]) {
-        const [x0, y0, x1, y1] = ROOMS[i];
-        d.fillStyle = color;
-        d.fillRect(x0, y0, x1 - x0, y1 - y0);
-      }
-      d.strokeStyle = "#0000002c";
-      d.lineWidth = 0.08;
-      d.beginPath();
-      for (let x = 0; x <= WIDE; x += 2) (d.moveTo(x, 0), d.lineTo(x, DEEP));
-      for (let y = 1; y <= DEEP; y += 2) (d.moveTo(0, y), d.lineTo(WIDE, y));
-      d.stroke();
-      const box = ([x, y, wide, deep], color, light) => {
-        d.fillStyle = "#04040a80";
-        d.fillRect(x + 0.25, y + 0.35, wide, deep);
-        d.fillStyle = color;
-        d.fillRect(x, y, wide, deep);
-        d.fillStyle = light;
-        d.fillRect(x, y, wide, 0.14);
-      };
-      for (const one of THINGS) box(one, "#3b3f48", "#8a909c");
-      for (const one of WALLS) box(one, "#15171c", "#5b616d");
-      for (const { x, y } of REACTORS) for (const [reach, color] of [[2.6, "#111318"], [2.2, "#4a4e58"], [1.7, "#120a0a"]]) {
-        d.fillStyle = color;
-        d.beginPath();
-        d.arc(x, y, reach, 0, 7);
-        d.fill();
-      }
-      // The stairs, darker the higher they are
-      const { x, y, wide, deep } = STAIRS;
-      d.fillStyle = "#101216";
-      d.fillRect(x - 0.3, y - 0.3, wide + 0.3, deep + 0.6);
-      for (let i = 0; i < 8; i++) {
-        d.fillStyle = `rgb(${46 + i * 6} ${50 + i * 6} ${58 + i * 6})`;
-        d.fillRect(x + (i * wide) / 8, y, wide / 8 - 0.1, deep);
-      }
-      d.restore();
-      path(BOARD);
-      d.lineWidth = 0.5;
-      d.strokeStyle = "#0d0f13";
-      d.stroke();
-      return canvas;
-    })();
-    c.drawImage(plain, -34, -10, 140, 42);
-  }
-
   function drawHull(alpha) {
     c.globalAlpha = alpha;
     const [whole] = sheets;
-    if (!whole) drawPlain();
-    else for (const one of view.scale > view.wide * 1.5 ? sheets : [whole]) c.drawImage(one.canvas, one.x, one.y, one.canvas.width / one.scale, one.canvas.height / one.scale);
+    if (whole) for (const one of view.scale > view.wide * 1.5 ? sheets : [whole]) c.drawImage(one.canvas, one.x, one.y, one.canvas.width / one.scale, one.canvas.height / one.scale);
     c.globalAlpha = 1;
   }
 
