@@ -238,7 +238,7 @@ const tests = {
     await bob.click("text=Change");
     await bob.fill("#name", "<b>Bob</b>");
     await bob.keyboard.press("Enter");
-    await until("the new name", async () => (await ann.locator(".lobby li").allTextContents()).join() === "AnnChange,<b>Bob</b>");
+    await until("the new name", async () => (await ann.locator(".crew li").allTextContents()).join() === "AnnChange,<b>Bob</b>");
     await ann.click("text=Start");
     for (const page of [ann, bob]) await until("everyone to be there", () => page.isVisible("main > canvas"));
     // Who comes later goes right in.
