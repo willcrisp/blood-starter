@@ -1,0 +1,116 @@
+/// What comes out of a crate: three cards, and the whole crew votes on them. Everything else stands still meanwhile, also the clock (`Space.still`).
+///
+/// Everyone votes with `Push.pick`, and can change their mind until the last one has voted, or until the time is up. Most votes win. Between those with the same number, and when nobody has voted, it is chance.
+/// Whoever lost their connection doesn't count: the room says `GONE` for them. Then there are three seconds in which everyone sees what it was, and gets ready.
+namespace live
+
+/// How long there is to vote, and to get ready after that, in moments. Together, that is what `Space.still` counts down.
+pub const VOTING: u64 = 400
+pub const READY: u64 = 60
+/// `Push.pick` for the first card is one more than this. All ways to spray are below.
+pub const VOTES: u64 = 120
+pub const CARDS: u64 = 3
+/// And for someone who isn't here.
+pub const GONE: Push = Push { x: 15, y: 15, grab: false, work: false, pick: 125 }
+
+/// Cards for the ship and the crew are an upgrade from `fit.blood` times ten, and how many steps it is worth. Those for the guns are in `gun_cards.blood`.
+/// `chosen` is the one that won, counted from 1, or 0 as long as there is none.
+@derive(std.Json)
+pub struct Vote { pub station: Station, pub cards: Vec<u64>, pub chosen: u64 }
+
+pub fn Vote.new() -> Vote { Vote { station: .Ship, cards: [], chosen: 0 } }
+
+/// A crate opens, and three cards come out. When there is nothing left to get there, it is some hull instead.
+pub fn Space.open(mut s: Space, station: Station) {
+    let cards = match station {
+        .Guns => s.gun_cards(s.opened)
+        .Ship => s.fit_cards(0, 3)
+        .Crew => s.fit_cards(3, 4)
+    }
+    if cards.len() == 0 {
+        s.mend(SPARE)
+        return
+    }
+    while cards.len() > CARDS { let _ = cards.pop() ?? 0 }
+    s.vote = Vote { station, cards: move cards, chosen: 0 }
+    s.still = VOTING + READY
+}
+const SPARE: u64 = 200
+
+/// Three different cards from some of the `PATHS`. What a path has at its end comes soon once it can, and later in a run, more and more cards are worth two steps.
+priv fn Space.fit_cards(s: Space, from: u64, to: u64) -> Vec<u64> {
+    let some: Vec<u64> = []
+    let full: Vec<u64> = []
+    for i in from..to {
+        let path = PATHS[i]
+        for n in path.first..path.full { if s.fit.is_open(n) { some.push(n) } }
+        if s.fit.is_open(path.full) { full.push(path.full) }
+    }
+    let seed = s.seed + s.opened * 13
+    let cards: Vec<u64> = []
+    if full.len() > 0 && pick(seed, 70, 100) < 60 { cards.push(full[pick(seed, 71, full.len())] * 10 + 1) }
+    while cards.len() < CARDS && some.len() > 0 {
+        let k = pick(seed, 72 + cards.len(), some.len())
+        let upgrade = some[k]
+        some.retain { n => n != upgrade }
+        let is_double = pick(seed, 80 + cards.len(), 100) < std.num.min(5 + 3 * s.time / MINUTE, 80) && s.fit.steps[upgrade] + 2 <= most_steps(upgrade)
+        cards.push(upgrade * 10 + (if is_double { 2 } else { 1 }))
+    }
+    cards
+}
+
+/// Which card someone is for, counted from 1, or 0.
+pub fn vote_of(b: Body, cards: u64) -> u64 {
+    let pick = b.push.pick.to_u64()
+    if pick > VOTES && pick <= VOTES + cards { pick - VOTES } else { 0 }
+}
+
+/// One moment of a vote, while everything stands still. The upgrade is there as soon as it is chosen.
+pub fn Space.hold_vote(mut s: Space) {
+    let cards = s.vote.cards.len()
+    if cards == 0 || s.vote.chosen > 0 || s.still <= READY { return }
+    let votes: [u64; 3] = [0, 0, 0]
+    let is_all = true
+    for b in s.bodies {
+        if b.id >= SHIP || b.push.pick == GONE.pick { continue }
+        let n = vote_of(b, cards)
+        if n > 0 { votes[n - 1] += 1 } else { is_all = false }
+    }
+    if !is_all && s.still > READY + 1 || votes[0] + votes[1] + votes[2] == 0 && s.still > READY + 1 { return }
+    let most: u64 = 0
+    for n in votes { most = std.num.max(most, n) }
+    let first: Vec<u64> = []
+    for k in 0..cards { if votes[k] == most { first.push(k) } }
+    let k = first[pick(s.seed + s.opened, 90, first.len())]
+    let card = s.vote.cards[k]
+    s.vote.chosen = k + 1
+    s.still = READY + 1
+    match s.vote.station {
+        .Guns => s.take_gun_card(card)
+        .Ship => s.upgrade(card / 10, card % 10)
+        .Crew => s.upgrade(card / 10, card % 10)
+    }
+}
+
+/// The number of a station, as it is sent.
+priv fn number_of_station(station: Station) -> u64 { match station { .Ship => 0, .Guns => 1, .Crew => 2 } }
+
+/// Whether it makes sense, for a run that was saved.
+pub fn Vote.fits(v: Vote) -> bool { v.cards.len() <= CARDS && v.chosen <= v.cards.len() && (v.station == .Guns || !v.cards.any({ card => card / 10 >= UPGRADES })) }
+
+priv fn push_vote(mut out: std.bytes.Bytes, s: Space) {
+    push_n(mut out, number_of_station(s.vote.station))
+    push_n(mut out, s.vote.chosen)
+    push_n(mut out, s.vote.cards.len())
+    for card in s.vote.cards { push_nn(mut out, card) }
+}
+priv fn read_vote(bytes: [u8], mut at: u64, mut s: Space) {
+    let station = read_n(bytes, mut at)
+    s.vote.station = if station == 0 { .Ship } else if station == 1 { .Guns } else { .Crew }
+    s.vote.chosen = read_n(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) { s.vote.cards.push(read_nn(bytes, mut at)) }
+}
+priv fn put_vote(mut out: std.bytes.Bytes, s: Space) {
+    for n in [number_of_station(s.vote.station), s.vote.chosen, s.vote.cards.len()] { put_n(mut out, n) }
+    for card in s.vote.cards { put_n(mut out, card) }
+}

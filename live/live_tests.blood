@@ -24,7 +24,6 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
         pages.push(move v)
     }
     r.start()
-    r.space.load(2)
     for v in mut pages { assert v.receive(encode<ToPage>(.Room { round: r.round, is_started: true, people: r.people.clone(), tally: .None }), 0.0) }
     // Where each page last drew everyone, and where it had itself at the end of each moment.
     let drawn: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]
@@ -52,7 +51,9 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
                         // Who passed out comes to in the middle of the ship.
                         let is_back = (pages[p].space.bodies[k].breath - 0.4).abs() < 0.1 && (at.y - 11.0).abs() < 2.6
                         // At top speed it is 0.22 in 20 ms. A jump would be further.
-                        assert is_back || ((at.x - was.0).abs() < 1.0 && (at.y - was.1).abs() < 1.0)
+                        // A crate that somebody else has thrown glides to where it is by now.
+                        let most = if is_crate(pages[p].space.bodies[k].id) { 4.0 } else { 1.0 }
+                        assert is_back || ((at.x - was.0).abs() < most && (at.y - was.1).abs() < most)
                     }
                     drawn[p].insert(pages[p].space.bodies[k].id, (at.x, at.y))
                     if pages[p].space.bodies[k].id == pages[p].you { places[p].insert(pages[p].beat.at, (pages[p].space.bodies[k].x, pages[p].space.bodies[k].y)) }
@@ -173,10 +174,10 @@ test "a place is kept for a while, and a new round forgets the old one" {
     assert r.space.bodies[0].x > x && r.space.bodies[0].vx.abs() < 0.01
     assert r.join("Ann", "a") == .Some(1) && r.people[0].is_here
     // Someone new goes right in, and nobody gets in with no pass at all as someone else.
-    assert r.join("Cleo", "") == .Some(3) && r.join("Dora", "") == .Some(4) && r.space.bodies.len() == 5 + CANS
+    assert r.join("Cleo", "") == .Some(3) && r.join("Dora", "") == .Some(4) && r.space.bodies.len() == 5 + CANS + FIRST_CRATES
     r.lose(1, 30_000)
     assert r.sweep(60_000) && r.people.len() == 4
-    assert r.sweep(60_001) && r.people.len() == 3 && r.space.bodies.len() == 4 + CANS
+    assert r.sweep(60_001) && r.people.len() == 3 && r.space.bodies.len() == 4 + CANS + FIRST_CRATES
     r.back()
     assert !r.is_started
     r.start()

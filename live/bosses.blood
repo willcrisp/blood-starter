@@ -87,11 +87,11 @@ pub const COMING: [u64; 5] = [6000, 12_000, 18_000, 24_000, 30_000]
 pub const BOSSES: u64 = 12
 /// How far from us one comes out of the dark.
 const FAR: f64 = 320.0
-/// One that waits at its home comes when we are nearer to that than `WAKE`, and goes back when we are further away than `HUNT`. It is never faster than `HUNTS`, so we can outrun it. Back home, it heals one part in `HEALS` in a moment.
+/// One that waits at its home comes when we are nearer to that than `WAKE`, and goes back when we are further away than `HUNT`. It is never faster than `HUNTS`, so we can outrun it. Back home, it heals one part in `GUARD_HEALS` in a moment.
 const WAKE: f64 = 200.0
 const HUNT: f64 = 420.0
 const HUNTS: f64 = 46.0
-const HEALS: u64 = 100
+const GUARD_HEALS: u64 = 100
 /// What one at a place takes at the start, and so much more every so many moments, for as long as nobody has woken it up.
 const GUARD: u64 = 3500
 const GROWS_IN: u64 = 7200
@@ -275,6 +275,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             if b.burns >= BURNS {
                 crates += b.crates
                 s.score.beat(b.is_timed, b.seen)
+                s.feast()
                 // That was the one that kept us here.
                 if b.kind == .Leviathan && b.is_timed { s.over = std.num.max(s.over, 1) }
             }
@@ -312,7 +313,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
 /// One that isn't after us goes home, heals there, and lies still until we come.
 priv fn Space.rest(mut s: Space, ship: Body, mut b: Boss) {
     let far = ((b.x - b.home.x) * (b.x - b.home.x) + (b.y - b.home.y) * (b.y - b.home.y)).sqrt()
-    if far < 40.0 { b.hull = std.num.min(b.hull + b.most / HEALS + 1, b.most) }
+    if far < 40.0 { b.hull = std.num.min(b.hull + b.most / GUARD_HEALS + 1, b.most) }
     if far < 1.5 && b.vx.abs() + b.vy.abs() < 1.5 {
         b.x = b.home.x
         b.y = b.home.y
@@ -586,7 +587,9 @@ pub fn Space.wound_at(mut s: Space, k: u64, x: f64, y: f64, damage: u64) {
 
 priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, damage: u64) {
     let b = s.bosses[k]
-    b.hull -= std.num.min(b.hull, damage)
+    let less = std.num.min(b.hull, damage)
+    b.hull -= less
+    s.drink(less)
     b.is_awake = true
     if part is .Some(i) {
         let left = b.parts.left(i)

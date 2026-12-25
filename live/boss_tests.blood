@@ -34,7 +34,7 @@ test "the large ones come at their times, follow wherever we fly, leave crates, 
         // One person alone meets weaker ones.
         assert s.bosses.len() == 1 && s.bosses[0].kind == kind_at(k) && s.bosses[0].is_awake && s.bosses[0].hull == build_of(kind_at(k)).hull / 2
         // As far away as one gets in half a minute, also with better engines
-        s.fit.engines = k * 4
+        s.fit.steps[PUSH_AHEAD] = std.num.min(k * 2, most_steps(PUSH_AHEAD))
         says(mut s, Push { x: 15, y: if k % 2 == 0 { 0 } else { 30 }, grab: false, work: true, pick: 0 })
         let _ = endure(mut s, 500)
         assert far_from(s.find(SHIP), Spot { x: s.bosses[0].x, y: s.bosses[0].y }) < 300.0

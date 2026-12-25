@@ -20,8 +20,10 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | Swarm | `live/swarm.blood` | `web/swarm.js` | A new `Breed` needs a row in `traits_of`, `number_of_breed`, `breed_of` and `BREEDS` on the page. How many come is `wanted_at`. All damage to them goes through `Space.hurt`, and who dies is seen in `Space.sweep_swarm`: scrap starts there. |
 | Bosses | `live/bosses.blood` | `web/bosses.js` | `Space.bring` puts one in space, timed or waiting at a place. `COMING` is when, `build_of` what each is like. All damage to them goes through `Space.wound`, or `Space.wound_at` when one knows where it hit. More below. |
 | Fire and foam | `live/fire.blood` | `web/fire.js`, `web/crates.js` | `Space.ignite` for whatever hits the hull, `Space.kindle` for a fire at one place, `Space.burn`. A post that burns can't be worked (`Space.clear_posts`), and extinguishers fill up in the rack (`Space.refill`) |
-| Crates and stations | `live/crates.blood` | `web/crates.js` | `Space.load` brings some on board. `Space.open` is what one gives: for now simply the next thing in turn. |
-| How good the ship is | `live/fit.blood` | `web/clock.js` | Others ask `Fit` how strong something is |
+| Crates and stations | `live/crates.blood` | `web/crates.js` | `Space.load` brings some on board. `haul` is lifting, throwing, catching and putting down, `Space.deliver` a crate that comes to a station. `Body.load` says which one is on whose shoulder. |
+| The vote | `live/vote.blood` | `web/cards.js` | `Space.open` stops everything and lays out three cards, `Space.hold_vote` counts, and `Space.still` counts down the vote and then 3, 2, 1. Votes are `Push.pick`, from `VOTES` + 1 on. |
+| Ship and crew upgrades | `live/fit.blood`, `live/powers.blood` | `web/upgrades.js`, `web/powers.js` | Others ask `Fit` how strong something is. A new one is a row in `UPGRADES`, in `PATHS`, and in `web/upgrades.js` at the same place. The last of each path comes after `FULL_AFTER` steps in it. |
+| Cards for the guns | `live/gun_cards.blood` | `web/gun-cards.js` | `Space.gun_cards` offers three, `Space.take_gun_card` does what one says, `gunCard` is its words and sign |
 | Score | `live/score.blood`, `live/board.blood` | `web/ending.js`, `web/best.js` | `Space.credit` counts what one person did. Whoever damages small ones for a gun has that gunner in `s.score.hand`. Nothing of this but the first three numbers is sent during a run: `Room.sum_up` makes the scoreboard at its end |
 | Map | | `web/map.js` | `marksOf` in `web/hold.js` gives it `{ x, y, name, color, size, isUrgent }` for each thing |
 
@@ -29,9 +31,9 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 
 ## Not built yet
 
-These have a place to go, and nothing in it: scrap, the vote with three cards, cards for each gun, the cannon's own upgrades, and the 5-player ship. Numbers for how hard it is are a first guess.
+These have a place to go, and nothing in it: scrap, cards for each gun (`live/gun_cards.blood` is a stand-in), the cannon's own upgrades, and the 5-player ship. Numbers for how hard it is are a first guess.
 
-**Everything can stand still.** While `Space.still` is above 0, `step` only counts it down: no clock, no shells, nobody walks. The page has it as `space.still`, in seconds. What people push still arrives, so a vote can be read from `pick` before the `return` at the top of `step`.
+**Everything can stand still.** While `Space.still` is above 0, `step` only counts it down: no clock, no shells, nobody walks. The page has it as `space.still`, in seconds. What people push still arrives, and that is how they vote: `Space.hold_vote` reads `pick` before the `return` at the top of `step`.
 
 ## Bosses
 

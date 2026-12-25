@@ -1,0 +1,26 @@
+/// What a crate at the gun workstation offers. This is only a stand-in until the weapons have their own paths: a card is a gun, 0 or 1, times 3, and which of its three parts gets a step better.
+namespace live
+
+/// Up to three cards, one for each weapon. `n` is another number for each crate.
+pub fn Space.gun_cards(s: Space, n: u64) -> Vec<u64> {
+    let cards: Vec<u64> = []
+    for k in 0..s.guns.len() {
+        let from = pick(s.seed + n, 60 + k, PARTS_OF_GUN)
+        for i in 0..PARTS_OF_GUN {
+            let part = (from + i) % PARTS_OF_GUN
+            if s.guns[k].steps[part] >= STEPS { continue }
+            cards.push(k * PARTS_OF_GUN + part)
+            break
+        }
+    }
+    cards
+}
+
+/// The crew chose one of them.
+pub fn Space.take_gun_card(mut s: Space, card: u64) {
+    let k = card / PARTS_OF_GUN
+    if k >= s.guns.len() { return }
+    let gun = s.guns[k]
+    gun.steps[card % PARTS_OF_GUN] = std.num.min(gun.steps[card % PARTS_OF_GUN] + 1, STEPS)
+    s.guns[k] = gun
+}

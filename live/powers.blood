@@ -1,0 +1,44 @@
+/// What the ship itself does to those around it, once a path of `fit.blood` is at full power: the afterburner, and the wave that goes out when the shields break.
+namespace live
+
+/// How far the wave goes, how fast small ones are thrown back by it, and what it does to them, in hundredths of a hit.
+const WAVE_REACH: f64 = 125.0
+const WAVE_PUSH: f64 = 95.0
+const WAVE_HURTS: u64 = 300
+/// The flame of the afterburner: so long and so wide to each side at its end, and what it does in a moment.
+const TAIL_LONG: f64 = 85.0
+const TAIL_WIDE: f64 = 34.0
+const TAIL_HURTS: u64 = 250
+
+/// Throws everything small that is near the ship away from it.
+pub fn Space.push_away(mut s: Space) {
+    let ship = s.find(SHIP)
+    s.waves = (s.waves + 1) % 256
+    for i in 0..s.swarm.len() {
+        let x = s.swarm[i].x - ship.x
+        let y = s.swarm[i].y - ship.y
+        let far = std.num.max((x * x + y * y).sqrt(), 1.0)
+        if far > WAVE_REACH { continue }
+        s.swarm[i].vx = ship.vx + x / far * WAVE_PUSH
+        s.swarm[i].vy = ship.vy + y / far * WAVE_PUSH
+        s.hurt(i, WAVE_HURTS)
+    }
+}
+
+/// Whoever steers starts the afterburner with a grab. It burns all that is behind the ship.
+pub fn Space.afterburn(mut s: Space, ship: Body) {
+    if s.fit.dash == 0 && s.fit.has(AFTERBURNER) {
+        if worker_at(s.bodies, SEAT) is .Some(i) { if s.bodies[i].push.grab { s.fit.dash = DASH_LOAD } }
+    }
+    if !s.fit.is_dashing() { return }
+    for i in 0..s.swarm.len() { if is_in_tail(to_deck(ship, s.swarm[i].x, s.swarm[i].y)) { s.hurt(i, TAIL_HURTS) } }
+    for i in 0..s.bosses.len() {
+        let mid = turned(build_of(s.bosses[i].kind).mid, 0.0, s.bosses[i].angle)
+        if s.bosses[i].is_there() && is_in_tail(to_deck(ship, s.bosses[i].x + mid.x, s.bosses[i].y + mid.y)) { s.wound(i, TAIL_HURTS) }
+    }
+}
+
+priv fn is_in_tail(at: Spot) -> bool {
+    let back = HULL_LEFT + 8.0 - at.x
+    back > 0.0 && back < TAIL_LONG && (at.y - DEEP / 2.0).abs() < 16.0 + (TAIL_WIDE - 16.0) * back / TAIL_LONG
+}

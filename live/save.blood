@@ -70,15 +70,16 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
 priv fn Space.fits(mut s: Space) -> bool {
     if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
     if s.swarm.len() > SMALLS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
-    for n in [s.fit.engines, s.fit.shield, s.fit.hull, s.fit.up] { if n > STEPS_OF_FIT { return false } }
     for b in s.bosses {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.way, b.ring, b.home.x, b.home.y] { if !is_sound(x) { return false } }
         if b.act > 2 || b.left > 65_535 || b.place > PLACES_AROUND || b.kind == .Leviathan && b.ring < 1.0 { return false }
     }
+    for i in 0..UPGRADES { if s.fit.steps[i] > most_steps(i) { return false } }
+    if s.fit.up > 255 || s.fit.charge > CHARGE || s.fit.dash > DASH_LOAD || s.waves > 255 || s.still > VOTING + READY || !s.vote.fits() { return false }
     for gun in s.guns { if !is_sound(gun.aim) || gun.steps[0] > STEPS || gun.steps[1] > STEPS || gun.steps[2] > STEPS { return false } }
     for b in mut s.bodies {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin, b.breath] { if !is_sound(x) { return false } }
-        if b.id > 65_535 { return false }
+        if b.id > 65_535 || b.load > 100 { return false }
         // Nobody holds a key down any more.
         b.push = REST
     }
@@ -101,4 +102,29 @@ impl std.Json for Gun {
         Gun { aim: one.aim, heat: one.heat, is_jammed: one.is_jammed, load: one.load, make: one.make, steps: step }
     }
     fn absent() -> Gun fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a gun", found: std.json.Token.Open } }
+}
+
+/// How good the ship is, as it is saved. What is new in a later version is at 0.
+@derive(std.Json)
+priv struct SavedFit { steps: Vec<u64>, up: u64, charge: u64, dash: u64 = 0, sipped: u64 = 0, is_burnt: bool = false }
+
+impl std.Json for Fit {
+    fn to_json(x: Fit, mut out: [u8], mut at: u64) {
+        let steps: Vec<u64> = []
+        for i in 0..UPGRADES { steps.push(x.steps[i]) }
+        std.Json.to_json(SavedFit { steps: move steps, up: x.up, charge: x.charge, dash: x.dash, sipped: x.sipped, is_burnt: x.is_burnt }, mut out, mut at)
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Fit fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Fit fails { std.json.Bad } {
+        let one: SavedFit = std.Json.from_json_at(bytes, mut at, depth)?
+        let fit = Fit.new()
+        for i in 0..UPGRADES { fit.steps[i] = one.steps.get_cloned(i) ?? 0 }
+        fit.up = one.up
+        fit.charge = one.charge
+        fit.dash = one.dash
+        fit.sipped = one.sipped
+        fit.is_burnt = one.is_burnt
+        fit
+    }
+    fn absent() -> Fit fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "how good the ship is", found: std.json.Token.Open } }
 }

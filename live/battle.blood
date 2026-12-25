@@ -33,18 +33,21 @@ pub struct Space {
     pub bosses: Vec<Boss>
     pub brought: u64
     pub fires: Vec<Fire>
-    /// How many crates ever came on board, and how many were opened.
+    /// How many crates ever came on board, how many were opened, and what the crew votes on now, or did the last time.
     pub made: u64
     pub opened: u64
+    pub vote: Vote = Vote.new()
+    /// How often a wave went out from the ship (`push_away`), for the page to draw.
+    pub waves: u64 = 0
 }
 
 /// Something that rests at a place on board, or a ship.
-pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 } }
+pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0, load: 0 } }
 
 pub fn Space.new(seed: u64) -> Space {
     let s = Space {
         seed, time: 0, over: 0, still: 0, bodies: [resting(SHIP, 0.0, 0.0)], hull: HULL, fit: Fit.new(), score: Score.new(), guns: [], cannon: Cannon.new(), shells: [], shots: 0, sparks: []
-        swarm: [], bred: 0, bosses: [], brought: 0, fires: [], made: 0, opened: 0
+        swarm: [], bred: 0, bosses: [], brought: 0, fires: [], made: 0, opened: 0, vote: Vote.new(), waves: 0
     }
     for i in 0..CANS { s.bodies.push(resting(CAN + i, RACK[i].x, RACK[i].y)) }
     for k in 0..GUNNERS.len() { s.guns.push(Gun.new(outward(k))) }
@@ -66,6 +69,7 @@ pub fn Space.crew(s: Space) -> u64 {
 /// Moves everything on by one moment.
 pub fn step(mut s: Space) {
     if s.still > 0 {
+        s.hold_vote()
         s.still -= 1
         return
     }
@@ -86,7 +90,8 @@ pub fn step(mut s: Space) {
         s.move_bosses(ship)
         s.weather(ship)
         s.repair()
-        s.fit.charge_up()
+        s.keep_fit()
+        s.afterburn(ship)
     }
     s.move_swarm(ship)
     s.move_shells(ship)
@@ -94,6 +99,9 @@ pub fn step(mut s: Space) {
     s.spray()
     s.burn()
     s.breathe()
+    s.sip()
+    s.rise()
     s.deliver()
+    haul(mut s.bodies, s.fit)
     run(mut s.bodies, s.fit)
 }

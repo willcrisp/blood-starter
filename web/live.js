@@ -9,6 +9,7 @@
 // What happens in a room, and how pages stay together, is in the `live` folder, in Blood. This file only moves bytes, and gives each area its part of the numbers to read.
 
 import { readBosses, readPlaces } from "./bosses.js";
+import { readVote } from "./cards.js";
 import { readCrates } from "./crates.js";
 import { readFires } from "./fire.js";
 import { readGuns, readShells } from "./guns.js";
@@ -110,16 +111,16 @@ class Room {
     });
   }
 
-  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, or 1 at the cannon, to load it. */
+  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, or 1 at the cannon, to load it. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
   push(x, y, grab = false, work = false, pick = 0) {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, shells, swarm, bosses, places, fires, made, opened, score }`. `over` counts the moments since the end, `still` is for how many more
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, shells, swarm, bosses, places, fires, made, opened, vote, waves, score }`. `over` counts the moments since the end, `still` is for how many more
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. The rest is in the files that read it. */
   space = null;
 
-  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, isUp, pick }]`, also what lies around on board, and the ship. Call it for every frame, because it also
+  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, isUp, pick, load }]`, also what lies around on board, and the ship. Call it for every frame, because it also
    * moves them. `now` is when the frame shows, which `requestAnimationFrame` says. With `performance.now()`, everything would tremble. */
   draw(now) {
     const bytes = this.#take(blood.live_draw(this.#room, now)), n = new Float32Array(bytes.buffer), all = [];
@@ -130,13 +131,15 @@ class Room {
     // The same order as in `put_space` in live/sight.blood. JavaScript goes through this from the top, too.
     this.space = {
       seconds: next(), over: next(), still: next(), hull: next(), heading: next(), storm: next(),
-      fit: { engines: next(), shield: next(), hull: next(), up: next(), mostHull: next(), charge: next() },
+      // `steps` is how far each upgrade is, in the order of `UPGRADES` in web/upgrades.js.
+      fit: { steps: Array.from({ length: 17 }, next), up: next(), mostHull: next(), dash: next(), charge: next(), isBurnt: next() === 1 },
       ...readGuns(next),
       shells: readShells(next), swarm: readSwarm(next), bosses: readBosses(next), places: readPlaces(next), fires: readFires(next),
       ...readCrates(next),
+      vote: readVote(next), waves: next(),
       score: { kills: next(), bosses: next(), lost: next() },
     };
-    while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next() });
+    while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next(), load: next() });
     return all;
   }
 

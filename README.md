@@ -7,7 +7,7 @@ A small, clean start for apps and games that several people are in at the same t
 
 **Outside,** there is no top speed: the ship gets faster while the engines burn, flies on when they don't, and turns quickly enough to dodge. The storm around it eats the hull. A swarm comes all the time, larger every minute, and at 5, 10, 15, 20 and 25 minutes someone large. Beating the last one, the leviathan, wins the run. Each has one big attack, and one way to get out of it. Places on the map have guards of their own, who leave crates, and who can be outrun. The one bar at the top is what the ship still takes, and at 0 the run is lost.
 
-**The ship gets better during a run.** Beaten bosses leave crates, which come in through the airlock. Someone carries each to where it should help: the engine room for the ship, the workstation for the guns, or the helm for the crew. Shells start fires now and then, which burn away the hull, spread slowly, and keep everyone from a gun or the helm that burns, until someone comes with an extinguisher. Those fill up again in their rack.
+**The ship gets better during a run.** Beaten bosses leave crates, which come in through the airlock. Someone carries each to where it should help: the engine room for the ship, the workstation for the guns, or the helm for the crew, or throws it to someone who is nearer. Then everything stops, three cards come out, and everyone has a vote. Shells start fires now and then, which burn away the hull, spread slowly, and keep everyone from a gun or the helm that burns, until someone comes with an extinguisher. Those fill up again in their rack.
 
 This is being built: [docs/survival.md](docs/survival.md) says what is there and what isn't yet.
 
@@ -62,7 +62,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/` | The rules. No sockets, clocks or files, so all of it can be tested. |
 | `live/battle.blood` | `Space`, which is everything in a run, and `step`, which is the whole game in one place. **Read it first.** |
 | `live/space.blood`, `live/ship.blood` | What moves on board and how the ship flies, and where its rooms and posts are |
-| `live/storm.blood`, `health.blood`, `guns.blood`, `cannon.blood`, `shells.blood`, `swarm.blood`, `bosses.blood`, `fire.blood`, `crates.blood`, `fit.blood`, `score.blood` | One part of the game each |
+| `live/storm.blood`, `health.blood`, `guns.blood`, `cannon.blood`, `shells.blood`, `swarm.blood`, `bosses.blood`, `fire.blood`, `crates.blood`, `vote.blood`, `fit.blood`, `powers.blood`, `gun_cards.blood`, `score.blood` | One part of the game each |
 | `live/sight.blood` | How all of that is packed, 20 times a second |
 | `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
 | `live/room.blood`, `live/view.blood` | A room on the server, and what one page knows of it |
