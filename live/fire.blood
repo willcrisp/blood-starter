@@ -86,14 +86,17 @@ pub fn Space.spray(mut s: Space) {
         // Always a whole hundredth, as it is sent.
         s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM
         let way = way_of(me.push)
+        let doused: u64 = 0
         for one in mut s.fires {
             let x = one.x - me.x
             let y = one.y - me.y
             let far = (x * x + y * y).sqrt()
             if far > SPRAY_REACH || far > CLOSE && x * way.x + y * way.y < far * ASIDE_FOAM { continue }
             if room_at(one.x, one.y) != room_at(me.x, me.y) && !is_clear(Spot { x: me.x, y: me.y }, Spot { x: one.x, y: one.y }) { continue }
+            if one.size > 0 && one.size <= SPRAY { doused += 1 }
             one.size -= std.num.min(one.size, SPRAY)
         }
+        s.credit(me.id, .Douse, doused)
     }
     s.refill()
 }
