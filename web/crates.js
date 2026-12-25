@@ -31,8 +31,10 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
       c.beginPath();
       c.arc(x, y, 1.3, 0, 7);
       c.fill();
-      drawSign("crate", x, y, 1.4, isWanted ? "#fff" : "#eadccb90");
-      drawRing(x, y, 1.3, isWanted, isWanted);
+      // Without a crate, one can still work at that of the guns.
+      const isBench = name === "Guns" && !isWanted;
+      drawSign(isBench ? "bench" : "crate", x, y, 1.4, isWanted ? "#fff" : isBench ? "#eadccb" : "#eadccb90");
+      drawRing(x, y, 1.3, isWanted, isWanted || isBench);
       // Slowly, because only what is urgent blinks.
       if (isWanted) drawRing(x, y, 1.75 + (isStill() ? 0 : 0.2 * Math.sin(now / 300)), false);
       c.font = "1.3px Anton, sans-serif";

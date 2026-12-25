@@ -14,9 +14,11 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | What moves on board, and how the ship flies | `live/space.blood` | `web/crew.js`, `web/spring.js` | `run`, `fly` |
 | Storm and clock | `live/storm.blood` | `web/storm.js`, `web/clock.js` | `storm_at`: how far away the storm is at each moment |
 | Health and repair | `live/health.blood` | `web/clock.js`, `web/damage.js` | All damage to our ship goes through `Space.harm`, all repair through `Space.mend` |
-| Side guns | `live/guns.blood` | `web/guns.js` | `Space.work_gun`, and `MAKES` on the page |
-| Cannon | `live/cannon.blood` | `web/guns.js` | `Space.work_cannon`, `Space.blow` |
-| Shells and hits | `live/shells.blood` | `web/guns.js` | `Space.throw`, `Space.throw_at`, `Space.land` |
+| Side guns | `live/guns.blood` | `web/guns.js` | `Space.work_gun`. `Stats` are what every gun can have, a `GunPath` is what one make has for itself, and a gun keeps those of all four. `Space.work_bench` changes the make at the workstation (`web/bench.js`). What just happened and is only there to be seen is a `Spark` (`Flash`) |
+| Cannon | `live/cannon.blood` | `web/guns.js` | `Space.work_cannon`, `Space.go_off` for a shell that blows up, `Cannon.is_right` for the timed reload |
+| Black hole | `live/hole.blood` | `web/hole.js` | `Space.open_hole`, `Space.move_holes`. Whatever is loose in space asks `Space.tug` |
+| Fire, shocks and cracks on enemies | `live/woe.blood` | `web/woe.js` | A `Woe` is in each small one and each boss. `weakness` is in all damage, and whoever moves someone multiplies by `speed` |
+| Shells and hits | `live/shells.blood` | `web/guns.js` | `Space.throw`, `Space.throw_at`, `Space.land`, and `Space.fire` for one that can do more |
 | Swarm | `live/swarm.blood` | `web/swarm.js` | `traits_of` has what each kind is like, `COMES_AT` when it joins, and `wanted_at` how many there are. A new `Breed` also needs a row in `number_of_breed`, `breed_of`, and `BREEDS` on the page. All damage to them goes through `Space.hurt`, or `Space.hurt_through` for what armor doesn't stop. What they do when they die is in `Space.sweep_swarm`. `Space.hatch` lets some out anywhere |
 | Scrap and levels | `live/scrap.blood` | `web/scrap.js` | `Space.leave_scrap` and `Space.scatter` leave some in space, `Space.gather` takes it in. Each full bar is a level for the whole ship: `Space.gun_strength`, by which every gun multiplies its damage, and `Fit.most_hull` |
 | Bosses | `live/bosses.blood` | `web/bosses.js` | `Space.bring` puts one in space, timed or waiting at a place. `COMING` is when, `build_of` what each is like. All damage to them goes through `Space.wound`, or `Space.wound_at` when one knows where it hit. More below. |
@@ -32,7 +34,7 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 
 ## Not built yet
 
-These have a place to go, and nothing in it: cards for each gun (`live/gun_cards.blood` is a stand-in), the cannon's own upgrades, and the 5-player ship. Numbers for how hard it is are a first guess.
+This has a place to go, and nothing in it: the 5-player ship. Numbers for how hard it is are a first guess.
 
 **Everything can stand still.** While `Space.still` is above 0, `step` only counts it down: no clock, no shells, nobody walks. The page has it as `space.still`, in seconds. What people push still arrives, and that is how they vote: `Space.hold_vote` reads `pick` before the `return` at the top of `step`.
 

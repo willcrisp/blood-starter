@@ -1,0 +1,399 @@
+/// The guns at the sides and the cannon, on their own paths: what each upgrade changes, switching, the cards, the timed reload and the black hole.
+namespace live
+
+const UP: f64 = -1.570_796_326_794_896_6
+const SHOOTS: Push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 }
+const WORKS: Push = Push { x: 15, y: 15, grab: false, work: true, pick: 0 }
+
+/// Someone at the upper gun, which is of a make, on its path as far as this.
+priv fn at_gun(make: Make, path: GunPath) -> Space {
+    let s = alone(GUNNERS[0])
+    s.guns[0].mount(make)
+    s.guns[0].set_path(make, path)
+    s
+}
+/// Small ones at places before the upper gun: how far ahead and how far aside each is.
+priv fn crowd(mut s: Space, all: Vec<Spot>, hull: u64) {
+    s.swarm = []
+    // Those that come by themselves have other numbers.
+    s.bred = 1000
+    for i in 0..all.len() {
+        let at = to_space(s.find(SHIP), PIVOTS[0].x + all[i].y, PIVOTS[0].y - all[i].x)
+        s.swarm.push(Small { id: i, breed: .Tick, x: at.x, y: at.y, vx: 0.0, vy: 0.0, hull, does: .Fly, left: 0 })
+    }
+}
+/// The gun shoots for so many moments, while everyone stays where they are. The rail gun lets go at the end of its charge.
+priv fn holds(mut s: Space, push: Push, moments: u64) {
+    for _i in 0..moments {
+        says(mut s, if s.guns[0].make == .Rail && s.guns[0].load >= RAIL_CHARGE { WORKS } else { push })
+        let was = s.swarm.clone()
+        s.hull = s.fit.most_hull()
+        step(mut s)
+        // None that come by themselves, and nobody moves.
+        s.swarm.retain { one => was.any({ old => old.id == one.id }) }
+        for one in mut s.swarm {
+            for old in was { if old.id == one.id {
+                one.x = old.x
+                one.y = old.y
+                one.vx = 0.0
+                one.vy = 0.0
+            } }
+        }
+    }
+}
+priv fn left_of(s: Space, id: u64) -> u64 {
+    for one in s.swarm { if one.id == id { return one.hull } }
+    0
+}
+const MANY: u64 = 1_000_000
+
+test "plain steps: more damage, faster, more crits, and more rounds, and nothing has an upper limit" {
+    let before: u64 = 0
+    for what in [99u64, 0, 1, 2, 3, 4, 6] {
+        for make in [Make.Gatling, .Rail, .Lightning, .Flame] {
+            let s = at_gun(make, NO_GUN_PATH)
+            let other = at_gun(make, NO_GUN_PATH)
+            for _i in 0..30u64 { if what < 10 { other.guns[0].stats.raise(what) } }
+            if what == 3 {
+                // Crits have to come at all.
+                for _i in 0..5u64 {
+                    s.guns[0].stats.raise(2)
+                    other.guns[0].stats.raise(2)
+                }
+            }
+            crowd(mut s, [Spot { x: 25.0, y: 0.0 }, Spot { x: 25.0, y: 5.0 }], MANY)
+            crowd(mut other, [Spot { x: 25.0, y: 0.0 }, Spot { x: 25.0, y: 5.0 }], MANY)
+            holds(mut s, SHOOTS, 90)
+            holds(mut other, SHOOTS, 90)
+            let mine = MANY * 2 - left_of(s, 0) - left_of(s, 1)
+            let theirs = MANY * 2 - left_of(other, 0) - left_of(other, 1)
+            assert mine > 0
+            // Wider flames and a wider shot of the rail gun only hit more of them, and here are only two.
+            if what < 10 && !(what == 6 && (make == .Rail || make == .Flame)) { assert theirs > mine } else { before += mine }
+        }
+    }
+    assert before > 0
+}
+
+test "the Gatling: crits get likelier on one target, crits go off, rounds bounce and go through, and the shredder never gets hot" {
+    let s = at_gun(.Gatling, GunPath { one: 4, two: 0, three: 0 })
+    crowd(mut s, [Spot { x: 30.0, y: 0.0 }], MANY)
+    holds(mut s, SHOOTS, 60)
+    assert s.guns[0].streak == ZEROED_MOST && s.guns[0].mark == 0
+    // Rounds bounce to someone who isn't in front of it.
+    let aside: Vec<Spot> = [Spot { x: 30.0, y: 0.0 }, Spot { x: 30.0, y: 18.0 }]
+    let plain = at_gun(.Gatling, NO_GUN_PATH)
+    let bounces = at_gun(.Gatling, GunPath { one: 0, two: 0, three: 1 })
+    crowd(mut plain, aside, MANY)
+    crowd(mut bounces, aside, MANY)
+    holds(mut plain, SHOOTS, 60)
+    holds(mut bounces, SHOOTS, 60)
+    assert left_of(plain, 1) == MANY && left_of(bounces, 1) < MANY
+    // Crits hurt those around.
+    let bursts = at_gun(.Gatling, GunPath { one: 0, two: 2, three: 0 })
+    for _i in 0..5u64 { bursts.guns[0].stats.raise(2) }
+    crowd(mut bursts, [Spot { x: 30.0, y: 0.0 }, Spot { x: 30.0, y: 7.0 }], MANY)
+    holds(mut bursts, SHOOTS, 60)
+    assert left_of(bursts, 1) < MANY
+    // Through one, to the one behind it
+    let through = at_gun(.Gatling, NO_GUN_PATH)
+    through.guns[0].stats.raise(5)
+    let behind: Vec<Spot> = [Spot { x: 20.0, y: 0.0 }, Spot { x: 40.0, y: 0.0 }]
+    let stops = at_gun(.Gatling, NO_GUN_PATH)
+    crowd(mut through, behind, MANY)
+    crowd(mut stops, behind, MANY)
+    holds(mut through, SHOOTS, 50)
+    holds(mut stops, SHOOTS, 50)
+    assert left_of(through, 1) < MANY && left_of(stops, 1) == MANY && left_of(through, 0) == left_of(stops, 0)
+    let shredder = at_gun(.Gatling, GunPath { one: 3, two: 3, three: 2, is_full: true })
+    crowd(mut shredder, [Spot { x: 30.0, y: 0.0 }], MANY)
+    holds(mut shredder, SHOOTS, 400)
+    assert shredder.guns[0].heat == 0 && shredder.guns[0].frenzy > 50
+}
+
+test "the rail gun: each it goes through adds damage, weak spots, more shots for a charge, and the lance comes back" {
+    let row: Vec<Spot> = [Spot { x: 20.0, y: 2.0 }, Spot { x: 30.0, y: 2.0 }, Spot { x: 40.0, y: 2.0 }, Spot { x: 200.0, y: 2.0 }]
+    let once = at_gun(.Rail, NO_GUN_PATH)
+    crowd(mut once, row, MANY)
+    holds(mut once, SHOOTS, 60)
+    let plain = MANY - left_of(once, 0)
+    assert plain > 0 && left_of(once, 2) == left_of(once, 0) && left_of(once, 3) == MANY
+    let skewer = at_gun(.Rail, GunPath { one: 2, two: 0, three: 0 })
+    crowd(mut skewer, row, MANY)
+    holds(mut skewer, SHOOTS, 60)
+    assert MANY - left_of(skewer, 0) == plain && MANY - left_of(skewer, 1) == plain * 150 / 100 && MANY - left_of(skewer, 2) == plain * 2
+    let weak = at_gun(.Rail, GunPath { one: 0, two: 1, three: 0 })
+    crowd(mut weak, [Spot { x: 20.0, y: 0.0 }, Spot { x: 30.0, y: 2.0 }], MANY)
+    holds(mut weak, SHOOTS, 60)
+    assert MANY - left_of(weak, 0) == (MANY - left_of(weak, 1)) * 2
+    let twice = at_gun(.Rail, GunPath { one: 0, two: 0, three: 1 })
+    crowd(mut twice, row, MANY)
+    holds(mut twice, SHOOTS, 66)
+    assert MANY - left_of(twice, 0) >= plain * 2
+    let lance = at_gun(.Rail, GunPath { one: 0, two: 0, three: 0, is_full: true })
+    crowd(mut lance, row, MANY)
+    holds(mut lance, SHOOTS, 47)
+    let first = left_of(lance, 3)
+    holds(mut lance, WORKS, 12)
+    assert first < MANY && left_of(lance, 3) < first
+}
+
+test "lightning: more jumps, shocked ones take more from every gun and can't move, and the tempest goes on from the dead" {
+    let row: Vec<Spot> = []
+    for i in 0..8u64 { row.push(Spot { x: 25.0 + i.to_f64() * 9.0, y: 0.0 }) }
+    let plain = at_gun(.Lightning, NO_GUN_PATH)
+    crowd(mut plain, row, MANY)
+    holds(mut plain, SHOOTS, 30)
+    assert left_of(plain, 2) < MANY && left_of(plain, 3) == MANY
+    let forks = at_gun(.Lightning, GunPath { one: 2, two: 0, three: 0 })
+    crowd(mut forks, row, MANY)
+    holds(mut forks, SHOOTS, 30)
+    assert left_of(forks, 6) < MANY && left_of(forks, 7) == MANY
+    let shocks = at_gun(.Lightning, GunPath { one: 0, two: 2, three: 0 })
+    crowd(mut shocks, row, MANY)
+    holds(mut shocks, SHOOTS, 30)
+    assert shocks.swarm[0].woe.weakness() == 100 + 2 * CONDUCTS
+    let was = shocks.swarm[0].hull
+    shocks.hurt(0, 100)
+    assert was - shocks.swarm[0].hull == 140
+    let stuns = at_gun(.Lightning, GunPath { one: 0, two: 0, three: 1 })
+    crowd(mut stuns, row, MANY)
+    holds(mut stuns, SHOOTS, 15)
+    assert stuns.swarm.any({ one => one.woe.speed() == 0.0 })
+    // The first dies, and those at its sides get it, further away than the bolt goes by itself.
+    let tempest = at_gun(.Lightning, GunPath { one: 0, two: 0, three: 0, is_full: true })
+    crowd(mut tempest, row, 100)
+    holds(mut tempest, SHOOTS, 12)
+    assert tempest.score.kills == 8
+}
+
+test "flames: more of them on one, they spread when someone dies, slow down, and the furnace is all around the ship" {
+    let near: Vec<Spot> = [Spot { x: 20.0, y: 0.0 }]
+    let plain = at_gun(.Flame, NO_GUN_PATH)
+    crowd(mut plain, near, MANY)
+    holds(mut plain, SHOOTS, 60)
+    assert plain.swarm[0].woe.fires == 1 && plain.swarm[0].woe.speed() == 1.0
+    let sticks = at_gun(.Flame, GunPath { one: 2, two: 0, three: 1 })
+    crowd(mut sticks, near, MANY)
+    holds(mut sticks, SHOOTS, 60)
+    assert sticks.swarm[0].woe.fires == 7 && sticks.swarm[0].woe.speed() < 0.6
+    // It burns on after that.
+    let was = left_of(sticks, 0)
+    holds(mut sticks, WORKS, 30)
+    assert left_of(sticks, 0) < was
+    holds(mut sticks, WORKS, 60)
+    assert sticks.swarm[0].woe.burn == 0 && sticks.swarm[0].woe.speed() == 1.0
+    // One burns to death next to another that no flame gets to.
+    let spreads = at_gun(.Flame, GunPath { one: 0, two: 1, three: 0 })
+    crowd(mut spreads, [Spot { x: 30.0, y: 0.0 }, Spot { x: 42.0, y: 0.0 }], 500)
+    holds(mut spreads, SHOOTS, 60)
+    assert left_of(spreads, 0) == 0 && left_of(spreads, 1) < 500
+    // Behind the ship, below it, where it doesn't point
+    let furnace = at_gun(.Flame, GunPath { one: 0, two: 0, three: 0, is_full: true })
+    crowd(mut furnace, [Spot { x: -40.0, y: 0.0 }], MANY)
+    holds(mut furnace, SHOOTS, 40)
+    assert left_of(furnace, 0) < MANY
+}
+
+/// Someone at the cannon, which points up.
+priv fn at_cannon() -> Space {
+    let s = alone(CANNON)
+    for b in mut s.bodies { if b.id == 1 { b.is_up = true } }
+    s.cannon.aim = UP
+    s
+}
+priv fn asks(is: bool) -> Push { Push { x: 15, y: 15, grab: false, work: true, pick: if is { RELOAD } else { 0 } } }
+
+test "the timed reload: right is loaded at once, and strong, wrong waits, and holding the key counts once" {
+    for is_right in [true, false] {
+        let s = at_cannon()
+        says(mut s, SHOOTS)
+        quiet(mut s, 24)
+        assert s.cannon.shots == 0 && s.cannon.to_load() > 0.9 && !s.cannon.is_strong
+        says(mut s, asks(false))
+        let waits: u64 = 0
+        while !s.cannon.is_right() {
+            quiet(mut s, 1)
+            waits += 1
+            assert waits < 150
+        }
+        if !is_right { quiet(mut s, RIGHT + 2) }
+        says(mut s, asks(true))
+        quiet(mut s, 6)
+        assert s.cannon.is_strong == is_right && s.cannon.is_missed == !is_right && s.cannon.shots == (if is_right { CANNON_SHOTS } else { 0 })
+        says(mut s, asks(false))
+        quiet(mut s, CANNON_LOAD)
+        assert s.cannon.shots == CANNON_SHOTS && s.cannon.is_strong == is_right
+        says(mut s, SHOOTS)
+        quiet(mut s, 1)
+        assert s.shells.len() == 1 && s.shells[0].hurts >= CANNON_DAMAGE * (if is_right { STRONG } else { 100 }) / 100
+        // Asked for too early, and still held: that isn't a miss.
+        says(mut s, asks(true))
+        quiet(mut s, 5)
+        assert s.cannon.shots == 0 && !s.cannon.is_missed && !s.cannon.is_strong
+    }
+}
+
+test "the cannon's path: faster turning, more shells, undertow, cluster, cracks, and each shot shoves the ship" {
+    for k in 0..TURN_STEPS + 1 {
+        let s = at_cannon()
+        s.cannon.turning = k
+        says(mut s, Push { x: 30, y: 15, grab: false, work: true, pick: 0 })
+        quiet(mut s, 80)
+        let seconds = 6.283_185 / (s.cannon.aim - UP) * 4.0
+        assert (seconds - [12.0f64, 8.0, 6.0, 4.0][k]).abs() < 0.01
+    }
+    let s = at_cannon()
+    s.cannon.deep = 1
+    s.cannon.fill(false)
+    s.cannon.undertow = 1
+    s.cannon.cluster = 1
+    s.cannon.cracks = 2
+    s.bring(.Sentinel, true, Spot { x: CANNON.x - WIDE / 2.0, y: -70.0 }, MANY, 0)
+    says(mut s, SHOOTS)
+    let shells: u64 = 0
+    let is_cracked = false
+    for _i in 0..60u64 {
+        for b in mut s.bosses {
+            b.x = CANNON.x - WIDE / 2.0
+            b.y = -70.0
+        }
+        quiet(mut s, 1)
+        shells = std.num.max(shells, s.shells.len())
+        if s.bosses[0].woe.weakness() == 150 { is_cracked = true }
+    }
+    assert is_cracked && shells >= 4 && s.find(SHIP).vy > CANNON_KICK * 3.5
+    // The blast brings those together that are too far away to be hit.
+    let pulls = at_cannon()
+    pulls.cannon.undertow = 2
+    crowd(mut pulls, [Spot { x: 70.0, y: -24.0 }, Spot { x: 70.0, y: 24.0 }, Spot { x: 72.0, y: 0.0 }], MANY)
+    let far = (pulls.swarm[0].x - pulls.swarm[1].x).abs()
+    let least = far
+    let at = pulls.swarm[2]
+    pulls.go_off(pulls.find(SHIP), Shell { id: 0, x: at.x, y: at.y, vx: 0.0, vy: 0.0, left: 0, is_ours: true, hurts: 1600, is_big: true, gun: 3, burst: BURST }, .None, 1)
+    for _i in 0..12u64 {
+        step(mut pulls)
+        pulls.swarm.retain { one => one.hull > 1000 }
+        least = std.num.min(least, (pulls.swarm[0].x - pulls.swarm[1].x).abs())
+    }
+    assert pulls.swarm.len() == 3 && least < far * 0.7
+}
+
+test "the black hole: the last shell of a load opens it, the swarm spirals in, their shells bend, and it goes off" {
+    let s = at_cannon()
+    s.cannon.is_full = true
+    says(mut s, SHOOTS)
+    // Shots at nothing go off at the end of their way.
+    quiet(mut s, 24)
+    says(mut s, WORKS)
+    assert s.holes.len() == 0
+    while s.holes.len() == 0 { quiet(mut s, 1) }
+    let at = s.holes[0]
+    s.swarm = []
+    for i in 0..12u64 {
+        let way = i.to_f64() * 0.52
+        s.swarm.push(Small { id: i, breed: .Tick, x: at.x + way.cos() * 45.0, y: at.y + way.sin() * 45.0, vx: 0.0, vy: 0.0, hull: MANY, does: .Fly, left: 0 })
+    }
+    s.throw(at.x - 60.0, at.y - 30.0, 30.0, 0.0, 200, false, 40, false)
+    for _i in 0..50u64 {
+        step(mut s)
+        s.swarm.retain { one => one.hull > 1000 }
+    }
+    assert s.holes.len() == 1 && s.swarm.len() == 12
+    for one in s.swarm { assert (one.x - s.holes[0].x).abs() + (one.y - s.holes[0].y).abs() < 20.0 }
+    assert !s.shells.any({ one => !one.is_ours && one.vy == 0.0 })
+    let tug = s.tug(s.holes[0].x + 30.0, s.holes[0].y)
+    assert tug.x < 0.0 && tug.y.abs() < 0.01
+    for _i in 0..12u64 { step(mut s) }
+    assert s.holes.len() == 0 && s.tug(0.0, 0.0).x == 0.0
+    for one in s.swarm { if one.id < 12 && one.hull > 1000 { assert one.hull < MANY } }
+}
+
+test "switching at the workstation is free, forgets nothing, and only works there" {
+    let s = alone(DROPS[1])
+    s.guns[1].gatling.two = 4
+    s.guns[1].stats.raise(0)
+    let pick = Push { x: 15, y: 15, grab: false, work: true, pick: 6 }
+    says(mut s, pick)
+    quiet(mut s, 2)
+    assert s.guns[1].make == .Rail && s.guns[0].make == .Gatling && s.guns[1].path().steps() == 0 && s.guns[1].stats.damage == 1
+    says(mut s, Push { pick: 5, ..pick })
+    quiet(mut s, 2)
+    assert s.guns[1].make == .Gatling && s.guns[1].path().two == 4
+    let far = alone(SEAT)
+    says(mut far, pick)
+    quiet(mut far, 2)
+    assert far.guns[1].make == .Gatling
+}
+
+test "cards: the first ones choose the guns, then there is one for each weapon, and full power comes once, after eight steps" (random: u64) {
+    let s = Space.new(random % 65_536)
+    let full: u64 = 0
+    for n in 0..120u64 {
+        let cards = s.gun_cards(n)
+        assert cards.len() == 3
+        for i in 0..3u64 {
+            let card = cards[i]
+            assert card < 65_536 && (n < 2) == (card % 100 == MOUNT_CARD)
+            if n < 2 { assert card / 1000 == n } else { assert card / 1000 == i }
+            if card % 100 != FULL_CARD { continue }
+            let steps = if i == CANNON_CARD { s.cannon.steps() } else { s.guns[i].path().steps() }
+            assert steps >= FULL_GUN_AFTER && !(if i == CANNON_CARD { s.cannon.is_full } else { s.guns[i].path().is_full })
+            full += 1
+        }
+        s.take_gun_card(cards[pick(random % 65_536 + n, 5, 3)])
+        assert n >= 2 || s.guns[n].is_chosen && s.guns[n].path().steps() == 1
+        assert s.cannon.turning <= TURN_STEPS && s.cannon.fits() && s.guns[0].fits() && s.guns[1].fits()
+    }
+    assert full > 0 && s.guns[0].path().is_full && s.guns[1].path().is_full && s.cannon.is_full
+}
+
+/// A run late on, with everyone at the guns, all of them with random upgrades, and a crowd.
+priv fn late(random: u64) -> Space {
+    let s = Space.new(random % 65_536)
+    s.time = MINUTE * 22
+    for n in 0..45u64 {
+        let cards = s.gun_cards(n)
+        s.take_gun_card(cards[pick(s.seed + n, 9, 3)])
+    }
+    let r = pick(s.seed, 11, 16)
+    s.guns[0].mount(make_of(r % 4))
+    s.guns[1].mount(make_of(r / 4))
+    for i in 0..3u64 {
+        let at = if i < 2 { GUNNERS[i] } else { CANNON }
+        let one = resting(i + 1, at.x, at.y)
+        one.is_up = i == 2
+        s.bodies.push(one)
+    }
+    s.bring(.Sentinel, true, Spot { x: 0.0, y: -90.0 }, 1_000_000, 0)
+    for i in 0..200u64 {
+        let is_on = i % 70 < 62
+        for b in mut s.bodies { if b.id < SHIP { b.push = Push { x: (pick(s.seed + i / 20, b.id, 31)).to_u8(), y: 15, grab: is_on, work: true, pick: if i % 50 == 0 { 1 } else { 0 } } } }
+        s.hull = s.fit.most_hull()
+        step(mut s)
+    }
+    s
+}
+
+test "with all of it at once, what is sent and what is saved comes out as it was, and the page guesses right for a while" (random: u64) {
+    let s = late(random)
+    let bytes = std.bytes.Bytes.new()
+    push_space(mut bytes, s)
+    let .Some(it) = read_space(bytes, 0) else { assert false }
+    let again = std.bytes.Bytes.new()
+    push_space(mut again, it)
+    assert bytes.view_of() == again.view_of()
+    for _i in 0..6u64 {
+        step(mut s)
+        step(mut it)
+    }
+    assert s.time == it.time && s.guns[0].load == it.guns[0].load && s.guns[1].heat == it.guns[1].heat && s.cannon.load == it.cannon.load
+    let text = std.json.encode(s)
+    let saved: Result<Space, std.json.Bad> = try std.json.decode<Space>(text)
+    let .Ok(back) = saved else { assert false }
+    let one = std.bytes.Bytes.new()
+    let two = std.bytes.Bytes.new()
+    push_space(mut one, s)
+    push_space(mut two, back)
+    assert one.view_of() == two.view_of()
+}

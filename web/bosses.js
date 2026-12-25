@@ -5,6 +5,7 @@ import { el } from "./kit.js";
 import { isStill, load } from "./paint.js";
 import { DEEP, WIDE } from "./ship.js";
 import { boom, hit, play } from "./sound.js";
+import { readWoe, woes } from "./woe.js";
 
 /** The kinds, in the order of `Kind` in live/bosses.blood, and how they are called, as in docs/world.md. */
 const KINDS = ["raider", "sentinel", "nest", "maw", "leviathan"], NAMES = { raider: "Raider", sentinel: "Sentinel", nest: "Ticks", maw: "Maw", leviathan: "Leviathan" };
@@ -36,7 +37,7 @@ const pictureOf = (part) => (part[3] ??= load(part[0] === "maw-asleep" ? "maw-as
  * that is over, `way` where it goes, `reach` how far the beam gets or how wide the ring is, and `parts` what is left of each sac or piece. */
 export const readBosses = (next) => Array.from({ length: next() }, () => ({
   id: next(), kind: KINDS[next()], isTimed: next() === 1, isAwake: next() === 1, x: next(), y: next(), vx: next(), vy: next(), angle: next(), hull: next(), at: { x: next(), y: next() },
-  size: next(), act: next(), done: next(), way: next(), reach: next(), parts: [next(), next(), next(), next(), next()],
+  size: next(), act: next(), done: next(), way: next(), reach: next(), parts: [next(), next(), next(), next(), next()], woe: readWoe(next),
 }));
 /** The places, which stay where they are in space. */
 export const readPlaces = (next) => Array.from({ length: next() }, () => ({ what: next(), x: next(), y: next(), isGuarded: next() === 1 }));
@@ -65,8 +66,11 @@ export function burningAt(boss) {
   return [boss.x + Math.cos(boss.angle) * far - Math.sin(boss.angle) * aside, boss.y + Math.sin(boss.angle) * far + Math.cos(boss.angle) * aside];
 }
 
-export function bosses(main, view, { halo }) {
-  const { c } = view;
+/** How far around its middle each burns. */
+const BURNS = { raider: 13, sentinel: 15, nest: 9, maw: 12, leviathan: 11 };
+
+export function bosses(main, view, { halo, jag }) {
+  const { c } = view, drawWoe = woes(c, { jag });
   /** When each of them was last alive. */
   const shown = new Map();
   const light = (draw) => {
@@ -111,6 +115,7 @@ export function bosses(main, view, { halo }) {
     const shakes = kind === "maw" && act === 2 && !isStill() ? 0.35 : 0;
     part(foe.parts.all, x + Math.sin(now / 23) * shakes, y + Math.cos(now / 19) * shakes, angle, size * (kind === "maw" && act === 2 ? 1.05 : 1));
     if (!(hull > 0)) return;
+    drawWoe(boss.woe, x, y, BURNS[kind] * size, id, now);
     // The warm spot, where a shell does the most. A mouth that is open is all of it.
     const [hx, hy, reach] = foe.heat, opens = kind === "maw" ? (act === 1 ? done : act === 2 ? 1 : 0) : 0, [wx, wy] = [x + (hx * Math.cos(angle) - hy * Math.sin(angle)) * size, y + (hx * Math.sin(angle) + hy * Math.cos(angle)) * size];
     halo(wx, wy, reach * size * (2.6 + opens * 2), "#ff6a2c", 0.3 + 0.08 * Math.sin(now / 420) + opens * 0.35);

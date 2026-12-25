@@ -68,15 +68,15 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
 
 /// Whether this version can go on with it.
 priv fn Space.fits(mut s: Space) -> bool {
-    if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
-    if s.swarm.len() > SMALLS || s.scraps.len() > SCRAPS || s.fit.level > LEVELS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
+    if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || !s.cannon.fits() { return false }
+    if s.swarm.len() > SMALLS || s.scraps.len() > SCRAPS || s.fit.level > LEVELS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || s.holes.len() > HOLES { return false }
     for b in s.bosses {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.way, b.ring, b.home.x, b.home.y] { if !is_sound(x) { return false } }
         if b.act > 2 || b.left > 65_535 || b.place > PLACES_AROUND || b.kind == .Leviathan && b.ring < 1.0 { return false }
     }
     for i in 0..UPGRADES { if s.fit.steps[i] > most_steps(i) { return false } }
     if s.fit.up > 255 || s.fit.charge > CHARGE || s.fit.dash > DASH_LOAD || s.waves > 255 || s.still > VOTING + READY || !s.vote.fits() { return false }
-    for gun in s.guns { if !is_sound(gun.aim) || gun.steps[0] > STEPS || gun.steps[1] > STEPS || gun.steps[2] > STEPS { return false } }
+    for gun in s.guns { if !gun.fits() { return false } }
     for b in mut s.bodies {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin, b.breath] { if !is_sound(x) { return false } }
         if b.id > 65_535 || b.load > 100 { return false }
@@ -85,23 +85,6 @@ priv fn Space.fits(mut s: Space) -> bool {
     }
     s.sparks = []
     s.bodies.any({ b => b.id == SHIP })
-}
-
-/// A gun, as it is saved: the parts in a list, which `std.Json` can write by itself.
-@derive(std.Json)
-priv struct SavedGun { aim: f64, heat: u64, is_jammed: bool, load: u64, make: Make, steps: Vec<u64> }
-
-impl std.Json for Gun {
-    fn to_json(x: Gun, mut out: [u8], mut at: u64) {
-        std.Json.to_json(SavedGun { aim: x.aim, heat: x.heat, is_jammed: x.is_jammed, load: x.load, make: x.make, steps: [x.steps[0], x.steps[1], x.steps[2]] }, mut out, mut at)
-    }
-    fn from_json(bytes: [u8], mut at: u64) -> Gun fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
-    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Gun fails { std.json.Bad } {
-        let one: SavedGun = std.Json.from_json_at(bytes, mut at, depth)?
-        let step = [one.steps.get_cloned(0) ?? 0, one.steps.get_cloned(1) ?? 0, one.steps.get_cloned(2) ?? 0]
-        Gun { aim: one.aim, heat: one.heat, is_jammed: one.is_jammed, load: one.load, make: one.make, steps: step }
-    }
-    fn absent() -> Gun fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a gun", found: std.json.Token.Open } }
 }
 
 /// How good the ship is, as it is saved. What is new in a later version is at 0.

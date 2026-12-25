@@ -42,6 +42,8 @@ pub struct Boss {
     pub place: u64 = 0
     /// For how many moments it has been after us.
     pub seen: u64 = 0
+    /// What our guns did to it (`woe.blood`)
+    pub woe: Woe = NO_WOE
 }
 
 /// What a kind is like: `long` and `deep` say how far it reaches from `mid`, which is on the line from its tail to its head, and `heat` is its warm spot, `hot` wide. All of it counts from what it turns
@@ -585,8 +587,10 @@ pub fn Space.wound_at(mut s: Space, k: u64, x: f64, y: f64, damage: u64) {
     s.wound_part(k, part, damage)
 }
 
-priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, damage: u64) {
+/// All damage to them ends here, and what our guns did to one before counts.
+priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, hits: u64) {
     let b = s.bosses[k]
+    let damage = hits * b.woe.weakness() / 100
     let less = std.num.min(b.hull, damage)
     b.hull -= less
     s.drink(less)
@@ -670,6 +674,7 @@ priv fn push_bosses(mut out: std.bytes.Bytes, s: Space) {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.way, b.ring] { push_exact(mut out, x) }
         out.push_u32_le(b.hull.to_u32())
         for i in 0..PARTS_OF_BOSS { out.push_u32_le(b.parts.left(i).to_u32()) }
+        push_woe(mut out, b.woe)
     }
 }
 
@@ -707,6 +712,7 @@ priv fn read_bosses(bytes: [u8], mut at: u64, mut s: Space) {
             b.ring = read_exact(bytes, mut at)
             b.hull = read_long(bytes, mut at)
             for i in 0..PARTS_OF_BOSS { b.parts.set(i, read_long(bytes, mut at)) }
+            b.woe = read_woe(bytes, mut at)
         }
         s.bosses.push(b)
     }
@@ -735,6 +741,7 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put(mut out, b.way - f.ship.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
         put(mut out, if is_ring { b.ring - widens * f.early } else if b.act == 2 && b.kind == .Sentinel { b.beam(s, f.ship).0 } else { 0.0 })
         for i in 0..PARTS_OF_BOSS { put(mut out, b.parts.left(i).to_f64() / std.num.max(b.most / part_share(b.kind), 1).to_f64()) }
+        put_woe(mut out, b.woe)
     }
     put_n(mut out, PLACES_AROUND)
     for i in 0..PLACES_AROUND {

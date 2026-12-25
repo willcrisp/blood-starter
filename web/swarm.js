@@ -4,6 +4,7 @@
 
 import { glows } from "./fire.js";
 import { load, turn } from "./paint.js";
+import { readWoe, woes } from "./woe.js";
 
 /** From straight above, with the front to the right: `art/npcs` makes them. So many pixels for a unit as large as they are here, the pixel that they turn around, and what glows: which light, where, how far and how strong. `fed` lies over a tick while it digests.
  * `edge` is how far one reaches, `reach` in `traits_of` in live/swarm.blood, with their legs a bit further out, and `blast` how large it blows up. One that `spins` turns all the time, and does not look where it flies. */
@@ -23,12 +24,12 @@ const BLINKS = 2.5;
 /** The numbers of the small ones, in the order of `put_swarm` in Blood. `hull` is how much of it is left, up to 1, and `angle` where a shieldback looks. */
 export const readSwarm = (next) => Array.from({ length: next() }, () => {
   const one = { id: next(), breed: next(), x: next(), y: next(), vx: next(), vy: next(), hull: next() }, does = next();
-  return { ...one, isDigesting: does === 1, isHolding: does === 2, angle: next() };
+  return { ...one, isDigesting: does === 1, isHolding: does === 2, angle: next(), woe: readWoe(next) };
 });
 
 /** `view` is what `hold.js` says about the screen. */
-export function swarm(view) {
-  const { c } = view;
+export function swarm(view, paint) {
+  const { c } = view, drawWoe = woes(c, paint);
   /** For each of them, which way it looks, what was left of it in the last frame, and when it was hit. */
   const seen = new Map();
   let last = 0;
@@ -93,6 +94,7 @@ export function swarm(view) {
           c.drawImage(glows.ember, -8, -8, 16, 16);
         }
         c.restore();
+        drawWoe(one.woe, x, y, edge * larger, id, now);
       }
       c.globalAlpha = 1;
       c.imageSmoothingQuality = "high";

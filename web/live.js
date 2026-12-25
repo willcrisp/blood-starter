@@ -13,6 +13,7 @@ import { readVote } from "./cards.js";
 import { readCrates } from "./crates.js";
 import { readFires } from "./fire.js";
 import { readGuns, readShells } from "./guns.js";
+import { readHoles } from "./hole.js";
 import { readScrap } from "./scrap.js";
 import { readSwarm } from "./swarm.js";
 
@@ -112,12 +113,12 @@ class Room {
     });
   }
 
-  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, or 1 at the cannon, to load it. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
+  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, 1 at the cannon, to load it, or what the workstation makes of a gun, as in web/bench.js. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
   push(x, y, grab = false, work = false, pick = 0) {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, shells, swarm, scrap, level, part, scraps, bosses, places, fires, made, opened, vote, waves, score }`. `over` counts the moments since the end, `still` is for how many more
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, bosses, places, fires, made, opened, vote, waves, score }`. `over` counts the moments since the end, `still` is for how many more
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. The rest is in the files that read it. */
   space = null;
 
@@ -135,7 +136,7 @@ class Room {
       // `steps` is how far each upgrade is, in the order of `UPGRADES` in web/upgrades.js.
       fit: { steps: Array.from({ length: 17 }, next), up: next(), mostHull: next(), dash: next(), charge: next(), isBurnt: next() === 1 },
       ...readGuns(next),
-      shells: readShells(next), swarm: readSwarm(next), ...readScrap(next), bosses: readBosses(next), places: readPlaces(next), fires: readFires(next),
+      holes: readHoles(next), shells: readShells(next), swarm: readSwarm(next), ...readScrap(next), bosses: readBosses(next), places: readPlaces(next), fires: readFires(next),
       ...readCrates(next),
       vote: readVote(next), waves: next(),
       score: { kills: next(), bosses: next(), lost: next() },

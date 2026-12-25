@@ -27,6 +27,8 @@ pub struct Space {
     pub shells: Vec<Shell>
     pub shots: u64
     pub sparks: Vec<Spark>
+    /// What the cannon opens at full power.
+    pub holes: Vec<Hole> = []
     /// The small ones, and how many there ever were, and the same for the large ones.
     pub swarm: Vec<Small>
     pub bred: u64
@@ -90,6 +92,7 @@ pub fn step(mut s: Space) {
         s.score.hand = s.id_of(cannoneer(s.bodies))
         s.work_cannon(ship)
         s.score.hand = 0
+        s.work_bench()
         s.move_bosses(ship)
         s.weather(ship)
         s.repair()
@@ -98,6 +101,9 @@ pub fn step(mut s: Space) {
     }
     s.move_swarm(ship)
     s.move_shells(ship)
+    s.move_holes()
+    s.suffer()
+    s.aftermath(ship)
     s.sweep_swarm()
     s.gather(ship)
     s.spray()

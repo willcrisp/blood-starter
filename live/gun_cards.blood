@@ -1,26 +1,92 @@
-/// What a crate at the gun workstation offers. This is only a stand-in until the weapons have their own paths: a card is a gun, 0 or 1, times 3, and which of its three parts gets a step better.
+/// The cards for our guns and for the cannon: which of them a crate offers, and what each does. What the steps on them are worth is in `guns.blood` and `cannon.blood`, and how a card reads is in `web/gun-cards.js`.
+///
+/// As long as a gun at the side has never been chosen, a crate offers what it could be. After that, there is one card for each weapon, for the make that is mounted, so that a crew can always go on with the same one. No clock and no dice.
 namespace live
 
-/// Up to three cards, one for each weapon. `n` is another number for each crate.
+/// A card is a number: 1000 for each weapon (the upper gun, the lower gun, and the cannon), 100 for each make, and what it does, which is one of these.
+/// 0 to 6 are the `Stats` in their order, `OWN_CARD` and those after it are the steps on its path, `FULL_CARD` is full power, and `MOUNT_CARD` makes something else of the gun, with the first step on that path.
+const OWN_CARD: u64 = 10
+const FULL_CARD: u64 = 20
+const MOUNT_CARD: u64 = 30
+const CANNON_CARD: u64 = 2
+/// How likely full power is once a weapon has come far enough, in percent, how likely else a step on its path, and how much likelier with each large one that was beaten.
+const FULL_CHANCE: u64 = 45
+const OWN_CHANCE: u64 = 50
+const OWN_CHANCE_MORE: u64 = 4
+
+/// Up to three cards for a crate that is opened at the workstation. `n` is another number for each crate.
 pub fn Space.gun_cards(s: Space, n: u64) -> Vec<u64> {
-    let cards: Vec<u64> = []
     for k in 0..s.guns.len() {
-        let from = pick(s.seed + n, 60 + k, PARTS_OF_GUN)
-        for i in 0..PARTS_OF_GUN {
-            let part = (from + i) % PARTS_OF_GUN
-            if s.guns[k].steps[part] >= STEPS { continue }
-            cards.push(k * PARTS_OF_GUN + part)
-            break
-        }
+        if s.guns[k].is_chosen { continue }
+        // Three of the four makes
+        let without = pick(s.seed + n, 700, 4)
+        let cards: Vec<u64> = []
+        for i in 0..4u64 { if i != without { cards.push(k * 1000 + i * 100 + MOUNT_CARD) } }
+        return cards
     }
-    cards
+    [s.card_for(0, n), s.card_for(1, n), s.card_for(CANNON_CARD, n)]
 }
 
-/// The crew chose one of them.
+priv fn Space.card_for(s: Space, weapon: u64, n: u64) -> u64 {
+    let seed = s.seed + n
+    let is_cannon = weapon == CANNON_CARD
+    let make: Make = if is_cannon { .Gatling } else { s.guns[weapon].make }
+    let base = weapon * 1000 + number_of_make(make) * 100
+    let steps = if is_cannon { s.cannon.steps() } else { s.guns[weapon].path().steps() }
+    let is_full = if is_cannon { s.cannon.is_full } else { s.guns[weapon].path().is_full }
+    if steps >= FULL_GUN_AFTER && !is_full && pick(seed, 710 + weapon, 100) < FULL_CHANCE { return base + FULL_CARD }
+    if pick(seed, 720 + weapon, 100) < OWN_CHANCE + OWN_CHANCE_MORE * s.score.bosses {
+        // The cannon doesn't turn faster than at the last step.
+        if is_cannon { return base + OWN_CARD + (if s.cannon.turning < TURN_STEPS { pick(seed, 730, 5) } else { 1 + pick(seed, 730, 4) }) }
+        return base + OWN_CARD + pick(seed, 730 + weapon, 3)
+    }
+    // Only a round and a shell can go through someone and on, and the cannon has more shells on its own path.
+    let stats: Vec<u64> = if is_cannon { [0, 1, 2, 3, 5, 6] } else if make == .Gatling { [0, 1, 2, 3, 4, 5, 6] } else { [0, 1, 2, 3, 4, 6] }
+    base + stats[pick(seed, 740 + weapon, stats.len())]
+}
+
+/// The crew chose a card.
 pub fn Space.take_gun_card(mut s: Space, card: u64) {
-    let k = card / PARTS_OF_GUN
-    if k >= s.guns.len() { return }
-    let gun = s.guns[k]
-    gun.steps[card % PARTS_OF_GUN] = std.num.min(gun.steps[card % PARTS_OF_GUN] + 1, STEPS)
-    s.guns[k] = gun
+    let weapon = card / 1000
+    let what = card % 100
+    if weapon == CANNON_CARD {
+        if what < OWN_CARD { s.cannon.stats.raise(what) } else if what == FULL_CARD { s.cannon.is_full = true } else {
+            match what - OWN_CARD {
+                0 => s.cannon.turning = std.num.min(s.cannon.turning + 1, TURN_STEPS)
+                1 => s.cannon.undertow += 1
+                2 => s.cannon.cracks += 1
+                3 => s.cannon.cluster += 1
+                _ => s.cannon.deep += 1
+            }
+        }
+        return
+    }
+    if weapon >= s.guns.len() { return }
+    let gun = s.guns[weapon]
+    let make = make_of(card / 100 % 10)
+    let path = gun.path_of(make)
+    if what < OWN_CARD { gun.stats.raise(what) } else if what == FULL_CARD { path.is_full = true } else if what == MOUNT_CARD {
+        gun.mount(make)
+        path.one += 1
+    } else {
+        match what - OWN_CARD {
+            0 => path.one += 1
+            1 => path.two += 1
+            _ => path.three += 1
+        }
+    }
+    gun.set_path(make, path)
+    s.guns[weapon] = gun
+}
+
+pub fn Stats.raise(mut x: Stats, what: u64) {
+    match what {
+        0 => x.damage += 1
+        1 => x.rate += 1
+        2 => x.chance += 1
+        3 => x.crit += 1
+        4 => x.shots += 1
+        5 => x.pierce += 1
+        _ => x.area += 1
+    }
 }

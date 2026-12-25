@@ -569,11 +569,52 @@ const tests = {
     await until("three, one after the other", () => booms(6));
     assert.ok((await cannon(ann)).shots === 0 && (await cannon(ann)).load > 0.8);
     await ann.mouse.up();
+    // R in the bright part of the ring has all of them back at once, and stronger.
+    const isRight = ({ load, right }) => load > 0 && load < right[0] && load > right[1];
+    await until("the right moment", async () => isRight(await cannon(ann)));
+    await ann.keyboard.press("KeyR");
+    await until("three strong ones, for both", async () => (await cannon(ann)).isStrong && (await cannon(bob)).isStrong && (await cannon(bob)).shots === 3);
+    // And too early, one waits for as long as ever.
+    await ann.mouse.click(450, 650);
+    await until("the shot", () => booms(7));
+    await wait(700);
+    await ann.keyboard.press("KeyR");
+    await until("it to load again", async () => (await cannon(ann)).load > 0);
+    await wait(400);
+    await ann.keyboard.press("KeyR");
+    await until("it to be missed, for both", async () => (await cannon(ann)).isMissed && (await cannon(bob)).isMissed);
     // Walking away is enough to leave it.
     await go(ann, 38.3, 13.5);
     await go(ann, 38.3, 11);
     await go(ann, 52, 11);
     assert.equal((await places(ann)).Ann.isUp, false);
+  },
+
+  async "at the workstation, a gun becomes something else, and forgets nothing"() {
+    const ann = await person("bench", "Ann", "&lag=40"), bob = await person("bench", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    await change([ann, bob], (space, who) => {
+      space.swarm = [];
+      Object.assign(space.guns[0], { is_chosen: true, gatling: { one: 2, two: 1, three: 0, is_full: false } });
+      Object.assign(who("Ann"), { x: 21.5, y: 16.6 });
+      Object.assign(who("Bob"), { x: 42, y: 5 });
+    });
+    const makes = async (page) => (await run(page)).guns.map(({ make }) => make).join();
+    await ann.keyboard.press("KeyE");
+    await ann.waitForSelector(".bench");
+    const { x } = (await places(ann)).Ann;
+    await ann.keyboard.press("KeyD");
+    await until("the upper gun to change, for both", async () => (await makes(ann)) === "1,0" && (await makes(bob)) === "1,0");
+    await ann.keyboard.press("KeyS");
+    await ann.keyboard.press("KeyA");
+    await until("the lower one too", async () => (await makes(ann)) === "1,3" && (await makes(bob)) === "1,3");
+    await ann.locator(".bench .gun").first().locator("button").first().click();
+    await until("the upper one to be what it was", async () => (await makes(bob)) === "0,3");
+    assert.deepEqual((await run(bob)).guns[0].paths[0], { steps: [2, 1, 0], grade: 1 });
+    assert.ok(Math.abs((await places(ann)).Ann.x - x) < 0.1, "the keys moved her");
+    await ann.keyboard.press("KeyE");
+    await until("it to be closed", async () => !(await ann.locator(".bench").count()));
   },
 
   async "a phone: up to the cannon, which points where the thumb does"() {
@@ -595,6 +636,10 @@ const tests = {
     await until("the button to load", () => page.locator(".again:not(.gone)").count());
     await press(".again");
     await until("it to load", async () => (await cannon()).load > 0.5);
+    // While it loads, the same button is for the right moment.
+    await until("the right moment", () => page.locator(".again.now:not(.gone)").count());
+    await press(".again");
+    await until("all of them", async () => (await cannon()).isStrong && (await cannon()).shots === 3);
     assert.equal(await page.locator(".again:not(.gone)").count(), 0);
     await press(".away");
     await walk(52, 11);
@@ -626,11 +671,10 @@ const tests = {
     await wait(300);
     await bob.keyboard.press("KeyE");
     await until("him to have it again", async () => (await places(bob)).Bob.load === 1);
-    await go(bob, 26, 15);
+    await go(bob, 26, 17.5);
     await bob.keyboard.down("KeyA");
-    await bob.keyboard.down("KeyS");
     for (const page of [ann, bob]) await page.waitForSelector(".card");
-    for (const key of ["KeyA", "KeyS"]) await bob.keyboard.up(key);
+    await bob.keyboard.up("KeyA");
     assert.ok(!(await thing(bob, CRATE)), "it is still there");
     const { seconds, vote } = await run(ann);
     assert.ok(vote.station === 1 && vote.chosen === 0 && vote.cards.length === (await ann.locator(".card").count()));
@@ -1029,9 +1073,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([37, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([38, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [37, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [38, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

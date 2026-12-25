@@ -60,14 +60,16 @@ pub fn Space.scatter(mut s: Space, x: f64, y: f64, worth: u64) {
 
 /// How fast a piece moves: not at all, or, when it is near to our hull, straight to that, however fast we fly.
 priv fn Space.drawn(s: Space, ship: Body, one: Scrap) -> Spot {
+    // A black hole of the cannon pulls at it too.
+    let tug = s.tug(one.x, one.y)
     if s.hull == 0 { return Spot { x: 0.0, y: 0.0 } }
     let deck = to_deck(ship, one.x, one.y)
-    if !is_near_hull(deck, DRAWN * s.fit.scrap_reach()) { return Spot { x: 0.0, y: 0.0 } }
+    if !is_near_hull(deck, DRAWN * s.fit.scrap_reach()) { return tug }
     let x = std.num.clamp(deck.x, HULL_LEFT + 6.0, HULL_RIGHT - 6.0) - deck.x
     let y = DEEP / 2.0 - deck.y
     let far = std.num.max((x * x + y * y).sqrt(), 0.001)
     let v = turned(x / far * COMES_IN, y / far * COMES_IN, ship.angle)
-    Spot { x: v.x + ship.vx, y: v.y + ship.vy }
+    Spot { x: v.x + ship.vx + tug.x, y: v.y + ship.vy + tug.y }
 }
 
 /// Moves all of it on by one moment, and takes in what is there.

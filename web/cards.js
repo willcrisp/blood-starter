@@ -29,9 +29,9 @@ export function cards(main, room, { onopen, onchoose, ontick }) {
   function open({ vote, ...space }) {
     [mine, wasChosen, second, at] = [0, vote.chosen, 0, performance.now()];
     all = vote.cards.map((card, i) => {
-      const { name, line, rank, sign, place, steps, more, times } = (vote.station === GUNS ? gunCard : fitCard)(card, space), votes = el("span", { class: "votes" });
+      const { name, line, rank, sign, place, steps, more, most = FULL_AFTER, times } = (vote.station === GUNS ? gunCard : fitCard)(card, space), votes = el("span", { class: "votes" });
       // How far this path is, and how far it would be then. When all of them are lit, what is at its end can turn up.
-      const path = steps === undefined ? "" : el("span", { class: "path", ariaHidden: "true" }, ...Array.from({ length: FULL_AFTER }, (_, k) => el("i", { class: k < steps ? "on" : k < steps + more ? "new" : "" })));
+      const path = steps === undefined ? "" : el("span", { class: "path", ariaHidden: "true" }, ...Array.from({ length: most }, (_, k) => el("i", { class: k < steps ? "on" : k < steps + more ? "new" : "" })));
       const button = el("button", { class: `card ${RANKS[rank]}`, onclick: () => pick(i + 1) }, el("kbd", { ariaHidden: "true" }, String(i + 1)), drawSign(sign), el("small", {}, place), el("b", {}, name, times > 1 ? el("em", {}, ` ×${times}`) : ""), el("span", { class: "says" }, line), path, votes);
       button.style.animationDelay = `${i * 70}ms`;
       return { button, votes };
