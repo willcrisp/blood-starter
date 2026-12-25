@@ -64,7 +64,7 @@ Three families, and everything belongs to one of them. The same storm holds all 
 
 All of them are leftovers of the same fleet, built of the same plates as the Ember, with the lights off. A place that still has something to give has one warm light on, and someone who guards it. Nobody has to go there. The guards follow for a while and then go home.
 
-There is a wreck, a station, a yard, a barge, some rocks and a raider's camp (`web/place-*.webp`). Each run puts them somewhere else in the storm, and the map has their names until their guard is beaten.
+There is a wreck, a station, a yard, a barge, some rocks and a raider's camp (`web/place-*.webp`). Each run puts them somewhere else in the storm, and the map has their names from when the radar finds them until their guard is beaten.
 
 ## Words
 

@@ -118,8 +118,8 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, bosses, places, fires, made, opened, vote, waves, score }`. `over` counts the moments since the end, `still` is for how many more
-   * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. The rest is in the files that read it. */
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, bosses, places, fires, made, opened, vote, waves, trail, score }`. `over` counts the moments since the end, `still` is for how many more
+   * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. `trail` is where the radar has been. The rest is in the files that read it. */
   space = null;
 
   /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, isUp, pick, load }]`, also what lies around on board, and the ship. Call it for every frame, because it also
@@ -139,6 +139,7 @@ class Room {
       holes: readHoles(next), shells: readShells(next), swarm: readSwarm(next), ...readScrap(next), bosses: readBosses(next), places: readPlaces(next), fires: readFires(next),
       ...readCrates(next),
       vote: readVote(next), waves: next(),
+      trail: Array.from({ length: next() }, () => ({ x: next(), y: next() })),
       score: { kills: next(), bosses: next(), lost: next() },
     };
     while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next(), load: next() });

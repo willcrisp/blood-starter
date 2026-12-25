@@ -28,7 +28,7 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | Ship and crew upgrades | `live/fit.blood`, `live/powers.blood` | `web/upgrades.js`, `web/powers.js` | Others ask `Fit` how strong something is. A new one is a row in `UPGRADES`, in `PATHS`, and in `web/upgrades.js` at the same place. The last of each path comes after `FULL_AFTER` steps in it. |
 | Cards for the guns | `live/gun_cards.blood` | `web/gun-cards.js` | `Space.gun_cards` offers three, `Space.take_gun_card` does what one says, `gunCard` is its words and sign |
 | Score | `live/score.blood`, `live/board.blood` | `web/ending.js`, `web/best.js` | `Space.credit` counts what one person did. Whoever damages small ones for a gun has that gunner in `s.score.hand`. Nothing of this but the first three numbers is sent during a run: `Room.sum_up` makes the scoreboard at its end |
-| Map | | `web/map.js` | `marksOf` in `web/hold.js` gives it `{ x, y, name, color, size, isUrgent }` for each thing |
+| Map and radar | `live/radar.blood` | `web/map.js` | `Space.look` remembers where the radar has been (`trail`) and which places it has found (`known`). `marksOf` in `web/hold.js` gives the map `{ x, y, name, color, size, isUrgent }` for each thing, or `isHidden` for what nobody has found yet |
 
 `web/hold.js` has the keys, the camera and the order in which all is drawn, and no more. What stays at its place in space, such as scrap or a wreck, is drawn from `drawSpace` there.
 

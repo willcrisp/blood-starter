@@ -715,6 +715,9 @@ const tests = {
     // It goes on by itself, the way it went when the engines stopped, and not where the bow has turned to since then.
     const way = Math.atan2(from.vy, from.vx);
     assert.ok(Math.hypot(from.vx, from.vy) > 5 && way > 0.05 && way < hers - 0.02 && Math.hypot(from.vx - there.vx, from.vy - there.vy) < 0.05, JSON.stringify({ from, there, hers }));
+    // Everyone's map has uncovered the same, and nothing that the radar hasn't reached.
+    const [map, hisMap] = await Promise.all([run(ann), run(bob)]);
+    assert.ok(map.trail.length > 0 && map.trail.length === hisMap.trail.length && map.places.length === 6 && map.places.every((one) => !one.isKnown), JSON.stringify(map.places));
     // Anyone can look at the map from anywhere, and still walk.
     const button = ann.locator("main > .map"), isOpen = async () => (await button.getAttribute("aria-pressed")) === "true";
     assert.equal(await isOpen(), false);
@@ -1073,9 +1076,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([38, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([39, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [38, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [39, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

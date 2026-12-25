@@ -1,0 +1,50 @@
+/// What the crew knows of the space around them. The ship's radar uncovers the map where it has been, and a place on the map only gets its name once the radar has reached it. Everyone has the same map, also who comes later.
+namespace live
+
+/// How far the radar reaches, in units of space. A guard wakes up when we are much nearer than that (`WAKE`), so one sees who is there before that comes.
+pub const RADAR: f64 = 400.0
+/// The marks of `Space.trail` are at least so far apart, and all of them together show where the radar has been.
+const MARKS_APART: f64 = 150.0
+/// How many of them there can be: enough for all of the calm. Each takes two bytes in every message.
+pub const MOST_MARKS: u64 = 255
+/// They lie on a grid of so many units, 127 steps to each side at most, so that they fit into those bytes.
+const MARK_STEP: f64 = 12.0
+const MARK_FAR: f64 = 127.0
+
+/// Remembers what the radar reaches from where the ship is.
+pub fn Space.look(mut s: Space, ship: Body) {
+    for i in 0..PLACES_AROUND { if !s.knows(i) && far_from(ship, place_at(s.seed, i).at) < RADAR { s.known += bit_of(i) } }
+    let x = (ship.x / MARK_STEP).round()
+    let y = (ship.y / MARK_STEP).round()
+    // The map ends there.
+    if x.abs() > MARK_FAR || y.abs() > MARK_FAR || s.trail.len() >= MOST_MARKS { return }
+    let here = Spot { x: x * MARK_STEP, y: y * MARK_STEP }
+    if s.trail.any({ one => (one.x - here.x) * (one.x - here.x) + (one.y - here.y) * (one.y - here.y) < MARKS_APART * MARKS_APART }) { return }
+    s.trail.push(here)
+}
+
+/// Whether the radar has found the place `i` of `place_at`.
+pub fn Space.knows(s: Space, i: u64) -> bool { s.known / bit_of(i) % 2 == 1 }
+priv fn bit_of(i: u64) -> u64 { 1 << i }
+
+priv fn push_radar(mut out: std.bytes.Bytes, s: Space) {
+    push_n(mut out, s.known)
+    push_n(mut out, s.trail.len())
+    for one in s.trail { for at in [one.x, one.y] { push_n(mut out, (at / MARK_STEP + MARK_FAR).round().to_u64()) } }
+}
+
+priv fn read_radar(bytes: [u8], mut at: u64, mut s: Space) {
+    s.known = read_n(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let x = (read_n(bytes, mut at).to_f64() - MARK_FAR) * MARK_STEP
+        s.trail.push(Spot { x, y: (read_n(bytes, mut at).to_f64() - MARK_FAR) * MARK_STEP })
+    }
+}
+
+priv fn put_radar(mut out: std.bytes.Bytes, s: Space) {
+    put_n(mut out, s.trail.len())
+    for one in s.trail {
+        put(mut out, one.x)
+        put(mut out, one.y)
+    }
+}
