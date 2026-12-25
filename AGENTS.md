@@ -5,7 +5,7 @@ time here.
 
 **Before you make a picture, a model, a mission or any words for the screen, read `docs/world.md` and `docs/look.md`.** For pictures and models, also `art/README.md`. Baku's own guide is `skills/baku/SKILL.md`.
 
-Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` before you touch anything that moves.
+Read `README.md` first, then `docs/survival.md`, which says who owns which file and how to add a field, then `docs/architecture.md`, and `docs/movement.md` before you touch anything that moves.
 
 - `live/` has no sockets, clock or files. Keep it that way: it is what lets the tests play out whole rooms with slow connections, different for
   each seed.
@@ -18,13 +18,13 @@ Read `README.md` first, then `docs/architecture.md`, and `docs/movement.md` befo
   it free of what your game is about.
 - Never apply what someone did when the message comes. `Orders.take` it, so that it happens in the same moment as on their page.
 - Draw for the time that `requestAnimationFrame` gives, never for `performance.now()`, or everything trembles.
-- All damage to the small ones goes through `Space.hurt` in `live/swarm.blood`, and their numbers there are also in `web/swarm.js`.
+- All damage goes through one function for each kind of thing: `Space.hurt` for the small ones, `Space.wound` for bosses, `Space.harm` for our ship.
 - Little and slow things go in `ToPage.Room`, all of it whenever some of it changes (set `is_new`). Many and fast things go in `Room.sight`.
 - Nothing in the server's loop may wait. It is one thread for everyone.
 - In `web/live.js`, take an answer (`#take`) before calling the module again. All answers share one buffer.
-- The sizes, places and numbers in `live/space.blood`, `live/battle.blood` and `live/mission.blood` (`WALLS`, `SOCKETS`, `SEAT`, `BELT`, `SHIELD_LONG` and so on) and `COLORS` are also in `web/hold.js` (`WAYS`, `SPRAY_REACH`, and the doors as `DOORWAYS` too), `web/mission.js` and `web/lobby.js`, `PATCH` and `BITE` (from `live/swarm.blood`) in `web/damage.js`, `RADAR` in `web/starmap.js`, `TOUGH`, `TOUGHER`, `HARDER` and `CORES` in `web/threat.js`, `STOPS`, `Kind` and `NESTS` in `web/live.js` (`PLACES`, `KINDS`, `NESTS`), the order of the bars, their numbers and `STEPS` of `live/fit.blood`, `depth` in `live/battle.blood` (as `depthOf` and `sinks` in `FOES` in `web/hold.js`) and `is_in_hull` there (as `isInHull`), and the tables of `live/guns.blood` (as `MAKES`, where a hit is 10) in `web/workshop.js`, and the order of messages in `a full room` in `tests/browser.mjs`.
-- The stairs and the room above are `STAIRS`, `RAILS`, `STEPS_UP`, `CORNER` and `LOFT` in `live/cannon.blood`, `STAIRS`, `CANNON` and `LOFT` in `web/hold.js`, and `stairs` in `art/cinder/layout.json`. Whatever looks for what is near has to ask for `is_up` too: people upstairs are at the same places as those below.
-- The ship's walls, piles of boxes, sockets and places to stand are also in `art/cinder/layout.json`, and in the pictures `web/ship.webp` and `web/deck-N.webp`. When one of them moves, change it there too, and render `art/cinder` again.
+- Some numbers are in Blood and on the page, so change both: the rooms, posts, guns, stairs, `half_of_hull` and shields of `live/ship.blood` in `web/ship.js`, `WAYS`, `SPRAY_REACH` and how far hands reach in `web/hold.js` and `web/crates.js`, the makes of `live/guns.blood` and the cannon's shots and range in `web/guns.js`, `Breed` and its hull in `web/swarm.js`, `Kind` and `build_of` in `web/bosses.js`, `COMING` and `END` in `web/clock.js`, `COLORS` in `web/lobby.js`, and `VERSION` in `a full room` in `tests/browser.mjs`.
+- People upstairs are at the same places as those below, so whatever looks for what is near has to ask for `is_up` too.
+- Nothing ever gets inside the ship but fire. There is one health bar: no air, no holes, no power cells.
 - Only real people: no pretend players to fill a screen.
 - Whatever can be used gets a ring and a sign from `web/use.js`, and decoration never does. Everything has to work with the stick and the one button too.
 - Keep to `docs/look.md` for anything that shows, and to few words on the page.

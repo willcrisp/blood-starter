@@ -1,0 +1,49 @@
+# The survival game: how its parts fit together
+
+One ship in the middle of a storm that closes in. For 30 minutes, more and more comes at it, and at 5, 10, 15, 20 and 25 minutes a boss. Whoever beats the last one, the leviathan, has made it. The only thing that ends a run early is the one health bar at 0.
+
+`step` in `live/battle.blood` is the whole game in 40 lines: read it first. `Space`, above it, is everything there is in a run.
+
+## Who owns what
+
+Each part has a file in `live/` for its rules and one in `web/` for how it looks. Work in your own two, and touch the others only where they call you.
+
+| Part | Rules | Page | Where to start |
+|---|---|---|---|
+| The ship's rooms and sizes | `live/ship.blood` | `web/ship.js` | Pictures go in `PICTURES`: `{ src, scale, x, y }`, with `scale` in pixels a unit and `x, y` the place of the upper left corner on deck. The first one is the ship from outside. While there are none, `drawPlain` draws boxes. |
+| What moves on board, and how the ship flies | `live/space.blood` | `web/crew.js`, `web/spring.js` | `run`, `fly` |
+| Storm and clock | `live/storm.blood` | `web/storm.js`, `web/clock.js` | `storm_at`: how far away the storm is at each moment |
+| Health and repair | `live/health.blood` | `web/clock.js`, `web/damage.js` | All damage to our ship goes through `Space.harm`, all repair through `Space.mend` |
+| Side guns | `live/guns.blood` | `web/guns.js` | `Space.work_gun`, and `MAKES` on the page |
+| Cannon | `live/cannon.blood` | `web/guns.js` | `Space.work_cannon`, `Space.blow` |
+| Shells and hits | `live/shells.blood` | `web/guns.js` | `Space.throw`, `Space.throw_at`, `Space.land` |
+| Swarm | `live/swarm.blood` | `web/swarm.js` | A new `Breed` needs a row in `traits_of`, `number_of_breed`, `breed_of` and `BREEDS` on the page. How many come is `wanted_at`. All damage to them goes through `Space.hurt`, and who dies is seen in `Space.sweep_swarm`: scrap starts there. |
+| Bosses | `live/bosses.blood` | `web/bosses.js` | `Space.bring` puts one in space, timed or waiting at a place. `COMING` is when, `build_of` what each is like. All damage to them goes through `Space.wound`. |
+| Fire and foam | `live/fire.blood` | `web/fire.js`, `web/crates.js` | `Space.kindle`, `Space.burn` |
+| Crates and stations | `live/crates.blood` | `web/crates.js` | `Space.load` brings some on board. `Space.open` is what one gives: for now simply the next thing in turn. |
+| How good the ship is | `live/fit.blood` | `web/clock.js` | Others ask `Fit` how strong something is |
+| Score | `live/score.blood` | `web/ending.js` | |
+| Map | | `web/map.js` | `marksOf` in `web/hold.js` gives it `{ x, y, name, color, size, isUrgent }` for each thing |
+
+`web/hold.js` has the keys, the camera and the order in which all is drawn, and no more. What stays at its place in space, such as scrap or a wreck, is drawn from `drawSpace` there.
+
+## Not built yet
+
+These have a place to go, and nothing in it: scrap, mini bosses and their places (`Space.bring` with `is_timed` false already sleeps, hunts and gives up), the vote with three cards, cards for each gun, the cannon's own upgrades, a fire that blocks a gun or the helm, the attacks that make each boss its own, the leaderboard, and the choice of ship in the lobby. Numbers for how hard it is are a first guess.
+
+**Everything can stand still.** While `Space.still` is above 0, `step` only counts it down: no clock, no shells, nobody walks. The page has it as `space.still`, in seconds. What people push still arrives, so a vote can be read from `pick` before the `return` at the top of `step`.
+
+## Adding a field
+
+1. Put it in the struct, **with a default** (`pub scrap: u64 = 0`), or saved runs end with the update.
+2. Pack it in the `push_…` of that file and read it in `read_…`, in the same order. Without it the page guesses wrong, and things jump.
+3. If the page draws it, write it in `put_…` and read it at the same place in the reader in `web/`. The order of the parts is `put_space` in `live/sight.blood` and `draw` in `web/live.js`.
+4. If it is a new part: a file with these three functions, a line for each in `live/sight.blood`, and a line in `step`.
+5. A limit for it in `Space.fits` in `live/save.blood`, if a wrong number could do harm. If it is a list, also give it a most: each message has all of it.
+6. Raise `VERSION` in `live/wire.blood`, and the two numbers in `a full room` in `tests/browser.mjs`. When two branches both raised it, take the higher one and add 1.
+
+`what is sent comes out as it was` in `live/survival_tests.blood` finds a mistake in 2. Constants and private functions share one namespace over all files in `live/`, so give yours names that nobody else would take.
+
+## Measures
+
+A moment is 50 ms, `MINUTE` is 1200 of them. Someone on foot is 1.8 units wide. The deck counts from the ship's upper left corner, 76 long and 22 deep, with the bow to the right. Space counts from the middle of the storm. `to_deck` and `to_space` go between them.
