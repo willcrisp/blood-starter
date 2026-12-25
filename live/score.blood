@@ -1,0 +1,81 @@
+/// What the end of a run tells: how it went, in numbers, and who did how much of it. Whoever does something worth counting adds it here.
+///
+/// Nothing in `step` goes by any of this, so pages only get the first three numbers. The rest stays on the server until the run is over (`board.blood`).
+namespace live
+
+/// What is counted for each one: small ones shot, crates brought to a station, what the hull got back at the repair station, and fires put out.
+@derive(Copy, Eq)
+pub enum Feat { Kill, Crate, Mend, Douse }
+
+@derive(Copy, Eq, std.Json)
+pub struct Deed { pub who: u64, pub kills: u64, pub crates: u64, pub mended: u64, pub doused: u64 }
+
+/// `scrap` is all that the ship picked up, `prizes` the points for its bosses, and `hand` whoever does what happens right now, or 0. `step` sets that before each gun's turn.
+@derive(std.Json)
+pub struct Score { pub kills: u64, pub bosses: u64, pub lost: u64, pub scrap: u64 = 0, pub prizes: u64 = 0, pub hand: u64 = 0, pub deeds: Vec<Deed> = [] }
+
+pub fn Score.new() -> Score { Score { kills: 0, bosses: 0, lost: 0, scrap: 0, prizes: 0, hand: 0, deeds: [] } }
+
+/// Points for a small one, for a piece of scrap, and for a boss that comes at its time. One that is beaten at once gives twice as much, and that gets less for `SLOW` moments. A mini boss gives half of all that.
+const KILL_POINTS: u64 = 10
+const SCRAP_POINTS: u64 = 5
+const BOSS_POINTS: u64 = 1000
+const SLOW: u64 = 3600
+/// More people than this are not told apart.
+const DOERS: u64 = 64
+
+pub fn Score.points(s: Score) -> u64 { s.kills * KILL_POINTS + s.scrap * SCRAP_POINTS + s.prizes }
+
+/// A boss is beaten, `seen` moments after it came for us.
+pub fn Score.beat(mut s: Score, is_timed: bool, seen: u64) {
+    let points = BOSS_POINTS + (SLOW - std.num.min(seen, SLOW)) * BOSS_POINTS / SLOW
+    s.bosses += 1
+    s.prizes += if is_timed { points } else { points / 2 }
+}
+
+/// Someone did something. Nobody in particular is 0.
+pub fn Space.credit(mut s: Space, who: u64, feat: Feat, n: u64) {
+    if who == 0 || who >= SHIP || n == 0 { return }
+    if !s.score.deeds.any({ one => one.who == who }) {
+        if s.score.deeds.len() >= DOERS { return }
+        s.score.deeds.push(Deed { who, kills: 0, crates: 0, mended: 0, doused: 0 })
+    }
+    for one in mut s.score.deeds {
+        if one.who != who { continue }
+        match feat {
+            .Kill => {
+                one.kills += n
+            }
+            .Crate => {
+                one.crates += n
+            }
+            .Mend => {
+                one.mended += n
+            }
+            .Douse => {
+                one.doused += n
+            }
+        }
+    }
+}
+
+/// What someone did so far, if anything.
+pub fn Space.deed_of(s: Space, who: u64) -> Option<Deed> {
+    for one in s.score.deeds { if one.who == who { return .Some(one) } }
+    .None
+}
+
+/// The number of the one with this index among the bodies, or 0 for nobody.
+pub fn Space.id_of(s: Space, i: Option<u64>) -> u64 { if i is .Some(k) { s.bodies[k].id } else { 0 } }
+
+priv fn push_score(mut out: std.bytes.Bytes, s: Space) {
+    push_nn(mut out, s.score.kills)
+    push_n(mut out, s.score.bosses)
+    push_nn(mut out, s.score.lost)
+}
+priv fn read_score(bytes: [u8], mut at: u64, mut s: Space) {
+    s.score.kills = read_nn(bytes, mut at)
+    s.score.bosses = read_n(bytes, mut at)
+    s.score.lost = read_nn(bytes, mut at)
+}
+priv fn put_score(mut out: std.bytes.Bytes, s: Space) { for n in [s.score.kills, s.score.bosses, s.score.lost] { put_n(mut out, n) } }

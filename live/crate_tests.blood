@@ -1,0 +1,306 @@
+/// Crates and what comes out of them: carrying, throwing and catching, the vote, and what the upgrades of the ship and the crew do.
+namespace live
+
+/// A run with some people at places, who do nothing yet, and one crate at another.
+priv fn hauling(people: Vec<Spot>, crate: Spot) -> Space {
+    let s = Space.new(11)
+    for i in 0..people.len() { s.bodies.push(resting(i + 1, people[i].x, people[i].y)) }
+    s.load(1)
+    for b in mut s.bodies {
+        if !is_crate(b.id) { continue }
+        b.x = crate.x
+        b.y = crate.y
+    }
+    s
+}
+priv fn does(mut s: Space, id: u64, push: Push) { for b in mut s.bodies { if b.id == id { b.push = push } } }
+priv fn picks(pick: u64) -> Push { Push { x: 15, y: 15, grab: false, work: false, pick: pick.to_u8() } }
+const LIFTS: Push = Push { x: 15, y: 15, grab: true, work: false, pick: 0 }
+
+test "someone lifts a crate, runs as fast as without it, keeps it in every bump, and can put it down" {
+    let s = hauling([Spot { x: 20.0, y: 11.0 }, Spot { x: 30.0, y: 11.0 }], Spot { x: 21.5, y: 11.0 })
+    quiet(mut s, 5)
+    assert !is_loaded(s.find(1))
+    does(mut s, 1, LIFTS)
+    quiet(mut s, 2)
+    assert is_loaded(s.find(1)) && crate_of(s.find(1)) == CRATE
+    // Through the other one, along the wall, and nobody else can take it.
+    does(mut s, 2, LIFTS)
+    does(mut s, 1, Push { x: 30, y: 15, grab: false, work: true, pick: 0 })
+    quiet(mut s, 20)
+    assert s.find(1).vx > SPEED * 0.8 || s.find(1).x > 27.0
+    does(mut s, 1, Push { x: 15, y: 30, grab: false, work: false, pick: 0 })
+    quiet(mut s, 60)
+    assert is_loaded(s.find(1)) && !is_loaded(s.find(2)) && far_from(s.find(CRATE), Spot { x: s.find(1).x, y: s.find(1).y }) < 0.01
+    // With it, nobody fits on the stairs.
+    for b in mut s.bodies {
+        if b.id == 1 {
+            b.x = 52.0
+            b.y = 11.0
+        }
+    }
+    does(mut s, 1, Push { x: 0, y: 15, grab: false, work: false, pick: 0 })
+    quiet(mut s, 60)
+    assert !s.find(1).is_up && is_loaded(s.find(1)) && s.find(1).x > 49.0
+    does(mut s, 1, picks(PUT_DOWN.to_u64()))
+    quiet(mut s, 3)
+    assert !is_loaded(s.find(1)) && far_from(s.find(CRATE), Spot { x: s.find(1).x, y: s.find(1).y }) < 2.5
+    // Who leaves or passes out lets go of it.
+    does(mut s, 1, LIFTS)
+    quiet(mut s, 2)
+    assert is_loaded(s.find(1))
+    for b in mut s.bodies { if b.id == 1 { b.breath = -0.5 } }
+    quiet(mut s, 1)
+    assert !is_loaded(s.find(1)) && s.bodies.any({ b => b.id == CRATE })
+}
+
+test "nobody has to stand exactly where a crate comes down" {
+    let s = hauling([Spot { x: 24.0, y: 14.6 }, Spot { x: 35.0, y: 16.8 }], Spot { x: 25.0, y: 14.6 })
+    does(mut s, 1, LIFTS)
+    quiet(mut s, 2)
+    does(mut s, 1, picks(1))
+    quiet(mut s, 20)
+    assert is_loaded(s.find(2))
+}
+
+test "a thrown crate is caught by whoever has free hands, stops at walls, and goes right into a station" {
+    let s = hauling([Spot { x: 20.0, y: 11.0 }, Spot { x: 31.0, y: 11.0 }], Spot { x: 21.0, y: 11.0 })
+    does(mut s, 1, LIFTS)
+    quiet(mut s, 2)
+    does(mut s, 1, picks(1))
+    quiet(mut s, 20)
+    assert !is_loaded(s.find(1)) && is_loaded(s.find(2))
+    // Someone who works has no hands for it, and it slides past them.
+    does(mut s, 1, REST)
+    does(mut s, 2, picks(WAYS / 2 + 1))
+    quiet(mut s, 1)
+    does(mut s, 1, Push { x: 15, y: 15, grab: false, work: true, pick: 0 })
+    does(mut s, 2, REST)
+    quiet(mut s, 60)
+    assert !is_loaded(s.find(1)) && !is_loaded(s.find(2)) && s.find(CRATE).vx.abs() < 0.01
+    // Straight into a wall
+    let at = hauling([Spot { x: 24.0, y: 3.0 }], Spot { x: 24.0, y: 3.5 })
+    does(mut at, 1, LIFTS)
+    quiet(mut at, 2)
+    does(mut at, 1, picks(1))
+    quiet(mut at, 40)
+    assert room_at(at.find(CRATE).x, at.find(CRATE).y) == 1
+    // And from the hall into the engine room
+    let far = hauling([Spot { x: 22.0, y: 11.0 }], Spot { x: 22.0, y: 11.5 })
+    does(mut far, 1, LIFTS)
+    quiet(mut far, 2)
+    does(mut far, 1, picks(WAYS / 2 + 1))
+    quiet(mut far, 40)
+    assert far.opened == 1 && far.vote.station == .Ship && far.still > 0 && !far.bodies.any({ b => is_crate(b.id) })
+}
+
+/// Brings a crate to a station, with so many on board.
+priv fn voting(station: u64, people: u64) -> Space {
+    let all: Vec<Spot> = []
+    for i in 0..people { all.push(Spot { x: 32.0 + i.to_f64() * 2.5, y: 17.0 }) }
+    let s = hauling(all, DROPS[station])
+    quiet(mut s, 1)
+    assert s.vote.cards.len() > 0 && s.vote.chosen == 0 && s.still == VOTING + READY
+    s
+}
+
+test "everyone votes, most votes win at once when the last one has voted, and then it goes on" {
+    for station in 0..3u64 {
+        let s = voting(station, 3)
+        assert s.vote.cards.len() <= CARDS && (station == 1 || s.vote.cards.len() == 3)
+        for i in 0..s.vote.cards.len() { for k in 0..i { assert s.vote.cards[i] != s.vote.cards[k] } }
+        let time = s.time
+        does(mut s, 1, picks(VOTES + 2))
+        does(mut s, 2, picks(VOTES + 1))
+        // What someone still did when the crate opened is no vote.
+        does(mut s, 3, picks(1))
+        quiet(mut s, 100)
+        assert s.vote.chosen == 0 && s.time == time
+        // One can change their mind.
+        does(mut s, 2, picks(VOTES + 2))
+        does(mut s, 3, picks(VOTES + 1))
+        quiet(mut s, 1)
+        assert s.vote.chosen == 2 && s.still == READY
+        let card = s.vote.cards[1]
+        if station != 1 { assert s.fit.steps[card / 10] == card % 10 }
+        quiet(mut s, READY)
+        assert s.still == 0 && s.time == time
+        quiet(mut s, 1)
+        assert s.time == time + 1 && s.still == 0
+    }
+}
+
+test "a vote ends by itself, a tie is chance, and whoever lost their connection doesn't count" {
+    let s = voting(0, 3)
+    quiet(mut s, VOTING)
+    assert s.vote.chosen > 0 && s.still == READY
+    let late = voting(0, 3)
+    does(mut late, 2, picks(VOTES + 3))
+    quiet(mut late, VOTING - 1)
+    assert late.vote.chosen == 0
+    quiet(mut late, 1)
+    assert late.vote.chosen == 3
+    let won: [u64; 3] = [0, 0, 0]
+    for seed in 0..60u64 {
+        let tie = voting(2, 3)
+        tie.seed = seed
+        for i in 1..4u64 { does(mut tie, i, picks(VOTES + i)) }
+        quiet(mut tie, 1)
+        won[tie.vote.chosen - 1] += 1
+    }
+    assert won[0] > 8 && won[1] > 8 && won[2] > 8
+    let gone = voting(0, 3)
+    does(mut gone, 1, picks(VOTES + 1))
+    does(mut gone, 2, GONE)
+    does(mut gone, 3, picks(VOTES + 1))
+    quiet(mut gone, 1)
+    assert gone.vote.chosen == 1
+    let nobody = voting(0, 2)
+    for i in 1..3u64 { does(mut nobody, i, GONE) }
+    quiet(mut nobody, VOTING)
+    assert nobody.vote.chosen > 0
+}
+
+test "in a room, someone whose page went quiet doesn't hold up a vote" {
+    let r = Room.new()
+    for i in 0..3u64 { let _ = r.join("p", "$i") }
+    r.start()
+    for b in mut r.space.bodies {
+        if b.id != CRATE { continue }
+        b.x = DROPS[0].x
+        b.y = DROPS[0].y
+    }
+    for i in 0..60u64 {
+        for id in 1..3u64 { r.push(id, 1, i + 1, r.orders.at, if i > 30 { picks(VOTES + 1) } else { REST }) }
+        r.tick()
+    }
+    assert r.space.opened == 1 && r.space.vote.chosen == 1
+}
+
+test "cards: always three others, what is at the end of a path only after the rest, and never more than there can be" (random: u64) {
+    let s = Space.new(random % 65_536)
+    let had: u64 = 0
+    for i in 0..70u64 {
+        s.opened = i
+        s.time = MINUTE * (i / 3)
+        for station in [Station.Ship, .Crew] {
+            s.open(station)
+            assert s.vote.cards.len() == 3 && s.vote.fits()
+            for n in 0..3u64 {
+                let upgrade = s.vote.cards[n] / 10
+                assert s.fit.is_open(upgrade) && s.fit.steps[upgrade] + s.vote.cards[n] % 10 <= most_steps(upgrade)
+                assert (upgrade >= RUNNING) == (station == .Crew)
+                for k in 0..n { assert s.vote.cards[k] / 10 != upgrade }
+            }
+            let card = s.vote.cards[pick(random, i, 3)]
+            for path in PATHS { if card / 10 == path.full { had += 1 } }
+            s.upgrade(card / 10, card % 10)
+        }
+    }
+    assert had == 4
+}
+
+test "shields: the first step turns them on, they charge faster with more, and break with a wave" {
+    let s = alone(SEAT)
+    quiet(mut s, 400)
+    assert s.fit.up == 0 && !s.is_shielded()
+    s.upgrade(SHIELD, 1)
+    assert s.fit.up == 1
+    s.upgrade(SHOCKWAVE, 1)
+    s.swarm = [Small { id: 1, breed: .Tick, x: 0.0, y: 30.0, vx: 0.0, vy: 0.0, hull: 10_000, does: .Fly, left: 0 }]
+    assert s.is_shielded() && s.fit.up == 0 && s.waves == 1 && s.swarm[0].vy > 50.0 && s.swarm[0].hull < 10_000
+    let slow = s.clone()
+    quiet(mut slow, 299)
+    assert slow.fit.up == 0
+    quiet(mut slow, 1)
+    assert slow.fit.up == 1
+    s.upgrade(RECHARGE, 5)
+    quiet(mut s, 100)
+    assert s.fit.up == 1
+}
+
+test "the hull: more of it, it heals by itself, from damage we do and from beaten bosses, and comes back once" {
+    let s = alone(Spot { x: 30.0, y: 11.0 })
+    s.hull = 500
+    s.upgrade(PLATES, 2)
+    assert s.fit.most_hull() == HULL + 300 && s.hull == 800
+    s.upgrade(HEALING, 3)
+    quiet(mut s, 200)
+    assert s.hull == 830
+    s.upgrade(LIFESTEAL, 1)
+    s.bring(.Raider, true, Spot { x: 300.0, y: 0.0 }, 7000, 0)
+    s.wound(0, 1600)
+    quiet(mut s, 1)
+    assert s.hull == 831 || s.hull == 832
+    // A blow that kills hundreds at once isn't a full repair.
+    s.wound(0, 1_000_000)
+    let hull = s.hull
+    quiet(mut s, 1)
+    assert s.hull <= hull + SIPS + 1
+    s.upgrade(FEAST, 1)
+    quiet(mut s, BURNS)
+    assert s.hull >= hull + 150
+    s.upgrade(TWICE_BURNT, 1)
+    let _ = s.kindle(20.0, 11.0, 50)
+    s.hull = 3
+    s.harm(500)
+    s.rise()
+    quiet(mut s, 1)
+    assert s.hull == s.fit.most_hull() / 2 && s.over == 0 && s.fires.len() == 0
+    s.harm(100_000)
+    quiet(mut s, 2)
+    assert s.hull == 0 && s.over > 0
+}
+
+test "engines: faster turns and more push, and the afterburner is a short dash that burns what is behind" {
+    let slow = alone(SEAT)
+    let fast = alone(SEAT)
+    fast.upgrade(TURNS, 9)
+    fast.upgrade(PUSH_AHEAD, 2)
+    assert fast.fit.steps[TURNS] == MOST_TURNS
+    says(mut slow, Push { x: 30, y: 0, grab: true, work: true, pick: 0 })
+    says(mut fast, Push { x: 30, y: 0, grab: true, work: true, pick: 0 })
+    quiet(mut slow, 40)
+    quiet(mut fast, 40)
+    assert fast.find(SHIP).angle > slow.find(SHIP).angle * 1.4 && slow.fit.dash == 0 && fast.fit.dash == 0
+    let s = alone(SEAT)
+    s.upgrade(AFTERBURNER, 1)
+    says(mut s, Push { x: 15, y: 15, grab: true, work: true, pick: 0 })
+    s.swarm = [Small { id: 1, breed: .Tick, x: -110.0, y: 0.0, vx: 0.0, vy: 0.0, hull: 100, does: .Fly, left: 0 }]
+    step(mut s)
+    assert s.score.kills == 1
+    quiet(mut s, DASH)
+    let speed = s.find(SHIP).vx
+    assert speed > 45.0 && speed < 65.0 && far_from(s.find(1), SEAT) < SEAT_REACH
+    quiet(mut s, DASH_LOAD / 2)
+    assert (s.find(SHIP).vx - speed).abs() < 1.0
+    quiet(mut s, DASH_LOAD / 2)
+    assert s.find(SHIP).vx > speed + 30.0
+}
+
+test "the crew: they run and mend faster, foam lasts longer, and with sprinklers fires go out by themselves" {
+    let slow = alone(Spot { x: 20.0, y: 11.0 })
+    let fast = alone(Spot { x: 20.0, y: 11.0 })
+    fast.upgrade(RUNNING, 6)
+    walks(mut slow, 30, 15, 20)
+    walks(mut fast, 30, 15, 20)
+    assert fast.find(1).x - 20.0 > (slow.find(1).x - 20.0) * 1.5
+    let s = alone(REPAIR)
+    s.hull = 500
+    s.upgrade(MENDING, 1)
+    quiet(mut s, 40)
+    assert s.hull == 560
+    let wet = alone(Spot { x: 30.0, y: 11.0 })
+    wet.upgrade(SPRINKLERS, 1)
+    let _ = wet.kindle(20.0, 11.0, KINDLED)
+    quiet(mut wet, 340)
+    assert wet.fires.len() == 0
+    for more in [0u64, 1] {
+        let it = hauling([Spot { x: 34.0, y: 16.0 }], Spot { x: 20.0, y: 11.0 })
+        for b in mut it.bodies { if b.id == CAN { b = resting(CAN, 35.6, 16.0) } }
+        it.upgrade(LONG_FOAM, more)
+        does(mut it, 1, Push { x: 15, y: 15, grab: true, work: false, pick: 1 })
+        quiet(mut it, 40)
+        assert (it.find(CAN).breath < 0.65) == (more == 0) && it.find(CAN).breath < 0.85
+    }
+}

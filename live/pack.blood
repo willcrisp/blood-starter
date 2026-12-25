@@ -1,0 +1,55 @@
+/// The small tools to pack a `Space` and to read it again. Whoever adds something to `Space` packs it with these, in their own file, and `sight.blood` has the list of all of them.
+///
+/// Reading goes through the bytes from front to back: `at` is the next one. Past the end there are only zeros, and `read_space` refuses the whole when that happened, so nobody else has to look.
+namespace live
+
+pub fn push_n(mut out: std.bytes.Bytes, n: u64) { out.push_byte(std.num.min(n, 255).to_u8()) }
+pub fn push_nn(mut out: std.bytes.Bytes, n: u64) { out.push_u16_le(std.num.min(n, 65_535).to_u16()) }
+/// Damage has no upper limit, so it goes in four bytes.
+pub fn push_lots(mut out: std.bytes.Bytes, n: u64) { out.push_u32_le(std.num.min(n, MOST_LOTS).to_u32()) }
+pub const MOST_LOTS: u64 = 4_000_000_000
+pub fn push_flag(mut out: std.bytes.Bytes, is: bool) { out.push_byte(if is { 1 } else { 0 }) }
+/// A number that can be less than 0, in steps of one part of `scale`: with 400, as far as 80.
+pub fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
+/// What is out in space can be anywhere and as fast as it likes, so it goes exactly.
+pub fn push_exact(mut out: std.bytes.Bytes, x: f64) { out.push_u64_le(x.to_bits()) }
+
+pub fn read_n(bytes: [u8], mut at: u64) -> u64 {
+    at += 1
+    if at > bytes.len() { 0 } else { bytes[at - 1].to_u64() }
+}
+pub fn read_nn(bytes: [u8], mut at: u64) -> u64 {
+    let low = read_n(bytes, mut at)
+    low + read_n(bytes, mut at) * 256
+}
+pub fn read_lots(bytes: [u8], mut at: u64) -> u64 {
+    let low = read_nn(bytes, mut at)
+    low + read_nn(bytes, mut at) * 65_536
+}
+pub fn read_flag(bytes: [u8], mut at: u64) -> bool { read_n(bytes, mut at) == 1 }
+pub fn read_part(bytes: [u8], mut at: u64, scale: f64) -> f64 { (read_nn(bytes, mut at).to_f64() - 32_768.0) / scale }
+pub fn read_exact(bytes: [u8], mut at: u64) -> f64 {
+    let bits: u64 = 0
+    for i in 0..8u64 { bits = bits | (read_n(bytes, mut at) << (i * 8)) }
+    let x = std.f64.from_bits(bits)
+    // Nothing that is real is that far away.
+    if is_sound(x) { x } else { 0.0 }
+}
+
+pub fn is_sound(x: f64) -> bool { x.is_finite() && x.abs() < 1.0e12 }
+
+/// A number for the page, which `web/live.js` reads in the same order.
+pub fn put(mut out: std.bytes.Bytes, x: f64) { out.push_u32_le(x.to_f32().to_bits()) }
+pub fn put_n(mut out: std.bytes.Bytes, n: u64) { put(mut out, n.to_f64()) }
+pub fn put_flag(mut out: std.bytes.Bytes, is: bool) { put(mut out, if is { 1.0 } else { 0.0 }) }
+
+/// The frame that is drawn now: our ship as it points in it, and how long it is, in seconds, until the moment ends that is drawn. Things out in space are where they were so long ago.
+@derive(Copy)
+pub struct Frame { pub ship: Body, pub early: f64 }
+
+/// Something in space as it is drawn: where it is from our deck, and how fast it goes by there.
+pub fn put_flying(mut out: std.bytes.Bytes, f: Frame, x: f64, y: f64, vx: f64, vy: f64) {
+    let at = to_deck(f.ship, x - (vx - f.ship.vx) * f.early, y - (vy - f.ship.vy) * f.early)
+    let to = turned(vx - f.ship.vx, vy - f.ship.vy, -f.ship.angle)
+    for n in [at.x, at.y, to.x, to.y] { put(mut out, n) }
+}

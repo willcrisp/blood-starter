@@ -1,0 +1,222 @@
+/// Everything that flies and hits: rounds of our Gatlings, shells of our cannon, and what the large ones throw at us.
+namespace live
+
+/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull, and an `is_fiery` one often starts a fire. One of theirs that `is_big`, as those of skiffs, always does. It is gone after `left` moments if it doesn't hit.
+///
+/// The rest is only for ours. `by` is who shot it, which pages don't hear. `gun` is 1 and 2 for the guns at the sides, 3 for the cannon, and 0 for others. `crits` is how many times over it is a crit, which is in `hurts` already. It bounces on to someone else `jumps` times, and goes on
+/// through `pierce` of them, but never hits the `last` one again. What goes off does so as far as `burst`, and `is_last` is the shell that opens a black hole.
+@derive(Copy, std.Json)
+pub struct Shell {
+    pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool, pub is_fiery: bool = false
+    pub gun: u64 = 0, pub crits: u64 = 0, pub jumps: u64 = 0, pub pierce: u64 = 0, pub last: u64 = NOBODY, pub burst: f64 = 0.0, pub is_last: bool = false
+    /// Who shot it, which pages don't hear.
+    pub by: u64 = 0
+}
+/// Everyone out there has a mark: small ones their number, and large ones `BOSS_MARK` and those after it. This one is nobody's.
+pub const NOBODY: u64 = 99_999
+const BOSS_MARK: u64 = 70_000
+priv fn mark_of(one: Small) -> u64 { one.id }
+
+/// At most so many at once. It is sent in one byte.
+const SHELLS: u64 = 250
+/// Moments that theirs still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
+const FLIES_ON: u64 = 20
+/// One hit in so many starts a fire (`Space.ignite`), and more of the fiery ones.
+const FIERY: u64 = 5
+const FIERIER: u64 = 2
+const SKIFF_FIERY: u64 = 4
+/// How much of its speed a shell that hits gives to our ship, and a round to a large one.
+const HIT: f64 = 0.04
+const ROUND_HIT: f64 = 0.004
+/// How far a round bounces to someone else, and for how many moments it flies there.
+const BOUNCES: f64 = 32.0
+const BOUNCE_LEFT: u64 = 11
+
+pub fn Space.throw(mut s: Space, x: f64, y: f64, vx: f64, vy: f64, left: u64, is_ours: bool, hurts: u64, is_big: bool) { s.fire(Shell { id: 0, x, y, vx, vy, left, is_ours, hurts, is_big }) }
+
+/// The same for a shell that has more to it. It gets a number.
+pub fn Space.fire(mut s: Space, shell: Shell) {
+    s.shots += 1
+    if s.shells.len() >= SHELLS { return }
+    s.shells.push(Shell { id: s.shots % 65_536, left: std.num.min(shell.left, 250), by: s.score.hand, ..shell })
+}
+
+/// Someone throws a shell at a place in space that goes along with our ship, so fast as seen from there.
+pub fn Space.throw_at(mut s: Space, ship: Body, from: Spot, to: Spot, speed: f64, hurts: u64) {
+    let x = to.x - from.x
+    let y = to.y - from.y
+    let left = ((x * x + y * y).sqrt() / speed / MOMENT).round().to_u64() + 1
+    let seconds = left.to_f64() * MOMENT
+    s.throw(from.x, from.y, ship.vx + x / seconds, ship.vy + y / seconds, left + FLIES_ON, false, hurts, false)
+}
+
+pub fn Space.move_shells(mut s: Space, ship: Body) {
+    for i in 0..s.shells.len() {
+        // Lightning has burst it.
+        if s.shells[i].left == 0 { continue }
+        s.shells[i].x += s.shells[i].vx * MOMENT
+        s.shells[i].y += s.shells[i].vy * MOMENT
+        s.shells[i].left -= 1
+        let one = s.shells[i]
+        if one.is_ours {
+            s.score.hand = one.by
+            if !s.is_hit(one) {
+                // What goes off does so at the end of its way, too.
+                if one.left == 0 && one.burst > 0.0 { s.go_off(ship, one, .None, 1) }
+            } else if one.burst > 0.0 && one.pierce == 0 || !s.goes_on(i) { s.shells[i].left = 0 }
+            s.score.hand = 0
+            continue
+        }
+        // Where the ship is at the end of this moment, as the shell is there already.
+        let at = to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)
+        if s.fit.up > 0 && is_in_shield(at) {
+            s.shells[i].left = 0
+            let _ = s.is_shielded()
+        } else if is_in_hull(at) {
+            s.shells[i].left = 0
+            let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
+            s.land(behind_hull(at), v, one.hurts, if one.is_big { SKIFF_FIERY } else if one.is_fiery { FIERIER } else { FIERY })
+        }
+    }
+    s.shells.retain { one => one.left > 0 }
+}
+
+/// The nearest small one that a shell touches, but not the one that it has hit already.
+priv fn Space.touched(s: Space, one: Shell, reach: f64) -> Option<u64> {
+    let best = reach
+    let found: Option<u64> = .None
+    for i in 0..s.swarm.len() {
+        let who = s.swarm[i]
+        let far = (who.x - one.x) * (who.x - one.x) + (who.y - one.y) * (who.y - one.y)
+        // Large ones are hit from further off.
+        let more = traits_of(who.breed).reach - SMALL_REACH
+        if who.hull == 0 || best + more < 0.0 || far > (best + more) * (best + more) || mark_of(who) == one.last { continue }
+        best = far.sqrt() - more
+        found = .Some(i)
+    }
+    found
+}
+
+/// Whether one of ours hits something, which it then does. `last` says what.
+priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
+    let ship = s.find(SHIP)
+    if s.touched(one, if one.is_big { SMALL_REACH + 1.5 } else { SMALL_REACH }) is .Some(k) {
+        let mark = mark_of(s.swarm[k])
+        if one.burst > 0.0 { s.go_off(ship, one, .None, 1) } else {
+            s.hurt(k, one.hurts)
+            if one.gun > 0 { s.rounds_hit(one, mark) }
+        }
+        s.remember(one, mark)
+        return true
+    }
+    for k in 0..s.bosses.len() {
+        let b = s.bosses[k]
+        if one.last == BOSS_MARK + b.id { continue }
+        let how = b.struck(one.x, one.y, one.vx, one.vy, one.is_big)
+        if how == .Miss || how == .Passing { continue }
+        if one.is_big || one.burst > 0.0 {
+            let more = if one.is_big && how == .Warm { s.choke(k) } else { 1 }
+            s.go_off(ship, one, .Some(k), more)
+        } else {
+            s.wound_at(k, one.x, one.y, if how == .Warm { one.hurts } else { (one.hurts + ARMOR - 1) / ARMOR })
+            if one.gun > 0 { s.rounds_hit(one, BOSS_MARK + b.id) }
+        }
+        s.remember(one, BOSS_MARK + b.id)
+        s.bosses[k].vx += (one.vx - b.vx) * ROUND_HIT
+        s.bosses[k].vy += (one.vy - b.vy) * ROUND_HIT
+        return true
+    }
+    false
+}
+
+priv fn Space.remember(mut s: Space, one: Shell, mark: u64) { for shell in mut s.shells { if shell.id == one.id && shell.is_ours { shell.last = mark } } }
+
+/// One of ours has hit someone. Whether it goes on from there: through them, or to someone else who is near.
+priv fn Space.goes_on(mut s: Space, i: u64) -> bool {
+    let one = s.shells[i]
+    if one.left == 0 { return false }
+    if one.pierce > 0 {
+        s.shells[i].pierce -= 1
+        return true
+    }
+    if one.jumps == 0 { return false }
+    let .Some(k) = s.touched(one, BOUNCES) else { return false }
+    let to = s.swarm[k]
+    let far = std.num.max(((to.x - one.x) * (to.x - one.x) + (to.y - one.y) * (to.y - one.y)).sqrt(), 0.001)
+    s.shells[i].vx = to.vx + (to.x - one.x) / far * SHELL
+    s.shells[i].vy = to.vy + (to.y - one.y) / far * SHELL
+    s.shells[i].left = BOUNCE_LEFT
+    s.shells[i].jumps -= 1
+    true
+}
+
+/// One of theirs goes off on the hull, next to a place on the deck. Nothing comes through but, now and then, fire.
+priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64, fiery: u64) {
+    s.harm(hurts)
+    s.shove(v.x * HIT, v.y * HIT)
+    if pick(s.seed + s.time, 90, fiery) > 0 { return }
+    s.ignite(inside)
+}
+
+/// Our ship gets this much faster at once, as seen on board, and what is on board stays behind a little.
+pub fn Space.shove(mut s: Space, x: f64, y: f64) {
+    for b in mut s.bodies {
+        let by = if b.id == SHIP { turned(x, y, b.angle) } else { Spot { x: -x * FEELS, y: -y * FEELS } }
+        b.vx += by.x
+        b.vy += by.y
+    }
+}
+
+priv fn push_shells(mut out: std.bytes.Bytes, s: Space) {
+    push_nn(mut out, s.shots % 65_536)
+    push_n(mut out, s.shells.len())
+    for one in s.shells {
+        push_nn(mut out, one.id)
+        for x in [one.x, one.y, one.vx, one.vy] { push_exact(mut out, x) }
+        push_n(mut out, one.left)
+        push_n(mut out, (if one.is_ours { 1 } else { 0 }) + (if one.is_big { 2 } else { 0 }) + (if one.is_last || one.is_fiery { 4 } else { 0 }) + one.gun * 8)
+        if one.gun == 0 { push_nn(mut out, one.hurts) } else {
+            push_lots(mut out, one.hurts)
+            push_lots(mut out, one.last)
+            for n in [one.crits, one.jumps, one.pierce] { push_n(mut out, n) }
+            push_exact(mut out, one.burst)
+        }
+    }
+}
+
+priv fn read_shells(bytes: [u8], mut at: u64, mut s: Space) {
+    s.shots = read_nn(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let id = read_nn(bytes, mut at)
+        let x = read_exact(bytes, mut at)
+        let y = read_exact(bytes, mut at)
+        let vx = read_exact(bytes, mut at)
+        let vy = read_exact(bytes, mut at)
+        let left = read_n(bytes, mut at)
+        let is = read_n(bytes, mut at)
+        let one = Shell { id, x, y, vx, vy, left, is_ours: is % 2 == 1, hurts: 0, is_big: is / 2 % 2 == 1, is_last: is % 2 == 1 && is / 4 % 2 == 1, is_fiery: is % 2 == 0 && is / 4 % 2 == 1, gun: std.num.min(is / 8, 3) }
+        if one.gun == 0 { one.hurts = read_nn(bytes, mut at) } else {
+            one.hurts = read_lots(bytes, mut at)
+            one.last = read_lots(bytes, mut at)
+            one.crits = read_n(bytes, mut at)
+            one.jumps = read_n(bytes, mut at)
+            one.pierce = read_n(bytes, mut at)
+            one.burst = read_exact(bytes, mut at)
+        }
+        s.shells.push(one)
+    }
+}
+
+priv fn put_shells(mut out: std.bytes.Bytes, s: Space, f: Frame) {
+    put_n(mut out, s.shells.len())
+    for one in s.shells {
+        put_n(mut out, one.id)
+        put_flying(mut out, f, one.x, one.y, one.vx, one.vy)
+        put(mut out, one.left.to_f64() * MOMENT + f.early)
+        put_flag(mut out, one.is_ours)
+        put_flag(mut out, one.is_big)
+        put_n(mut out, one.crits)
+        put(mut out, one.burst)
+        put_flag(mut out, one.is_last)
+    }
+}

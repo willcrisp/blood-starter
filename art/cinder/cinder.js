@@ -1,7 +1,8 @@
-// The Cinder: the battlecruiser, long and narrow, around the deck of layout.json. With the roof off (`open`) for the game, or on.
+// The Cinder: the battlecruiser, long and narrow, around the deck of layout.json. With ../ember/layout.json, the small ship for three out of the same parts, whose own ones are in ../ember/ember.js. With the roof off (`open`) for the game, or on.
 // What the floors look like is in the picture from wear.py (`wear`), and what lies around in clutter.js.
 // x and y of the layout are units of the game; G turns them into places here, X does it for x alone. The bow points along x.
 import { furnish } from './clutter.js';
+import { emberHull, emberRooms } from '../ember/ember.js';
 const { out, layout, wear = '', piece = '', width = 1920, height = 1080, samples = 48, engine = 'CYCLES', open = true, shots = [], save = '' } = params;
 await ba.session.reset({ width, height, fps: 24 });
 await ba.session.reset({ width, height, fps: 24 });
@@ -175,6 +176,14 @@ function plate(hull, k, x0, x1, rows, mats, { skip = 0.14, thick = [0.03, 0.1], 
   return twin;
 }
 const flipY = (p) => p.map(([y, z]) => [-y, z]);
+/** A turret with its barrels, `s` large. */
+function turret(f, s, aim = 0, barrels = 3) {
+  const c = cos(aim), q = sin(aim), g = { ...f, u: add3(mul3(f.u, c), mul3(f.v, q)), v: add3(mul3(f.u, -q), mul3(f.v, c)) };
+  block(f, disk(0.62 * s, 16), 0.12 * s, 'dark', 0.03 * s); const b = shift(g, 0, 0, 0.12 * s);
+  block(b, [[-0.75, -0.42], [-0.35, -0.6], [0.4, -0.55], [0.68, -0.34], [0.68, 0.34], [0.4, 0.55], [-0.35, 0.6], [-0.75, 0.42]].map(([x, y]) => [x * s, y * s]), 0.34 * s, 'gun', 0.07 * s, 0.84);
+  block(shift(b, -0.18 * s, 0, 0.34 * s), rect(0.55 * s, 0.6 * s, 0.1 * s), 0.09 * s, 'red', 0.02 * s); block(shift(b, -0.7 * s, 0, 0.05), rect(0.3 * s, 0.6 * s, 0.05 * s), 0.24 * s, 'dark', 0.03 * s);
+  for (let i = 0; i < barrels; i++) { const y = (i - (barrels - 1) / 2) * 0.27 * s, a = to(b, 0.5 * s, y, 0.19 * s), e = to(b, 2.05 * s, y, 0.27 * s); tube(a, e, [[0, 0.1 * s], [0.28, 0.1 * s], [0.3, 0.062 * s], [0.84, 0.052 * s], [0.85, 0.078 * s], [1, 0.074 * s]], 'gun', 10, 'pit'); }
+}
 /** Does it on both sides, the same way. */
 function both(fn) { const s = seed; fn(1); seed = s; fn(-1); }
 
@@ -187,6 +196,9 @@ const tones = ['hull', 'hull', 'hull', 'dark', 'bare'];
 
 // ---------- the hull
 const prof = (w, zt, zs, zl, zb, top = 0.5, keel = 0.45) => [[-w * top, zt], [w * top, zt], [w, zs], [w, zl], [w * keel, zb], [-w * keel, zb], [-w, zl], [-w, zs]];
+const NOZZLES = [];
+if (layout.ship === 'ember') emberHull({ block, tube, loft, plate, spot, shift, world, frame, rect, disk, both, prof, rnd, pick, turret, unit, X, G, U, GUNS, NOZZLES, WIDE, DEEP, tones, lid: (on) => { isLid = on; } });
+else {
 const main = loft([
   [X(-16), prof(4.9, 1.05, 0.4, -0.9, -2.3, 0.84)], [X(-2), prof(5.75, 0.93, 0.35, -1, -2.6, 0.885)], [X(40), prof(5.8, 0.93, 0.35, -1, -2.8, 0.88)], [X(100), prof(5.75, 0.93, 0.35, -0.95, -2.5, 0.885)],
   [X(136), prof(5.55, 0.93, 0.35, -0.8, -2.1, 0.915)], [X(144), prof(4.9, 0.9, 0.3, -0.7, -1.8, 0.9)], [X(154), prof(2.6, 0.7, 0.2, -0.6, -1.4, 0.8)],
@@ -230,7 +242,6 @@ both((s) => {
 }
 
 // ---------- engines
-const NOZZLES = [];
 {
   const E = loft([[X(-41), prof(3.9, 1.7, 0.8, -0.9, -2.1, 0.66, 0.6)], [X(-38), prof(4.4, 2.0, 0.95, -1.05, -2.5, 0.66, 0.6)], [X(-22), prof(4.75, 2.0, 0.95, -1.05, -2.6, 0.66, 0.6)], [X(-14), prof(4.5, 1.5, 0.7, -0.9, -2.3, 0.7, 0.6)]], 'dark');
   for (const k of [0, 1, 2, 3, 4, 5, 6, 7]) plate(E, k, X(-40.5), X(-14.5), k % 4 === 0 ? 5 : 2, ['dark', 'dark', 'hull'], { long: [1.2, 3.4], thick: [0.04, 0.16], lights: 0.05 });
@@ -282,17 +293,11 @@ isLid = true;
   both((s) => { tube([cx - 1.6, s * 1.3, 4.6], [cx - 3.0, s * 2.5, 5.0], [[0, 0.13], [1, 0.09]], 'gun', 8); block(frame([cx - 3.0, s * 2.5, 5.0], [0.2, s, 0.1], [0, 0, 1]), disk(0.68, 10), 0.12, 'bare', 0.03); });
 
   // Turrets along the back
-  const turret = (f, s, aim = 0, barrels = 3) => {
-    const c = cos(aim), q = sin(aim), g = { ...f, u: add3(mul3(f.u, c), mul3(f.v, q)), v: add3(mul3(f.u, -q), mul3(f.v, c)) };
-    block(f, disk(0.62 * s, 16), 0.12 * s, 'dark', 0.03 * s); const b = shift(g, 0, 0, 0.12 * s);
-    block(b, [[-0.75, -0.42], [-0.35, -0.6], [0.4, -0.55], [0.68, -0.34], [0.68, 0.34], [0.4, 0.55], [-0.35, 0.6], [-0.75, 0.42]].map(([x, y]) => [x * s, y * s]), 0.34 * s, 'gun', 0.07 * s, 0.84);
-    block(shift(b, -0.18 * s, 0, 0.34 * s), rect(0.55 * s, 0.6 * s, 0.1 * s), 0.09 * s, 'red', 0.02 * s); block(shift(b, -0.7 * s, 0, 0.05), rect(0.3 * s, 0.6 * s, 0.05 * s), 0.24 * s, 'dark', 0.03 * s);
-    for (let i = 0; i < barrels; i++) { const y = (i - (barrels - 1) / 2) * 0.27 * s, a = to(b, 0.5 * s, y, 0.19 * s), e = to(b, 2.05 * s, y, 0.27 * s); tube(a, e, [[0, 0.1 * s], [0.28, 0.1 * s], [0.3, 0.062 * s], [0.84, 0.052 * s], [0.85, 0.078 * s], [1, 0.074 * s]], 'gun', 10, 'pit'); }
-  };
   const upright = (f) => { const u = f.u[0] < 0 ? mul3(f.u, -1) : f.u; return { ...f, u, v: cross(f.n, u) }; }, onTop = (x) => shift(upright(spot(ridge, 0, X(x), 0.5)), 0, 0, 0.05);
   turret(onTop(47), 1.7); turret(onTop(66), 1.7); turret(onTop(112), 1.45); turret(onTop(1), 1.5, PI);
 }
 isLid = false;
+}
 
 // ---------- the deck
 /** An outline that is larger by `by` on every side. It has to be convex and go around clockwise on the screen. */
@@ -333,9 +338,12 @@ if (open) {
   block(at(-0.1), grow(DECK, 0.7).map(G), 0.1 + FLOOR - 0.012, 'pit', 0);
   const room = ([x0, y0, x1, y1], keys, w = 2, d = 2) => { const nx = round((x1 - x0) / w), ny = max(1, round((y1 - y0) / d)); tiles(x0, y0, x1, y1, (x1 - x0) / nx, (y1 - y0) / ny, keys, DECK); };
   const { rooms } = layout;
+  const small = layout.ship === 'ember';
+  if (!small) {
   room(rooms.air, ['air2', 'air2', 'air1']); room(rooms.engine, ['heat1', 'heat2', 'heat2'], 1.85, 2); room([11, 7.5, 12, 14.5], ['deck3'], 1, 7); room([24, 8, 25, 14], ['deck3'], 1, 6); room([118, 8, 119, 14], ['deck3'], 1, 6); room(rooms.hall, ['deck3', 'deck3', 'deck'], 3, 1.75); room(rooms.helm, ['helm1', 'helm2', 'helm2']);
   for (const r of [...rooms['gun bays, upper'], ...rooms['gun bays, lower']]) room(r, ['gun1', 'gun1', 'gun2'], 2.15, 2.15);
   room(rooms.navigation, ['nav1', 'nav2'], 2.2, 2.15); room(rooms.supplies, ['dust1', 'dust2'], 1.8, 2.15);
+  }
 
   // Walls between the rooms: just as wide as in the game, with worn plates along the top
   for (const [x, y, w, d] of WALLS) {
@@ -343,6 +351,7 @@ if (open) {
     const wide = w > d, long = wide ? w : d, n = max(1, round(long / 2)), l = long / n;
     for (let i = 0; i < n; i++) wide ? put(x + i * l + 0.1, y + 0.2, l - 0.2, d - 0.4, INNER, 0.03, i % 3 === 1 ? 'bare' : 'red', 0.012) : put(x + 0.2, y + i * l + 0.1, w - 0.4, l - 0.2, INNER, 0.03, i % 3 === 1 ? 'bare' : 'red', 0.012);
   }
+  if (!small) {
   // Doors: gaps between two walls in a row, with posts and a striped sill
   for (const y of [6.5, 14.5]) {
     const row = WALLS.filter((w) => w[1] === y && w[3] === 1).toSorted((a, b) => a[0] - b[0]);
@@ -353,9 +362,13 @@ if (open) {
   // Warm pipes along the hall
   for (const y of [7.62, 14.3]) for (const [x, , w] of WALLS.filter((q) => q[1] === (y < 11 ? 6.5 : 14.5) && q[3] === 1)) put(x + 0.4, y, w - 0.8, 0.08, top0, 0.012, 'glowline', 0);
 
+  }
   // The hull around it
   { const wide = grow(DECK, THICK); DECK.forEach((a, i) => { const j = (i + 1) % DECK.length, b = DECK[j], c = wide[j], d = wide[i]; block(at(-0.1), [a, b, c, d].map(G), HIGH + 0.1, 'wall', 0.025); const n = max(1, round(hypot(b[0] - a[0], b[1] - a[1]) / 2.6)); for (let k = 0; k < n; k++) { const t0 = (k + 0.04) / n, t1 = (k + 0.96) / n, q = (u, w) => lerp(lerp(a, b, u), lerp(d, c, u), w); block(at(HIGH), [q(t0, 0.2), q(t1, 0.2), q(t1, 0.8), q(t0, 0.8)].map(G), 0.03, k % 4 === 1 ? 'bare' : k % 7 === 3 ? 'dark' : 'red', 0.012); } }); }
 
+  const lamp = (x, y, hex, energy, z = 0.95) => { const l = D.lights.new('lamp', 'POINT'); l.energy = energy * 2.6; l.color = linear(hex); l.shadow_soft_size = 0.3; const ob = D.objects.new('lamp', l); ob.location = [...G([x, y]), z]; ob.visible_camera = false; scene.collection.objects.link(ob); };
+  if (small) emberRooms({ ring, block, tube, world, shift, rect, disk, G, U, FLOOR, INNER, HIGH, top0, at, put, disc, stripes, cable, tiles, room, lamp, DECK, DEEP }, furnish, layout);
+  else {
   // Sockets: a round plate that is sunk into the floor
   for (const p of Object.values(sockets)) { disc(p, 1.6, top0, 0.01, 'dark'); ring(p, 1.24, 1.42, top0 + 0.01, 0.01, 'gun'); disc(p, 1.18, top0 + 0.01, 0.004, 'pit', 0); }
 
@@ -404,7 +417,6 @@ if (open) {
     put(x - rail, y + d, w + rail, rail, 0, INNER, 'gun', 0.03); for (let i = 0; i < 5; i++) put(x + 0.2 + i * 1.3, y + d + 0.06, 0.9, rail - 0.12, INNER, 0.03, i % 2 ? 'bare' : 'red', 0.01); put(x + w - 0.45, y + d - 0.06, 0.45, rail + 0.12, 0, INNER + 0.1, 'bone', 0.03); put(x - rail, y, rail, d, 0, INNER, 'gun', 0.03);
     stripes(x + w + 0.12, y + 0.1, 0.5, d - 0.2, 5); }
 
-  const lamp = (x, y, hex, energy, z = 0.95) => { const l = D.lights.new('lamp', 'POINT'); l.energy = energy * 2.6; l.color = linear(hex); l.shadow_soft_size = 0.3; const ob = D.objects.new('lamp', l); ob.location = [...G([x, y]), z]; ob.visible_camera = false; scene.collection.objects.link(ob); };
   for (const [x, y] of [[21.5, 4], [21.5, 18], [16.2, 11]]) lamp(x, y, '#cfe6ff', 11);
   // The reactor lights its room
   for (const [x, y] of [[9.3, 11], [5.8, 7.6], [5.8, 14.4], [2.4, 8], [2.4, 14]]) lamp(x, y, '#ff7a45', 8, 0.8); lamp(8.6, 2.4, '#ffc79a', 7); lamp(8.6, 19.6, '#ffc79a', 7);
@@ -412,6 +424,7 @@ if (open) {
   for (const { stand: [x, y] } of GUNS) { lamp(x - 5, y, '#ffc79a', 8); lamp(x + 6, y, '#ffc79a', 8); }
   lamp(90, 4, '#ffb27a', 8); lamp(80.5, 3, '#cfe6ff', 9); lamp(50.5, 18.4, '#ffd2a0', 7); lamp(87, 18, '#bfe9ff', 9); lamp(95, 18.5, '#bfe9ff', 6);
   for (const [x, y] of [[125, 5], [125, 16.5], [135, 11], [143, 6], [143, 16]]) lamp(x, y, '#cfe6ff', 11);
+  }
 }
 /** An extinguisher that lies from a to b, its valve at b. `k` is the length of a unit. */
 function extinguisher(a, b, k) {

@@ -23,6 +23,8 @@ pub struct View {
     pub people: Vec<Person>
     pub is_started: bool
     priv round: u64
+    /// How the last run went, in the lobby after it.
+    pub tally: Option<Tally>
     /// Why we can't be in this room, or nothing.
     pub sorry: str
     /// Whether the page has to show something else now.
@@ -41,14 +43,16 @@ pub struct View {
     pub outbox: Vec<Vec<u8>>
 }
 
+/// A crate that somebody else has thrown is that far away before we know, and still glides there.
+const FAR_THROW: f64 = 30.0
 /// From here on, someone could see it.
 const VISIBLE: f64 = 0.15
 
 pub fn View.new(room: str, name: str, pass: str) -> View {
-    let space = Space.new()
+    let space = Space.new(0)
     space.bodies = []
     View {
-        room: room.clone(), name: name.clone(), pass: pass.clone(), online: false, you: 0, people: [], is_started: false, round: 0, sorry: "", is_new: true
+        room: room.clone(), name: name.clone(), pass: pass.clone(), online: false, you: 0, people: [], is_started: false, round: 0, tally: .None, sorry: "", is_new: true
         space: move space, shown: [], beat: Beat.new(REST), off: 0.0, checks: 0, misses: 0, ping_at: 0.0, heard_at: 0.0, outbox: []
     }
 }
@@ -98,12 +102,13 @@ pub fn View.receive(mut v: View, bytes: [u8], now: f64) -> bool {
             v.online = true
             v.is_new = true
         }
-        .Room { round, is_started, people } => {
+        .Room { round, is_started, people, tally } => {
             // Each round counts from the start.
             if round != v.round || !is_started { v.rest() }
             v.round = round
             v.is_started = is_started
             v.people = people.clone()
+            v.tally = tally.clone()
             for p in people { if p.id == v.you { v.name = p.name.clone() } }
             v.is_new = true
         }
@@ -136,8 +141,10 @@ priv fn View.rest(mut v: View) {
     v.space.bodies = []
     v.space.shells = []
     v.space.swarm = []
+    v.space.scraps = []
     v.space.sparks = []
     v.space.holes = []
+    v.space.bosses = []
     v.space.fires = []
     v.shown = []
     v.beat.lose()
@@ -157,7 +164,7 @@ priv fn View.play(mut v: View, act: Push) {
     let ids: Vec<u64> = []
     for b in v.space.bodies { ids.push(b.id) }
     step(mut v.space)
-    // Crates come on board, and go into the ship. Whatever is left keeps how it is drawn.
+    // Crates come on board, and are opened. Whatever is left keeps how it is drawn.
     if ids.len() != v.space.bodies.len() || ids.len() > 0 && ids[ids.len() - 1] != v.space.bodies[ids.len() - 1].id {
         let old = std.mem.replace(mut v.shown, [])
         for b in v.space.bodies {
@@ -207,7 +214,7 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
                 if v.off > VISIBLE { v.misses += 1 }
             }
             // Too far to be a wrong guess: it was put somewhere else, or we were away.
-            if std.num.max(by.x.abs(), by.y.abs()) >= 6.0 { continue }
+            if std.num.max(by.x.abs(), by.y.abs()) >= (if is_crate(b.id) { FAR_THROW } else { 6.0 }) { continue }
             v.shown[i].drift = Drift { by, v: speed_of(before[k]).plus(shown[k].drift.v).minus(speed_of(b)) }
         }
     }
@@ -233,53 +240,16 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         ship = v.space.bodies[i]
         ship_shown = where_shown(ship, v.shown[i], passed)
     }
-    // How long it is until the moment ends that is drawn now. The ship points where it did then, and shells are where they were.
-    let early = (1.0 - passed) * MOMENT
+    // How long it is until the moment ends that is drawn now. The ship points where it did then, and what flies is where it was. While everything stands still, nothing is on its way.
+    let early = if v.space.still > 0 { 0.0 } else { (1.0 - passed) * MOMENT }
     ship.angle -= ship.spin * early
     let s = v.space
-    for x in [s.hull.to_f64(), s.foe_hull.to_f64(), s.mission.guard.to_f64(), s.over.to_f64(), ship.angle, s.time.to_f64() * MOMENT, STAR.x, STAR.y, blast_at(s.time), s.mission.at.to_f64(), s.mission.taken.to_f64() / TAKE.to_f64(), s.mission.opened.to_f64() / OPEN.to_f64(), s.holes.len().to_f64(), s.fires.len().to_f64(), s.shells.len().to_f64(), if s.is_awake { 1.0 } else { 0.0 }, s.mission.trail.len().to_f64(), s.swarm.len().to_f64(), s.nest.to_f64(), if s.is_roused { 1.0 } else { 0.0 }, s.sparks.len().to_f64()] { put(mut out, x) }
-    let f = s.fit
-    for x in [f.speed, f.turning, f.brakes, f.foam, f.shield, f.crates, f.made, f.up] { put(mut out, x.to_f64()) }
-    put(mut out, f.charge.to_f64() / CHARGE.to_f64())
-    for gun in s.guns { for x in [gun.aim, gun.heat.to_f64() / HOT.to_f64(), if gun.is_jammed { 1.0 } else { 0.0 }, gun.load.to_f64(), number_of_make(gun.make).to_f64(), gun.steps[0].to_f64(), gun.steps[1].to_f64(), gun.steps[2].to_f64()] { put(mut out, x) } }
-    for x in [s.cannon.aim, s.cannon.shots.to_f64(), s.cannon.to_load()] { put(mut out, x) }
-    for x in s.air { put(mut out, x) }
-    for p in s.mission.places { for x in [p.x, p.y, number_of(p.kind), if p.is_done { 1.0 } else { 0.0 }, if p.is_free { 1.0 } else { 0.0 }, if p.is_known { 1.0 } else { 0.0 }, if p.is_hard { 1.0 } else { 0.0 }] { put(mut out, x) } }
-    for it in s.mission.nests { for x in [it.x, it.y, if it.flock == .Ticks { 0.0 } else { 1.0 }, if it.is_cleared { 1.0 } else { 0.0 }, if it.is_known { 1.0 } else { 0.0 }] { put(mut out, x) } }
-    for mark in s.mission.trail { for x in [mark.x, mark.y] { put(mut out, x) } }
-    for hole in s.holes { for x in [hole.x, hole.y, hole.left.to_f64()] { put(mut out, x) } }
-    for one in s.fires { for x in [one.x, one.y, one.size.to_f64() / FULL.to_f64()] { put(mut out, x) } }
-    for one in s.shells {
-        let vx = one.vx - ship.vx
-        let vy = one.vy - ship.vy
-        let at = to_deck(ship, one.x - vx * early, one.y - vy * early)
-        let to = turned(vx, vy, -ship.angle)
-        for x in [one.id.to_f64(), at.x, at.y, to.x, to.y, one.left.to_f64() * MOMENT + early, if one.is_ours { 1.0 } else { 0.0 }, if one.is_ours && one.step == BIG { 1.0 } else { 0.0 }] {
-            put(mut out, x)
-        }
-    }
-    for one in s.swarm {
-        let vx = one.vx - ship.vx
-        let vy = one.vy - ship.vy
-        let at = to_deck(ship, one.x - vx * early, one.y - vy * early)
-        let to = turned(vx, vy, -ship.angle)
-        for x in [one.id.to_f64(), at.x, at.y, to.x, to.y, one.hits.to_f64(), match one.does { .Fly => 0.0, .Dive => 1.0, .Digest => 2.0 }] { put(mut out, x) }
-    }
-    for one in s.sparks { for x in [(s.time - one.time).to_f64() * MOMENT + passed * MOMENT, if one.is_rail { 1.0 } else { 0.0 }, one.x, one.y, one.to.x, one.to.y] { put(mut out, x) } }
+    put_space(mut out, s, Frame { ship, early }, passed)
     for i in 0..s.bodies.len() {
         let b = s.bodies[i]
         let at = where_shown(b, v.shown[i], passed)
-        if b.id == FOE {
-            let from = to_deck(ship, at.x - ship_shown.x + ship.x, at.y - ship_shown.y + ship.y)
-            at = v3(from.x, from.y, 0.0)
-        }
         let x = (b.push.x.to_f64() - 15.0) / 15.0
         let y = (b.push.y.to_f64() - 15.0) / 15.0
-        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath, if b.id == FOE { b.angle - ship.angle } else { 0.0 }, if b.is_up { 1.0 } else { 0.0 }, b.push.pick.to_f64()] { put(mut out, x) }
+        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath, if b.is_up { 1.0 } else { 0.0 }, b.push.pick.to_f64(), b.load.to_f64()] { put(mut out, x) }
     }
 }
-
-/// The place of a kind in `KINDS` in `web/live.js`.
-priv fn number_of(kind: Kind) -> f64 { match kind { .Wreck => 0.0, .Station => 1.0, .Raider => 2.0, .Rocks => 3.0, .Yard => 4.0, .Barge => 5.0, .Gate => 6.0 } }
-
-priv fn put(mut out: std.bytes.Bytes, x: f64) { out.push_u32_le(x.to_f32().to_bits()) }

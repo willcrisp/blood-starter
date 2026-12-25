@@ -1,0 +1,48 @@
+/// The end of a run, for people to read: the scoreboard of its crew (`Tally`), and the best runs that this server has seen (`Board`). The server keeps the board in a file.
+namespace live
+
+/// What one of the crew did.
+@derive(bind.Pack, Eq, Show, std.Json)
+pub struct Line { pub name: str, pub color: u8, pub kills: u64, pub crates: u64, pub mended: u64, pub doused: u64 }
+
+/// `place` is where the run is among the best ones, from 1, or 0 if it isn't.
+@derive(bind.Pack, Eq, Show, std.Json)
+pub struct Tally {
+    pub is_won: bool, pub seconds: u64, pub points: u64, pub kills: u64, pub bosses: u64, pub scrap: u64, pub place: u64
+    pub lines: Vec<Line>
+}
+
+/// One of the best runs. `at` is when it ended, in seconds since 1970.
+@derive(std.Json)
+pub struct Best { pub points: u64, pub seconds: u64, pub is_won: bool, pub kills: u64, pub bosses: u64, pub scrap: u64, pub crew: Vec<str>, pub at: u64 }
+
+/// The best one first.
+@derive(std.Json)
+pub struct Board { pub runs: Vec<Best> }
+
+/// How many are kept.
+pub const RUNS: u64 = 50
+
+pub fn Board.new() -> Board { Board { runs: [] } }
+
+/// Puts a run where it belongs, and returns its place, or 0 if there are enough better ones. Of two that are as good, the older one stays ahead.
+pub fn Board.add(mut b: Board, t: Tally, at: u64) -> u64 {
+    if t.points == 0 { return 0 }
+    let place: u64 = 1
+    for one in b.runs { if one.points >= t.points { place += 1 } }
+    if place > RUNS { return 0 }
+    let crew: Vec<str> = []
+    for one in t.lines { crew.push(one.name.clone()) }
+    b.runs.push(Best { points: t.points, seconds: t.seconds, is_won: t.is_won, kills: t.kills, bosses: t.bosses, scrap: t.scrap, crew: move crew, at })
+    b.runs.sort_by({ x, y => if x.points > y.points { .Less } else if x.points < y.points { .Greater } else { .Equal } })
+    while b.runs.len() > RUNS { let _ = b.runs.pop() ?? break }
+    place
+}
+
+pub fn Board.text(b: Board) -> str { std.json.encode(b) }
+
+/// Reads what `Board.text` wrote, or nothing if it makes no sense.
+pub fn read_board(text: str) -> Option<Board> {
+    let read: Result<Board, std.json.Bad> = try std.json.decode<Board>(text)
+    (move read).ok()
+}

@@ -12,8 +12,8 @@ const MOST = 0.3, MOST_LEAN = 0.3;
 
 const within = (x, most) => Math.max(-most, Math.min(most, x));
 
-/** How much more of space one sees at the helm than of the ship alone: the faster it flies, the more. */
-export const spread = ({ vx, vy }) => 1.6 + 1.8 * (1 - Math.exp(-Math.hypot(vx, vy) / FAST));
+/** How much more of space one sees at the helm than at a gun: the faster it flies, the more. */
+export const spread = ({ vx, vy }) => 1 + 0.8 * (1 - Math.exp(-Math.hypot(vx, vy) / FAST));
 
 export function springs() {
   const all = { x: { at: 0, speed: 0 }, y: { at: 0, speed: 0 }, lean: { at: 0, speed: 0 } };

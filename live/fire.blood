@@ -1,0 +1,198 @@
+/// Fire is the only trouble on board. It takes from the hull as long as it burns, spreads slowly, hurts who stands in it, and nobody can work at a post that burns, until someone puts it out with an extinguisher.
+/// Extinguishers fill up again in their rack.
+namespace live
+
+@derive(Copy, std.Json)
+pub struct Fire { pub x: f64, pub y: f64, pub size: u64 }
+
+/// Fires grow by one every `GROWS` moments until they are at `FULL`, and then creep on: once every `SPREADS` moments, something right next to them starts to glow, from nothing. So one that nobody puts out
+/// slowly takes the whole room, but there is time to run there. A full one takes `BURNS_HULL` every `EVERY_BURN` moments, and a smaller one less.
+pub const FULL: u64 = 200
+pub const KINDLED: u64 = 50
+const GROWS: u64 = 2
+const SPREADS: u64 = 800
+const SPREAD_REACH: f64 = 2.6
+/// How many ways a fire tries to spread, one after another, until there is one without a wall or another fire.
+const TRIES: u64 = 5
+const EMBER: u64 = 1
+/// From this size on it is more than an ember.
+const BLAZE: u64 = 25
+const FIRES: u64 = 12
+const BURNS_HULL: u64 = 3
+const EVERY_BURN: u64 = 20
+/// Near one that is no longer just an ember, breath runs out in `BURNT` seconds. Then someone lies there for `OUT` seconds, and comes to in the middle of the ship.
+const HOT_REACH: f64 = 1.9
+const BURNT: f64 = 4.0
+const OUT: f64 = 5.0
+/// Nobody can work at the helm, at a gun or at the repair station while a fire that is no longer just an ember is so near to where they stand. The same as `BLOCKS` in `web/fire.js`.
+const BLOCKS: f64 = 2.2
+/// A shell that lands so near to one of these posts sets it on fire, and not the floor next to it.
+const CATCHES: f64 = 5.0
+/// Who sprays with an extinguisher takes away `SPRAY` in a moment from every fire that is no further away than `SPRAY_REACH`, and no further to the side than `ASIDE_FOAM`, which is the
+/// cosine of that angle, or closer than `CLOSE`. A full one lasts for `FOAM` moments, also when it hits nothing.
+const SPRAY: u64 = 5
+pub const SPRAY_REACH: f64 = 5.0
+const ASIDE_FOAM: f64 = 0.86
+const CLOSE: f64 = 1.6
+const FOAM: f64 = 100.0
+/// One that nobody holds and that is so near to a free place in the rack hangs itself up there, and gets a hundredth of its foam back every `FILLS` moments. So an empty one takes 30 seconds.
+const RACKED: f64 = 2.6
+const FILLS: u64 = 6
+
+/// Whether a fire can be there: on board, and not in a wall, a console, the stairs, or a reactor and the corner behind it, where hardly any foam would get to it.
+priv fn can_burn(x: f64, y: f64) -> bool {
+    for c in REACTORS { if far_between(c, Spot { x, y }) < REACTOR_REACH || x < c.x && (y - DEEP / 2.0).abs() > (c.y - DEEP / 2.0).abs() { return false } }
+    for w in WALLS { if x > w.x && x < w.x + w.wide && y > w.y && y < w.y + w.deep { return false } }
+    for w in STEPS_UP { if x > w.x && x < w.x + w.wide && y > w.y && y < w.y + w.deep { return false } }
+    is_aboard(x, y)
+}
+
+/// A new fire, so large, unless there is one already. Whether there is a new one now.
+pub fn Space.kindle(mut s: Space, x: f64, y: f64, size: u64) -> bool {
+    if s.fires.len() >= FIRES || !can_burn(x, y) || s.fires.any({ one => (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) < 4.0 }) { return false }
+    s.fires.push(Fire { x, y, size })
+    true
+}
+
+/// Something that hits the hull sets fire to what is behind it. `inside` is that place on the deck, as `behind_hull` says it. A post close by burns first, and else it is the floor along the hull or in the middle.
+pub fn Space.ignite(mut s: Space, inside: Spot) {
+    for post in [SEAT, REPAIR, GUNNERS[0], GUNNERS[1]] {
+        if far_between(post, inside) < CATCHES && s.kindle(post.x, post.y, KINDLED) { return }
+    }
+    let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
+    // What is in the way there doesn't burn, but the floor next to it does.
+    for across in [y, DEEP / 2.0] { for aside in [0.0f64, 2.0, -2.0, 4.0, -4.0] { if s.kindle(inside.x + aside, across, KINDLED) { return } } }
+}
+
+/// Whether nobody can work at a post, because it burns.
+pub fn Space.is_burning(s: Space, post: Spot) -> bool { s.fires.any({ one => one.size >= BLAZE && far_between(post, Spot { x: one.x, y: one.y }) < BLOCKS }) }
+
+/// Whoever works at a post that burns has to let go of it. Call it before anything asks who works where.
+pub fn Space.clear_posts(mut s: Space) {
+    if s.fires.len() == 0 { return }
+    for post in [SEAT, REPAIR, GUNNERS[0], GUNNERS[1]] {
+        if !s.is_burning(post) { continue }
+        for b in mut s.bodies { if works(b) && far_from(b, post) < SEAT_REACH { b.push.work = false } }
+    }
+}
+
+/// Whoever sprays uses up the foam, and it takes away from every fire that it gets to. It doesn't go through walls.
+pub fn Space.spray(mut s: Space) {
+    for i in 0..s.bodies.len() {
+        let me = s.bodies[i]
+        if !sprays(me) { continue }
+        let can: Option<u64> = .None
+        for k in 0..s.bodies.len() { if can.is_none() && is_can(s.bodies[k].id) && s.bodies[k].breath > 0.0 && has_hold(me, s.bodies[k]) { can = .Some(k) } }
+        let .Some(k) = can else { continue }
+        // Always a whole hundredth, as it is sent. With more foam in it, it only goes down every other moment, or less often.
+        if s.time % s.fit.foam() == 0 { s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM }
+        let way = way_of(me.push)
+        let doused: u64 = 0
+        for one in mut s.fires {
+            let x = one.x - me.x
+            let y = one.y - me.y
+            let far = (x * x + y * y).sqrt()
+            if far > SPRAY_REACH || far > CLOSE && x * way.x + y * way.y < far * ASIDE_FOAM { continue }
+            if room_at(one.x, one.y) != room_at(me.x, me.y) && !is_clear(Spot { x: me.x, y: me.y }, Spot { x: one.x, y: one.y }) { continue }
+            if one.size > 0 && one.size <= SPRAY { doused += 1 }
+            one.size -= std.num.min(one.size, SPRAY)
+        }
+        s.credit(me.id, .Douse, doused)
+    }
+    s.refill()
+}
+
+/// Extinguishers that somebody brought back hang themselves up in the rack, and fill up there.
+priv fn Space.refill(mut s: Space) {
+    for slot in RACK {
+        // The nearest one gets the place, if nobody has it in their hands.
+        let best = RACKED
+        let found: Option<u64> = .None
+        for i in 0..s.bodies.len() {
+            let b = s.bodies[i]
+            if !is_can(b.id) || far_from(b, slot) >= best || RACK.any({ other => far_from(b, other) < far_from(b, slot) && !s.is_taken(other, b.id) }) || s.bodies.any({ who => grabs(who) && has_hold(who, b) }) { continue }
+            best = far_from(b, slot)
+            found = .Some(i)
+        }
+        let .Some(i) = found else { continue }
+        if best < 0.02 {
+            s.bodies[i].x = slot.x
+            s.bodies[i].y = slot.y
+            s.bodies[i].vx = 0.0
+            s.bodies[i].vy = 0.0
+        } else {
+            s.bodies[i].vx = (slot.x - s.bodies[i].x) * HANGS
+            s.bodies[i].vy = (slot.y - s.bodies[i].y) * HANGS
+        }
+        if best < CAN_REACH && s.bodies[i].breath < 1.0 && s.time % FILLS == 0 { s.bodies[i].breath = std.num.min((s.bodies[i].breath * FOAM).round() + 1.0, FOAM) / FOAM }
+    }
+}
+/// How fast it gets there: this much of the way in a second.
+const HANGS: f64 = 8.0
+
+/// Whether another one than `id` hangs at a place in the rack.
+priv fn Space.is_taken(s: Space, slot: Spot, id: u64) -> bool { s.bodies.any({ b => is_can(b.id) && b.id != id && far_from(b, slot) < CAN_REACH }) }
+
+pub fn Space.burn(mut s: Space) {
+    s.fires.retain { one => one.size > 0 }
+    for i in 0..s.fires.len() {
+        let one = s.fires[i]
+        if s.over == 0 && (s.time + i * 3) % EVERY_BURN == 0 { s.harm(1 + one.size * (BURNS_HULL - 1) / FULL) }
+        if s.time % GROWS == 0 { s.fires[i].size = std.num.min(one.size + 1, FULL) }
+        if one.size < FULL || (s.time + i * 47) % SPREADS != 0 { continue }
+        // Always another way, but the same on both sides, and never through a wall.
+        let way = (s.time % 1000).to_f64() * 0.7 + i.to_f64()
+        for k in 0..TRIES {
+            let to = way + k.to_f64() * 2.4
+            let x = one.x + to.cos() * SPREAD_REACH
+            let y = one.y + to.sin() * SPREAD_REACH
+            if room_at(x, y) == room_at(one.x, one.y) && s.kindle(x, y, EMBER) { break }
+        }
+    }
+    if s.fit.has(SPRINKLERS) && s.time % 3 > 0 { for one in mut s.fires { one.size -= std.num.min(one.size, 1) } }
+}
+
+/// Whoever stands in a fire gets out of breath, passes out, and comes to again.
+pub fn Space.breathe(mut s: Space) {
+    for b in mut s.bodies {
+        if is_ship(b.id) || is_loose(b.id) { continue }
+        let is_hot = !b.is_up && s.fires.any({ one => one.size >= BLAZE && far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
+        if b.breath < 0.0 {
+            b.breath += MOMENT / OUT
+            if b.breath >= 0.0 {
+                b.x = std.num.clamp(b.x, 18.0, 40.0)
+                b.y = 11.0
+                b.is_up = false
+                b.vx = 0.0
+                b.vy = 0.0
+                b.breath = 0.4
+            }
+        } else if is_hot {
+            b.breath -= MOMENT / BURNT
+            if b.breath < 0.0 { b.breath = -1.0 }
+        } else { b.breath = std.num.min(b.breath + MOMENT / 3.0, 1.0) }
+    }
+}
+
+/// How places on board are sent: in steps of 1/400, as far as 80 from the middle.
+const PLACES: f64 = 400.0
+
+priv fn push_fires(mut out: std.bytes.Bytes, s: Space) {
+    push_n(mut out, s.fires.len())
+    for one in s.fires {
+        push_part(mut out, one.x - WIDE / 2.0, PLACES)
+        push_part(mut out, one.y - DEEP / 2.0, PLACES)
+        push_n(mut out, one.size)
+    }
+}
+priv fn read_fires(bytes: [u8], mut at: u64, mut s: Space) {
+    for _i in 0..read_n(bytes, mut at) {
+        let x = read_part(bytes, mut at, PLACES) + WIDE / 2.0
+        let y = read_part(bytes, mut at, PLACES) + DEEP / 2.0
+        s.fires.push(Fire { x, y, size: std.num.min(read_n(bytes, mut at), FULL) })
+    }
+}
+priv fn put_fires(mut out: std.bytes.Bytes, s: Space) {
+    put_n(mut out, s.fires.len())
+    for one in s.fires { for x in [one.x, one.y, one.size.to_f64() / FULL.to_f64()] { put(mut out, x) } }
+}

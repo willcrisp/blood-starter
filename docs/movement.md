@@ -67,16 +67,18 @@ Then draw it in `web/hold.js`, and raise `VERSION`.
 full speed takes a third of a second and a bit over a meter for real. More grip is snappier, less is ice. A ship over empty space has no grip at all, and only a push: that is a different `go`, not a different `beat`.
 
 **A ship without a top speed** (`fly`): the engines give it the same push for as long as they burn, and nothing else ever changes its speed. While they or the brakes burn, small ones at the sides bring its way round to where the bow points, so that turning
-is easy for whoever has never flown one. With hands off, it turns freely and flies on as it did, so one can turn around and burn to stop. Whoever steers sees the way it really flies as two marks on the compass, and the star map has a line to where it would come to rest if it braked now. `Sight` sends its speed exactly, and that of the swarm counted from it, so that both can be as high as they like.
+is easy for whoever has never flown one. With hands off, it turns freely and flies on as it did, so one can turn around and burn to stop. Whoever steers sees the way it really flies as marks at the edge, when that is not where the bow points. `Sight` sends its speed exactly, and that of the swarm counted from it, so that both can be as high as they like.
 
 **A ship that people walk around in**: places on board count from the ship's corner, so when it flies, nobody's place changes. What they feel is that they get faster the other way, by as much as the ship does (`fly`), and
-feet make up for it. Cells, extinguishers and crates share the ship's speed and turn, so flying never moves them. For real they would slide aft, but then nothing stays where somebody put it. Only a hit, the kick of a gun, a draft or a person moves them. The ship is a body like the others, so it gets the same prediction and smoothing, but is sent exactly, as it can be anywhere.
+feet make up for it. Extinguishers and crates share the ship's speed and turn, so flying never moves them. For real they would slide aft, but then nothing stays where somebody put it. Only a hit, the kick of a gun or a person moves them. The ship is a body like the others, so it gets the same prediction and smoothing, but is sent exactly, as it can be anywhere.
 
-**Things that people hold** need no owner that somebody has to decide about. Whoever grabs and is near enough pulls with their arms, several at once if they like, and who holds the power cell follows from where
+**Things that people hold** need no owner that somebody has to decide about. Whoever grabs and is near enough pulls an extinguisher with their arms, several at once if they like, and who holds it follows from where
 everyone is (`hold`). So a page knows it as soon as the server does, and a tug of war needs no rule of its own.
-Arms are a short rope (`keep`): when a wall stops the cell, whoever drags it is stopped too, and swings around it, but never loses it. Only somebody who bumps into them, or a blast, knocks it loose.
+Arms are a short rope (`keep`): when a wall stops the extinguisher, whoever drags it is stopped too, and swings around it, but never loses it. Only somebody who bumps into them, or a blast, knocks it loose.
 
-**NPCs** should not be a surprise either. Two ways worked: let both sides work out what they do as part of `step`, as the other ship does here (it goes by the number of the moment and of its shots), or let the server decide half a second ahead and send it
+**Things on a shoulder**, the crates, have an owner instead (`haul`, in `live/crates.blood`), so nothing knocks them loose, and whoever has one runs as fast as without it. They are at the same place as that person, and the page only draws them beside the head. In the air, nothing but a wall stops them.
+
+**NPCs** should not be a surprise either. Two ways worked: let both sides work out what they do as part of `step`, as the swarm and the bosses do here (they go by the number of the moment and their own, see `pick`), or let the server decide half a second ahead and send it
 along.
 
 **Things that start or end**, such as a countdown, go by the number of a moment. Then they are over on the page when you can move.

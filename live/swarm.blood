@@ -1,269 +1,452 @@
-/// Swarms: many small enemies around salvage that drifts between the places on the map. They have no name and no bar at the top of the screen, and nobody has to go there.
+/// The small ones: they come out of the storm all the time, more of them and tougher ones with each minute. They never get inside.
 ///
-/// There are two kinds. Ticks bite holes that let the air out, but take no hull, and come again when they have digested. Mines go off at the hull or at the shields, once. Both fly around our ship together, now on one side and then on
-/// the other, and come at the hull one after the other, so there is always one that is worth shooting at. A swarm is larger the more cores are on board, and smaller for a crew of one or two.
+/// There are six kinds, and each asks something else of the crew. **Ticks** fly at the hull and bite. **Mines** drift in the way of the ship and blow up, also among each other. **Skiffs** circle and shoot, and what they hit burns.
+/// **Shieldbacks** push a wall in front of them that stops most of what our guns do, but they turn slowly. **Clingers** hold on to the bow and the stern, where no gun at the side reaches, until the ship spins. The **brood** is slow and huge, and bursts into ticks.
+/// `traits_of` has their numbers, and `COMES_AT` when each kind joins, how often it comes and how many there are at most.
 ///
-/// All damage goes through `Space.hurt`, and `Space.nearest_small` finds one. Like all of `step`, this has no clock and no dice.
+/// All damage goes through `Space.hurt`, or `Space.hurt_through` for what goes through armor, and `Space.nearest_small` finds one. Whoever dies leaves scrap (`scrap.blood`) in `Space.sweep_swarm`.
+/// Like all of `step`, this has no clock and no dice.
 namespace live
 
 @derive(Copy, Eq, std.Json)
-pub enum Flock { Ticks, Mines }
+pub enum Breed { Tick, Mine, Skiff, Shieldback, Clinger, Brood }
 
-/// Salvage, and who sits around it. It `is_known` once our radar has reached it.
-@derive(Copy, std.Json)
-pub struct Nest { pub x: f64, pub y: f64, pub flock: Flock, pub is_cleared: bool, pub is_known: bool }
-
-/// How many there are on the map, up to 16. To have more, or to have them somewhere else, change this, `nests_of`, and `NESTS` in `web/live.js`.
-pub const NESTS: u64 = 8
-
-/// What a small one does: it flies along with the others, comes at the hull, or has just bitten and keeps away.
+/// What a small one does: it flies at us, keeps away for a while after it has bitten or was thrown off, or holds on to the hull. One that is `Spent` is gone at the end of the moment: a mine that blew up on us, or a brood whose young died with it.
 @derive(Copy, Eq, std.Json)
-pub enum Does { Fly, Dive, Digest }
+pub enum Does { Fly, Digest, Hold, Spent }
 
-/// One of them, in space. `left` is for how many more moments it digests.
+/// One of them, in space. `hull` is what it can take, in the hundredths that all our guns count in. `left` is for how many more moments it digests, how long its hooks still hold, or how long a skiff takes to shoot again. `angle` is where a
+/// shieldback looks, and 0 for all others, which look where they fly.
 @derive(Copy, std.Json)
-pub struct Small { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hits: u64, pub does: Does, pub left: u64 }
+pub struct Small { pub id: u64, pub breed: Breed, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hull: u64, pub does: Does, pub left: u64, pub angle: f64 = 0.0, pub woe: Woe = NO_WOE }
 
-/// How many rounds each takes, and how far from its middle they hit, in units.
-const TICK_HITS: u64 = 2
-const MINE_HITS: u64 = 2
+/// What one is like at the start of a run: how much it takes, how fast it flies, how much its speed changes in a second, how much it takes from us each time, how far from its middle one is hit, and what its scrap is worth.
+@derive(Copy)
+pub struct Traits { pub hull: u64, pub flies: f64, pub pushes: f64, pub bite: u64, pub reach: f64, pub worth: u64 }
+pub fn traits_of(breed: Breed) -> Traits {
+    match breed {
+        .Tick => Traits { hull: 200, flies: 26.0, pushes: 45.0, bite: 2, reach: SMALL_REACH, worth: 1 }
+        .Mine => Traits { hull: 150, flies: 7.0, pushes: 6.0, bite: 18, reach: 3.4, worth: 1 }
+        .Skiff => Traits { hull: 450, flies: 38.0, pushes: 60.0, bite: 9, reach: 5.0, worth: 3 }
+        .Shieldback => Traits { hull: 900, flies: 15.0, pushes: 13.0, bite: 12, reach: 6.0, worth: 5 }
+        .Clinger => Traits { hull: 800, flies: 24.0, pushes: 40.0, bite: 5, reach: 5.5, worth: 4 }
+        .Brood => Traits { hull: 3200, flies: 9.0, pushes: 16.0, bite: 30, reach: 11.0, worth: 12 }
+    }
+}
+
+/// How far from the middle of a tick one is hit, and how many small ones there are at most, whatever the clock says: that is what a page can still move and draw smoothly, and what fits in a message.
 pub const SMALL_REACH: f64 = 2.8
-/// How many there are without a core on board, how many more for each core, and at most.
+pub const SMALLS: u64 = 160
+
+/// When a kind joins, in minutes, how often it comes compared to the others, how many of it there are at most when it joins, and how many minutes it takes until there can be one more. Ticks fill up the rest.
+@derive(Copy)
+priv struct Joins { breed: Breed, from: u64, often: u64, most: u64, more: u64 }
+const COMES_AT: [Joins; 5] = [
+    Joins { breed: .Mine, from: 3, often: 12, most: 4, more: 2 }, Joins { breed: .Skiff, from: 6, often: 7, most: 2, more: 4 }, Joins { breed: .Shieldback, from: 10, often: 6, most: 2, more: 3 }
+    Joins { breed: .Clinger, from: 13, often: 5, most: 2, more: 5 }, Joins { breed: .Brood, from: 17, often: 3, most: 1, more: 6 }
+]
+/// How many there are at the start, how many more with each minute, and by how much that gets steeper: one more for each `STEEPENS` of the minutes squared. All for a crew of three. One comes every `EVERY` moments then, and later sooner, but never sooner than every `SOONEST`.
 const FEW: u64 = 6
-const MORE: u64 = 4
-pub const SMALLS: u64 = 18
-/// A crew this small meets only half of them, and has half as much time again between two that come at the hull.
-pub const PAIR: u64 = 2
-/// They are there when the ship is this near to the salvage, come when it is nearer than `ROUSE`, let go when it is further than `CALM`, and are forgotten a bit after that.
-const THERE: f64 = 400.0
-const ROUSE: f64 = 170.0
-const CALM: f64 = 260.0
-const FORGET: f64 = 450.0
-/// Moments until the first one comes at the hull. After that it is `PAUSE`, and `HASTE` less for each of them, up to 12.
-const SOON: u64 = 100
-const PAUSE: u64 = 130
-const HASTE: u64 = 5
-/// How many moments they are on one side of the ship, and how far from the hull.
-const TURNS: u64 = 400
-const ASIDE_BY: f64 = 25.0
-/// How fast they fly, come at the hull, and how much that changes in a second. Mines are slow, and never get excited.
-const FLIES: f64 = 22.0
-const DIVES: f64 = 15.0
-const MINE_DIVES: f64 = 9.0
-const PUSHES: f64 = 45.0
-/// For how many moments a tick keeps away after it has bitten.
-const DIGESTS: u64 = 160
-/// With so many holes open, ticks wait until there are fewer, and half as many are enough for a crew of one or two.
-const PLENTY: u64 = 4
-/// The holes are this far from the edge of the deck, where hands reach them. They are small: they only take so many moments to patch, and leak less than others.
-const INSIDE: f64 = 1.8
-const BITE: u64 = 20
-/// What the salvage is good for: crates that come into the airlock, and air in every other room.
-const SALVAGE: u64 = 1
-const FRESH_AIR: f64 = 0.4
+const MORE: u64 = 2
+const STEEPENS: u64 = 36
+const EVERY: u64 = 16
+const SOONEST: u64 = 2
+/// How many of them a crew of one, of two and of three meets, in percent, and how many more there are for each after that.
+const ALONE: u64 = 30
+const EACH: u64 = 35
+/// For so many moments, most of them come from the same side, and so far to each side of it, in radians.
+const FROM_ONE_SIDE: u64 = 240
+const ABREAST: f64 = 0.7
+/// How far from us they come out of the dark, and from where on they are forgotten, so that others come nearer to us. A place is sent as far as 512. Mines don't follow, so they are forgotten sooner.
+const COMES: f64 = 190.0
+const FORGETS: f64 = 420.0
+const FORGETS_MINE: f64 = 270.0
+/// For how many moments a tick keeps away after it has bitten. Larger ones do twice as long.
+const DIGESTS: u64 = 180
+/// How near to the hull a mine goes off, how far that reaches among the small ones, what it does there, and how much it shoves the ship.
+const TRIPS: f64 = 4.0
+const MINE_BURST: f64 = 16.0
+const MINE_DAMAGE: u64 = 500
+const MINE_SHOVE: f64 = 2.5
+/// Skiffs fly around the ship at this distance ahead or behind, and to the side, so fast, in radians a second. They shoot every so many moments, from within `AIMS`, and their shells fly so fast.
+const SKIFF_LONG: f64 = 100.0
+const SKIFF_WIDE: f64 = 56.0
+const CIRCLES: f64 = 0.32
+const SKIFF_LOAD: u64 = 150
+const AIMS: f64 = 115.0
+const SKIFF_SHELL: f64 = 34.0
+/// Shieldbacks turn so fast, in radians a second. Whoever is within `SHIELDED` of where one looks, as the cosine, only does one part of `WALLED` to it.
+const SHIELD_TURN: f64 = 0.4
+const SHIELDED: f64 = 0.35
+pub const WALLED: u64 = 8
+/// Clingers bite every so many moments. While the ship turns faster than `THROWS`, in radians a second, their hooks slip, and after `GRIP` moments of that they fly off, so fast, are away for `DAZED` moments, and have lost one part of `TORN`.
+const GNAWS: u64 = 20
+const THROWS: f64 = 0.42
+const HOOKS: u64 = 26
+const FLUNG: f64 = 42.0
+const DAZED: u64 = 100
+const TORN: u64 = 3
+/// How many ticks are in a brood.
+const YOUNG: u64 = 8
 
-/// Where salvage drifts: some right on the way to the first core, then two on each of the three ways, and one before the Gate. `up` is on which side the first of the ways around is, and how far, in legs.
-/// All of it is far enough from the guards that nobody has to fight both. The two next to a barge come for whoever stops there.
-pub fn nests_of(seed: u64, up: f64, places: Vec<Place>) -> Vec<Nest> {
-    let is_mined = pick(seed, 60, 2) == 0
-    let one: Flock = if is_mined { .Mines } else { .Ticks }
-    let other: Flock = if is_mined { .Ticks } else { .Mines }
-    [
-        nest(seed, 0, 0.38, up * 0.11, .Ticks)
-        nest(seed, 1, 1.7, 0.0, one), nest(seed, 2, 3.45, 0.0, other)
-        nest(seed, 3, 1.35, up * 0.7, other), by_barge(places[4], one)
-        nest(seed, 5, 3.05, -up, one), by_barge(places[10], other)
-        nest(seed, 7, 5.6, -up * 0.35, if pick(seed, 62, 2) == 0 { .Mines } else { .Ticks })
-    ]
+/// How much stronger they are after so many moments than at the start, in percent: their hulls, and what they take from us. Up to minute 30, hulls get about three times as tough. There are also many more of them by then, and both together grow a little faster than an average crew does.
+pub fn toughness(time: u64) -> u64 {
+    let m = std.num.min(time, END + 5 * MINUTE)
+    100 + 4 * m / MINUTE + 12 * (m / 60) * (m / 60) / 40_000
+}
+pub fn bite_at(breed: Breed, time: u64) -> u64 { traits_of(breed).bite * (100 + 1 * std.num.min(time, END) / MINUTE) / 100 }
+/// What one takes that comes now.
+pub fn hull_at(breed: Breed, time: u64) -> u64 { traits_of(breed).hull * toughness(time) / 100 }
+
+/// A number below `below`, always the same for one seed and `n`. There are no dice in `step`, so whatever has to look like chance uses this.
+pub fn pick(seed: u64, n: u64, below: u64) -> u64 {
+    let x = (seed * 31 + n * 7 + 1) * 48_271 % 2_147_483_647
+    x = x * 48_271 % 2_147_483_647
+    x / 64 % below
 }
 
-/// Salvage that has come loose from a barge.
-priv fn by_barge(barge: Place, flock: Flock) -> Nest { Nest { x: barge.x + 80.0, y: barge.y + 60.0, flock, is_cleared: false, is_known: false } }
-
-/// How many small ones there are, for a crew with so many cores.
-priv fn how_many(flock: Flock, cores: u64, crew: u64) -> u64 {
-    let n = FEW + MORE * cores
-    if flock == .Mines { n = (n + 1) / 2 }
-    if crew <= PAIR { n = (n + 1) / 2 }
-    std.num.min(n, SMALLS)
-}
-
-/// The index of the nearest one in `Space.swarm` that is alive and no further than `reach` from a place in space.
+/// The index of the one in `Space.swarm` that is alive and whose edge is nearest to a place in space. `reach` is how far from the middle of a tick that may be, and a larger one is found from as much further away as it is larger.
 pub fn Space.nearest_small(s: Space, x: f64, y: f64, reach: f64) -> Option<u64> {
-    let best = reach * reach
+    let best = reach
     let found: Option<u64> = .None
     for i in 0..s.swarm.len() {
         let one = s.swarm[i]
+        if one.hull == 0 { continue }
+        let more = best + traits_of(one.breed).reach - SMALL_REACH
         let far = (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y)
-        if one.hits == 0 || far > best { continue }
-        best = far
+        if more < 0.0 || far > more * more { continue }
+        best = far.sqrt() - traits_of(one.breed).reach + SMALL_REACH
         found = .Some(i)
     }
     found
 }
 
-/// Takes hits from one of them. It stays in the list until `sweep_swarm`, at the end of the moment, so no index changes before.
-pub fn Space.hurt(mut s: Space, i: u64, amount: u64) { s.swarm[i].hits -= std.num.min(s.swarm[i].hits, amount) }
-
-/// The last one is gone, and the salvage is ours.
-pub fn Space.clear_nest(mut s: Space) {
-    s.mission.nests[s.nest].is_cleared = true
-    s.nest = NOWHERE
-    s.is_roused = false
-    for x in mut s.air { x = std.num.min(x + FRESH_AIR, 1.0) }
-    s.load(SALVAGE)
-    s.stow(1)
+/// Whether the wall of a shieldback is between it and us. All that we shoot comes from our ship, so where that is counts.
+priv fn Space.is_behind_plate(s: Space, i: u64) -> bool {
+    let one = s.swarm[i]
+    if one.breed != .Shieldback { return false }
+    let ship = s.find(SHIP)
+    let x = ship.x - one.x
+    let y = ship.y - one.y
+    x * one.angle.cos() + y * one.angle.sin() > (x * x + y * y).sqrt() * SHIELDED
 }
 
-/// Forgets those that are lost. Call it once in each moment, after everything that hurts them.
+/// Takes damage from one of them. It stays in the list until `sweep_swarm`, at the end of the moment, so no index changes before.
+pub fn Space.hurt(mut s: Space, i: u64, damage: u64) {
+    if s.swarm[i].hull == 0 { return }
+    let hurts = damage * s.swarm[i].woe.weakness() / 100
+    let less = if s.is_behind_plate(i) { (hurts + WALLED - 1) / WALLED } else { hurts }
+    less = std.num.min(s.swarm[i].hull, less)
+    if less == 0 { return }
+    s.swarm[i].hull -= less
+    s.drink(less)
+    if s.swarm[i].hull == 0 { s.credit(s.score.hand, .Kill, 1) }
+}
+
+/// The same for what goes through armor, such as the rail gun and the main cannon. A brood that dies of it takes its young along.
+pub fn Space.hurt_through(mut s: Space, i: u64, damage: u64) {
+    if s.swarm[i].hull == 0 { return }
+    s.hurt(i, if s.is_behind_plate(i) { damage * WALLED } else { damage })
+    if s.swarm[i].hull == 0 && s.swarm[i].breed == .Brood { s.swarm[i].does = .Spent }
+}
+
+/// Forgets those that are lost, after everything that they still do: mines blow up among the others, a brood lets out its young, and all of them leave scrap. Call it once in each moment, after everything that hurts them.
 pub fn Space.sweep_swarm(mut s: Space) {
-    if s.swarm.len() == 0 { return }
-    s.swarm.retain { one => one.hits > 0 }
-    if s.swarm.len() == 0 && s.hull > 0 { s.clear_nest() }
-}
-
-/// Whether they are there, and whether they come.
-priv fn Space.meet_nest(mut s: Space, ship: Body) {
-    for it in mut s.mission.nests { if far_from(ship, Spot { x: it.x, y: it.y }) < RADAR { it.is_known = true } }
-    if s.nest < NESTS {
-        let far = far_from(ship, Spot { x: s.mission.nests[s.nest].x, y: s.mission.nests[s.nest].y })
-        if far > FORGET {
-            s.swarm = []
-            s.nest = NOWHERE
-            s.is_roused = false
-        } else if s.is_roused {
-            // They are afraid of guards, and nobody has to fight both.
-            if far > CALM || s.has_guard() { s.is_roused = false }
-        } else if far < ROUSE && !s.has_guard() {
-            s.is_roused = true
-            s.dive_in = SOON
+    // Those that a mine takes along can be mines too, so it goes on until there is nothing new.
+    let blown: Vec<u64> = []
+    loop {
+        let next: Option<u64> = .None
+        for i in 0..s.swarm.len() { if s.swarm[i].hull == 0 && s.swarm[i].breed == .Mine && !blown.contains(i) { next = .Some(i) } }
+        let .Some(i) = next else { break }
+        blown.push(i)
+        let mine = s.swarm[i]
+        for k in 0..s.swarm.len() {
+            let one = s.swarm[k]
+            let reach = MINE_BURST + traits_of(one.breed).reach
+            if one.hull > 0 && (one.x - mine.x) * (one.x - mine.x) + (one.y - mine.y) * (one.y - mine.y) < reach * reach { s.hurt(k, MINE_DAMAGE * toughness(s.time) / 100) }
         }
-        return
     }
-    for k in 0..NESTS {
-        let it = s.mission.nests[k]
-        // The blast takes what nobody came for.
-        if it.is_cleared || is_burnt(it.x, it.y, s.time) || far_from(ship, Spot { x: it.x, y: it.y }) > THERE { continue }
-        s.nest = k
-        for i in 0..how_many(it.flock, s.mission.cores(), s.crew()) {
-            let at = around(it, i, s.time)
-            s.swarm.push(Small { id: i, x: at.x, y: at.y, vx: 0.0, vy: 0.0, hits: if it.flock == .Ticks { TICK_HITS } else { MINE_HITS }, does: .Fly, left: 0 })
+    let gone: Vec<Small> = []
+    for one in s.swarm { if one.hull == 0 { gone.push(one) } }
+    if gone.len() == 0 { return }
+    s.swarm.retain { one => one.hull > 0 }
+    for one in gone {
+        // What blew up on our hull was no kill.
+        if one.breed == .Mine && one.does == .Spent { continue }
+        s.score.kills += 1
+        s.leave_scrap(one.x, one.y, traits_of(one.breed).worth)
+        if one.breed == .Brood && one.does != .Spent { s.hatch(.Tick, one.x, one.y, YOUNG) }
+    }
+}
+
+/// How many there should be now, with so many people on board.
+priv fn wanted_at(time: u64, crew: u64) -> u64 { std.num.min((FEW + MORE * time / MINUTE + (time / MINUTE) * (time / MINUTE) / STEEPENS) * (ALONE + EACH * (std.num.max(crew, 1) - 1)) / 100, SMALLS) }
+
+/// How many of one kind there may be now, besides ticks.
+priv fn most_of(kind: Joins, time: u64, crew: u64) -> u64 {
+    if time < kind.from * MINUTE { return 0 }
+    let most = kind.most + (time / MINUTE - kind.from) / kind.more
+    std.num.max(1, most * std.num.min(ALONE + EACH * (std.num.max(crew, 1) - 1), 200) / 100)
+}
+
+/// One comes at a place in space, and flies as fast as `vx`, `vy`.
+pub fn Space.spawn(mut s: Space, breed: Breed, x: f64, y: f64, vx: f64, vy: f64, does: Does, left: u64) {
+    if s.swarm.len() >= SMALLS { return }
+    let ship = s.find(SHIP)
+    s.swarm.push(Small { id: s.bred % 65_536, breed, x, y, vx, vy, hull: hull_at(breed, s.time), does, left, angle: if breed == .Shieldback { (ship.y - y).atan2(ship.x - x) } else { 0.0 } })
+    s.bred = (s.bred + 1) % 65_536
+}
+
+/// So many of a kind come out at a place in space, all around it, and first get away from there.
+pub fn Space.hatch(mut s: Space, breed: Breed, x: f64, y: f64, n: u64) {
+    let ship = s.find(SHIP)
+    for i in 0..n {
+        let way = i.to_f64() / n.to_f64() * 6.283_185_307_179_586 + pick(s.seed + s.time, 11, 628).to_f64() / 100.0
+        s.spawn(breed, x + way.cos() * 5.0, y + way.sin() * 5.0, ship.vx + way.cos() * 24.0, ship.vy + way.sin() * 24.0, .Digest, 8 + i * 3)
+    }
+}
+
+/// The kind that comes next: one of those that have joined, if there aren't enough of it yet, and else a tick.
+priv fn Space.breed_next(s: Space, crew: u64) -> Breed {
+    let dice = pick(s.seed + s.time, 5, 100)
+    for kind in COMES_AT {
+        if s.time < kind.from * MINUTE { continue }
+        if dice >= kind.often {
+            dice -= kind.often
+            continue
         }
+        let n: u64 = 0
+        for one in s.swarm { if one.breed == kind.breed { n += 1 } }
+        return if n < most_of(kind, s.time, crew) { kind.breed } else { .Tick }
+    }
+    .Tick
+}
+
+/// The next one comes. For a while, most of them come from one side, and then from another. Mines lie ahead of where we fly.
+priv fn Space.breed(mut s: Space, ship: Body) {
+    let crew = s.crew()
+    let every = std.num.max(EVERY - std.num.min(s.time / (2 * MINUTE), EVERY), SOONEST)
+    if s.time % every != 0 || s.swarm.len() >= wanted_at(s.time, crew) { return }
+    let breed = s.breed_next(crew)
+    let any = pick(s.seed + s.time, 3, 628).to_f64() / 100.0
+    let side = pick(s.seed + s.time / FROM_ONE_SIDE, 4, 628).to_f64() / 100.0 + (pick(s.seed + s.time, 6, 200).to_f64() / 100.0 - 1.0) * ABREAST
+    let way = if s.time / every % 4 == 0 { any } else { side }
+    if breed == .Mine {
+        let fast = (ship.vx * ship.vx + ship.vy * ship.vy).sqrt()
+        if fast > 6.0 { way = ship.vy.atan2(ship.vx) + (pick(s.seed + s.time, 7, 200).to_f64() / 100.0 - 1.0) * 0.6 }
+        s.spawn(breed, ship.x + way.cos() * COMES, ship.y + way.sin() * COMES, 0.0, 0.0, .Fly, 0)
         return
     }
+    s.spawn(breed, ship.x + way.cos() * COMES, ship.y + way.sin() * COMES, ship.vx, ship.vy, .Fly, if breed == .Skiff { SKIFF_LOAD } else { 0 })
 }
 
-/// Whether a guard is after us. `is_awake` alone stays as it was when that one is gone.
-priv fn Space.has_guard(s: Space) -> bool { s.is_awake && s.mission.guard < STOPS && s.foe_hull > 0 }
-
-/// How many people are on board.
-pub fn Space.crew(s: Space) -> u64 {
-    let n: u64 = 0
-    for b in s.bodies { if b.id < SHIP { n += 1 } }
-    n
+/// Where one of them comes at the hull, counted from our corner: each has a place of its own along it, on the side where it is.
+priv fn bites_at(id: u64, deck: Spot) -> Spot {
+    let part = (id * 37 % 100).to_f64() / 100.0
+    edge_of_hull(HULL_LEFT + 4.0 + (HULL_RIGHT - HULL_LEFT - 8.0) * part, deck.y)
 }
 
-/// Where one of them sits while nobody comes near: in a ring around the salvage that turns slowly.
-priv fn around(it: Nest, i: u64, time: u64) -> Spot {
-    let way = i.to_f64() * 2.4 + time.to_f64() * MOMENT * 0.12
-    let far = 14.0 + (i % 3).to_f64() * 4.5
-    Spot { x: it.x + way.cos() * far, y: it.y + way.sin() * far }
+/// Where a clinger holds on: at the tips of the bow or between the nozzles, whatever its number says. The guns at the sides can't point there, not even when they lie flat.
+priv fn holds_at(id: u64) -> Spot {
+    if id % 2 == 0 { Spot { x: HULL_RIGHT + 1.5, y: DEEP / 2.0 + (id / 2 % 2).to_f64() * 7.0 - 3.5 } } else { Spot { x: HULL_LEFT - 2.0, y: DEEP / 2.0 + (id / 2 % 3).to_f64() * 9.0 - 9.0 } }
 }
 
-/// And where it flies next to our ship, counted from our corner: each on a way of its own around the middle of the swarm.
-priv fn beside(i: u64, time: u64) -> Spot {
-    let t = time.to_f64() * MOMENT
-    let n = i.to_f64()
-    let side = if time / TURNS % 2 == 0 { -1.0 } else { 1.0 }
-    let way = n * 2.4 + t * (0.45 + (i % 3).to_f64() * 0.12)
-    let far = 4.0 + 3.4 * n.sqrt()
-    Spot { x: WIDE / 2.0 + 36.0 * (t * 0.17).sin() + way.cos() * far * 2.6, y: DEEP / 2.0 + side * (DEEP / 2.0 + ASIDE_BY) + way.sin() * far * 0.7 }
+/// The place on the edge of the hull at `x` along it, on the side that `y` is on.
+pub fn edge_of_hull(x: f64, y: f64) -> Spot { Spot { x, y: DEEP / 2.0 + (if y < DEEP / 2.0 { -half_of_hull(x) } else { half_of_hull(x) }) } }
+
+/// Whether a place is inside of the hull, or no further than `by` from it.
+priv fn is_near_hull(at: Spot, by: f64) -> bool { at.x > HULL_LEFT - by && at.x < HULL_RIGHT + by && (at.y - DEEP / 2.0).abs() < half_of_hull(at.x) + by }
+
+/// It bites, and keeps away for a while.
+priv fn Space.bitten(mut s: Space, mut one: Small, away: u64) {
+    s.harm(bite_at(one.breed, s.time))
+    one.does = .Digest
+    one.left = away
 }
 
-/// Sends the next one at the hull. They take turns, and only from where nothing hides them.
-priv fn Space.send_one(mut s: Space, ship: Body) {
-    s.dive_in -= std.num.min(s.dive_in, 1)
-    if s.dive_in > 0 { return }
-    let most = if s.crew() <= PAIR { PLENTY / 2 } else { PLENTY }
-    if s.mission.nests[s.nest].flock == .Ticks && s.holes.len() >= most { return }
-    let n = s.swarm.len()
-    for k in 0..n {
-        let i = (s.time / 7 + k) % n
-        let one = s.swarm[i]
-        let y = to_deck(ship, one.x, one.y).y
-        if one.does != .Fly || (y > -10.0 && y < DEEP + 10.0) { continue }
-        s.swarm[i].does = .Dive
-        s.dive_in = PAUSE - HASTE * std.num.min(n, 12)
-        if s.crew() <= PAIR { s.dive_in = s.dive_in * 3 / 2 }
+/// A mine goes off on our hull, unless the shields stop it.
+priv fn Space.trip(mut s: Space, ship: Body, mut one: Small, deck: Spot) {
+    one.hull = 0
+    one.does = .Spent
+    if s.is_shielded() { return }
+    s.harm(bite_at(.Mine, s.time))
+    let x = WIDE / 2.0 - deck.x
+    let y = DEEP / 2.0 - deck.y
+    let far = std.num.max((x * x + y * y).sqrt(), 0.001)
+    s.shove(x / far * MINE_SHOVE, y / far * MINE_SHOVE)
+}
+
+/// A skiff shoots at some place on board. Its shells are `is_big`, which for theirs means that they set on fire what they hit.
+priv fn Space.snipe(mut s: Space, ship: Body, one: Small) {
+    let target = TARGETS[pick(s.seed + s.time, one.id, TARGETS.len())]
+    let to = to_space(ship, target.x, target.y)
+    let x = to.x - one.x
+    let y = to.y - one.y
+    let far = std.num.max((x * x + y * y).sqrt(), 0.001)
+    s.throw(one.x, one.y, ship.vx + x / far * SKIFF_SHELL, ship.vy + y / far * SKIFF_SHELL, (far / SKIFF_SHELL / MOMENT).to_u64() + 20, false, bite_at(.Skiff, s.time), true)
+}
+
+/// Turns a shieldback towards us, as fast as it can.
+priv fn face(mut one: Small, ship: Body) {
+    let to = turned(ship.x - one.x, ship.y - one.y, -one.angle)
+    one.angle += std.num.clamp(to.y.atan2(to.x), -SHIELD_TURN * MOMENT, SHIELD_TURN * MOMENT)
+}
+
+/// Moves one that holds on to the hull along with it. It bites, and when the ship spins for long enough, it flies off to the nearer side, where the guns can see it.
+priv fn Space.gnaw(mut s: Space, ship: Body, mut one: Small, is_fight: bool) {
+    let at = holds_at(one.id)
+    let to = to_space(ship, at.x, at.y)
+    one.vx = ship.vx - ship.spin * (to.y - ship.y)
+    one.vy = ship.vy + ship.spin * (to.x - ship.x)
+    one.x = to.x + one.vx * MOMENT
+    one.y = to.y + one.vy * MOMENT
+    if is_fight && (s.time + one.id) % GNAWS == 0 { s.harm(bite_at(.Clinger, s.time)) }
+    if ship.spin.abs() < THROWS {
+        one.left = std.num.min(one.left + 1, HOOKS)
         return
     }
-}
-
-/// A tick has reached the hull, at a place that is counted from our corner. It only makes a hole.
-priv fn Space.bite(mut s: Space, x: f64, y: f64) {
-    s.tear(x, y, BITE)
+    one.left -= std.num.min(one.left, 1)
+    if one.left > 0 { return }
+    let off = turned(if at.x > WIDE / 2.0 { 0.5 } else { -0.5 }, if ship.spin * (at.x - WIDE / 2.0) > 0.0 { 0.87 } else { -0.87 }, ship.angle)
+    one.vx += off.x * FLUNG
+    one.vy += off.y * FLUNG
+    one.does = .Digest
+    one.left = DAZED
+    one.hull -= one.hull / TORN
 }
 
 /// Moves all of them on by one moment.
 pub fn Space.move_swarm(mut s: Space, ship: Body) {
     let is_fight = s.hull > 0 && s.over == 0
-    if is_fight { s.meet_nest(ship) }
-    if s.swarm.len() == 0 { return }
-    let it = s.mission.nests[s.nest]
-    let is_tick = it.flock == .Ticks
-    if is_fight && s.is_roused { s.send_one(ship) }
+    if is_fight { s.breed(ship) }
+    s.swarm.retain { one =>
+        let far = if one.breed == .Mine { FORGETS_MINE } else { FORGETS }
+        (one.x - ship.x).abs() < far && (one.y - ship.y).abs() < far
+    }
     for i in 0..s.swarm.len() {
         let one = s.swarm[i]
+        if one.hull == 0 { continue }
+        if one.does == .Hold {
+            s.gnaw(ship, mut one, is_fight)
+            s.swarm[i] = one
+            continue
+        }
         let deck = to_deck(ship, one.x, one.y)
-        if !s.is_roused || !is_fight { one.does = .Fly }
-        if one.does == .Digest {
+        let kind = traits_of(one.breed)
+        let at = bites_at(one.id, deck)
+        if one.breed == .Clinger { at = holds_at(one.id) }
+        let gap = (deck.x - at.x) * (deck.x - at.x) + (deck.y - at.y) * (deck.y - at.y)
+        // A clinger flies past the end of the ship first, so that it never hangs on the wrong side of the hull.
+        if one.breed == .Clinger && deck.x > HULL_LEFT && deck.x < HULL_RIGHT { at.x += if at.x > deck.x { 9.0 } else { -9.0 } }
+        // Mines and skiffs don't go for one place on the hull.
+        if one.breed == .Mine {
+            at = Spot { x: WIDE / 2.0, y: DEEP / 2.0 }
+            if is_fight && is_near_hull(deck, TRIPS) {
+                s.trip(ship, mut one, deck)
+                s.swarm[i] = one
+                continue
+            }
+        } else if one.breed == .Skiff {
+            let way = s.time.to_f64() * MOMENT * CIRCLES * (if one.id % 2 == 0 { 1.0 } else { -1.0 }) + (one.id * 37 % 100).to_f64() * 0.0628
+            at = Spot { x: WIDE / 2.0 + way.cos() * SKIFF_LONG, y: DEEP / 2.0 + way.sin() * SKIFF_WIDE }
+            one.left -= std.num.min(one.left, 1)
+            if is_fight && one.left == 0 && (one.x - ship.x) * (one.x - ship.x) + (one.y - ship.y) * (one.y - ship.y) < AIMS * AIMS {
+                one.left = SKIFF_LOAD
+                s.snipe(ship, one)
+            }
+        } else if one.does == .Digest {
             one.left -= std.num.min(one.left, 1)
             if one.left == 0 { one.does = .Fly }
-        }
-        let to = around(it, one.id, s.time)
-        let with = Spot { x: 0.0, y: 0.0 }
-        let speed = FLIES
-        if s.is_roused {
-            let at = beside(one.id, s.time)
-            if one.does == .Dive {
-                // Straight at the hull next to it
-                let is_above = deck.y < DEEP / 2.0
-                at = Spot { x: std.num.clamp(deck.x, 14.0, 136.0), y: if is_above { 0.0 } else { DEEP } }
-                speed = if is_tick { DIVES } else { MINE_DIVES }
-                // The shields stop a mine like a shell, and ticks slip through.
-                if !is_tick && is_in_shield(deck) && s.is_shielded() {
-                    s.swarm[i].hits = 0
-                    continue
-                }
-                let dx = deck.x - at.x
-                let dy = deck.y - at.y
-                if dx * dx + dy * dy < 4.0 {
-                    let y = if is_above { INSIDE } else { DEEP - INSIDE }
-                    if is_tick {
-                        s.bite(at.x, y)
-                        one.does = .Digest
-                        one.left = DIGESTS
-                    } else {
-                        s.burst(at.x, y, 0.0, if is_above { MINE_DIVES } else { -MINE_DIVES })
-                        one.hits = 0
-                    }
-                }
-            }
-            to = to_space(ship, at.x, at.y)
-            with = Spot { x: ship.vx, y: ship.vy }
-        }
-        // At full speed until it is nearly there, except for who wants to hit something.
+            // Straight away from the ship
+            at.x = if one.breed == .Clinger { deck.x } else { at.x }
+            at.y = if deck.y < DEEP / 2.0 { -60.0 } else { DEEP + 60.0 }
+        } else if is_fight && one.breed == .Clinger && gap < 9.0 {
+            one.does = .Hold
+            one.left = HOOKS
+        } else if is_fight && one.breed != .Clinger && (gap < 6.0 || kind.reach > SMALL_REACH && is_near_hull(deck, kind.reach * 0.7)) { s.bitten(mut one, if one.breed == .Tick { DIGESTS } else { DIGESTS * 2 }) }
+        if one.breed == .Shieldback { face(mut one, ship) }
+        let to = to_space(ship, at.x, at.y)
         let x = to.x - one.x
         let y = to.y - one.y
         let far = std.num.max((x * x + y * y).sqrt(), 0.001)
-        let fast = if one.does == .Dive { speed } else { std.num.min(far * 1.5, speed) }
-        let dvx = x / far * fast + with.x - one.vx
-        let dvy = y / far * fast + with.y - one.vy
-        let part = std.num.min(1.0, PUSHES * MOMENT / std.num.max((dvx * dvx + dvy * dvy).sqrt(), 0.001))
+        // Mines have no engine to follow us with: they drift through space, and all others fly along.
+        let along = if one.breed == .Mine { 0.0 } else { 1.0 }
+        // Who circles slows down where it wants to be.
+        let flies = (if one.breed == .Skiff { std.num.min(kind.flies, far * 2.0) } else { kind.flies }) * one.woe.speed()
+        let dvx = x / far * flies + ship.vx * along - one.vx
+        let dvy = y / far * flies + ship.vy * along - one.vy
+        let part = std.num.min(1.0, kind.pushes * MOMENT / std.num.max((dvx * dvx + dvy * dvy).sqrt(), 0.001))
         one.vx += dvx * part
         one.vy += dvy * part
         one.x += one.vx * MOMENT
         one.y += one.vy * MOMENT
+        // Whatever the ship does, they never get into it.
+        let now = to_deck(ship, one.x, one.y)
+        if is_in_hull(now) {
+            let edge = edge_of_hull(now.x, now.y)
+            let out = to_space(ship, edge.x, edge.y)
+            one.x = out.x
+            one.y = out.y
+        }
         s.swarm[i] = one
+    }
+}
+
+/// How places and speeds of them are sent: from our ship, in steps of 1/64, so up to 512. And angles, in steps of 1/10000.
+const NEAR_SHIP: f64 = 64.0
+const ANGLES: f64 = 10_000.0
+
+priv fn push_swarm(mut out: std.bytes.Bytes, s: Space) {
+    let ship = s.find(SHIP)
+    push_nn(mut out, s.bred)
+    push_n(mut out, s.swarm.len())
+    for one in s.swarm {
+        push_nn(mut out, one.id)
+        push_n(mut out, number_of_breed(one.breed) * 4 + number_of_does(one.does))
+        for x in [one.x - ship.x, one.y - ship.y, one.vx - ship.vx, one.vy - ship.vy] { push_part(mut out, x, NEAR_SHIP) }
+        push_nn(mut out, one.hull)
+        push_n(mut out, one.left)
+        if one.breed == .Shieldback { push_part(mut out, one.angle.sin().atan2(one.angle.cos()), ANGLES) }
+        push_woe(mut out, one.woe)
+    }
+}
+
+priv fn read_swarm(bytes: [u8], mut at: u64, mut s: Space) {
+    let ship = s.find(SHIP)
+    s.bred = read_nn(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let id = read_nn(bytes, mut at)
+        let is = read_n(bytes, mut at)
+        let breed = breed_of(is / 4)
+        let x = ship.x + read_part(bytes, mut at, NEAR_SHIP)
+        let y = ship.y + read_part(bytes, mut at, NEAR_SHIP)
+        let vx = ship.vx + read_part(bytes, mut at, NEAR_SHIP)
+        let vy = ship.vy + read_part(bytes, mut at, NEAR_SHIP)
+        let hull = read_nn(bytes, mut at)
+        let left = read_n(bytes, mut at)
+        s.swarm.push(Small { id, breed, x, y, vx, vy, hull, does: does_of(is % 4), left, angle: if breed == .Shieldback { read_part(bytes, mut at, ANGLES) } else { 0.0 }, woe: read_woe(bytes, mut at) })
+    }
+}
+
+/// The place of a breed in `BREEDS` in `web/swarm.js`, and back.
+priv fn number_of_breed(breed: Breed) -> u64 { match breed { .Tick => 0, .Mine => 1, .Skiff => 2, .Shieldback => 3, .Clinger => 4, .Brood => 5 } }
+priv fn breed_of(n: u64) -> Breed { match n { 0 => .Tick, 1 => .Mine, 2 => .Skiff, 3 => .Shieldback, 4 => .Clinger, _ => .Brood } }
+priv fn number_of_does(does: Does) -> u64 { match does { .Fly => 0, .Digest => 1, .Hold => 2, .Spent => 3 } }
+priv fn does_of(n: u64) -> Does { match n { 0 => .Fly, 1 => .Digest, 2 => .Hold, _ => .Spent } }
+
+priv fn put_swarm(mut out: std.bytes.Bytes, s: Space, f: Frame) {
+    put_n(mut out, s.swarm.len())
+    for one in s.swarm {
+        put_n(mut out, one.id)
+        put_n(mut out, number_of_breed(one.breed))
+        // What holds on doesn't move on our deck.
+        if one.does == .Hold {
+            let at = holds_at(one.id)
+            for x in [at.x, at.y, if at.x > WIDE / 2.0 { -1.0 } else { 1.0 }, 0.0] { put(mut out, x) }
+        } else { put_flying(mut out, f, one.x, one.y, one.vx, one.vy) }
+        put(mut out, std.num.min(one.hull.to_f64() / hull_at(one.breed, s.time).to_f64(), 1.0))
+        put_n(mut out, number_of_does(one.does))
+        put(mut out, one.angle - f.ship.angle)
+        put_woe(mut out, one.woe)
     }
 }

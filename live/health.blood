@@ -1,0 +1,33 @@
+/// The one bar for the whole ship, and how it is repaired. Everything that hurts us goes through `Space.harm`, and everything that heals us through `Space.mend`.
+namespace live
+
+/// How much the hull can take at the start. `Fit.most_hull` is what it is now.
+pub const HULL: u64 = 1000
+/// Whoever works at the repair station mends `Fit.mending` every so many moments: 20 in a second at first, which is more than six large fires take.
+const MENDS: u64 = 2
+
+pub fn Space.harm(mut s: Space, amount: u64) {
+    let less = std.num.min(s.hull, amount)
+    s.hull -= less
+    s.score.lost += less
+}
+
+/// A ship that is lost stays lost.
+pub fn Space.mend(mut s: Space, amount: u64) { if s.hull > 0 { s.hull = std.num.min(s.hull + amount, s.fit.most_hull()) } }
+
+/// Something is about to hit us. Returns whether the shields held, which costs them one of what they can stop.
+pub fn Space.is_shielded(mut s: Space) -> bool {
+    if s.fit.up == 0 { return false }
+    s.fit.up -= 1
+    s.fit.charge = 0
+    if s.fit.up == 0 && s.fit.has(SHOCKWAVE) { s.push_away() }
+    true
+}
+
+pub fn Space.repair(mut s: Space) {
+    if s.time % MENDS != 0 { return }
+    let .Some(i) = worker_at(s.bodies, REPAIR) else { return }
+    let before = s.hull
+    s.mend(s.fit.mending())
+    s.credit(s.bodies[i].id, .Mend, s.hull - before)
+}

@@ -75,7 +75,7 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
     n
 }
 
-/// Readies `{"online": true, "you": 1, "started": false, "sorry": "", "people": [{"id": 1, "name": "Ann", "color": 0, "here": true}]}`, or
+/// Readies `{"online": true, "you": 1, "started": false, "sorry": "", "people": [{"id": 1, "name": "Ann", "color": 0, "here": true}], "tally": null}`, or
 /// returns 0 if that is as it was.
 @export("live_news") pub fn live_news(h: u64) -> u32 {
     let n: u32 = 0
@@ -93,7 +93,9 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
             std.json.push_str(mut out, who.name)
             out.push_str(",\"color\":${who.color},\"here\":${who.is_here}}")
         }
-        out.push_str("]}")
+        out.push_str("],\"tally\":")
+        out.push_str(if p.view.tally is .Some(it) { std.json.encode(it) } else { "null" })
+        out.push_byte('}')
         p.answer = move out
         n = p.answer.len().to_u32()
     })

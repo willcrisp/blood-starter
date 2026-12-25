@@ -10,9 +10,9 @@ out="$PWD/build/npcs"
 mkdir -p "$out/game"
 session="npcs-$$"
 trap 'ba --session "$session" session.shutdown > /dev/null 2>&1 || true' EXIT
-[ $# -gt 0 ] || set -- raider sentinel mine tick tick-fed maw maw-asleep leviathan asteroid1 asteroid2 asteroid3
+[ $# -gt 0 ] || set -- raider sentinel mine skiff shieldback clinger brood scrap1 scrap2 scrap3 tick tick-fed nest nest-torn maw maw-asleep leviathan asteroid1 asteroid2 asteroid3
 for piece in "$@"; do
-  case "$piece" in leviathan) width=3200 ;; raider) width=1800 ;; sentinel | maw) width=1400 ;; maw-asleep) width=1250 ;; asteroid1) width=1000 ;; asteroid2) width=700 ;; asteroid3) width=460 ;; *) width=420 ;; esac
+  case "$piece" in leviathan) width=3200 ;; raider) width=1800 ;; sentinel | maw | nest | nest-torn) width=1400 ;; maw-asleep) width=1250 ;; asteroid1) width=1000 ;; asteroid2) width=700 ;; asteroid3) width=460 ;; brood) width=640 ;; scrap*) width=128 ;; *) width=420 ;; esac
   echo "$piece"
   ba --session "$session" script art/npcs/render.js --root "$PWD" --module_paths "$PWD/art/npcs" --timeout_ms 1800000 \
     --params "{\"piece\":\"$piece\",\"out\":\"$out\",\"width\":$width,\"samples\":${SAMPLES:-32},\"views\":[\"top\"],\"save\":true}" > "$out/$piece.log"

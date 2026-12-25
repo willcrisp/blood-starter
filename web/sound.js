@@ -162,13 +162,6 @@ export function dry(on, at, loud, side, isNew) {
   puff(on, all, at + (isNew ? 0.7 : 0), { from: 2300, Q: 2.5, loud: 0.7, long: 0.03, attack: 0.001 });
 }
 
-/** A cell sits in its socket, and the power comes on, or it is out, and everything winds down. */
-export function power(on, at, loud, side, isOn) {
-  const long = isOn ? 0.5 : 0.7, all = spot(on, at, long + 0.05, loud * 0.18, side), [from, till] = isOn ? [165, 330] : [290, 82];
-  tone(on, all, at, { type: "triangle", from, till, loud: 0.8, long, attack: isOn ? 0.18 : 0.02 });
-  tone(on, all, at, { from: from * 2.01, till: till * 2.01, loud: 0.35, long, attack: isOn ? 0.25 : 0.02 });
-}
-
 /** One round leaves a Gatling. They come many times a second, so each is only a thump. */
 export function shot(on, at, loud, side) {
   // They melt into one roar, which goes on for as long as it shoots: `gatling` in `LOOPS`.
@@ -191,6 +184,28 @@ export function boom(on, at, loud, side) {
   puff(on, all, at, { type: "lowpass", from: 1500, till: 60, loud: 1, long: 0.9 });
   tone(on, all, at, { from: 120, till: 26, loud: 1.1, long: 1 });
   tone(on, all, at + 0.04, { type: "triangle", from: about(210), till: 190, loud: 0.08, long: 1.1 });
+}
+
+/** What it shot goes off far away: deeper, and without the crack of the barrels. */
+export function blast(on, at, loud, side) {
+  const all = spot(on, at, 1.1, loud * 0.5, side);
+  puff(on, all, at, { type: "lowpass", from: 900, till: 70, loud: 0.8, long: 0.7 });
+  tone(on, all, at, { from: 90, till: 30, loud: 0.7, long: 0.6 });
+}
+
+/** A black hole opens, and pulls for as long as it is there: a deep tone that sinks, and air that rushes in faster and faster. */
+export function hole(on, at, loud, side) {
+  const all = spot(on, at, 3.3, loud * 0.6, side);
+  tone(on, all, at, { from: 74, till: 31, loud: 0.8, long: 3.1 });
+  tone(on, all, at, { type: "triangle", from: 111, till: 47, loud: 0.12, long: 3.1 });
+  puff(on, all, at, { from: 160, till: 1500, Q: 1.4, loud: 0.3, long: 2.9, attack: 2.4 });
+}
+
+/** And falls in on itself. */
+export function collapse(on, at, loud, side) {
+  const all = spot(on, at, 2, loud * 0.8, side);
+  puff(on, all, at, { type: "lowpass", from: 2200, till: 40, loud: 1, long: 1.5 });
+  tone(on, all, at, { from: 105, till: 20, loud: 1.1, long: 1.7 });
 }
 
 /** A shell goes into the main cannon: it slides in, and the breech falls shut. */
@@ -240,6 +255,37 @@ export function built(on, at, loud, side) {
   for (const [after, from] of [[0.2, 220], [0.3, 330]]) tone(on, all, at + after, { type: "triangle", from, loud: 0.5, long: 0.5, attack: 0.01 });
 }
 
+/** Cards come out of a crate: its lid springs open, and three plates slide out, one after another. */
+export function cards(on, at, loud, side) {
+  const all = spot(on, at, 0.9, loud * 0.4, side);
+  puff(on, all, at, { from: 500, till: 1500, Q: 1.5, loud: 0.8, long: 0.12 });
+  tone(on, all, at, { from: 180, till: 110, loud: 0.7, long: 0.16 });
+  for (const [after, from] of [[0.14, 520], [0.21, 620], [0.28, 780]]) {
+    puff(on, all, at + after, { from: 2400, Q: 2, loud: 0.5, long: 0.05 });
+    tone(on, all, at + after, { type: "triangle", from, loud: 0.3, long: 0.28, attack: 0.006 });
+  }
+}
+
+/** Three, two, one: a soft knock on steel, higher for the last one. */
+export function tick(on, at, loud, side, isLast) {
+  const all = spot(on, at, 0.25, loud * 0.35, side);
+  tone(on, all, at, { type: "triangle", from: isLast ? 660 : 440, loud: 0.8, long: 0.18 });
+  puff(on, all, at, { from: 1800, Q: 2.5, loud: 0.4, long: 0.025 });
+}
+
+/** Someone throws a crate: arms and air, and no more. */
+export function toss(on, at, loud, side) {
+  const all = spot(on, at, 0.4, loud * 0.42, side);
+  puff(on, all, at, { from: 420, till: 1300, Q: 1.2, loud: 0.8, long: 0.26, attack: 0.07 });
+}
+
+/** A wave goes out from the ship: a deep push, and air that rolls away with it. */
+export function wave(on, at, loud, side) {
+  const all = spot(on, at, 1.2, loud * 0.8, side);
+  tone(on, all, at, { from: 150, till: 34, loud: 1, long: 0.8, attack: 0.01 });
+  puff(on, all, at, { type: "lowpass", from: 2200, till: 160, loud: 0.7, long: 0.9, attack: 0.03 });
+}
+
 /** The shields took a shell: a deep, soft thud outside, with no steel in it. */
 export function held(on, at, loud, side) {
   const all = spot(on, at, 0.6, loud * 0.7, side);
@@ -271,18 +317,20 @@ const LOOPS = {
     noise.connect(air);
     return [[...all, noise], 0.016];
   },
-  /** Air goes out through a hole. */
-  leak(on, to) {
-    const thin = new BiquadFilterNode(on, { type: "bandpass", frequency: 2600, Q: 1.6 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true });
-    noise.connect(thin).connect(to);
-    return [[noise], 0.15];
-  },
   fire(on, to) {
     const soft = new BiquadFilterNode(on, { type: "lowpass", frequency: 3400 }), pops = new AudioBufferSourceNode(on, { buffer: cracks(on), loop: true });
     pops.connect(soft).connect(to);
     return [[pops], 0.4];
   },
-  /** The blast of the star, once it is near: it comes through the hull, very low, and rolls. */
+  /** Someone welds at the repair station: sharp cracks over a low buzz. */
+  weld(on, to) {
+    const sharp = new BiquadFilterNode(on, { type: "highpass", frequency: 2200 }), dull = new BiquadFilterNode(on, { type: "lowpass", frequency: 420 }), part = new GainNode(on, { gain: 0.05 });
+    const pops = new AudioBufferSourceNode(on, { buffer: cracks(on), loop: true, playbackRate: 2.3 }), buzz = new OscillatorNode(on, { type: "sawtooth", frequency: 100 });
+    pops.connect(sharp).connect(to);
+    buzz.connect(dull).connect(part).connect(to);
+    return [[pops, buzz], 0.35];
+  },
+  /** The storm, once it is near: it comes through the hull, very low, and rolls. */
   roar(on, to) {
     const deep = new BiquadFilterNode(on, { type: "lowpass", frequency: 130, Q: 0.4 }), roll = new GainNode(on, { gain: 0.7 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true, playbackRate: 0.6 });
     const waves = [0.23, 0.61].map((frequency) => new OscillatorNode(on, { frequency })), much = new GainNode(on, { gain: 0.16 });
