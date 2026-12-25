@@ -66,6 +66,10 @@ priv fn Space.fits(mut s: Space) -> bool {
     if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
     if s.swarm.len() > SMALLS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
     for n in [s.fit.engines, s.fit.shield, s.fit.hull, s.fit.up] { if n > STEPS_OF_FIT { return false } }
+    for b in s.bosses {
+        for x in [b.x, b.y, b.vx, b.vy, b.angle, b.way, b.ring, b.home.x, b.home.y] { if !is_sound(x) { return false } }
+        if b.act > 2 || b.left > 65_535 || b.place > PLACES_AROUND || b.kind == .Leviathan && b.ring < 1.0 { return false }
+    }
     for gun in s.guns { if !is_sound(gun.aim) || gun.steps[0] > STEPS || gun.steps[1] > STEPS || gun.steps[2] > STEPS { return false } }
     for b in mut s.bodies {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin, b.breath] { if !is_sound(x) { return false } }

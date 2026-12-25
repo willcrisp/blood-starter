@@ -1,0 +1,239 @@
+/// The large ones: those that come at their times with their big attacks, and those at places on the map.
+namespace live
+
+/// Lets time go by with nobody around but those that are there already, and with a ship that takes everything. Returns how much that was.
+priv fn endure(mut s: Space, moments: u64) -> u64 {
+    let before = s.score.lost
+    for _i in 0..moments {
+        s.hull = HULL
+        s.fires = []
+        quiet(mut s, 1)
+    }
+    s.score.lost - before
+}
+
+/// A run in which one that came at its time is next to us, and about to begin its big attack.
+priv fn facing(kind: Kind, at: Spot) -> Space {
+    let s = alone(SEAT)
+    says(mut s, REST)
+    quiet(mut s, 2)
+    s.bosses = []
+    s.bring(kind, true, at, build_of(kind).hull, 3)
+    s.bosses[0].left = 1
+    s.bosses[0].load = 250
+    s
+}
+
+test "the large ones come at their times, follow wherever we fly, leave crates, and with the last one the run is won" {
+    let s = alone(SEAT)
+    quiet(mut s, 1)
+    s.bosses = []
+    for k in 0..COMING.len() {
+        s.time = COMING[k] - 1
+        quiet(mut s, 1)
+        // One person alone meets weaker ones.
+        assert s.bosses.len() == 1 && s.bosses[0].kind == kind_at(k) && s.bosses[0].is_awake && s.bosses[0].hull == build_of(kind_at(k)).hull / 2
+        // As far away as one gets in half a minute, also with better engines
+        s.fit.engines = k * 4
+        says(mut s, Push { x: 15, y: if k % 2 == 0 { 0 } else { 30 }, grab: false, work: true, pick: 0 })
+        let _ = endure(mut s, 500)
+        assert far_from(s.find(SHIP), Spot { x: s.bosses[0].x, y: s.bosses[0].y }) < 300.0
+        for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, 0.0, 0.0) } }
+        let before = s.made
+        s.wound(0, 1_000_000)
+        let _ = endure(mut s, BURNS)
+        assert s.bosses.len() == 0 && s.made == before + build_of(kind_at(k)).crates && s.score.bosses == k + 1
+        s.shells = []
+        assert (s.over > 0) == (k == 4)
+    }
+    assert s.hull > 0
+}
+
+test "the broadside of the raider hits all along our side, and mostly misses whoever turns the bow to it" {
+    let hurt: [u64; 2] = [0, 0]
+    for k in 0..2u64 {
+        let s = facing(.Raider, Spot { x: 0.0, y: -138.0 })
+        // A quarter of a circle
+        says(mut s, Push { x: if k == 0 { 15 } else { 30 }, y: 15, grab: false, work: true, pick: 0 })
+        hurt[k] = endure(mut s, 52)
+        says(mut s, REST)
+        hurt[k] += endure(mut s, 88)
+        assert s.bosses[0].act == 0
+    }
+    assert hurt[0] >= LANES * LANE_HURTS && hurt[1] <= 3 * LANE_HURTS + 5
+}
+
+test "the beam of the sentinel burns whoever stays, and nobody who flies on ahead of it" {
+    for way in [-1.2f64, 0.4, 2.0, 3.0] {
+        let hurt: [u64; 2] = [0, 0]
+        for k in 0..2u64 {
+            let s = facing(.Sentinel, Spot { x: way.sin() * 100.0, y: -way.cos() * 100.0 })
+            says(mut s, Push { x: 15, y: if k == 0 { 15 } else { 0 }, grab: false, work: true, pick: 0 })
+            hurt[k] = endure(mut s, 285)
+        }
+        // Towards it or away from it is no way around it.
+        assert hurt[0] > 100
+        if way.sin().abs() < 0.5 { assert hurt[1] * 2 < hurt[0] }
+    }
+}
+
+test "a nest lets out ticks as long as it has sacs, and each one that breaks makes it fewer" {
+    let s = facing(.Nest, Spot { x: 0.0, y: -90.0 })
+    let bred: [u64; 3] = [0, 0, 0]
+    for k in 0..3u64 {
+        let before = s.bred
+        for _i in 0..400u64 {
+            s.swarm = []
+            s.hull = HULL
+            // So early, nobody else comes.
+            s.time -= s.time % EVERY
+            for i in 0..PARTS_OF_BOSS { if s.bosses[0].parts.left(i) > 0 && _i % HATCHES == 0 { bred[k] += 1 } }
+            step(mut s)
+        }
+        assert s.bred >= before
+        let n = [2u64, 3, 0][k]
+        for _i in 0..n { s.wound(0, s.bosses[0].most / PART_SHARE) }
+    }
+    assert bred[0] == 20 && bred[1] == 12 && bred[2] == 0 && s.bosses[0].hull > 0
+    // Its sacs are warm, and everything else is hard until they are gone.
+    let fresh = facing(.Nest, Spot { x: 0.0, y: -90.0 })
+    let b = fresh.bosses[0]
+    let sac = b.part_at(0)
+    assert b.struck(sac.x, sac.y, 0.0, -50.0, false) == .Warm
+    assert b.struck(b.x, b.y, 0.0, 50.0, false) != .Warm
+    fresh.wound_at(0, sac.x, sac.y, 100_000 / 60)
+    assert fresh.bosses[0].parts.left(0) < b.parts.left(0) && fresh.bosses[0].parts.left(1) == b.parts.left(1)
+}
+
+test "a nest lets out ticks that come at us" {
+    let s = facing(.Nest, Spot { x: 0.0, y: -90.0 })
+    s.time = 100
+    let before = s.bred
+    for _i in 0..100u64 {
+        s.hull = HULL
+        step(mut s)
+    }
+    assert s.bred >= before + 5 && s.swarm.any({ one => one.y < -20.0 })
+}
+
+test "the maw bites whoever lets it, not who burns away from it, and chokes on a shell of the cannon" {
+    let hurt: [u64; 2] = [0, 0]
+    for k in 0..2u64 {
+        // Behind us, so that away is ahead
+        let s = facing(.Maw, Spot { x: -144.0, y: 0.0 })
+        says(mut s, Push { x: 15, y: if k == 0 { 15 } else { 0 }, grab: false, work: true, pick: 0 })
+        hurt[k] = endure(mut s, 215)
+    }
+    assert hurt[0] >= BITES && hurt[1] == 0
+    let s = facing(.Maw, Spot { x: 0.0, y: -100.0 })
+    let _ = endure(mut s, 70)
+    let b = s.bosses[0]
+    assert b.act == 2 && b.struck(b.x, b.y, 0.0, -60.0, true) == .Warm
+    let edge = turned(0.0, 25.0, 0.0)
+    assert edge.y > 0.0
+    let ship = s.find(SHIP)
+    s.throw(b.x, b.y + 12.0, b.vx, b.vy - 60.0, 30, true, 1600, true)
+    let before = b.hull
+    quiet(mut s, 8)
+    assert s.bosses[0].act == 0 && s.bosses[0].hull == before - 1600 * CHOKES && ship.id == SHIP
+}
+
+test "the leviathan closes in around us and presses, until one of its pieces breaks, and then it lets go" {
+    let s = facing(.Leviathan, Spot { x: 0.0, y: -104.0 })
+    let _ = endure(mut s, 45)
+    assert s.bosses[0].act == 2
+    let _ = endure(mut s, 330)
+    let tight = s.bosses[0]
+    assert tight.ring < TIGHT + 1.0 && endure(mut s, 100) >= 15 * PRESSES
+    // Around us on nearly all sides
+    let ship = s.find(SHIP)
+    let sides: u64 = 0
+    for i in 0..16u64 { if s.far_to_boss(0, ship, Spot { x: WIDE / 2.0, y: DEEP / 2.0 }, i.to_f64() * 0.3927, 150.0, 0.0) < 90.0 { sides += 1 } }
+    assert sides >= 14
+    // Its pieces are where they are warm, and its middle goes along with us.
+    let b = s.bosses[0]
+    for i in 0..PARTS_OF_BOSS { assert b.struck(b.part_at(i).x, b.part_at(i).y, 10.0, 0.0, false) == .Warm && b.is_on(b.part_at(i)) }
+    assert far_from(ship, b.middle()) < 20.0 && !b.is_on(b.middle())
+    for n in 0..PARTS_OF_BOSS {
+        s.bosses[0].act = 2
+        s.wound(0, b.most / PART_SHARE)
+        assert s.bosses[0].act == 0 && s.bosses[0].hull > 0
+        let gone: u64 = 0
+        for i in 0..PARTS_OF_BOSS { if s.bosses[0].parts.left(i) == 0 { gone += 1 } }
+        assert gone == n + 1
+        // Nothing jumps.
+        let was = s.bosses[0].middle()
+        let _ = endure(mut s, 1)
+        assert far_from(resting(1, was.x, was.y), s.bosses[0].middle()) < 3.0
+    }
+    // With nothing left to hold us, it only swims around.
+    let _ = endure(mut s, 400)
+    assert s.bosses[0].act == 0 && s.bosses[0].ring > 100.0
+}
+
+test "each place on the map has a guard that sleeps, chases whoever comes near, can be outrun, heals at home, and leaves two crates" (random: u64) {
+    let s = alone(SEAT)
+    s.seed = random % 65_536
+    says(mut s, REST)
+    quiet(mut s, 3)
+    assert s.bosses.len() == PLACES_AROUND
+    for i in 0..PLACES_AROUND {
+        let one = place_at(s.seed, i)
+        assert (one.at.x * one.at.x + one.at.y * one.at.y).sqrt() < CALM - 200.0 && !s.bosses[i].is_awake && s.bosses[i].place == i + 1
+        for k in 0..i { assert far_from(resting(1, one.home.x, one.home.y), place_at(s.seed, k).home) > WAKE * 1.5 }
+    }
+    let k = random % PLACES_AROUND
+    let home = s.bosses[k].home
+    let way = home.y.atan2(home.x)
+    // They get tougher as long as nobody comes.
+    let first = s.bosses[k].most
+    s.time = MINUTE * 12
+    quiet(mut s, 2)
+    s.bosses.retain { b => b.place > 0 }
+    assert s.bosses[k].most > first * 2 && s.bosses[k].is_resting()
+    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, home.x - way.cos() * 150.0, home.y - way.sin() * 150.0) } }
+    let hurt = endure(mut s, 300)
+    assert s.bosses[k].is_awake && s.bosses[k].act == 0 && far_from(s.find(SHIP), Spot { x: s.bosses[k].x, y: s.bosses[k].y }) < 130.0 && hurt > 0
+    // Away from there, faster than it is
+    s.wound(k, 1000)
+    for b in mut s.bodies {
+        if b.id == SHIP {
+            b.vx = -way.cos() * 60.0
+            b.vy = -way.sin() * 60.0
+        }
+    }
+    let _ = endure(mut s, 150)
+    assert !s.bosses[k].is_awake && s.bosses[k].hull < s.bosses[k].most
+    for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, 0.0, 0.0) } }
+    let _ = endure(mut s, 700)
+    assert s.bosses[k].is_resting()
+    let made = s.made
+    s.wound(k, 1_000_000)
+    let _ = endure(mut s, BURNS)
+    assert s.made == made + 2 && s.over == 0 && !s.bosses.any({ b => b.place == k + 1 })
+}
+
+test "a page knows all of the large ones as they are, in the middle of what they do" (random: u64) {
+    let kind = kind_at(random % 5)
+    let s = facing(kind, Spot { x: 60.0, y: -90.0 })
+    for i in 0..PLACES_AROUND { s.bring(.Raider, false, place_at(s.seed, i).home, 3000, 2) }
+    says(mut s, Push { x: (random / 7 % 31).to_u8(), y: (random / 300 % 31).to_u8(), grab: false, work: true, pick: 0 })
+    let _ = endure(mut s, random / 9 % 200)
+    let bytes = std.bytes.Bytes.new()
+    push_space(mut bytes, s)
+    let .Some(it) = read_space(bytes, 0) else { assert false }
+    for i in 0..60u64 {
+        if i % 20 == 5 {
+            s.wound(0, s.bosses[0].most / PART_SHARE)
+            it.wound(0, s.bosses[0].most / PART_SHARE)
+        }
+        step(mut s)
+        step(mut it)
+        for k in 0..s.bosses.len() {
+            let a = s.bosses[k]
+            let b = it.bosses[k]
+            assert a.act == b.act && a.left == b.left && a.hull == b.hull && a.most == b.most && a.is_awake == b.is_awake && (a.x - b.x).abs() + (a.y - b.y).abs() + (a.angle - b.angle).abs() < 0.001
+        }
+    }
+    assert s.hull == it.hull
+}

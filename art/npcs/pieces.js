@@ -192,6 +192,29 @@ const maw = (awake) => () => {
   return [done('maw')];
 };
 
+// ---------------------------------------------------------------- the nest: a knot of old shell that ticks grow in, with five sacs around it
+// The sacs are in the game at 0, 72, 144 ... degrees, `SAC_OFF` of live/bosses.blood from the middle. `nest` has them whole, and `nest-torn` broken open: the game cuts from one to the other.
+const nest = (torn) => () => {
+  reseed(29);
+  const body = stone(7, 2.35, [1, 1, 0.62]), OFF = 3.15;
+  ball(200, 110, (d) => body(d) * (1 + 0.05 * sin(Math.atan2(d[1], d[0]) * 5 + PI)), 'flesh');
+  // Roots that hold it together, from one sac to the next and over the middle
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * 2 * PI + 0.31, b = a + between(1.5, 2.3), r = between(2.5, 3.3); horn([[cos(a) * r, sin(a) * r, 0.1], [cos(a) * r * 0.62, sin(a) * r * 0.62, 1.5], [cos((a + b) / 2) * 0.9, sin((a + b) / 2) * 0.9, 1.9], [cos(b) * r * 0.6, sin(b) * r * 0.6, 1.5], [cos(b) * r, sin(b) * r, 0]], (t) => 0.2 * (0.55 + 0.45 * sin(t * PI)) + 0.02, i % 2 ? 'shell' : 'shelldark', { m: 46, n: 12, bumps: 0.07 }); }
+  // Plates of shell over the middle, like petals that point outwards
+  for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 5; i++) { const a = ((i + 0.5 + ring * 0.5) / 5) * 2 * PI, l = ring ? 1.5 : 2.5, z = ring ? 2.05 : 1.55, f = world(cos(a) * 0.35, sin(a) * 0.35, z, a); sheet(20, 14, (u, v) => { const w = 0.72 * (ring ? 0.8 : 1) * sin(PI * (0.12 + 0.86 * v)) ** 0.7, y = (u - 0.5) * 2 * w; return add3(add3(f.o, mul3(f.u, v * l)), add3(mul3(f.v, y), [0, 0, -0.5 * v * v * l * 0.45 + 0.2 * (1 - (y / (w + 0.01)) ** 2) + 0.03 * sin(u * 22)])); }, ring ? 'shell' : 'shelldark', { from: () => [f.o[0] * 3, f.o[1] * 3, 0] }); }
+  ball(24, 14, () => 0.42, torn ? 'belly' : 'shelldark', [0, 0, 2.05]);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * 2 * PI, at = [cos(a) * OFF, sin(a) * OFF, 0.35], out = (r, t, z) => [at[0] + cos(a + t) * r, at[1] + sin(a + t) * r, z];
+    // A cup of shell, that the sac sits in, with claws around it
+    for (let k = 0; k < 7; k++) { const t = (k / 7) * 2 * PI + 0.3; horn([out(1.1, t, -0.3), out(1.5, t, 0.35), out(torn ? 1.75 : 1.38, t, 1.0), out(torn ? 1.9 : 0.95, t + 0.12, 1.45)], (v) => 0.2 * (1 - v) ** 0.7 + 0.012, k % 2 ? 'shell' : 'shelldark', { n: 10, m: 20, bumps: 0.06 }); }
+    if (!torn) { ball(48, 30, (d) => 1.2 * (1 + 0.1 * clouds(d[0] * 2 + i * 5, d[1] * 2, d[2] * 2, 3)), 'belly', at); for (let k = 0; k < 4; k++) { const t = (k / 4) * PI + i; horn([out(1.2, t, 0.5), out(0.55, t + 0.4, 1.52), out(-0.55, t + 0.2, 1.52), out(-1.2, t, 0.5)], () => 0.05, 'flesh', { n: 7, m: 20 }); } }
+    else { ball(40, 24, (d) => (d[2] > 0.15 ? 0.55 : 1.15) * (1 + 0.12 * clouds(d[0] * 3 + i, d[1] * 3, d[2] * 3, 3)), 'gum', at); for (let k = 0; k < 6; k++) { const t = between(0, 6.2); horn([out(0.9, t, 0.7), out(1.35, t + 0.2, 1.0), out(between(1.6, 2.3), t + 0.5, 0.6)], (v) => 0.12 * (1 - v) + 0.01, 'gum', { n: 7, m: 12 }); } }
+  }
+  // Long thin legs of old ones that never left, all around between the sacs
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const a = ((i + 0.5) / 5) * 2 * PI + s * 0.13, p = (r, t, z) => [cos(a + t * s) * r, sin(a + t * s) * r, z]; horn([p(2.1, 0, 0.3), p(3.2, 0.1, 0.9), p(4.1, 0.16, 0.5), p(4.9, 0.02, -0.4)], (t) => 0.22 * (1 - t) ** 0.7 + 0.015, 'shelldark', { bumps: 0.06, m: 26 }); }
+  return [done(torn ? 'nest-torn' : 'nest')];
+};
+
 // ---------------------------------------------------------------- the mine: the smallest of the sentinels
 function mine() {
   reseed(31);
@@ -219,7 +242,7 @@ function pod() {
 
 export const pieces = {
   raider: { make: raider, units: 75 }, sentinel: { make: sentinel, units: 50 }, leviathan: { make: leviathan, units: 200, split: true }, tick: { make: tick(false), units: 7 }, 'tick-fed': { make: tick(true), units: 7 },
-  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, pod: { make: pod, units: 18 },
+  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, nest: { make: nest(false), units: 26 }, 'nest-torn': { make: nest(true), units: 26 }, pod: { make: pod, units: 18 },
 };
 /** The leviathan along a bent line, for pictures. */
 export function pose(parts, { n = 9, amp = 0.32, phase = 0 } = {}) {
