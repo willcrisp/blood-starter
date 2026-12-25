@@ -35,6 +35,8 @@ They are brave, clumsy and in each other's way. Their frames are painted by hand
 **The Cinder**: burnt once already, and still flying. A battlecruiser built for four hundred, with a handful on board, so there is always more to do than there are hands. It is old, patched and far too big, with six guns and power for half of what it has. It is the
 warmest thing for a long way, and it shows from afar.
 
+**The Ember** is its little sister, for a crew of three: a gunship of the same fleet, and of the same steel and paint. Short, broad and quick, with two engines that are far too large for it, one gun on each side and the same cannon on its back.
+
 **The main cannon** is on its back, in a turret of its own, with a small room in it at the top of the stairs. It was made to open up other battlecruisers. Of the four that there were, it is the one that still turns.
 
 **The workshop** still works. It was made to build a fleet's worth of parts, and takes whatever is put on its belt. **Crates** are what guards leave behind: plates and coils of the same old fleet. What is built from them holds for one run. Its guns: *Gatling, rail gun, lightning, flames*.

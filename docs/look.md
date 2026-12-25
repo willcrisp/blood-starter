@@ -36,6 +36,7 @@ Each family has a color of its own, and a shape that can be told from the others
 | | Body | Paint | Shape |
 |---|---|---|---|
 | **The Cinder** | Dark steel `#4b4f5b` `#2e3038` | Red `#6f1a20`, stripes in bone `#d8d0c2` | Long and slim, a split bow |
+| **The Ember** | The same steel | The same red and bone | Short and broad, a large engine on each side with a swept fin, thick shoulders around its guns, a bow like a pincer |
 | **The crew** | The same steel | One of the eight `COLORS`, brighter than all other paint | Round shoulders, large hands |
 | **Raiders** | Rusty steel, plates that don't match | Ochre `#8f6a2a`, with a plate of somebody's red | Lopsided and pointed, something always sticks out |
 | **Sentinels** | Clean gray `#74767c` | Bone `#d8d0c2` | The same on both sides, round or in a ring, with one eye |
@@ -56,6 +57,8 @@ Each family has a color of its own, and a shape that can be told from the others
 - **Clutter is along the walls,** low and dull, and tells who lives there. The middle of a room stays free.
 - **The room of the main cannon** is the only one upstairs. Whoever is in it sees it over the deck, which gets dark, and from below one sees them only faintly. The turret is just as faint over the hall, and has its roof on for who steers or shoots. Shells as long as a mech stand along its walls.
 - **The engine room has the largest warm light on board,** the reactor, whitest in the middle. The game adds its glow, which grows while the engines push. Everything hot in there leads to it.
+- **On the Ember,** the engine room has two reactors, one for each large engine, and the station for repairs between them. Its hall is one open room with the stairs in the middle, so that everyone sees who runs where.
+- **Where a crate goes,** there is a square grating in the floor with corners in bone. There are three: at the reactors for the ship, at the bench for the guns, and at the helm for the crew.
 - **Doors slide open by themselves** when somebody comes near, to the engine room and to the helm, and never stop anyone. They are heard, *shh*, and louder from nearby.
 - **The helm is a bridge** for twenty officers, who are gone. Its screens show curves, circles and lines in pale light, never words or anything that one could use, and they stand still.
 - **Floors are darker than walls,** and walls darker than people. People, cells and holes have to stand out.
