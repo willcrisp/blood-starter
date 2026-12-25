@@ -667,10 +667,12 @@ const tests = {
     await toHelm(bob);
     await bob.keyboard.press("KeyE");
     await wait(1500);
-    /** How many pixels are bright red and bright blue behind the engines, up to where the flames begin. */
+    /** How many pixels are bright red and bright blue around the engines, which are left of the middle. */
     const fire = () => bob.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
-      const canvas = document.querySelector("main canvas"), { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width * 0.11, canvas.height), sum = [0, 0];
+      const canvas = document.querySelector("main canvas"), { data } = canvas.getContext("2d").getImageData(canvas.width * 0.2, canvas.height * 0.43, canvas.width * 0.12, canvas.height * 0.14), sum = [0, 0];
       for (let i = 0; i < data.length; i += 4) {
+        // The light of the star flickers, but one sees through it.
+        if (data[i + 3] < 150) continue;
         if (data[i] > 200) sum[0]++;
         // Not the violet of the blast, which has more red than green in it
         if (data[i + 2] > 150 && data[i + 2] > data[i] + 30 && data[i + 1] > data[i]) sum[1]++;
