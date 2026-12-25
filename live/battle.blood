@@ -42,10 +42,10 @@ const FRESH: f64 = 0.8
 /// Moments until another ship shoots after it has seen us, and how long one burns that is lost. Both are sent as one byte.
 const PEACE: u64 = 120
 const BURNS: u64 = 60
-/// Straight out of the upper side, in radians. On the lower one it is the other way. How fast a gun turns in a second, and how far to each side.
+/// Straight out of the upper side, in radians. On the lower one it is the other way. How fast a gun turns in a second, and how far to each side: until it lies flat along the hull.
 const OUTWARD: f64 = -1.570_796_326_794_896_6
 const TURN: f64 = 1.2
-const ASIDE: f64 = 0.8
+const ASIDE: f64 = 1.570_796_326_794_896_6
 /// Shots leave from `BARREL` ahead. The Gatling's rounds are as fast as `SHELL`. What else each make of gun can do is in `guns.blood`.
 const BARREL: f64 = 4.0
 const SHELL: f64 = 62.0

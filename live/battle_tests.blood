@@ -158,6 +158,26 @@ test "the guns below: they turn to the right as well, shoot down, and need the o
     for one in s.shells { assert one.is_ours && one.vy > 0.0 && one.vx > 0.0 }
 }
 
+test "every gun turns until it lies flat along the hull, to both sides, and shoots there" {
+    for k in 0..GUNNERS.len() {
+        for x in [0u8, 30] {
+            let s = alone(GUNNERS[k].x, GUNNERS[k].y)
+            for b in mut s.bodies {
+                if b.id == 1 { b.push = Push { x, y: 15, grab: false, work: true, pick: 0 } }
+                if b.id == CELL + 1 && k >= UPPER_GUNS { b = resting(b.id, LOWER.x, LOWER.y) }
+            }
+            s.foe_load = 250
+            for _i in 0..100u64 { step(mut s) }
+            let to = if x == 0 { -1.0 } else { 1.0 }
+            assert (s.guns[k].aim.cos() - to).abs() < 0.000_001 && s.guns[k].aim.sin().abs() < 0.000_001
+            for b in mut s.bodies { if b.id == 1 { b.push.grab = true } }
+            for _i in 0..20u64 { step(mut s) }
+            assert s.shells.len() > 0
+            for one in s.shells { assert one.is_ours && one.vx * to > SHELL * 0.9 && one.vy.abs() < SHELL * 0.1 }
+        }
+    }
+}
+
 test "every hole is where hands reach it, also behind boxes and in corners" {
     for i in 0..300u64 {
         for k in 0..44u64 {
