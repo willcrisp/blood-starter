@@ -40,11 +40,11 @@ export const readBosses = (next) => Array.from({ length: next() }, () => ({
   size: next(), act: next(), done: next(), way: next(), reach: next(), parts: [next(), next(), next(), next(), next()], woe: readWoe(next),
 }));
 /** The places, which stay where they are in space. */
-export const readPlaces = (next) => Array.from({ length: next() }, () => ({ what: next(), x: next(), y: next(), isGuarded: next() === 1 }));
+export const readPlaces = (next) => Array.from({ length: next() }, () => ({ what: next(), x: next(), y: next(), isGuarded: next() === 1, isKnown: next() === 1 }));
 
-/** Marks for the map: red for those that are after us, pale for the places where one waits, and a small dot where nobody is any more. */
+/** Marks for the map: red for those that are after us, pale for the places where one waits, and a small dot where nobody is any more. Of a place that the radar hasn't found yet, one only knows that there is something. */
 export const bossMarks = ({ bosses, places }) => [
-  ...places.map(({ what, x, y, isGuarded }) => (isGuarded ? { x, y, name: PLACES[what][0], color: "#eadccb", size: 7 } : { x, y, color: "#eadccb60", size: 3 })),
+  ...places.map(({ what, x, y, isGuarded, isKnown }) => (!isKnown ? { x, y, isHidden: true } : isGuarded ? { x, y, name: PLACES[what][0], color: "#eadccb", size: 7 } : { x, y, color: "#eadccb60", size: 3 })),
   ...bosses.filter(({ hull, isAwake }) => hull > 0 && isAwake).map((one) => ({ ...one.at, name: nameOf(one), color: "#ff4258", size: one.isTimed ? 9 : 7, isUrgent: one.isTimed })),
 ];
 

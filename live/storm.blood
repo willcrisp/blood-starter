@@ -5,8 +5,8 @@ namespace live
 pub const MINUTE: u64 = 1200
 pub const END: u64 = 36_000
 /// How far the storm is from the middle, how much nearer it gets in a second after the end, and how near at most.
-pub const CALM: f64 = 1200.0
-const CLOSES: f64 = 12.0
+pub const CALM: f64 = 1440.0
+const CLOSES: f64 = 14.4
 /// What it takes from the hull in a moment, and one more for each so many units that one is in it.
 const TEARS: u64 = 1
 const DEEPER: f64 = 120.0

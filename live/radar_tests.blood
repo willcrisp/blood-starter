@@ -1,0 +1,47 @@
+namespace live
+
+test "nothing on the map has a name until the radar reaches it, and that is sent and saved" (random: u64) {
+    let s = Space.new(random % 65_536)
+    s.look(resting(SHIP, 0.0, 0.0))
+    s.look(resting(SHIP, 5.0, -5.0))
+    assert s.known == 0 && s.trail.len() == 1
+    let k = random % PLACES_AROUND
+    let at = place_at(s.seed, k).at
+    s.look(resting(SHIP, at.x + RADAR + 5.0, at.y))
+    assert !s.knows(k)
+    s.look(resting(SHIP, at.x + RADAR - 5.0, at.y))
+    assert s.knows(k) && s.trail.len() == 2
+    // It stays known when we are gone.
+    s.look(resting(SHIP, 0.0, 0.0))
+    assert s.knows(k)
+    let bytes = std.bytes.Bytes.new()
+    push_space(mut bytes, s)
+    let .Some(it) = read_space(bytes, 0) else { assert false }
+    assert it.known == s.known && it.trail.len() == s.trail.len()
+    for i in 0..s.trail.len() { assert it.trail[i].x == s.trail[i].x && it.trail[i].y == s.trail[i].y }
+}
+
+test "wherever the ship goes in the calm, a mark is near, and there is an end to them" (random: u64) {
+    let s = Space.new(random % 65_536)
+    for i in 0..4000u64 {
+        let way = i.to_f64() * 0.05
+        let far = CALM * i.to_f64() / 4000.0
+        let ship = resting(SHIP, way.cos() * far, way.sin() * far)
+        s.look(ship)
+        assert s.trail.len() == MOST_MARKS || s.trail.any({ one => far_from(ship, one) < MARKS_APART + MARK_STEP })
+    }
+    assert s.trail.len() <= MOST_MARKS && s.known == bit_of(PLACES_AROUND) - 1
+    let n = s.trail.len()
+    s.look(resting(SHIP, 90_000.0, 0.0))
+    assert s.trail.len() == n
+}
+
+test "a run from before the storm got wider has its guards at their places" (random: u64) {
+    let s = Space.new(random % 65_536)
+    let home = place_at(s.seed, 2).home
+    s.bring(.Raider, false, Spot { x: home.x * 0.8, y: home.y * 0.8 }, 3000, 1)
+    s.bosses[0].place = 3
+    s.bring(.Maw, true, Spot { x: 50.0, y: 60.0 }, 3000, 1)
+    s.settle_guards()
+    assert (s.bosses[0].x - home.x).abs() < 0.001 && (s.bosses[0].y - home.y).abs() < 0.001 && s.bosses[0].home.x == home.x && s.bosses[1].x == 50.0
+}

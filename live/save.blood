@@ -50,6 +50,7 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
     r.last_id = saved.last_id
     r.space = saved.space.clone()
     if !r.space.fits() { return .None }
+    r.space.settle_guards()
     r.empty_at = if saved.waited < now { now - saved.waited } else { 1 }
     r.saved_at = now
     for one in saved.crew {
@@ -83,6 +84,7 @@ priv fn Space.fits(mut s: Space) -> bool {
         // Nobody holds a key down any more.
         b.push = REST
     }
+    if s.known > 255 || s.trail.len() > MOST_MARKS || s.trail.any({ one => !is_sound(one.x) || !is_sound(one.y) || one.x.abs() > MARK_FAR * MARK_STEP || one.y.abs() > MARK_FAR * MARK_STEP }) { return false }
     s.sparks = []
     s.bodies.any({ b => b.id == SHIP })
 }

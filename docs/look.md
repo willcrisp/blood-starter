@@ -70,7 +70,7 @@ Each family has a color of its own, and a shape that can be told from the others
 | Theirs | `#ff4258`, with a thicker trail. They always go off on the outside of the hull, where a ring closes in before. Inside, that starts a fire now and then. Nothing else ever gets in |
 | A boss | It keeps its distance, so that whoever shoots sees all of it with space around it. Its name and bar are at the top, and when it is off the screen, an arrow at the edge says where it is |
 | Its big attack | Announced for two seconds or so in `#ff4258`: thin dashed lines where shells will fly, a faint fan where a beam will sweep. A few words below its name say what helps, and nothing else does. The attack itself is ember and nearly white. What can be broken glows, and is dark and torn afterwards. While a boss lives, everyone sees a bit more of space |
-| A place on the map | Bone, with its name as long as somebody guards it, and a small pale dot afterwards |
+| A place on the map | A dim warmth until the radar finds it. Then bone, with its name as long as somebody guards it, and a small pale dot afterwards |
 | A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember. Skiffs are ochre splinters that never stop. A shieldback pushes a grey wall ahead of it, and only its back glows. Clingers are pale and all hooks, and hang at the bow and the stern. The brood is a large sack of glowing eggs |
 | Scrap | Bent pieces of plates in a warm glow, larger the more there is. It lies still until the ship is near, and then rushes in. It fills a thin ember bar below the one in bone, with the ship's level next to it |
 | A hit | White for a moment, then a torn cloud of fire that cools to ember and dark smoke. It flies off, away from the hull, with sparks, and pieces of plates that tumble on into space. The ship gets one knock the other way. The hull stays black there for a while, and glows in its cracks at first. `web/damage.js` draws it, and all else that blows up |
@@ -102,7 +102,13 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 
 ## The map
 
-`web/map.js` draws it over the whole screen, for whoever presses M, and one can go on with what one does. It is empty and dark: the storm, our ship, and a mark with a name for each thing worth knowing. What is after us is red, and what waits is bone.
+`web/map.js` draws it over the whole screen, for whoever presses M, and one can go on with what one does. It is dark: the storm, our ship, and a mark with a name for each thing worth knowing. What is after us is red, and what waits is bone.
+
+- **Unknown space is mist,** gray and nearly without stars. What the radar has passed over is clear and stays so: black, with many stars and thin threads of dust.
+- **The radar** is a very thin pale circle around the ship, with a mark for every 30 degrees and a weak light that goes round. Where it goes, it uncovers.
+- **Warmth is felt from afar,** but not what it is: each place is the same dull red smudge without a name, a bit off from where it really is, and clearer as we come near.
+- **What the radar finds** gets its mark and its name, and one pale ring that spreads and fades.
+- **The storm** and whoever is after us are always shown. Nobody should lose the ship to what they couldn't know.
 
 ## Sound
 

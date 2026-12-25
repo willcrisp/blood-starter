@@ -178,13 +178,26 @@ pub const PLACES_AROUND: u64 = 6
 /// Where a place is in a run, always the same for one seed: all around the middle, by turns nearer and further out.
 pub fn place_at(seed: u64, i: u64) -> Place {
     let way = pick(seed, 70, 628).to_f64() / 100.0 + i.to_f64() * 1.047_2 + pick(seed, 71 + i, 40).to_f64() / 100.0
-    let far = (if i % 2 == 0 { 520.0 } else { 820.0 }) + pick(seed, 80 + i, 100).to_f64()
+    let far = (if i % 2 == 0 { 624.0 } else { 984.0 }) + pick(seed, 80 + i, 120).to_f64()
     let at = Spot { x: way.cos() * far, y: way.sin() * far }
     let what = (i + pick(seed, 69, PLACES_AROUND)) % PLACES_AROUND
     let kind: Kind = match what { 0 => .Raider, 1 => .Sentinel, 2 => .Maw, 3 => .Nest, 4 => .Sentinel, _ => .Raider }
     // Next to it, so that one sees both. The maw is one of the rocks, and the sentinel lies where ships came into the yard.
     let next = match what { 0 => Spot { x: 0.0, y: 40.0 }, 1 => Spot { x: 0.0, y: -58.0 }, 2 => Spot { x: 28.0, y: 15.0 }, 3 => Spot { x: 6.0, y: 34.0 }, 4 => Spot { x: 52.0, y: 0.0 }, _ => Spot { x: 0.0, y: -36.0 } }
     Place { what, kind, at, home: Spot { x: at.x + next.x, y: at.y + next.y } }
+}
+
+/// Brings everyone who waits to where their place is now, for a run that was saved when the places were somewhere else.
+pub fn Space.settle_guards(mut s: Space) {
+    for b in mut s.bosses {
+        if b.is_timed || b.place == 0 { continue }
+        let home = place_at(s.seed, b.place - 1).home
+        if !b.is_awake {
+            b.x += home.x - b.home.x
+            b.y += home.y - b.home.y
+        }
+        b.home = home
+    }
 }
 
 /// Puts one somewhere in space.
@@ -763,5 +776,6 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put(mut out, one.at.x)
         put(mut out, one.at.y)
         put_flag(mut out, s.bosses.any({ b => b.place == i + 1 && b.hull > 0 }))
+        put_flag(mut out, s.knows(i))
     }
 }
