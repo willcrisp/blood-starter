@@ -150,13 +150,14 @@ const PULLS: f64 = 1.7
 const SWIMS: f64 = 0.28
 const PIECE_FIRST: f64 = 58.0
 const PIECE_NEXT: f64 = 72.0
-const PIECE_REACH: f64 = 10.0
+/// A bit more than the body is deep, or the plates would stop every round before it gets there.
+const PIECE_REACH: f64 = 16.0
 const PRESS_EVERY: u64 = 5
 const PRESSES: u64 = 7
 const SHOVES: f64 = 16.0
-/// A part takes one of so many shares of the whole hull, and when it breaks, that costs it one of so many more.
-const PART_SHARE: u64 = 8
-const BREAKS: u64 = 20
+/// A part takes one of so many shares of the whole hull, and when it breaks, that costs it one of so many more. The leviathan's pieces come round to each gun only now and then, so they break sooner.
+priv fn part_share(kind: Kind) -> u64 { if kind == .Leviathan { 16 } else { 8 } }
+priv fn breaks(kind: Kind) -> u64 { if kind == .Leviathan { 12 } else { 20 } }
 
 /// How long one of a kind gets ready for its big attack, and how long that goes on.
 priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (55, LANES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
@@ -189,7 +190,7 @@ pub fn Space.bring(mut s: Space, kind: Kind, is_timed: bool, at: Spot, hull: u64
         id: s.brought % 256, kind, is_timed, x: at.x, y: at.y, vx: if is_timed { ship.vx } else { 0.0 }, vy: if is_timed { ship.vy } else { 0.0 }, angle: 0.0, hull, most: hull
         load: PEACE, volley: false, is_awake: is_timed, burns: 0, home: at, crates, act: 0, left: RESTS, way: 0.0, is_left: false, ring: 0.0, parts: NO_PARTS, place: 0
     }
-    if is_timed && (kind == .Nest || kind == .Leviathan) { for i in 0..PARTS_OF_BOSS { b.parts.set(i, std.num.max(hull / PART_SHARE, 1)) } }
+    if is_timed && (kind == .Nest || kind == .Leviathan) { for i in 0..PARTS_OF_BOSS { b.parts.set(i, std.num.max(hull / part_share(kind), 1)) } }
     if kind == .Leviathan {
         b.way = (at.y - ship.y).atan2(at.x - ship.x)
         b.ring = std.num.max(far_from(ship, at), TIGHT)
@@ -591,7 +592,7 @@ priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, damage: u64) {
         let left = b.parts.left(i)
         b.parts.set(i, left - std.num.min(left, damage))
         if left <= damage {
-            b.hull -= std.num.min(b.hull, b.most / BREAKS)
+            b.hull -= std.num.min(b.hull, b.most / breaks(b.kind))
             // That hurts so much that it lets go of us.
             if b.kind == .Leviathan {
                 b.act = 0
@@ -730,7 +731,7 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put(mut out, if b.act == 0 { 0.0 } else { std.num.clamp(1.0 - (b.left.to_f64() + f.early / MOMENT) / (if b.act == 1 { ready } else { lasts }).to_f64(), 0.0, 1.0) })
         put(mut out, b.way - f.ship.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
         put(mut out, if is_ring { b.ring - widens * f.early } else if b.act == 2 && b.kind == .Sentinel { b.beam(s, f.ship).0 } else { 0.0 })
-        for i in 0..PARTS_OF_BOSS { put(mut out, b.parts.left(i).to_f64() / std.num.max(b.most / PART_SHARE, 1).to_f64()) }
+        for i in 0..PARTS_OF_BOSS { put(mut out, b.parts.left(i).to_f64() / std.num.max(b.most / part_share(b.kind), 1).to_f64()) }
     }
     put_n(mut out, PLACES_AROUND)
     for i in 0..PLACES_AROUND {

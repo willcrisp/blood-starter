@@ -92,7 +92,7 @@ test "a nest lets out ticks as long as it has sacs, and each one that breaks mak
         }
         assert s.bred >= before
         let n = [2u64, 3, 0][k]
-        for _i in 0..n { s.wound(0, s.bosses[0].most / PART_SHARE) }
+        for _i in 0..n { s.wound(0, s.bosses[0].most / part_share(s.bosses[0].kind)) }
     }
     assert bred[0] == 20 && bred[1] == 12 && bred[2] == 0 && s.bosses[0].hull > 0
     // Its sacs are warm, and everything else is hard until they are gone.
@@ -154,9 +154,18 @@ test "the leviathan closes in around us and presses, until one of its pieces bre
     let b = s.bosses[0]
     for i in 0..PARTS_OF_BOSS { assert b.struck(b.part_at(i).x, b.part_at(i).y, 10.0, 0.0, false) == .Warm && b.is_on(b.part_at(i)) }
     assert far_from(ship, b.middle()) < 20.0 && !b.is_on(b.middle())
+    // A round of ours that flies towards one hits it, and not the plates in front of it.
+    let to = b.part_at(2)
+    let from = b.middle()
+    let first: Struck = .Miss
+    for i in 0..100u64 {
+        let part = i.to_f64() / 100.0
+        if first == .Miss { first = b.struck(from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part, to.x - from.x, to.y - from.y, false) }
+    }
+    assert first == .Warm
     for n in 0..PARTS_OF_BOSS {
         s.bosses[0].act = 2
-        s.wound(0, b.most / PART_SHARE)
+        s.wound(0, b.most / part_share(b.kind))
         assert s.bosses[0].act == 0 && s.bosses[0].hull > 0
         let gone: u64 = 0
         for i in 0..PARTS_OF_BOSS { if s.bosses[0].parts.left(i) == 0 { gone += 1 } }
@@ -224,8 +233,8 @@ test "a page knows all of the large ones as they are, in the middle of what they
     let .Some(it) = read_space(bytes, 0) else { assert false }
     for i in 0..60u64 {
         if i % 20 == 5 {
-            s.wound(0, s.bosses[0].most / PART_SHARE)
-            it.wound(0, s.bosses[0].most / PART_SHARE)
+            s.wound(0, s.bosses[0].most / part_share(s.bosses[0].kind))
+            it.wound(0, s.bosses[0].most / part_share(s.bosses[0].kind))
         }
         step(mut s)
         step(mut it)
