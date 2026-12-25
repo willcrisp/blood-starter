@@ -17,7 +17,7 @@ import { map as chart } from "./map.js";
 import { brush, isStill, turn } from "./paint.js";
 import { isDashing, powers } from "./powers.js";
 import { CANNON, DEEP, DROPS, GUNS, REACTORS, REPAIR, REPAIR_DESK, SEAT, SEAT_REACH, STAIRS, WHEEL, WIDE, isOnStairs, isOpen, roomAt, ship as hull } from "./ship.js";
-import { boom, built, burst, cards as cardsOut, drop, dry, hit, keep, play, shot, held as stopped, take, tick, toss, wave } from "./sound.js";
+import { blast, boom, built, burst, cards as cardsOut, collapse, drop, dry, hit, hole as opens, keep, play, shot, held as stopped, take, tick, toss, wave } from "./sound.js";
 import { spread, springs } from "./spring.js";
 import { drawGlare, drawStorm, gapTo, paintStorm } from "./storm.js";
 import { swarm } from "./swarm.js";
@@ -347,13 +347,14 @@ export function hold(main, room, { leave }) {
     const sparks = space.sparks.filter(({ time }) => time > sparkAt);
     for (const { time } of sparks) sparkAt = Math.max(sparkAt, time);
     arms.notice(sparks, now);
+    if (space.holes.length > old.holes.length) play(opens, ...from(space.holes.at(-1), LOUD.gun * 6));
     for (const { kind, x, y, size } of sparks) {
       if (kind === BLAST) harm.blast({ x, y, at: now, size });
       if (kind === COLLAPSE) {
         for (const part of [1, 0.55]) harm.blast({ x, y, at: now + 90 * (1 - part), size: size * part });
         harm.knock(Math.atan2(DEEP / 2 - y, WIDE / 2 - x), 1.6, now);
       }
-      if (kind === COLLAPSE || (kind === BLAST && size > 8)) play(boom, ...from({ x, y }, LOUD.gun * (kind === COLLAPSE ? 5 : 3)));
+      if (kind === COLLAPSE || (kind === BLAST && size > 8)) play(kind === COLLAPSE ? collapse : blast, ...from({ x, y }, LOUD.gun * (kind === COLLAPSE ? 6 : 4)));
     }
     // The shot of a rail gun goes on through everything, so the flash is where it passed the middle of one.
     for (const { kind, age, x, y, toX, toY } of space.sparks) if (kind === BEAM && age < 0.12) for (const one of space.bosses) {

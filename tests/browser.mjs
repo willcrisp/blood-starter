@@ -671,11 +671,10 @@ const tests = {
     await wait(300);
     await bob.keyboard.press("KeyE");
     await until("him to have it again", async () => (await places(bob)).Bob.load === 1);
-    await go(bob, 26, 15);
+    await go(bob, 26, 17.5);
     await bob.keyboard.down("KeyA");
-    await bob.keyboard.down("KeyS");
     for (const page of [ann, bob]) await page.waitForSelector(".card");
-    for (const key of ["KeyA", "KeyS"]) await bob.keyboard.up(key);
+    await bob.keyboard.up("KeyA");
     assert.ok(!(await thing(bob, CRATE)), "it is still there");
     const { seconds, vote } = await run(ann);
     assert.ok(vote.station === 1 && vote.chosen === 0 && vote.cards.length === (await ann.locator(".card").count()));

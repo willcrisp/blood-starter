@@ -186,6 +186,28 @@ export function boom(on, at, loud, side) {
   tone(on, all, at + 0.04, { type: "triangle", from: about(210), till: 190, loud: 0.08, long: 1.1 });
 }
 
+/** What it shot goes off far away: deeper, and without the crack of the barrels. */
+export function blast(on, at, loud, side) {
+  const all = spot(on, at, 1.1, loud * 0.5, side);
+  puff(on, all, at, { type: "lowpass", from: 900, till: 70, loud: 0.8, long: 0.7 });
+  tone(on, all, at, { from: 90, till: 30, loud: 0.7, long: 0.6 });
+}
+
+/** A black hole opens, and pulls for as long as it is there: a deep tone that sinks, and air that rushes in faster and faster. */
+export function hole(on, at, loud, side) {
+  const all = spot(on, at, 3.3, loud * 0.6, side);
+  tone(on, all, at, { from: 74, till: 31, loud: 0.8, long: 3.1 });
+  tone(on, all, at, { type: "triangle", from: 111, till: 47, loud: 0.12, long: 3.1 });
+  puff(on, all, at, { from: 160, till: 1500, Q: 1.4, loud: 0.3, long: 2.9, attack: 2.4 });
+}
+
+/** And falls in on itself. */
+export function collapse(on, at, loud, side) {
+  const all = spot(on, at, 2, loud * 0.8, side);
+  puff(on, all, at, { type: "lowpass", from: 2200, till: 40, loud: 1, long: 1.5 });
+  tone(on, all, at, { from: 105, till: 20, loud: 1.1, long: 1.7 });
+}
+
 /** A shell goes into the main cannon: it slides in, and the breech falls shut. */
 export function shell(on, at, loud, side) {
   const all = spot(on, at, 0.6, loud * 0.4, side);
