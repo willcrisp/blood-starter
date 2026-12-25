@@ -16,9 +16,11 @@ pub struct Fit {
     /// How many shells the shields stop now, and for how many moments they have been charging for the next one.
     pub up: u64
     pub charge: u64
+    /// The level of the whole ship, which comes from scrap (`scrap.blood`).
+    pub level: u64 = 0
 }
 
-pub fn Fit.new() -> Fit { Fit { engines: 0, shield: 0, hull: 0, up: 0, charge: 0 } }
+pub fn Fit.new() -> Fit { Fit { engines: 0, shield: 0, hull: 0, up: 0, charge: 0, level: 0 } }
 
 /// How much faster the engines make the ship in a second, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes take away in one.
 pub fn Fit.thrust(f: Fit) -> f64 { THRUST + 1.0 * f.engines.to_f64() }
@@ -26,7 +28,9 @@ pub fn Fit.turn(f: Fit) -> f64 { TURNING + 0.05 * f.engines.to_f64() }
 pub fn Fit.swing(f: Fit) -> f64 { SWING + 0.05 * f.engines.to_f64() }
 pub fn Fit.braking(f: Fit) -> f64 { f.thrust() }
 /// How much the hull can take.
-pub fn Fit.most_hull(f: Fit) -> u64 { HULL + 150 * f.hull }
+pub fn Fit.most_hull(f: Fit) -> u64 { HULL + 150 * f.hull + LEVEL_HULL * f.level }
+/// How much further away than at first scrap starts to come to us.
+pub fn Fit.scrap_reach(_f: Fit) -> f64 { 1.0 }
 
 /// The shields charge, one shell after another.
 pub fn Fit.charge_up(mut f: Fit) {

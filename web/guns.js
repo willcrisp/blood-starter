@@ -274,6 +274,10 @@ export function armory(view, { halo, jag }, { play, from }) {
 
   /** A shell and its trail. Where one of theirs will hit the hull, a ring closes in, so that one can get away. */
   function drawShell({ x, y, vx, vy, left, ours, isBig }) {
+    // Those of skiffs burn, and light up in ember.
+    const isFiery = isBig && !ours;
+    isBig &&= ours;
+    if (isFiery) halo(x, y, 2, "#ff4a26", 0.75);
     if (isBig) {
       c.save();
       c.globalCompositeOperation = "lighter";
@@ -281,7 +285,7 @@ export function armory(view, { halo, jag }, { play, from }) {
       c.restore();
     }
     const long = isBig ? 0.13 : ours ? 0.05 : 0.12, trail = c.createLinearGradient(x, y, x - vx * long, y - vy * long);
-    trail.addColorStop(0, isBig ? "#fff0d8" : ours ? "#eadccb" : "#ff4258");
+    trail.addColorStop(0, isBig ? "#fff0d8" : ours ? "#eadccb" : isFiery ? "#ffb070" : "#ff4258");
     trail.addColorStop(1, "#ff425800");
     c.strokeStyle = trail;
     c.lineWidth = thin(isBig ? 0.9 : ours ? 0.22 : 0.5);

@@ -12,6 +12,7 @@ import { readBosses } from "./bosses.js";
 import { readCrates } from "./crates.js";
 import { readFires } from "./fire.js";
 import { readGuns, readShells } from "./guns.js";
+import { readScrap } from "./scrap.js";
 import { readSwarm } from "./swarm.js";
 
 let blood; // the WebAssembly module
@@ -113,7 +114,7 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, shells, swarm, bosses, fires, made, opened, score }`. `over` counts the moments since the end, `still` is for how many more
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, shells, swarm, scrap, level, part, scraps, bosses, fires, made, opened, score }`. `over` counts the moments since the end, `still` is for how many more
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. The rest is in the files that read it. */
   space = null;
 
@@ -130,7 +131,7 @@ class Room {
       seconds: next(), over: next(), still: next(), hull: next(), heading: next(), storm: next(),
       fit: { engines: next(), shield: next(), hull: next(), up: next(), mostHull: next(), charge: next() },
       ...readGuns(next),
-      shells: readShells(next), swarm: readSwarm(next), bosses: readBosses(next), fires: readFires(next),
+      shells: readShells(next), swarm: readSwarm(next), ...readScrap(next), bosses: readBosses(next), fires: readFires(next),
       ...readCrates(next),
       score: { kills: next(), bosses: next(), lost: next() },
     };

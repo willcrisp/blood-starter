@@ -1,0 +1,189 @@
+/// The small ones and scrap: what each kind does, and what the crew can do about it.
+namespace live
+
+/// A run without anyone on board, in which nobody new comes: `time` is in minutes.
+priv fn still_at(minute: u64) -> Space {
+    let s = Space.new(7)
+    s.time = minute * MINUTE
+    s
+}
+
+/// Puts one in space, at a place on the deck or next to it.
+priv fn put_small(mut s: Space, breed: Breed, x: f64, y: f64) {
+    let at = to_space(s.find(SHIP), x, y)
+    s.spawn(breed, at.x, at.y, 0.0, 0.0, .Fly, 0)
+}
+
+/// Lets time go by with only those that are there already.
+priv fn only_these(mut s: Space, moments: u64) {
+    let ids: Vec<u64> = []
+    for one in s.swarm { ids.push(one.id) }
+    for _i in 0..moments {
+        step(mut s)
+        s.swarm.retain { one => ids.contains(one.id) }
+        s.fires = []
+    }
+}
+
+priv fn count_of(s: Space, breed: Breed) -> u64 {
+    let n: u64 = 0
+    for one in s.swarm { if one.breed == breed { n += 1 } }
+    n
+}
+
+priv fn turn_ship(mut s: Space, spin: f64) { for b in mut s.bodies { if b.id == SHIP { b.spin = spin } } }
+
+test "each kind joins at its minute, there are never too many, and a small crew meets fewer" (random: u64) {
+    let least: [u64; 3] = [0, 0, 0]
+    for crew in 1..=3u64 {
+        let s = still_at(2)
+        s.seed = random % 65_536
+        for i in 0..crew { s.bodies.push(resting(i + 1, 20.0 + i.to_f64() * 3.0, 11.0)) }
+        for minute in [2u64, 5, 9, 12, 16, 28] {
+            s.time = minute * MINUTE
+            let seen: Vec<Breed> = []
+            for i in 0..1100u64 {
+                s.hull = HULL
+                s.fires = []
+                s.shells = []
+                // One of them is lost now and then, so that others come.
+                if i % 4 == 0 && s.swarm.len() > 5 { let _ = s.swarm.remove(i * 7 % s.swarm.len()) ?? return }
+                step(mut s)
+                for one in s.swarm { if !seen.contains(one.breed) { seen.push(one.breed) } }
+                assert s.swarm.len() <= wanted_at(s.time, crew) + YOUNG
+                for kind in COMES_AT { assert count_of(s, kind.breed) <= most_of(kind, s.time, crew) }
+            }
+            for kind in COMES_AT { if minute < kind.from { assert !seen.contains(kind.breed) } }
+            if minute == 28 { assert seen.len() == 6 }
+            least[crew - 1] = s.swarm.len()
+        }
+    }
+    assert least[0] < least[1] && least[1] < least[2]
+    assert hull_at(.Tick, 0) == 200 && hull_at(.Tick, MINUTE * 15) > 500 && hull_at(.Brood, END * 9) < 65_536
+}
+
+test "a mine drifts, takes from the hull unless shields hold, and blows up others when it is shot" {
+    let s = still_at(3)
+    put_small(mut s, .Mine, 38.0, -40.0)
+    only_these(mut s, 20)
+    // The ship can get away from it.
+    assert s.swarm.len() == 1 && s.swarm[0].vy < 8.0
+    only_these(mut s, 200)
+    assert s.swarm.len() == 0 && s.hull == HULL - bite_at(.Mine, 3 * MINUTE) && s.score.kills == 0 && s.scraps.len() == 0 && s.find(SHIP).vy > 1.0
+    let it = still_at(3)
+    it.fit.shield = 1
+    it.fit.up = 1
+    put_small(mut it, .Mine, 38.0, -10.0)
+    only_these(mut it, 60)
+    assert it.swarm.len() == 0 && it.hull == HULL
+    // One sets off the next, and that one takes the ticks near it.
+    let row = still_at(0)
+    for i in 0..3u64 { put_small(mut row, .Mine, 38.0 + i.to_f64() * 15.0, -80.0) }
+    put_small(mut row, .Tick, 38.0 + 45.0, -80.0)
+    put_small(mut row, .Tick, 38.0 + 90.0, -80.0)
+    row.hurt(0, 1000)
+    row.sweep_swarm()
+    assert row.swarm.len() == 1 && row.score.kills == 4
+}
+
+test "skiffs circle at a distance, and what they hit burns" {
+    let s = still_at(6)
+    put_small(mut s, .Skiff, 38.0, -150.0)
+    let burnt: u64 = 0
+    let near: f64 = 1000.0
+    for _i in 0..900u64 {
+        let id = s.swarm[0].id
+        step(mut s)
+        s.swarm.retain { one => one.id == id }
+        assert s.swarm.len() == 1
+        near = std.num.min(near, far_from(s.find(SHIP), Spot { x: s.swarm[0].x, y: s.swarm[0].y }))
+        burnt += s.fires.len()
+        s.fires = []
+    }
+    assert near > 35.0 && burnt >= 3 && s.score.lost > 0
+}
+
+test "a shieldback stops most of what comes from ahead, but not from behind, nor what goes through" {
+    let s = still_at(0)
+    put_small(mut s, .Shieldback, 38.0, -60.0)
+    let hull = s.swarm[0].hull
+    s.hurt(0, 80)
+    assert s.swarm[0].hull == hull - 10
+    s.hurt_through(0, 80)
+    assert s.swarm[0].hull == hull - 90
+    // It turns slowly, so for a while, one is behind it after getting past.
+    for b in mut s.bodies { if b.id == SHIP { b.y -= 140.0 } }
+    s.hurt(0, 80)
+    assert s.swarm[0].hull == hull - 170
+    only_these(mut s, 200)
+    let now = s.swarm[0].hull
+    s.hurt(0, 80)
+    assert s.swarm[0].hull == now - 10
+}
+
+test "a clinger holds on where no gun points and bites, until the ship spins" {
+    for id in 0..12u64 {
+        let s = still_at(13)
+        s.bred = id
+        // From both sides
+        put_small(mut s, .Clinger, 38.0, if id < 6 { -60.0 } else { 80.0 })
+        only_these(mut s, 160)
+        assert s.swarm[0].does == .Hold
+        let at = to_deck(s.find(SHIP), s.swarm[0].x, s.swarm[0].y)
+        for k in 0..GUNNERS.len() { assert if k < UPPER_GUNS { at.y > PIVOTS[k].y + 1.0 } else { at.y < PIVOTS[k].y - 1.0 } }
+        let hull = s.hull
+        only_these(mut s, 100)
+        assert s.hull < hull && s.swarm[0].does == .Hold
+        for spin in [-0.6f64, 0.6] {
+            let it = s.clone()
+            turn_ship(mut it, spin)
+            for _i in 0..HOOKS {
+                turn_ship(mut it, spin)
+                only_these(mut it, 1)
+            }
+            assert it.swarm[0].does == .Digest && it.swarm[0].hull < s.swarm[0].hull
+            only_these(mut it, 30)
+            // Out at the side, where a gun reaches
+            let out = to_deck(it.find(SHIP), it.swarm[0].x, it.swarm[0].y)
+            assert (out.y - DEEP / 2.0).abs() > 20.0
+        }
+    }
+}
+
+test "a brood bursts into ticks, but not when something goes through it" {
+    let s = still_at(17)
+    put_small(mut s, .Brood, 38.0, -90.0)
+    let it = s.clone()
+    s.hurt(0, 1_000_000)
+    s.sweep_swarm()
+    assert count_of(s, .Tick) == YOUNG && s.score.kills == 1
+    it.hurt_through(0, 1_000_000)
+    it.sweep_swarm()
+    assert it.swarm.len() == 0 && it.score.kills == 1 && it.scraps[0].worth == 12
+}
+
+test "scrap stays where it is, comes in when the ship is near, and makes the whole ship better" {
+    let s = still_at(0)
+    s.leave_scrap(0.0, 200.0, 5)
+    s.leave_scrap(3.0, 200.0, 10)
+    assert s.scraps.len() == 1 && s.scraps[0].worth == 15
+    only_these(mut s, 100)
+    assert s.scraps[0].y == 200.0 && s.score.scrap == 0
+    s.hull = 500
+    for b in mut s.bodies { if b.id == SHIP { b.y = 175.0 } }
+    only_these(mut s, 40)
+    assert s.scraps.len() == 0 && s.score.scrap == 15 && s.fit.level == 1 && s.gun_strength() == 100 + LEVEL_DAMAGE && s.fit.most_hull() == HULL + LEVEL_HULL && s.hull == 500 + LEVEL_HULL
+    // Nobody waits for it forever, and there is never too much.
+    for i in 0..300u64 { s.leave_scrap(600.0 + (i % 20).to_f64() * 20.0, i.to_f64() * 2.0, 1) }
+    s.scatter(-600.0, 0.0, 60)
+    let all: u64 = 0
+    for one in s.scraps { if one.x < 0.0 { all += one.worth } }
+    assert s.scraps.len() <= SCRAPS && all == 60
+    for _i in 0..LASTS * 20 + 20 {
+        s.hull = 500
+        s.swarm = []
+        step(mut s)
+    }
+    assert s.scraps.len() == 0
+    for level in 0..50u64 { assert level_of(scrap_for(level)) == level && (level == 0 || level_of(scrap_for(level) - 1) == level - 1) }
+}

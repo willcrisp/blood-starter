@@ -1,7 +1,7 @@
 /// Everything that flies and hits: rounds of our Gatlings, shells of our cannon, and what the large ones throw at us.
 namespace live
 
-/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull. It is gone after `left` moments if it doesn't hit.
+/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull, and sets it on fire if it `is_big`, as those of skiffs do. It is gone after `left` moments if it doesn't hit.
 @derive(Copy, std.Json)
 pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool }
 
@@ -50,7 +50,7 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
         } else if is_in_hull(at) {
             s.shells[i].left = 0
             let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
-            s.land(behind_hull(at), v, one.hurts)
+            s.land(behind_hull(at), v, one.hurts, one.is_big)
         }
     }
     s.shells.retain { one => one.left > 0 }
@@ -89,10 +89,10 @@ priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
 }
 
 /// One of theirs goes off on the hull, next to a place on the deck. Nothing comes through but, now and then, fire.
-priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64) {
+priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64, is_hot: bool) {
     s.harm(hurts)
     s.shove(v.x * HIT, v.y * HIT)
-    if pick(s.seed + s.time, 90, FIERY) > 0 { return }
+    if !is_hot && pick(s.seed + s.time, 90, FIERY) > 0 { return }
     let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
     let _ = s.kindle(inside.x, y, KINDLED)
 }

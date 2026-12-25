@@ -194,6 +194,13 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .health.low i { background: linear-gradient(var(--bright), var(--red)); }
 .health.hit { animation: hit .3s; }
 @keyframes hit { from { transform: translateY(4px); box-shadow: 0 0 0 1.5px var(--hottest), 0 0 22px var(--hot); } }
+/* The level of the ship, and how much scrap is still missing for the next one */
+.level { display: flex; gap: 6px; align-items: center; margin-top: -1px; }
+.level b { min-width: 28px; padding: 2px 5px 1px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; color: var(--hottest); font: 400 15px/1 Anton, Impact, sans-serif; text-align: center; }
+.level span { flex: 1; height: 5px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #4a4e57; }
+.level i { display: block; height: 100%; background: linear-gradient(90deg, #c8401c, #ffb070); transition: width .25s; }
+.level.up { animation: level .7s; }
+@keyframes level { from { filter: brightness(2.6); transform: scale(1.05); } }
 .threat { margin-top: 3px; transition: opacity .6s; }
 .threat p { color: var(--bone); font: 17px/1.3 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
 .threat p b { font-weight: 400; }

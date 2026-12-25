@@ -69,7 +69,7 @@ pub fn Space.work_cannon(mut s: Space, ship: Body) {
     let y = s.cannon.aim.sin()
     let from = to_space(ship, CANNON.x + x * CANNON_BARREL, CANNON.y + y * CANNON_BARREL)
     let v = turned(x * CANNON_SHELL, y * CANNON_SHELL, ship.angle)
-    s.throw(from.x, from.y, ship.vx + v.x, ship.vy + v.y, CANNON_RANGE, true, CANNON_DAMAGE, true)
+    s.throw(from.x, from.y, ship.vx + v.x, ship.vy + v.y, CANNON_RANGE, true, CANNON_DAMAGE * s.gun_strength() / 100, true)
     s.shove(-x * CANNON_KICK, -y * CANNON_KICK)
 }
 
@@ -78,7 +78,8 @@ pub fn Space.blow(mut s: Space, x: f64, y: f64, damage: u64) {
     for i in 0..s.swarm.len() {
         let dx = s.swarm[i].x - x
         let dy = s.swarm[i].y - y
-        if dx * dx + dy * dy < BURST * BURST { s.hurt(i, damage) }
+        let reach = BURST + traits_of(s.swarm[i].breed).reach - SMALL_REACH
+        if dx * dx + dy * dy < reach * reach { s.hurt_through(i, damage) }
     }
 }
 

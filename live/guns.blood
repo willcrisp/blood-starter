@@ -133,6 +133,9 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
     s.guns[k] = gun
 }
 
+/// How much all our guns do, in percent: more with each level of the ship.
+pub fn Space.gun_strength(s: Space) -> u64 { 100 + LEVEL_DAMAGE * s.fit.level }
+
 /// The end of a gun's barrel, counted from our corner.
 priv fn muzzle(k: u64, aim: f64) -> Spot { Spot { x: PIVOTS[k].x + aim.cos() * BARREL, y: PIVOTS[k].y + aim.sin() * BARREL } }
 
@@ -145,7 +148,7 @@ priv fn Space.shoot(mut s: Space, ship: Body, k: u64, gun: Gun) {
     let at = muzzle(k, way)
     let from = to_space(ship, at.x, at.y)
     let v = turned(x * SHELL, y * SHELL, ship.angle)
-    s.throw(from.x, from.y, ship.vx + v.x, ship.vy + v.y, RANGE, true, GATLING_DAMAGE[gun.steps[0]], false)
+    s.throw(from.x, from.y, ship.vx + v.x, ship.vy + v.y, RANGE, true, GATLING_DAMAGE[gun.steps[0]] * s.gun_strength() / 100, false)
     s.shove(-x * KICK, -y * KICK)
 }
 
@@ -155,12 +158,12 @@ priv fn Space.pierce(mut s: Space, ship: Body, k: u64, gun: Gun) {
     let x = gun.aim.cos()
     let y = gun.aim.sin()
     let wide = RAIL_WIDTH[gun.steps[2]]
-    for i in 0..s.bosses.len() { if s.far_to_boss(i, ship, from, gun.aim, RAIL_REACH, wide) <= RAIL_REACH { s.wound(i, RAIL_DAMAGE[gun.steps[0]]) } }
+    for i in 0..s.bosses.len() { if s.far_to_boss(i, ship, from, gun.aim, RAIL_REACH, wide) <= RAIL_REACH { s.wound(i, RAIL_DAMAGE[gun.steps[0]] * s.gun_strength() / 100) } }
     for i in 0..s.swarm.len() {
         let there = to_deck(ship, s.swarm[i].x, s.swarm[i].y)
         let ahead = (there.x - from.x) * x + (there.y - from.y) * y
         let aside = (there.x - from.x) * y - (there.y - from.y) * x
-        if ahead > 0.0 && ahead < RAIL_REACH && aside.abs() < wide + SMALL_REACH { s.hurt(i, RAIL_DAMAGE[gun.steps[0]]) }
+        if ahead > 0.0 && ahead < RAIL_REACH && aside.abs() < wide + traits_of(s.swarm[i].breed).reach { s.hurt_through(i, RAIL_DAMAGE[gun.steps[0]] * s.gun_strength() / 100) }
     }
     s.sparks.push(Spark { time: s.time, is_rail: true, x: from.x, y: from.y, to: Spot { x: from.x + x * RAIL_REACH, y: from.y + y * RAIL_REACH } })
     s.shove(-x * RAIL_KICK, -y * RAIL_KICK)
@@ -213,10 +216,10 @@ priv fn Space.strike(mut s: Space, ship: Body, k: u64, gun: Gun) -> bool {
         }
         if large is .Some(i) {
             marked.push(i)
-            s.wound(i, LIGHTNING_DAMAGE[gun.steps[0]])
+            s.wound(i, LIGHTNING_DAMAGE[gun.steps[0]] * s.gun_strength() / 100)
         } else if small is .Some(i) {
             struck.push(i)
-            s.hurt(i, LIGHTNING_DAMAGE[gun.steps[0]])
+            s.hurt(i, LIGHTNING_DAMAGE[gun.steps[0]] * s.gun_strength() / 100)
         } else if shell is .Some(i) { s.shells[i].left = 0 } else { return n > 0 }
         s.sparks.push(Spark { time: s.time, is_rail: false, x: at.x, y: at.y, to })
         at = to
@@ -230,14 +233,15 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64, gun: Gun) {
     let reach = FLAME_REACH[gun.steps[1]]
     let wide = FLAME_WIDTH[gun.steps[2]]
     for i in 0..s.bosses.len() {
-        if [-1.0f64, -0.5, 0.0, 0.5, 1.0].any({ part => s.far_to_boss(i, ship, from, gun.aim + part * wide, reach, 0.0) <= reach }) { s.wound(i, FLAME_DAMAGE[gun.steps[0]]) }
+        if [-1.0f64, -0.5, 0.0, 0.5, 1.0].any({ part => s.far_to_boss(i, ship, from, gun.aim + part * wide, reach, 0.0) <= reach }) { s.wound(i, FLAME_DAMAGE[gun.steps[0]] * s.gun_strength() / 100) }
     }
     for i in 0..s.swarm.len() {
         let there = to_deck(ship, s.swarm[i].x, s.swarm[i].y)
         let far = far_between(from, there)
+        let edge = traits_of(s.swarm[i].breed).reach
         let ahead = (there.x - from.x) * gun.aim.cos() + (there.y - from.y) * gun.aim.sin()
         // Its side counts too, not only its middle.
-        if far < reach + SMALL_REACH && ahead >= far * wide.cos() - SMALL_REACH { s.hurt(i, FLAME_DAMAGE[gun.steps[0]]) }
+        if far < reach + edge && ahead >= far * wide.cos() - edge { s.hurt(i, FLAME_DAMAGE[gun.steps[0]] * s.gun_strength() / 100) }
     }
 }
 

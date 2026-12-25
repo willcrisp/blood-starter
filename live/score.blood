@@ -2,9 +2,9 @@
 namespace live
 
 @derive(Copy, std.Json)
-pub struct Score { pub kills: u64, pub bosses: u64, pub lost: u64 }
+pub struct Score { pub kills: u64, pub bosses: u64, pub lost: u64, pub scrap: u64 = 0 }
 
-pub fn Score.new() -> Score { Score { kills: 0, bosses: 0, lost: 0 } }
+pub fn Score.new() -> Score { Score { kills: 0, bosses: 0, lost: 0, scrap: 0 } }
 
 priv fn push_score(mut out: std.bytes.Bytes, s: Space) {
     push_nn(mut out, s.score.kills)

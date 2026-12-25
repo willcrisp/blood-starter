@@ -64,7 +64,7 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
 /// Whether this version can go on with it.
 priv fn Space.fits(mut s: Space) -> bool {
     if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
-    if s.swarm.len() > SMALLS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
+    if s.swarm.len() > SMALLS || s.scraps.len() > SCRAPS || s.fit.level > LEVELS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
     for n in [s.fit.engines, s.fit.shield, s.fit.hull, s.fit.up] { if n > STEPS_OF_FIT { return false } }
     for gun in s.guns { if !is_sound(gun.aim) || gun.steps[0] > STEPS || gun.steps[1] > STEPS || gun.steps[2] > STEPS { return false } }
     for b in mut s.bodies {
