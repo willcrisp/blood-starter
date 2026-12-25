@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the pictures around the game with art/page.js: web/cinder.webp, through.webp, lost.webp, crew.webp, title.webp and icon.png.
+# Makes the pictures around the game with art/page.js: web/ember.webp, through.webp, lost.webp, crew.webp, title.webp and icon.png.
 # Needs Baku (scripts/get-baku.sh), Python with Pillow, and the two models, which are too large for git.
 #   SHIP=ship.blend MECH=mech.blend scripts/page-art.sh               all of them, in about 10 minutes on 4 cores
 #   SHIP=ship.blend MECH=mech.blend scripts/page-art.sh crew title    only these: ship through lost crew title icon
@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")/.."
 PATH="$HOME/.local/bin:$PATH"
 command -v ba > /dev/null || { echo "Baku isn't installed. Run scripts/get-baku.sh" >&2; exit 1; }
-: "${SHIP:?The .blend of the long ship with its roof on}" "${MECH:?The .blend that art/mech/mech.js saves with save: true}"
+: "${SHIP:?The .blend of the Ember with its roof on, which art/cinder/cinder.js saves with open: false and save: \"ember\"}" "${MECH:?The .blend that art/mech/mech.js saves with save: true}"
 [ $# -gt 0 ] || set -- ship through lost crew title icon
 
 rm -rf build/page-art

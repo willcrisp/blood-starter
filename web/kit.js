@@ -1,5 +1,8 @@
 // A small helper for making elements. There is no framework.
 
+/** A large number, as people write it: 12,480. */
+export const count = (n) => n.toLocaleString("en");
+
 /** Makes an element: `el("button", { class: "big", onclick }, "Text", child)`. */
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);

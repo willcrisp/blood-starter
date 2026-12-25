@@ -1,12 +1,18 @@
 // How people join: a box for a name on the first visit, and then the lobby, where they wait for each other.
 
-import { el } from "./kit.js";
+import { bestRuns } from "./best.js";
+import { count, el } from "./kit.js";
 
 /** One for each `color` that a person can have (`COLORS` in `live/room.blood`). */
 export const COLORS = ["#ff4258", "#e8b04a", "#c98bff", "#eadccb", "#f0803c", "#ff93ae", "#8fb7a5", "#74b4ff"];
 
 /** The name of the game, above the first two screens. The picture is made by `art/page.js`. */
 const title = () => el("h1", { class: "title" }, el("img", { src: "title.webp", alt: "WFTL", width: 1603, height: 686 }), "Way Faster Than Light");
+
+/** The ships, as large as they are next to each other. Only the first one flies so far. */
+const ships = () => el("ul", { class: "ships", "aria-label": "Ships" },
+  el("li", { "aria-current": "true" }, el("img", { src: "ember-roof.webp", alt: "", width: 628, height: 230 }), el("b", {}, "3 players")),
+  el("li", { class: "later" }, el("img", { src: "cinder-roof.webp", alt: "", width: 1168, height: 208 }), el("b", {}, "5 players"), el("span", {}, "Coming soon")));
 
 /** Asks for a name, and goes away once there is one. */
 export function askName(main, old = "") {
@@ -26,7 +32,7 @@ export function askName(main, old = "") {
 }
 
 /** The lobby. Anyone can start, and that takes everyone along. */
-export function lobby(main, room, { code, rename, last, rejoin }) {
+export function lobby(main, room, { code, rename, last, rejoin, openBest }) {
   const people = el("ul", { class: "crew", "aria-label": "People here" }), goal = el("p", { class: "goal" });
   /** The mech of each person, by their number, so that only who is new steps in. */
   const crew = new Map();
@@ -76,7 +82,10 @@ export function lobby(main, room, { code, rename, last, rejoin }) {
   }
   look();
   const looking = setInterval(look, 4000);
-  main.append(title(), el("section", { class: "lobby" }, back, goal, people, el("div", { class: "panel" }, el("h2", { class: "shout" }, code), el("div", { class: "row" }, start, copy), move)));
+  // The score to beat, once there is one
+  const toBeat = el("span"), board = el("button", { class: "best", onclick: openBest }, "Leaderboard", toBeat);
+  bestRuns().then(([first]) => first && (toBeat.textContent = `Best ${count(first.points)}`));
+  main.append(title(), el("section", { class: "lobby" }, back, goal, ships(), people, el("div", { class: "panel" }, el("h2", { class: "shout" }, code), el("div", { class: "row" }, start, copy), move, board)));
   return {
     stop: () => clearInterval(looking),
     update() {
