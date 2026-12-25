@@ -1,0 +1,167 @@
+/// What our guns do to someone for a while, small ones and large ones alike: lightning shocks and stuns, flames burn and slow down, and the cannon cracks large ones open. It goes on after the hit, and helps every other gun.
+///
+/// `Woe` is a part of each of them. All damage asks it for `weakness`, and whoever moves them for `speed`. `Space.suffer` lets a moment of it pass, and `Space.aftermath` is what comes of those who died with it.
+/// No clock and no dice in here either.
+namespace live
+
+/// For how many more moments each of them holds, and how strong it is: `soft` and `open` are how much more damage it takes, in percent, `fires` how many flames burn on it, `hot` what each of those does at a time, and `tar` how much of
+/// its speed is left, in percent.
+@derive(Copy, Eq, std.Json)
+pub struct Woe {
+    pub shock: u64 = 0, pub soft: u64 = 0, pub crack: u64 = 0, pub open: u64 = 0, pub stun: u64 = 0
+    pub burn: u64 = 0, pub fires: u64 = 0, pub hot: u64 = 0, pub slow: u64 = 0, pub tar: u64 = 100
+}
+pub const NO_WOE: Woe = Woe { shock: 0, soft: 0, crack: 0, open: 0, stun: 0, burn: 0, fires: 0, hot: 0, slow: 0, tar: 100 }
+
+/// Flames hurt once in so many moments, and last for so many after the last puff. Shocks and tar last so long.
+const SEARS: u64 = 10
+const BURNING: u64 = 70
+const SHOCKED: u64 = 60
+const TARRED: u64 = 40
+/// How many of those who die shocked can set off a chain in one moment, or it would never end.
+const CHAINS: u64 = 5
+
+/// How much of a hit it takes, in percent.
+pub fn Woe.weakness(w: Woe) -> u64 { 100 + (if w.shock > 0 { w.soft } else { 0 }) + (if w.crack > 0 { w.open } else { 0 }) }
+/// How much of its speed is left, from 0 to 1.
+pub fn Woe.speed(w: Woe) -> f64 { if w.stun > 0 { 0.0 } else if w.slow > 0 { w.tar.to_f64() / 100.0 } else { 1.0 } }
+
+/// One more flame on it, up to `most`, and all of them burn on.
+pub fn Woe.kindle(mut w: Woe, hot: u64, most: u64, tar: u64) {
+    if w.burn == 0 { w.fires = 0 }
+    w.fires = std.num.max(w.fires, std.num.min(w.fires + 1, most))
+    w.hot = std.num.min(std.num.max(if w.burn == 0 { 0 } else { w.hot }, hot), 60_000)
+    w.burn = BURNING
+    if tar < 100 {
+        w.tar = if w.slow > 0 { std.num.min(w.tar, tar) } else { tar }
+        w.slow = TARRED
+    }
+}
+
+pub fn Woe.zap(mut w: Woe, soft: u64, stun: u64) {
+    w.soft = std.num.min(if w.shock > 0 { std.num.max(w.soft, soft) } else { soft }, 60_000)
+    w.shock = SHOCKED
+    // Who is still stunned isn't stunned for longer, or it would never move again.
+    if w.stun == 0 { w.stun = std.num.min(stun, 40) }
+}
+
+priv fn Woe.pass(mut w: Woe) {
+    w.shock -= std.num.min(w.shock, 1)
+    w.crack -= std.num.min(w.crack, 1)
+    w.stun -= std.num.min(w.stun, 1)
+    w.burn -= std.num.min(w.burn, 1)
+    w.slow -= std.num.min(w.slow, 1)
+}
+
+/// A moment of all of it. Flames hurt.
+pub fn Space.suffer(mut s: Space) {
+    for i in 0..s.swarm.len() {
+        let one = s.swarm[i]
+        if one.woe == NO_WOE { continue }
+        if one.woe.burn > 0 && one.hull > 0 && (s.time + one.id) % SEARS == 0 { s.hurt(i, one.woe.fires * one.woe.hot) }
+        s.swarm[i].woe.pass()
+    }
+    for i in 0..s.bosses.len() {
+        let one = s.bosses[i]
+        if one.woe == NO_WOE { continue }
+        if one.woe.burn > 0 && one.is_there() && (s.time + one.id) % SEARS == 0 { s.wound(i, one.woe.fires * one.woe.hot) }
+        s.bosses[i].woe.pass()
+    }
+}
+
+/// What comes of those who are lost in this moment, before they are forgotten: with a tempest, lightning goes on from whoever was shocked, and with wildfire, flames from whoever burned.
+pub fn Space.aftermath(mut s: Space, ship: Body) {
+    let storm: Option<u64> = .None
+    let spreads: Option<u64> = .None
+    for k in 0..s.guns.len() {
+        let gun = s.guns[k]
+        if gun.make == .Lightning && gun.path().is_full { storm = .Some(k) }
+        if gun.make == .Flame && gun.path().two > 0 && (if spreads is .Some(other) { s.guns[other].path().two < gun.path().two } else { true }) { spreads = .Some(k) }
+    }
+    if storm.is_none() && spreads.is_none() { return }
+    let chains: u64 = 0
+    // Those that a chain kills come into it as well, once: `is_done` is as long as the swarm.
+    let is_done: Vec<bool> = []
+    for one in s.swarm { is_done.push(false) }
+    let goes_on = true
+    while goes_on {
+        goes_on = false
+        for i in 0..s.swarm.len() {
+            let one = s.swarm[i]
+            if one.hull > 0 || is_done[i] { continue }
+            is_done[i] = true
+            if spreads is .Some(k) { if one.woe.burn > 0 { s.spread_fire(k, one.x, one.y) } }
+            let .Some(k) = storm else { continue }
+            if one.woe.shock == 0 || chains >= CHAINS { continue }
+            chains += 1
+            goes_on = true
+            let gun = s.guns[k]
+            let struck: Vec<u64> = []
+            let _ = s.chain(ship, bolt_of(gun, s.gun_strength(), 99), to_deck(ship, one.x, one.y), .None, mut struck)
+        }
+    }
+}
+
+/// Everyone near a place in space catches fire from it.
+priv fn Space.spread_fire(mut s: Space, k: u64, x: f64, y: f64) {
+    let gun = s.guns[k]
+    let reach = WILDFIRE + WILDFIRE_MORE * gun.path().two.to_f64()
+    let flame = flame_of(gun, s.gun_strength())
+    for i in 0..s.swarm.len() {
+        let one = s.swarm[i]
+        if one.hull == 0 || (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) > reach * reach { continue }
+        s.swarm[i].woe.kindle(flame.hot, flame.most, flame.tar)
+    }
+    s.flash(.Wildfire, x, y, reach)
+}
+
+/// Most of them have none of it, and that takes one byte.
+priv fn push_woe(mut out: std.bytes.Bytes, w: Woe) {
+    push_n(mut out, (if w.shock > 0 { 1 } else { 0 }) + (if w.crack > 0 { 2 } else { 0 }) + (if w.stun > 0 { 4 } else { 0 }) + (if w.burn > 0 { 8 } else { 0 }) + (if w.slow > 0 { 16 } else { 0 }))
+    if w.shock > 0 {
+        push_n(mut out, w.shock)
+        push_nn(mut out, w.soft)
+    }
+    if w.crack > 0 {
+        push_n(mut out, w.crack)
+        push_nn(mut out, w.open)
+    }
+    if w.stun > 0 { push_n(mut out, w.stun) }
+    if w.burn > 0 {
+        push_n(mut out, w.burn)
+        push_n(mut out, w.fires)
+        push_nn(mut out, w.hot)
+    }
+    if w.slow > 0 {
+        push_n(mut out, w.slow)
+        push_n(mut out, w.tar)
+    }
+}
+priv fn read_woe(bytes: [u8], mut at: u64) -> Woe {
+    let has = read_n(bytes, mut at)
+    let w = NO_WOE
+    if has % 2 == 1 {
+        w.shock = read_n(bytes, mut at)
+        w.soft = read_nn(bytes, mut at)
+    }
+    if has / 2 % 2 == 1 {
+        w.crack = read_n(bytes, mut at)
+        w.open = read_nn(bytes, mut at)
+    }
+    if has / 4 % 2 == 1 { w.stun = read_n(bytes, mut at) }
+    if has / 8 % 2 == 1 {
+        w.burn = read_n(bytes, mut at)
+        w.fires = read_n(bytes, mut at)
+        w.hot = read_nn(bytes, mut at)
+    }
+    if has / 16 % 2 == 1 {
+        w.slow = read_n(bytes, mut at)
+        w.tar = read_n(bytes, mut at)
+    }
+    w
+}
+/// For the page, as `readWoe` in `web/woe.js` reads it.
+priv fn put_woe(mut out: std.bytes.Bytes, w: Woe) {
+    put_n(mut out, (if w.shock > 0 { 1 } else { 0 }) + (if w.crack > 0 { 2 } else { 0 }) + (if w.stun > 0 { 4 } else { 0 }) + (if w.slow > 0 { 8 } else { 0 }))
+    put_n(mut out, if w.burn > 0 { w.fires } else { 0 })
+}

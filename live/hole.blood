@@ -1,0 +1,127 @@
+/// The black hole that the cannon opens at full power, with the last shell of each load. For three seconds, the swarm spirals into it, shells that come for us curve towards it, and what is loose gathers there. Then it falls in on itself, and
+/// everything around it with it. It pulls on our ship too, a little.
+///
+/// It goes along as our ship did when it opened. No clock and no dice in here either.
+namespace live
+
+/// Where it is in space, how it moves, for how many more moments it is there, and what its end does, in hundredths of a hit.
+@derive(Copy, std.Json)
+pub struct Hole { pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub hurts: u64 }
+
+const HOLES: u64 = 8
+/// How many moments one is there. The same as `HOLE_LASTS` in `web/guns.js`.
+pub const HOLE_LASTS: u64 = 60
+/// So far it pulls at the swarm, at shells, and at our ship, and so far around it, its end reaches.
+const HOLE_REACH: f64 = 62.0
+const HOLE_BENDS: f64 = 80.0
+const HOLE_TUGS: f64 = 130.0
+const HOLE_BURST: f64 = 34.0
+/// Shells that come this near are gone.
+const HOLE_EATS: f64 = 5.0
+/// How fast the swarm falls in and goes around, how much of that it takes on in a moment, and how much faster shells and our ship get in a moment.
+const FALLS: f64 = 46.0
+const SPIRALS: f64 = 24.0
+const GRIPS: f64 = 0.4
+const BENDS: f64 = 3.2
+const TUGS: f64 = 0.22
+/// What is loose gets this much faster in a moment.
+const GATHERS: f64 = 2.5
+
+pub fn Space.open_hole(mut s: Space, x: f64, y: f64, ship: Body, hurts: u64) {
+    if s.holes.len() < HOLES { s.holes.push(Hole { x, y, vx: ship.vx, vy: ship.vy, left: HOLE_LASTS, hurts }) }
+}
+
+/// How much the speed of something loose at a place in space changes in this moment, such as of scrap. Nothing without a hole.
+pub fn Space.tug(s: Space, x: f64, y: f64) -> Spot { s.pulls(x, y, HOLE_BENDS, GATHERS) }
+
+/// The pull of all holes at a place that are not further away than `reach`: `much` near one, and less at the edge.
+priv fn Space.pulls(s: Space, x: f64, y: f64, reach: f64, much: f64) -> Spot {
+    let by = Spot { x: 0.0, y: 0.0 }
+    for one in s.holes {
+        let dx = one.x - x
+        let dy = one.y - y
+        let far = (dx * dx + dy * dy).sqrt()
+        if far > reach || far < 0.5 { continue }
+        let part = much * std.num.min(1.0, 1.5 * (1.0 - far / reach)) / far
+        by.x += dx * part
+        by.y += dy * part
+    }
+    by
+}
+
+/// Everything around the holes feels them, and those whose time is over go off. After all else has moved.
+pub fn Space.move_holes(mut s: Space) {
+    if s.holes.len() == 0 { return }
+    for one in mut s.holes {
+        one.x += one.vx * MOMENT
+        one.y += one.vy * MOMENT
+        one.left -= std.num.min(one.left, 1)
+    }
+    for i in 0..s.swarm.len() {
+        let one = s.swarm[i]
+        for hole in s.holes {
+            let dx = hole.x - one.x
+            let dy = hole.y - one.y
+            let far = (dx * dx + dy * dy).sqrt()
+            if far > HOLE_REACH || far < 0.01 { continue }
+            let falls = std.num.min(FALLS, far * 4.0)
+            let goes = SPIRALS * far / (far + 5.0)
+            one.vx += (hole.vx + (dx * falls - dy * goes) / far - one.vx) * GRIPS
+            one.vy += (hole.vy + (dy * falls + dx * goes) / far - one.vy) * GRIPS
+        }
+        s.swarm[i] = one
+    }
+    for i in 0..s.shells.len() {
+        let one = s.shells[i]
+        if one.is_ours { continue }
+        let by = s.pulls(one.x, one.y, HOLE_BENDS, BENDS)
+        s.shells[i].vx += by.x
+        s.shells[i].vy += by.y
+        if s.holes.any({ hole => (hole.x - one.x) * (hole.x - one.x) + (hole.y - one.y) * (hole.y - one.y) < HOLE_EATS * HOLE_EATS }) { s.shells[i].left = 0 }
+    }
+    for b in mut s.bodies {
+        if b.id != SHIP { continue }
+        for hole in s.holes {
+            let dx = hole.x - b.x
+            let dy = hole.y - b.y
+            let far = (dx * dx + dy * dy).sqrt()
+            if far > HOLE_TUGS || far < 1.0 { continue }
+            b.vx += dx / far * TUGS
+            b.vy += dy / far * TUGS
+        }
+    }
+    let ends = s.holes.clone()
+    s.holes.retain { one => one.left > 0 }
+    for one in ends {
+        if one.left > 0 { continue }
+        s.splash(one.x, one.y, HOLE_BURST, one.hurts, NOBODY)
+        for k in 0..s.bosses.len() { if s.is_near_boss(k, one.x, one.y, HOLE_BURST) { s.wound(k, one.hurts) } }
+        s.flash(.Collapse, one.x, one.y, HOLE_BURST)
+    }
+}
+
+priv fn push_holes(mut out: std.bytes.Bytes, s: Space) {
+    push_n(mut out, s.holes.len())
+    for one in s.holes {
+        for x in [one.x, one.y, one.vx, one.vy] { push_exact(mut out, x) }
+        push_n(mut out, one.left)
+        push_lots(mut out, one.hurts)
+    }
+}
+priv fn read_holes(bytes: [u8], mut at: u64, mut s: Space) {
+    for _i in 0..read_n(bytes, mut at) {
+        let x = read_exact(bytes, mut at)
+        let y = read_exact(bytes, mut at)
+        let vx = read_exact(bytes, mut at)
+        let vy = read_exact(bytes, mut at)
+        let left = read_n(bytes, mut at)
+        s.holes.push(Hole { x, y, vx, vy, left, hurts: read_lots(bytes, mut at) })
+    }
+}
+priv fn put_holes(mut out: std.bytes.Bytes, s: Space, f: Frame) {
+    put_n(mut out, s.holes.len())
+    for one in s.holes {
+        put_flying(mut out, f, one.x, one.y, one.vx, one.vy)
+        put(mut out, one.left.to_f64() * MOMENT + f.early)
+    }
+}

@@ -13,6 +13,8 @@ pub enum Kind { Raider, Sentinel, Nest, Maw, Leviathan }
 pub struct Boss {
     pub id: u64, pub kind: Kind, pub is_timed: bool, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub angle: f64, pub hull: u64, pub most: u64
     pub load: u64, pub volley: bool, pub is_awake: bool, pub burns: u64, pub home: Spot, pub crates: u64
+    /// What our guns did to it (`woe.blood`)
+    pub woe: Woe = NO_WOE
 }
 
 /// What a kind is like: `long` and `deep` say how far it reaches from `mid`, which is on the line from its tail to its head, and `heat` is its warm spot, `hot` wide. All of it counts from what it turns
@@ -150,7 +152,7 @@ pub fn Boss.is_there(b: Boss) -> bool { b.hull > 0 }
 
 /// Takes damage from one, in hundredths of a hit, and wakes it up.
 pub fn Space.wound(mut s: Space, k: u64, damage: u64) {
-    s.bosses[k].hull -= std.num.min(s.bosses[k].hull, damage)
+    s.bosses[k].hull -= std.num.min(s.bosses[k].hull, damage * s.bosses[k].woe.weakness() / 100)
     s.bosses[k].is_awake = true
 }
 
@@ -188,6 +190,7 @@ priv fn push_bosses(mut out: std.bytes.Bytes, s: Space) {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.home.x, b.home.y] { push_exact(mut out, x) }
         out.push_u32_le(b.hull.to_u32())
         out.push_u32_le(b.most.to_u32())
+        push_woe(mut out, b.woe)
     }
 }
 
@@ -211,7 +214,7 @@ priv fn read_bosses(bytes: [u8], mut at: u64, mut s: Space) {
         hull += read_nn(bytes, mut at) * 65_536
         let most = read_nn(bytes, mut at)
         most += read_nn(bytes, mut at) * 65_536
-        s.bosses.push(Boss { id, kind, is_timed: is % 2 == 1, x, y, vx, vy, angle, hull, most, load, volley: is / 2 % 2 == 1, is_awake: is / 4 % 2 == 1, burns, home: Spot { x: home_x, y: home_y }, crates })
+        s.bosses.push(Boss { id, kind, is_timed: is % 2 == 1, x, y, vx, vy, angle, hull, most, load, volley: is / 2 % 2 == 1, is_awake: is / 4 % 2 == 1, burns, home: Spot { x: home_x, y: home_y }, crates, woe: read_woe(bytes, mut at) })
     }
 }
 
@@ -228,5 +231,6 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put(mut out, b.hull.to_f64() / std.num.max(b.most, 1).to_f64())
         put(mut out, b.x)
         put(mut out, b.y)
+        put_woe(mut out, b.woe)
     }
 }

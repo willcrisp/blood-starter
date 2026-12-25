@@ -63,10 +63,10 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
 
 /// Whether this version can go on with it.
 priv fn Space.fits(mut s: Space) -> bool {
-    if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
-    if s.swarm.len() > SMALLS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
+    if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || !s.cannon.fits() { return false }
+    if s.swarm.len() > SMALLS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || s.holes.len() > HOLES { return false }
     for n in [s.fit.engines, s.fit.shield, s.fit.hull, s.fit.up] { if n > STEPS_OF_FIT { return false } }
-    for gun in s.guns { if !is_sound(gun.aim) || gun.steps[0] > STEPS || gun.steps[1] > STEPS || gun.steps[2] > STEPS { return false } }
+    for gun in s.guns { if !gun.fits() { return false } }
     for b in mut s.bodies {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin, b.breath] { if !is_sound(x) { return false } }
         if b.id > 65_535 { return false }
@@ -75,21 +75,4 @@ priv fn Space.fits(mut s: Space) -> bool {
     }
     s.sparks = []
     s.bodies.any({ b => b.id == SHIP })
-}
-
-/// A gun, as it is saved: the parts in a list, which `std.Json` can write by itself.
-@derive(std.Json)
-priv struct SavedGun { aim: f64, heat: u64, is_jammed: bool, load: u64, make: Make, steps: Vec<u64> }
-
-impl std.Json for Gun {
-    fn to_json(x: Gun, mut out: [u8], mut at: u64) {
-        std.Json.to_json(SavedGun { aim: x.aim, heat: x.heat, is_jammed: x.is_jammed, load: x.load, make: x.make, steps: [x.steps[0], x.steps[1], x.steps[2]] }, mut out, mut at)
-    }
-    fn from_json(bytes: [u8], mut at: u64) -> Gun fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
-    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Gun fails { std.json.Bad } {
-        let one: SavedGun = std.Json.from_json_at(bytes, mut at, depth)?
-        let step = [one.steps.get_cloned(0) ?? 0, one.steps.get_cloned(1) ?? 0, one.steps.get_cloned(2) ?? 0]
-        Gun { aim: one.aim, heat: one.heat, is_jammed: one.is_jammed, load: one.load, make: one.make, steps: step }
-    }
-    fn absent() -> Gun fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "a gun", found: std.json.Token.Open } }
 }

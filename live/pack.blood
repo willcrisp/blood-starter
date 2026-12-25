@@ -5,6 +5,9 @@ namespace live
 
 pub fn push_n(mut out: std.bytes.Bytes, n: u64) { out.push_byte(std.num.min(n, 255).to_u8()) }
 pub fn push_nn(mut out: std.bytes.Bytes, n: u64) { out.push_u16_le(std.num.min(n, 65_535).to_u16()) }
+/// Damage has no upper limit, so it goes in four bytes.
+pub fn push_lots(mut out: std.bytes.Bytes, n: u64) { out.push_u32_le(std.num.min(n, MOST_LOTS).to_u32()) }
+pub const MOST_LOTS: u64 = 4_000_000_000
 pub fn push_flag(mut out: std.bytes.Bytes, is: bool) { out.push_byte(if is { 1 } else { 0 }) }
 /// A number that can be less than 0, in steps of one part of `scale`: with 400, as far as 80.
 pub fn push_part(mut out: std.bytes.Bytes, x: f64, scale: f64) { out.push_u16_le(std.num.clamp((x * scale + 32_768.0).round(), 0.0, 65_535.0).to_u16()) }
@@ -18,6 +21,10 @@ pub fn read_n(bytes: [u8], mut at: u64) -> u64 {
 pub fn read_nn(bytes: [u8], mut at: u64) -> u64 {
     let low = read_n(bytes, mut at)
     low + read_n(bytes, mut at) * 256
+}
+pub fn read_lots(bytes: [u8], mut at: u64) -> u64 {
+    let low = read_nn(bytes, mut at)
+    low + read_nn(bytes, mut at) * 65_536
 }
 pub fn read_flag(bytes: [u8], mut at: u64) -> bool { read_n(bytes, mut at) == 1 }
 pub fn read_part(bytes: [u8], mut at: u64, scale: f64) -> f64 { (read_nn(bytes, mut at).to_f64() - 32_768.0) / scale }

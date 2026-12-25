@@ -256,7 +256,7 @@ test "a crate comes in through the airlock, someone carries it to a station, and
         time += 1
         assert time < 200
     }
-    assert !s.bodies.any({ b => is_crate(b.id) }) && s.guns.any({ gun => gun.steps[0] + gun.steps[1] + gun.steps[2] == 1 })
+    assert !s.bodies.any({ b => is_crate(b.id) }) && s.guns.any({ gun => gun.is_chosen && gun.path().steps() == 1 })
 }
 
 test "a fire takes from the hull, hurts who stands in it, stays in its room, and foam puts it out" {
@@ -367,9 +367,9 @@ test "a run that was saved goes on where it was, and everyone gets their place b
     for bad in ["", "{}", "null", "[1]"] { assert load_room(bad, 5) is .None }
     assert load_room(text[0..random % text.len()].clone(), 5) is .None
     assert load_room(text.replace("\"form\":2", "\"form\":1"), 5) is .None
-    r.space.guns[0].steps[0] = 9
+    r.space.guns[0].stats.damage = STEPS + 1
     assert load_room(r.save(2000), 5) is .None
-    r.space.guns[0].steps[0] = 0
+    r.space.guns[0].stats.damage = 0
     r.space.over = 3
     assert load_room(r.save(3000), 5) is .None
 }

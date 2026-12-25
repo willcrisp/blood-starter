@@ -45,11 +45,8 @@ priv fn Space.open(mut s: Space, station: Station) {
             }
         }
         .Guns => {
-            let k = s.opened % s.guns.len()
-            let gun = s.guns[k]
-            let part = s.opened / s.guns.len() % PARTS_OF_GUN
-            gun.steps[part] = std.num.min(gun.steps[part] + 1, STEPS)
-            s.guns[k] = gun
+            let cards = s.gun_cards(s.opened)
+            s.take_gun_card(cards[s.opened % cards.len()])
         }
         .Crew => s.mend(200)
     }

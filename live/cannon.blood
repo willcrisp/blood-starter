@@ -8,32 +8,83 @@ namespace live
 
 /// How much of their speed people have on them.
 const CLIMB: f64 = 0.4
-/// How fast it turns in a second: a gun at the side takes less than half as long for the same.
-const CANNON_TURN: f64 = 0.524
+/// How many moments a full turn takes, for each step of `turning`. A gun at the side takes less than half as long as the slowest for the same.
+const TURNS: [f64; 4] = [240.0, 160.0, 120.0, 80.0]
+pub const TURN_STEPS: u64 = 3
 /// It has so many shots, with `CANNON_GAP` moments from one to the next. After the last one, or when whoever is there asks for it, it takes `CANNON_LOAD` moments to get all of them back, and can't shoot
-/// before. It goes on loading by itself when nobody is there. Each of them is sent as one byte.
+/// before. It goes on loading by itself when nobody is there.
 pub const CANNON_SHOTS: u64 = 3
 const CANNON_GAP: u64 = 11
 pub const CANNON_LOAD: u64 = 180
-/// What `Push.pick` says at the cannon to load before it is empty.
+/// What `Push.pick` says at the cannon to load before it is empty, and while it loads, to hit the right moment. That is `RIGHT` long, and comes after one part in a hundred of `RIGHT_FROM` to `RIGHT_TO` of the loading, each time another one.
+/// Whoever hits it has all shots at once, and they do `STRONG` percent. Who misses it waits.
 const RELOAD: u8 = 1
-/// What a shot does, in hundredths of a hit. Armor doesn't matter. Small ones that are within `BURST` of where it goes off are hit as well.
+const RIGHT: u64 = 9
+const RIGHT_FROM: u64 = 28
+const RIGHT_TO: u64 = 62
+const STRONG: u64 = 150
+/// What a shot does, in hundredths of a hit. Armor doesn't matter. Everyone within `BURST` of where it goes off is hit as well.
 const CANNON_DAMAGE: u64 = 1600
-const BURST: f64 = 9.0
-/// Its shells leave from the end of the barrels, fly a little faster than those of the Gatling, and are gone after so many moments.
+const BURST: f64 = 10.0
+/// Its shells leave from the end of the barrels, fly a little slower than rounds of the Gatling, and go off after so many moments.
 const CANNON_BARREL: f64 = 9.0
 const CANNON_SHELL: f64 = 60.0
 const CANNON_RANGE: u64 = 30
-const CANNON_KICK: f64 = 0.8
+/// How much speed a shot gives to our ship, the other way. It is a third of a second of the engines, so three can get it out of the way of something.
+const CANNON_KICK: f64 = 3.5
+/// Undertow: how far around the blast it pulls, and how hard. Cracked open: for how many moments, and how much more damage a large one takes then, in percent. Cluster: how many little ones, what each does, in percent, and how far each reaches.
+const UNDERTOW: f64 = 22.0
+const UNDERTOW_MORE: f64 = 7.0
+const UNDERTOW_PULL: f64 = 34.0
+const CRACKS: u64 = 100
+const CRACKS_OPEN: u64 = 25
+const CLUSTER: u64 = 3
+const CLUSTER_PART: u64 = 30
+const CLUSTER_BURST: f64 = 6.0
+const CLUSTER_SPEED: f64 = 34.0
+/// How much of a shot the end of the black hole does, in percent.
+const HOLE_PART: u64 = 300
 
-/// Which way it points, as `Gun.aim`, but all around, the shots that it has left, and the moments until it can shoot. Without shots, it is loading.
+/// Which way it points, as `Gun.aim`, but all around, the shots that it has left, and the moments until it can shoot. Without shots, it is loading, which takes `long` moments, and the right moment begins when `right` of them are left.
 @derive(Copy, std.Json)
-pub struct Cannon { pub aim: f64, pub shots: u64, pub load: u64 }
+pub struct Cannon {
+    pub aim: f64, pub shots: u64, pub load: u64, pub long: u64 = CANNON_LOAD, pub right: u64 = 0
+    /// Whether the right moment was missed, whether what is loaded is strong, and whether whoever is there still says `RELOAD`, which counts once.
+    pub is_missed: bool = false, pub is_strong: bool = false, pub is_asked: bool = false
+    pub stats: Stats = NO_STATS
+    /// The steps on its own path, and whether it is at full power, with a black hole for the last shell of each load.
+    pub turning: u64 = 0, pub undertow: u64 = 0, pub cracks: u64 = 0, pub cluster: u64 = 0, pub deep: u64 = 0, pub is_full: bool = false
+}
 
 pub fn Cannon.new() -> Cannon { Cannon { aim: 0.0, shots: CANNON_SHOTS, load: 0 } }
 
 /// How much of the loading is still to do, up to 1, and 0 when it has shots.
-pub fn Cannon.to_load(c: Cannon) -> f64 { if c.shots > 0 { 0.0 } else { c.load.to_f64() / CANNON_LOAD.to_f64() } }
+pub fn Cannon.to_load(c: Cannon) -> f64 { if c.shots > 0 { 0.0 } else { c.load.to_f64() / std.num.max(c.long, 1).to_f64() } }
+/// How many shots there are in a load.
+pub fn Cannon.most_shots(c: Cannon) -> u64 { CANNON_SHOTS + c.deep }
+pub fn Cannon.steps(c: Cannon) -> u64 { c.turning + c.undertow + c.cracks + c.cluster + c.deep }
+pub fn Cannon.grade(c: Cannon) -> u64 { if c.is_full { 2 } else if c.steps() >= CHANGES { 1 } else { 0 } }
+/// How far around it a shot goes off.
+pub fn Cannon.burst(c: Cannon) -> f64 { (BURST + (if c.grade() > 0 { 3.0 } else { 0.0 })) * area_of(c.stats) }
+/// How much of a full circle it turns in a moment, in radians.
+pub fn Cannon.turns(c: Cannon) -> f64 { 6.283_185_307_179_586 / TURNS[std.num.min(c.turning, TURN_STEPS)] }
+
+/// It has no shots, and loads. `dice` says where the right moment is.
+priv fn Cannon.empty(mut c: Cannon, dice: u64) {
+    c.shots = 0
+    c.long = std.num.max(CANNON_LOAD * 100 / (100 + PER_RATE * c.stats.rate), 30)
+    c.load = c.long
+    c.right = c.long - c.long * (RIGHT_FROM + dice) / 100
+    c.is_missed = false
+    c.is_strong = false
+}
+pub fn Cannon.fill(mut c: Cannon, is_strong: bool) {
+    c.shots = c.most_shots()
+    c.load = 0
+    c.is_strong = is_strong
+}
+/// Whether this is the right moment.
+pub fn Cannon.is_right(c: Cannon) -> bool { c.shots == 0 && !c.is_missed && c.load <= c.right && c.load + RIGHT > c.right }
 
 pub fn is_on_stairs(b: Body) -> bool { b.id < SHIP && b.x > STAIRS.x && b.x < STAIRS.x + STAIRS.wide && b.y > STAIRS.y && b.y < STAIRS.y + STAIRS.deep }
 
@@ -52,44 +103,135 @@ pub fn cannoneer(all: Vec<Body>) -> Option<u64> {
     .None
 }
 
-/// Whoever is at the cannon turns it, to the right with a push to the right, shoots while they also grab, and loads when they pick `RELOAD`.
+/// Whoever is at the cannon turns it, to the right with a push to the right, shoots while they also grab, and picks `RELOAD` to load, or to hit the right moment.
 pub fn Space.work_cannon(mut s: Space, ship: Body) {
-    s.cannon.load -= std.num.min(s.cannon.load, 1)
-    if s.cannon.load == 0 && s.cannon.shots == 0 { s.cannon.shots = CANNON_SHOTS }
-    let .Some(i) = cannoneer(s.bodies) else { return }
-    s.cannon.aim += wanted(s.bodies[i].push).x * CANNON_TURN * MOMENT
-    if s.bodies[i].push.pick == RELOAD && s.cannon.shots > 0 && s.cannon.shots < CANNON_SHOTS {
-        s.cannon.shots = 0
-        s.cannon.load = CANNON_LOAD
+    let c = s.cannon
+    c.load -= std.num.min(c.load, 1)
+    if c.load == 0 && c.shots == 0 { c.fill(false) }
+    let .Some(i) = cannoneer(s.bodies) else {
+        c.is_asked = false
+        s.cannon = c
+        return
     }
-    if !s.bodies[i].push.grab || s.cannon.load > 0 { return }
-    s.cannon.shots -= 1
-    s.cannon.load = if s.cannon.shots > 0 { CANNON_GAP } else { CANNON_LOAD }
-    let x = s.cannon.aim.cos()
-    let y = s.cannon.aim.sin()
+    let push = s.bodies[i].push
+    c.aim += wanted(push).x * c.turns()
+    let dice = pick(s.seed + s.shots, 600, RIGHT_TO - RIGHT_FROM)
+    if push.pick == RELOAD && !c.is_asked {
+        if c.shots == 0 { if c.is_right() { c.fill(true) } else { c.is_missed = true } } else if c.shots < c.most_shots() { c.empty(dice) }
+    }
+    c.is_asked = push.pick == RELOAD
+    if !push.grab || c.load > 0 {
+        s.cannon = c
+        return
+    }
+    let is_last = c.is_full && c.shots == 1
+    let crits = crits_of(chance_of(c.stats), pick(s.seed + s.time, 610, 100))
+    let hurts = part_of(with_crits(part_of(CANNON_DAMAGE, power_of(c.stats, c.grade(), s.gun_strength())), c.stats, crits), if c.is_strong { STRONG } else { 100 })
+    c.shots -= 1
+    if c.shots > 0 { c.load = std.num.max(CANNON_GAP * 100 / (100 + PER_RATE * c.stats.rate), 4) } else { c.empty(dice) }
+    s.cannon = c
+    let x = c.aim.cos()
+    let y = c.aim.sin()
     let from = to_space(ship, CANNON.x + x * CANNON_BARREL, CANNON.y + y * CANNON_BARREL)
     let v = turned(x * CANNON_SHELL, y * CANNON_SHELL, ship.angle)
-    s.throw(from.x, from.y, ship.vx + v.x, ship.vy + v.y, CANNON_RANGE, true, CANNON_DAMAGE, true)
+    s.fire(Shell { id: 0, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: CANNON_RANGE, is_ours: true, hurts, is_big: true, gun: 3, crits, pierce: c.stats.pierce, burst: c.burst(), is_last })
     s.shove(-x * CANNON_KICK, -y * CANNON_KICK)
 }
 
-/// One of its shells goes off at a place in space, among small ones.
-pub fn Space.blow(mut s: Space, x: f64, y: f64, damage: u64) {
-    for i in 0..s.swarm.len() {
-        let dx = s.swarm[i].x - x
-        let dy = s.swarm[i].y - y
-        if dx * dx + dy * dy < BURST * BURST { s.hurt(i, damage) }
+/// A shell goes off, on a large one if it hit that. Those of the cannon do more, once they can, and the little ones that come out of them don't.
+pub fn Space.go_off(mut s: Space, ship: Body, one: Shell, on: Option<u64>) {
+    let c = s.cannon
+    s.splash(one.x, one.y, one.burst, one.hurts, NOBODY)
+    for k in 0..s.bosses.len() {
+        if !(if on is .Some(hit) { hit == k } else { false }) && !s.is_near_boss(k, one.x, one.y, one.burst * 0.6) { continue }
+        s.wound(k, one.hurts)
+        if one.is_big && c.cracks > 0 {
+            s.bosses[k].woe.open = std.num.max(if s.bosses[k].woe.crack > 0 { s.bosses[k].woe.open } else { 0 }, CRACKS_OPEN * c.cracks)
+            s.bosses[k].woe.crack = CRACKS
+        }
+    }
+    s.flash(.Blast, one.x, one.y, one.burst)
+    if !one.is_big { return }
+    if one.is_last { s.open_hole(one.x, one.y, ship, part_of(one.hurts, HOLE_PART)) }
+    if c.undertow > 0 {
+        let reach = UNDERTOW + UNDERTOW_MORE * c.undertow.to_f64()
+        for i in 0..s.swarm.len() {
+            let who = s.swarm[i]
+            let x = one.x - who.x
+            let y = one.y - who.y
+            let far = (x * x + y * y).sqrt()
+            if who.hull == 0 || far > reach || far < 0.5 { continue }
+            // Those further away get faster, so that they all come together.
+            let pull = UNDERTOW_PULL * (0.5 + far / reach)
+            s.swarm[i].vx = ship.vx + x / far * pull
+            s.swarm[i].vy = ship.vy + y / far * pull
+            s.swarm[i].woe.stun = std.num.max(s.swarm[i].woe.stun, 8)
+        }
+        s.flash(.Undertow, one.x, one.y, reach)
+    }
+    let many = std.num.min(CLUSTER * c.cluster, 24)
+    for n in 0..many {
+        let way = (n.to_f64() + pick(s.seed + s.time, 620, 100).to_f64() / 100.0) / many.to_f64() * 6.283_185_307_179_586
+        // Some of them fly further than others.
+        let left = 5 + pick(s.seed + s.time, 630 + n, 6)
+        s.fire(Shell { id: 0, x: one.x, y: one.y, vx: ship.vx + way.cos() * CLUSTER_SPEED, vy: ship.vy + way.sin() * CLUSTER_SPEED, left, is_ours: true, hurts: part_of(one.hurts, CLUSTER_PART), is_big: false, gun: 3, burst: CLUSTER_BURST * area_of(c.stats) })
     }
 }
 
+/// Whether a large one reaches to within `reach` of a place in space.
+pub fn Space.is_near_boss(s: Space, k: u64, x: f64, y: f64, reach: f64) -> bool {
+    let b = s.bosses[k]
+    if !b.is_there() { return false }
+    let build = build_of(b.kind)
+    let at = turned(x - b.x, y - b.y, -b.angle)
+    let along = (at.x - build.mid) / (build.long + reach)
+    let aside = at.y / (build.deep + reach)
+    along * along + aside * aside < 1.0
+}
+
+/// Whether nothing of it is out of hand, for a run that was saved.
+pub fn Cannon.fits(c: Cannon) -> bool {
+    if !is_sound(c.aim) || !is_sane(c.stats) || c.turning > TURN_STEPS || c.long > CANNON_LOAD || c.load > CANNON_LOAD || c.right > CANNON_LOAD { return false }
+    ![c.undertow, c.cracks, c.cluster, c.deep].any({ n => n > STEPS }) && c.shots <= c.most_shots()
+}
+
 priv fn push_cannon(mut out: std.bytes.Bytes, s: Space) {
-    push_exact(mut out, s.cannon.aim)
-    push_n(mut out, s.cannon.shots)
-    push_n(mut out, s.cannon.load)
+    let c = s.cannon
+    push_exact(mut out, c.aim)
+    for n in [c.shots, c.load, c.long, c.right, c.turning, c.undertow, c.cracks, c.cluster, c.deep] { push_n(mut out, n) }
+    push_n(mut out, (if c.is_missed { 1 } else { 0 }) + (if c.is_strong { 2 } else { 0 }) + (if c.is_asked { 4 } else { 0 }) + (if c.is_full { 8 } else { 0 }))
+    push_stats(mut out, c.stats)
 }
 priv fn read_cannon(bytes: [u8], mut at: u64, mut s: Space) {
-    s.cannon.aim = read_exact(bytes, mut at)
-    s.cannon.shots = read_n(bytes, mut at)
-    s.cannon.load = read_n(bytes, mut at)
+    let c = Cannon.new()
+    c.aim = read_exact(bytes, mut at)
+    c.shots = read_n(bytes, mut at)
+    c.load = read_n(bytes, mut at)
+    c.long = read_n(bytes, mut at)
+    c.right = read_n(bytes, mut at)
+    c.turning = std.num.min(read_n(bytes, mut at), TURN_STEPS)
+    c.undertow = read_n(bytes, mut at)
+    c.cracks = read_n(bytes, mut at)
+    c.cluster = read_n(bytes, mut at)
+    c.deep = read_n(bytes, mut at)
+    let is = read_n(bytes, mut at)
+    c.is_missed = is % 2 == 1
+    c.is_strong = is / 2 % 2 == 1
+    c.is_asked = is / 4 % 2 == 1
+    c.is_full = is / 8 % 2 == 1
+    c.stats = read_stats(bytes, mut at)
+    s.cannon = c
 }
-priv fn put_cannon(mut out: std.bytes.Bytes, s: Space) { for x in [s.cannon.aim, s.cannon.shots.to_f64(), s.cannon.to_load()] { put(mut out, x) } }
+/// What the page draws, in the order of `readGuns` in `web/guns.js`. Where the right moment is counts like `to_load`, and is gone once it was missed.
+priv fn put_cannon(mut out: std.bytes.Bytes, s: Space) {
+    let c = s.cannon
+    let long = std.num.max(c.long, 1).to_f64()
+    let has_right = c.shots == 0 && !c.is_missed
+    let right = if has_right { c.right.to_f64() / long } else { 0.0 }
+    for x in [c.aim, c.shots.to_f64(), c.to_load(), right, if has_right { std.num.max(right - RIGHT.to_f64() / long, 0.0) } else { 0.0 }, c.turns(), c.burst()] { put(mut out, x) }
+    put_flag(mut out, c.is_missed)
+    put_flag(mut out, c.is_strong)
+    for n in [c.most_shots(), c.grade(), c.turning, c.undertow, c.cracks, c.cluster, c.deep] { put_n(mut out, n) }
+    let x = c.stats
+    for n in [x.damage, x.rate, x.chance, x.crit, x.shots, x.pierce, x.area] { put_n(mut out, n) }
+}

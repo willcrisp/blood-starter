@@ -13,7 +13,7 @@ pub enum Does { Fly, Digest }
 
 /// One of them, in space. `hull` is what it can take, in the hundredths that all our guns count in, and `left` is for how many more moments it digests.
 @derive(Copy, std.Json)
-pub struct Small { pub id: u64, pub breed: Breed, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hull: u64, pub does: Does, pub left: u64 }
+pub struct Small { pub id: u64, pub breed: Breed, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hull: u64, pub does: Does, pub left: u64, pub woe: Woe = NO_WOE }
 
 /// How much one takes, how fast it flies, and how much a bite takes from us.
 @derive(Copy)
@@ -56,7 +56,7 @@ pub fn Space.nearest_small(s: Space, x: f64, y: f64, reach: f64) -> Option<u64> 
 }
 
 /// Takes damage from one of them. It stays in the list until `sweep_swarm`, at the end of the moment, so no index changes before.
-pub fn Space.hurt(mut s: Space, i: u64, damage: u64) { s.swarm[i].hull -= std.num.min(s.swarm[i].hull, damage) }
+pub fn Space.hurt(mut s: Space, i: u64, damage: u64) { s.swarm[i].hull -= std.num.min(s.swarm[i].hull, damage * s.swarm[i].woe.weakness() / 100) }
 
 /// Forgets those that are lost. Call it once in each moment, after everything that hurts them.
 pub fn Space.sweep_swarm(mut s: Space) {
@@ -110,8 +110,9 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
         let x = to.x - one.x
         let y = to.y - one.y
         let far = std.num.max((x * x + y * y).sqrt(), 0.001)
-        let dvx = x / far * kind.flies + ship.vx - one.vx
-        let dvy = y / far * kind.flies + ship.vy - one.vy
+        let flies = kind.flies * one.woe.speed()
+        let dvx = x / far * flies + ship.vx - one.vx
+        let dvy = y / far * flies + ship.vy - one.vy
         let part = std.num.min(1.0, PUSHES * MOMENT / std.num.max((dvx * dvx + dvy * dvy).sqrt(), 0.001))
         one.vx += dvx * part
         one.vy += dvy * part
@@ -142,6 +143,7 @@ priv fn push_swarm(mut out: std.bytes.Bytes, s: Space) {
         for x in [one.x - ship.x, one.y - ship.y, one.vx - ship.vx, one.vy - ship.vy] { push_part(mut out, x, NEAR_SHIP) }
         push_nn(mut out, one.hull)
         push_n(mut out, one.left)
+        push_woe(mut out, one.woe)
     }
 }
 
@@ -156,7 +158,7 @@ priv fn read_swarm(bytes: [u8], mut at: u64, mut s: Space) {
         let vx = ship.vx + read_part(bytes, mut at, NEAR_SHIP)
         let vy = ship.vy + read_part(bytes, mut at, NEAR_SHIP)
         let hull = read_nn(bytes, mut at)
-        s.swarm.push(Small { id, breed: breed_of(is / 2), x, y, vx, vy, hull, does: if is % 2 == 1 { .Digest } else { .Fly }, left: read_n(bytes, mut at) })
+        s.swarm.push(Small { id, breed: breed_of(is / 2), x, y, vx, vy, hull, does: if is % 2 == 1 { .Digest } else { .Fly }, left: read_n(bytes, mut at), woe: read_woe(bytes, mut at) })
     }
 }
 
@@ -172,5 +174,6 @@ priv fn put_swarm(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put_flying(mut out, f, one.x, one.y, one.vx, one.vy)
         put(mut out, one.hull.to_f64() / traits_of(one.breed).hull.to_f64())
         put_flag(mut out, one.does == .Digest)
+        put_woe(mut out, one.woe)
     }
 }
