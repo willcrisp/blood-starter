@@ -32,9 +32,9 @@ They are brave, clumsy and in each other's way. Their frames are painted by hand
 
 ## The ship
 
-**The Ember**, for a crew of three: the little sister of the Cinder, a long, slim warship with two guns, a cannon on its back, and far too much engine. It is old and patched, it turns on the spot, and it is the warmest thing for a long way, so all of them come.
+**The Ember**, for a crew of three: a gunship of the old fleet. Short, broad and quick, with two engines that are far too large for it, one gun on each side and a cannon on its back. It is old and patched, and the warmest thing for a long way, so all of them come.
 
-**The Cinder** is the large one, for five: burnt once already, and still flying. It isn't in the game yet.
+**The Cinder** is its big sister, for five: burnt once already, and still flying. It isn't in the game yet.
 
 **The cannon** is in a turret of its own, with a small room in it at the top of the stairs. It was made to open up battlecruisers.
 

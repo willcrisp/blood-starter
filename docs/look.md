@@ -36,6 +36,7 @@ Each family has a color of its own, and a shape that can be told from the others
 | | Body | Paint | Shape |
 |---|---|---|---|
 | **The Cinder** | Dark steel `#4b4f5b` `#2e3038` | Red `#6f1a20`, stripes in bone `#d8d0c2` | Long and slim, a split bow |
+| **The Ember** | The same steel | The same red and bone | Short and broad, a large engine on each side with a swept fin, thick shoulders around its guns, a bow like a pincer |
 | **The crew** | The same steel | One of the eight `COLORS`, brighter than all other paint | Round shoulders, large hands |
 | **Raiders** | Rusty steel, plates that don't match | Ochre `#8f6a2a`, with a plate of somebody's red | Lopsided and pointed, something always sticks out |
 | **Sentinels** | Clean gray `#74767c` | Bone `#d8d0c2` | The same on both sides, round or in a ring, with one eye |
@@ -50,11 +51,12 @@ Each family has a color of its own, and a shape that can be told from the others
 - **Seen from straight above.** Look at each picture as small as it is in the game, and in gray. If one can't say what it is, the outline is wrong, and more detail won't help.
 - **Each room has a floor of its own,** always dark: rusty for the engine room, brown around the guns, blue for the helm and the airlock. They are worn where people run, and dirty where they don't.
 - **The airlock is the one room with a door to the outside.** Its hatch is in the hull, with a lamp on each side. When crates come in, it opens.
-- **Where a crate goes** is a square on the floor, with what it is for next to it. It lights up for whoever carries one. Crates are iron with red straps, and never look like the tan boxes along the walls, which are only there to be looked at.
+- **Where a crate goes** is a square grating in the floor with corners in bone, and what it is for next to it: at the reactors the ship, at the bench the guns, at the helm the crew. It lights up for whoever carries one. Crates are iron with red straps, and never look like the tan boxes along the walls, which are only there to be looked at.
 - **Our guns are one family:** the same turret, and one large shape on it that says what it is, also when it is small: a bundle of barrels, two rails, a stack of white rings with a fork, two tanks and a wide nozzle. A rail gun gets whiter between its rails as it charges, and its shot is a line of white heat. Lightning is pale. Flames are ember, white where they come out.
 - **Clutter is along the walls,** low and dull, and tells who lives there. The middle of a room stays free.
 - **The room of the main cannon** is the only one upstairs. Whoever is in it sees it over the deck, which gets dark, and from below one sees them only faintly. The turret is just as faint over the hall, and has its roof on for who steers or shoots. Shells as long as a mech stand along its walls.
 - **The engine room has the largest warm light on board,** the reactor, whitest in the middle. The game adds its glow, which grows while the engines push. Everything hot in there leads to it.
+- **On the Ember,** the engine room has two reactors, one for each large engine, and the station for repairs between them. Its hall is one open room with the stairs in the middle, so that everyone sees who runs where.
 - **Doors slide open by themselves** when somebody comes near, to the engine room and to the helm, and never stop anyone. They are heard, *shh*, and louder from nearby.
 - **The helm is a bridge** for twenty officers, who are gone. Its screens show curves, circles and lines in pale light, never words or anything that one could use, and they stand still.
 - **Floors are darker than walls,** and walls darker than people. People, crates and fires have to stand out.
