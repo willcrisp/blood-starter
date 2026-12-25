@@ -111,6 +111,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             if b.burns >= BURNS {
                 crates += b.crates
                 s.score.beat(b.is_timed, b.seen)
+                s.feast()
                 // That was the one that kept us here.
                 if b.kind == .Leviathan && b.is_timed { s.over = std.num.max(s.over, 1) }
             }
@@ -155,7 +156,9 @@ pub fn Boss.is_there(b: Boss) -> bool { b.hull > 0 }
 
 /// Takes damage from one, in hundredths of a hit, and wakes it up.
 pub fn Space.wound(mut s: Space, k: u64, damage: u64) {
-    s.bosses[k].hull -= std.num.min(s.bosses[k].hull, damage * s.bosses[k].woe.weakness() / 100)
+    let less = std.num.min(s.bosses[k].hull, damage * s.bosses[k].woe.weakness() / 100)
+    s.bosses[k].hull -= less
+    s.drink(less)
     s.bosses[k].is_awake = true
 }
 

@@ -43,6 +43,8 @@ pub struct View {
     pub outbox: Vec<Vec<u8>>
 }
 
+/// A crate that somebody else has thrown is that far away before we know, and still glides there.
+const FAR_THROW: f64 = 30.0
 /// From here on, someone could see it.
 const VISIBLE: f64 = 0.15
 
@@ -211,7 +213,7 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
                 if v.off > VISIBLE { v.misses += 1 }
             }
             // Too far to be a wrong guess: it was put somewhere else, or we were away.
-            if std.num.max(by.x.abs(), by.y.abs()) >= 6.0 { continue }
+            if std.num.max(by.x.abs(), by.y.abs()) >= (if is_crate(b.id) { FAR_THROW } else { 6.0 }) { continue }
             v.shown[i].drift = Drift { by, v: speed_of(before[k]).plus(shown[k].drift.v).minus(speed_of(b)) }
         }
     }
@@ -247,6 +249,6 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         let at = where_shown(b, v.shown[i], passed)
         let x = (b.push.x.to_f64() - 15.0) / 15.0
         let y = (b.push.y.to_f64() - 15.0) / 15.0
-        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath, if b.is_up { 1.0 } else { 0.0 }, b.push.pick.to_f64()] { put(mut out, x) }
+        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath, if b.is_up { 1.0 } else { 0.0 }, b.push.pick.to_f64(), b.load.to_f64()] { put(mut out, x) }
     }
 }

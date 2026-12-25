@@ -4,7 +4,7 @@
 /// is for one perfect shot. Lightning finds what is near where the gun points, and jumps on from there, also to shells that come for us: it is for crowds. The flamethrower burns all that is close in front of it. Armor stops most of what a
 /// Gatling does, and nothing of the others.
 ///
-/// A gun has `Stats`, which stay with it whatever its make is, and a `Path` for each make, which it keeps when it is something else for a while. None of them has an upper limit. `gun_cards.blood` hands them out, `woe.blood` has what goes on
+/// A gun has `Stats`, which stay with it whatever its make is, and a `GunPath` for each make, which it keeps when it is something else for a while. None of them has an upper limit. `gun_cards.blood` hands them out, `woe.blood` has what goes on
 /// after a hit, and `shells.blood` what rounds do. All damage counts in hundredths of a hit. No clock and no dice in here either.
 namespace live
 
@@ -22,18 +22,18 @@ pub const NO_STATS: Stats = Stats { damage: 0, rate: 0, chance: 0, crit: 0, shot
 /// - Lightning: more jumps, who is hit takes more from every gun, and can't move. At full power whoever dies shocked sets off another chain.
 /// - Flames: more of them burn on one, who burns sets others alight when it dies, and they slow down. At full power there is fire all around the ship.
 @derive(Copy, Eq, std.Json)
-pub struct Path { pub one: u64 = 0, pub two: u64 = 0, pub three: u64 = 0, pub is_full: bool = false }
-pub const NO_PATH: Path = Path { one: 0, two: 0, three: 0, is_full: false }
+pub struct GunPath { pub one: u64 = 0, pub two: u64 = 0, pub three: u64 = 0, pub is_full: bool = false }
+pub const NO_GUN_PATH: GunPath = GunPath { one: 0, two: 0, three: 0, is_full: false }
 /// After so many steps on its path, a gun changes, and after so many, the last card can come.
 pub const CHANGES: u64 = 3
-pub const FULL_AFTER: u64 = 8
-pub fn Path.steps(p: Path) -> u64 { p.one + p.two + p.three }
+pub const FULL_GUN_AFTER: u64 = 8
+pub fn GunPath.steps(p: GunPath) -> u64 { p.one + p.two + p.three }
 
 /// One of our guns: which way it points, in radians, with 0 ahead and more clockwise, how hot it is, up to `HOT`, whether it has to cool down first, and its `load`: what is left until the next shot, or for the rail gun, how far it has charged.
 @derive(Copy, std.Json)
 pub struct Gun {
     pub aim: f64, pub heat: u64, pub is_jammed: bool, pub load: u64, pub make: Make
-    pub stats: Stats = NO_STATS, pub gatling: Path = NO_PATH, pub rail: Path = NO_PATH, pub lightning: Path = NO_PATH, pub flame: Path = NO_PATH
+    pub stats: Stats = NO_STATS, pub gatling: GunPath = NO_GUN_PATH, pub rail: GunPath = NO_GUN_PATH, pub lightning: GunPath = NO_GUN_PATH, pub flame: GunPath = NO_GUN_PATH
     /// Whether the crew has said what it should be. Until then, it is a Gatling.
     pub is_chosen: bool = false
     /// The Gatling: whom it hit last (see `mark_of`), how often in a row, and how much faster crits have made it, in percent.
@@ -141,9 +141,9 @@ pub fn number_of_make(make: Make) -> u64 { match make { .Gatling => 0, .Rail => 
 pub fn make_of(n: u64) -> Make { match n { 0 => .Gatling, 1 => .Rail, 2 => .Lightning, _ => .Flame } }
 
 /// How far it has come with the make that it is now.
-pub fn Gun.path(g: Gun) -> Path { g.path_of(g.make) }
-pub fn Gun.path_of(g: Gun, make: Make) -> Path { match make { .Gatling => g.gatling, .Rail => g.rail, .Lightning => g.lightning, .Flame => g.flame } }
-pub fn Gun.set_path(mut g: Gun, make: Make, path: Path) {
+pub fn Gun.path(g: Gun) -> GunPath { g.path_of(g.make) }
+pub fn Gun.path_of(g: Gun, make: Make) -> GunPath { match make { .Gatling => g.gatling, .Rail => g.rail, .Lightning => g.lightning, .Flame => g.flame } }
+pub fn Gun.set_path(mut g: Gun, make: Make, path: GunPath) {
     match make {
         .Gatling => g.gatling = path
         .Rail => g.rail = path
@@ -152,7 +152,7 @@ pub fn Gun.set_path(mut g: Gun, make: Make, path: Path) {
     }
 }
 /// How it looks: 0 at first, 1 once it has changed, 2 at full power.
-pub fn Path.grade(p: Path) -> u64 { if p.is_full { 2 } else if p.steps() >= CHANGES { 1 } else { 0 } }
+pub fn GunPath.grade(p: GunPath) -> u64 { if p.is_full { 2 } else if p.steps() >= CHANGES { 1 } else { 0 } }
 
 /// Makes something else of it. It starts like a new one, but forgets nothing.
 pub fn Gun.mount(mut g: Gun, make: Make) {
@@ -593,7 +593,7 @@ priv fn read_guns(bytes: [u8], mut at: u64, mut s: Space) {
             let one = read_n(bytes, mut at)
             let two = read_n(bytes, mut at)
             let three = read_n(bytes, mut at)
-            gun.set_path(make_of(i), Path { one, two, three, is_full: read_flag(bytes, mut at) })
+            gun.set_path(make_of(i), GunPath { one, two, three, is_full: read_flag(bytes, mut at) })
         }
         s.guns.push(gun)
     }

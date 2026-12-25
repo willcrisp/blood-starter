@@ -9,7 +9,7 @@ namespace live
 /// How much of their speed people have on them.
 const CLIMB: f64 = 0.4
 /// How many moments a full turn takes, for each step of `turning`. A gun at the side takes less than half as long as the slowest for the same.
-const TURNS: [f64; 4] = [240.0, 160.0, 120.0, 80.0]
+const FULL_TURNS: [f64; 4] = [240.0, 160.0, 120.0, 80.0]
 pub const TURN_STEPS: u64 = 3
 /// It has so many shots, with `CANNON_GAP` moments from one to the next. After the last one, or when whoever is there asks for it, it takes `CANNON_LOAD` moments to get all of them back, and can't shoot
 /// before. It goes on loading by itself when nobody is there.
@@ -67,7 +67,7 @@ pub fn Cannon.grade(c: Cannon) -> u64 { if c.is_full { 2 } else if c.steps() >= 
 /// How far around it a shot goes off.
 pub fn Cannon.burst(c: Cannon) -> f64 { (BURST + (if c.grade() > 0 { 3.0 } else { 0.0 })) * area_of(c.stats) }
 /// How much of a full circle it turns in a moment, in radians.
-pub fn Cannon.turns(c: Cannon) -> f64 { 6.283_185_307_179_586 / TURNS[std.num.min(c.turning, TURN_STEPS)] }
+pub fn Cannon.turns(c: Cannon) -> f64 { 6.283_185_307_179_586 / FULL_TURNS[std.num.min(c.turning, TURN_STEPS)] }
 
 /// It has no shots, and loads. `dice` says where the right moment is.
 priv fn Cannon.empty(mut c: Cannon, dice: u64) {

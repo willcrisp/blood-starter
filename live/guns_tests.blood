@@ -6,7 +6,7 @@ const PULLS: Push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 }
 const WORKS: Push = Push { x: 15, y: 15, grab: false, work: true, pick: 0 }
 
 /// Someone at the upper gun, which is of a make, on its path as far as this.
-priv fn at_gun(make: Make, path: Path) -> Space {
+priv fn at_gun(make: Make, path: GunPath) -> Space {
     let s = alone(GUNNERS[0])
     s.guns[0].mount(make)
     s.guns[0].set_path(make, path)
@@ -51,8 +51,8 @@ test "plain steps: more damage, faster, more crits, and more rounds, and nothing
     let before: u64 = 0
     for what in [99u64, 0, 1, 2, 3, 4, 6] {
         for make in [Make.Gatling, .Rail, .Lightning, .Flame] {
-            let s = at_gun(make, NO_PATH)
-            let other = at_gun(make, NO_PATH)
+            let s = at_gun(make, NO_GUN_PATH)
+            let other = at_gun(make, NO_GUN_PATH)
             for _i in 0..30u64 { if what < 10 { other.guns[0].stats.raise(what) } }
             if what == 3 {
                 // Crits have to come at all.
@@ -76,36 +76,36 @@ test "plain steps: more damage, faster, more crits, and more rounds, and nothing
 }
 
 test "the Gatling: crits get likelier on one target, crits go off, rounds bounce and go through, and the shredder never gets hot" {
-    let s = at_gun(.Gatling, Path { one: 4, two: 0, three: 0 })
+    let s = at_gun(.Gatling, GunPath { one: 4, two: 0, three: 0 })
     crowd(mut s, [Spot { x: 30.0, y: 0.0 }], MANY)
     holds(mut s, PULLS, 60)
     assert s.guns[0].streak == ZEROED_MOST && s.guns[0].mark == 0
     // Rounds bounce to someone who isn't in front of it.
     let aside: Vec<Spot> = [Spot { x: 30.0, y: 0.0 }, Spot { x: 30.0, y: 18.0 }]
-    let plain = at_gun(.Gatling, NO_PATH)
-    let bounces = at_gun(.Gatling, Path { one: 0, two: 0, three: 1 })
+    let plain = at_gun(.Gatling, NO_GUN_PATH)
+    let bounces = at_gun(.Gatling, GunPath { one: 0, two: 0, three: 1 })
     crowd(mut plain, aside, MANY)
     crowd(mut bounces, aside, MANY)
     holds(mut plain, PULLS, 60)
     holds(mut bounces, PULLS, 60)
     assert left_of(plain, 1) == MANY && left_of(bounces, 1) < MANY
     // Crits hurt those around.
-    let bursts = at_gun(.Gatling, Path { one: 0, two: 2, three: 0 })
+    let bursts = at_gun(.Gatling, GunPath { one: 0, two: 2, three: 0 })
     for _i in 0..5u64 { bursts.guns[0].stats.raise(2) }
     crowd(mut bursts, [Spot { x: 30.0, y: 0.0 }, Spot { x: 30.0, y: 7.0 }], MANY)
     holds(mut bursts, PULLS, 60)
     assert left_of(bursts, 1) < MANY
     // Through one, to the one behind it
-    let through = at_gun(.Gatling, NO_PATH)
+    let through = at_gun(.Gatling, NO_GUN_PATH)
     through.guns[0].stats.raise(5)
     let behind: Vec<Spot> = [Spot { x: 20.0, y: 0.0 }, Spot { x: 40.0, y: 0.0 }]
-    let stops = at_gun(.Gatling, NO_PATH)
+    let stops = at_gun(.Gatling, NO_GUN_PATH)
     crowd(mut through, behind, MANY)
     crowd(mut stops, behind, MANY)
     holds(mut through, PULLS, 50)
     holds(mut stops, PULLS, 50)
     assert left_of(through, 1) < MANY && left_of(stops, 1) == MANY && left_of(through, 0) == left_of(stops, 0)
-    let shredder = at_gun(.Gatling, Path { one: 3, two: 3, three: 2, is_full: true })
+    let shredder = at_gun(.Gatling, GunPath { one: 3, two: 3, three: 2, is_full: true })
     crowd(mut shredder, [Spot { x: 30.0, y: 0.0 }], MANY)
     holds(mut shredder, PULLS, 400)
     assert shredder.guns[0].heat == 0 && shredder.guns[0].frenzy > 50
@@ -113,24 +113,24 @@ test "the Gatling: crits get likelier on one target, crits go off, rounds bounce
 
 test "the rail gun: each it goes through adds damage, weak spots, more shots for a charge, and the lance comes back" {
     let row: Vec<Spot> = [Spot { x: 20.0, y: 2.0 }, Spot { x: 30.0, y: 2.0 }, Spot { x: 40.0, y: 2.0 }, Spot { x: 200.0, y: 2.0 }]
-    let once = at_gun(.Rail, NO_PATH)
+    let once = at_gun(.Rail, NO_GUN_PATH)
     crowd(mut once, row, MANY)
     holds(mut once, PULLS, 60)
     let plain = MANY - left_of(once, 0)
     assert plain > 0 && left_of(once, 2) == left_of(once, 0) && left_of(once, 3) == MANY
-    let skewer = at_gun(.Rail, Path { one: 2, two: 0, three: 0 })
+    let skewer = at_gun(.Rail, GunPath { one: 2, two: 0, three: 0 })
     crowd(mut skewer, row, MANY)
     holds(mut skewer, PULLS, 60)
     assert MANY - left_of(skewer, 0) == plain && MANY - left_of(skewer, 1) == plain * 150 / 100 && MANY - left_of(skewer, 2) == plain * 2
-    let weak = at_gun(.Rail, Path { one: 0, two: 1, three: 0 })
+    let weak = at_gun(.Rail, GunPath { one: 0, two: 1, three: 0 })
     crowd(mut weak, [Spot { x: 20.0, y: 0.0 }, Spot { x: 30.0, y: 2.0 }], MANY)
     holds(mut weak, PULLS, 60)
     assert MANY - left_of(weak, 0) == (MANY - left_of(weak, 1)) * 2
-    let twice = at_gun(.Rail, Path { one: 0, two: 0, three: 1 })
+    let twice = at_gun(.Rail, GunPath { one: 0, two: 0, three: 1 })
     crowd(mut twice, row, MANY)
     holds(mut twice, PULLS, 66)
     assert MANY - left_of(twice, 0) >= plain * 2
-    let lance = at_gun(.Rail, Path { one: 0, two: 0, three: 0, is_full: true })
+    let lance = at_gun(.Rail, GunPath { one: 0, two: 0, three: 0, is_full: true })
     crowd(mut lance, row, MANY)
     holds(mut lance, PULLS, 47)
     let first = left_of(lance, 3)
@@ -141,27 +141,27 @@ test "the rail gun: each it goes through adds damage, weak spots, more shots for
 test "lightning: more jumps, shocked ones take more from every gun and can't move, and the tempest goes on from the dead" {
     let row: Vec<Spot> = []
     for i in 0..8u64 { row.push(Spot { x: 25.0 + i.to_f64() * 9.0, y: 0.0 }) }
-    let plain = at_gun(.Lightning, NO_PATH)
+    let plain = at_gun(.Lightning, NO_GUN_PATH)
     crowd(mut plain, row, MANY)
     holds(mut plain, PULLS, 30)
     assert left_of(plain, 2) < MANY && left_of(plain, 3) == MANY
-    let forks = at_gun(.Lightning, Path { one: 2, two: 0, three: 0 })
+    let forks = at_gun(.Lightning, GunPath { one: 2, two: 0, three: 0 })
     crowd(mut forks, row, MANY)
     holds(mut forks, PULLS, 30)
     assert left_of(forks, 6) < MANY && left_of(forks, 7) == MANY
-    let shocks = at_gun(.Lightning, Path { one: 0, two: 2, three: 0 })
+    let shocks = at_gun(.Lightning, GunPath { one: 0, two: 2, three: 0 })
     crowd(mut shocks, row, MANY)
     holds(mut shocks, PULLS, 30)
     assert shocks.swarm[0].woe.weakness() == 100 + 2 * CONDUCTS
     let was = shocks.swarm[0].hull
     shocks.hurt(0, 100)
     assert was - shocks.swarm[0].hull == 140
-    let stuns = at_gun(.Lightning, Path { one: 0, two: 0, three: 1 })
+    let stuns = at_gun(.Lightning, GunPath { one: 0, two: 0, three: 1 })
     crowd(mut stuns, row, MANY)
     holds(mut stuns, PULLS, 15)
     assert stuns.swarm.any({ one => one.woe.speed() == 0.0 })
     // The first dies, and those at its sides get it, further away than the bolt goes by itself.
-    let tempest = at_gun(.Lightning, Path { one: 0, two: 0, three: 0, is_full: true })
+    let tempest = at_gun(.Lightning, GunPath { one: 0, two: 0, three: 0, is_full: true })
     crowd(mut tempest, row, 100)
     holds(mut tempest, PULLS, 12)
     assert tempest.score.kills == 8
@@ -169,11 +169,11 @@ test "lightning: more jumps, shocked ones take more from every gun and can't mov
 
 test "flames: more of them on one, they spread when someone dies, slow down, and the furnace is all around the ship" {
     let near: Vec<Spot> = [Spot { x: 20.0, y: 0.0 }]
-    let plain = at_gun(.Flame, NO_PATH)
+    let plain = at_gun(.Flame, NO_GUN_PATH)
     crowd(mut plain, near, MANY)
     holds(mut plain, PULLS, 60)
     assert plain.swarm[0].woe.fires == 1 && plain.swarm[0].woe.speed() == 1.0
-    let sticks = at_gun(.Flame, Path { one: 2, two: 0, three: 1 })
+    let sticks = at_gun(.Flame, GunPath { one: 2, two: 0, three: 1 })
     crowd(mut sticks, near, MANY)
     holds(mut sticks, PULLS, 60)
     assert sticks.swarm[0].woe.fires == 7 && sticks.swarm[0].woe.speed() < 0.6
@@ -184,12 +184,12 @@ test "flames: more of them on one, they spread when someone dies, slow down, and
     holds(mut sticks, WORKS, 60)
     assert sticks.swarm[0].woe.burn == 0 && sticks.swarm[0].woe.speed() == 1.0
     // One burns to death next to another that no flame gets to.
-    let spreads = at_gun(.Flame, Path { one: 0, two: 1, three: 0 })
+    let spreads = at_gun(.Flame, GunPath { one: 0, two: 1, three: 0 })
     crowd(mut spreads, [Spot { x: 30.0, y: 0.0 }, Spot { x: 42.0, y: 0.0 }], 500)
     holds(mut spreads, PULLS, 60)
     assert left_of(spreads, 0) == 0 && left_of(spreads, 1) < 500
     // Behind the ship, below it, where it doesn't point
-    let furnace = at_gun(.Flame, Path { one: 0, two: 0, three: 0, is_full: true })
+    let furnace = at_gun(.Flame, GunPath { one: 0, two: 0, three: 0, is_full: true })
     crowd(mut furnace, [Spot { x: -40.0, y: 0.0 }], MANY)
     holds(mut furnace, PULLS, 40)
     assert left_of(furnace, 0) < MANY
@@ -338,7 +338,7 @@ test "cards: the first ones choose the guns, then there is one for each weapon, 
             if n < 2 { assert card / 1000 == n } else { assert card / 1000 == i }
             if card % 100 != FULL_CARD { continue }
             let steps = if i == CANNON_CARD { s.cannon.steps() } else { s.guns[i].path().steps() }
-            assert steps >= FULL_AFTER && !(if i == CANNON_CARD { s.cannon.is_full } else { s.guns[i].path().is_full })
+            assert steps >= FULL_GUN_AFTER && !(if i == CANNON_CARD { s.cannon.is_full } else { s.guns[i].path().is_full })
             full += 1
         }
         s.take_gun_card(cards[pick(random % 65_536 + n, 5, 3)])

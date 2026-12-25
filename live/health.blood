@@ -20,6 +20,7 @@ pub fn Space.is_shielded(mut s: Space) -> bool {
     if s.fit.up == 0 { return false }
     s.fit.up -= 1
     s.fit.charge = 0
+    if s.fit.up == 0 && s.fit.has(SHOCKWAVE) { s.push_away() }
     true
 }
 
@@ -27,6 +28,6 @@ pub fn Space.repair(mut s: Space) {
     if s.time % MENDS != 0 { return }
     let .Some(i) = worker_at(s.bodies, REPAIR) else { return }
     let before = s.hull
-    s.mend(1)
+    s.mend(s.fit.mending())
     s.credit(s.bodies[i].id, .Mend, s.hull - before)
 }

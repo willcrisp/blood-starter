@@ -17,10 +17,12 @@ export const SIGNS = {
   fire: "M12 2.5c1 4 6 6 6 11.5a6 6 0 0 1-12 0c0-2.5 1.2-4 2.5-5.3c.4 1.6 1.2 2.4 2 2.8c-.6-3.5.2-6.5 1.5-9zM12 20a2.6 2.6 0 0 1-2.6-2.6c0-1.5 1.6-2.2 2.6-3.9c1 1.7 2.6 2.4 2.6 3.9a2.6 2.6 0 0 1-2.6 2.6z",
   crate: "M4 7.5l8-4 8 4v9l-8 4-8-4zM4 7.5l8 4 8-4M12 11.5v9",
   reload: "M19.5 12a7.5 7.5 0 1 1-2.4-5.5M17.5 2v5h-5",
+  throw: "M3 17c3-9 11-12 16-8M15 3.5l4.5 5.5-6.5 1.5M3 21h6",
+  dash: "M21 5l-9 7 9 7M14 5l-9 7 9 7M8 9l-6 3 6 3",
   leave: "M6 6l12 12M18 6 6 18",
 };
 /** What the button says, in one word. */
-export const WORDS = { steer: "Steer", gun: "Gun", cannon: "Cannon", bench: "Guns", shoot: "Shoot", take: "Take", drop: "Drop", repair: "Repair", spray: "Spray", reload: "Reload", leave: "Leave" };
+export const WORDS = { steer: "Steer", gun: "Gun", cannon: "Cannon", bench: "Guns", shoot: "Shoot", take: "Take", drop: "Drop", repair: "Repair", spray: "Spray", reload: "Reload", throw: "Throw", dash: "Dash", leave: "Leave" };
 
 /** So far the stick goes from its middle, in pixels, and less than this part of it counts as nothing. */
 const FAR = 52, STILL = 0.16;

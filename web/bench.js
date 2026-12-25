@@ -2,6 +2,7 @@
 //
 // W and S choose the gun, and A and D what it is. With a mouse or a finger, one touches it.
 
+import { FULL_AFTER } from "./gun-cards.js";
 import { MAKES } from "./guns.js";
 import { el } from "./kit.js";
 
@@ -12,8 +13,8 @@ function looksOf(make, grade) {
   const barrels = (y, high) => `url(gun-barrels.webp) -2.5% ${y}% / 600% ${high}% no-repeat`;
   return make ? body : [...(grade === 2 ? [barrels(23, 59), barrels(77, 59)] : [barrels(50, 79)]), body].join();
 }
-/** After so many steps on its path, a gun changes, and after so many, it can get to full power: `CHANGES` and `FULL_AFTER` in Blood. */
-const CHANGES = 3, FULL_AFTER = 8;
+/** After so many steps on its path, a gun changes: `CHANGES` in Blood. */
+const CHANGES = 3;
 /** So long, in milliseconds, a choice is said, so that it can't get lost. */
 const SAYS = 300;
 

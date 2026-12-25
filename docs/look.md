@@ -93,6 +93,10 @@ The ship has its roof off. The ship and the mechs are pictures from straight abo
 
 Each post has a view of its own: on foot one sees the deck, and at the wheel and the guns the whole ship with much space around it, more the faster it flies. Nothing is ever hidden from who shoots. A thin line with a mark at its end says where a gun points and how far it reaches, and it gets warmer as the gun does.
 
+**A crate is on a shoulder**, beside the head, so that one still sees who it is. Whoever has it sees a thin dashed line to where it would land. In the air it is larger, turns, and its shadow falls further away.
+
+**The vote** is three dark steel cards with a sign, a name and one line. The picture behind them stands still and gets darker. Who voted for what is on that card with a name and a dot in their color, a bar gets shorter for the time, and what won stays for 3, 2, 1. A card worth twice as much has a warm border and ×2, and the last one of a path glows red.
+
 ## The map
 
 `web/map.js` draws it over the whole screen, for whoever presses M, and one can go on with what one does. It is empty and dark: the storm, our ship, and a mark with a name for each thing worth knowing. What is after us is red, and what waits is bone.
@@ -117,7 +121,8 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 | `rail`, `bolt`, `boom`, `echo`, `hit` | A shot of the rail gun, a strike of lightning like that of a Tesla coil, the main cannon, a Gatling that stops, and something that hits the hull |
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
-| `built`, `held` | A crate was opened, and the shields stopped a shell |
+| `built`, `held` | An upgrade was chosen, and the shields stopped a shell |
+| `cards`, `tick`, `toss`, `wave` | Three cards come out of a crate, a vote or one of the last seconds, someone throws a crate, and the shields break with a shockwave |
 | `hum`, `engine`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust`, `weld` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the storm once it is near, the engines as they burn, and someone who repairs |
 
 ## Colors of the page
@@ -152,7 +157,10 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `.shout` | Large letters in worn paint. The filter is slow, so never on something that moves |
 | `.crew` | Everyone in the lobby, as their mech with their name below. Who is new drops in |
 | `.back` | The way back to a run that is still there, above the crew in the lobby. While it shows, Rejoin is the warm button, and Start isn't |
+| `.ships` | The two ships in the lobby, from above and as large as they are next to each other. The one that flies has an edge in bone, and the one that isn't there yet lies in the dark and says so |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
+| `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
+| `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. The lobby's button for it has the points to beat |
 | `--stars` | A few stars, as a background |
 
 What is outside of a plate's outline is cut off, so shadows and outlines don't show there. The focus is a pale edge instead.

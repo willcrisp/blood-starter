@@ -34,7 +34,7 @@ priv fn Space.card_for(s: Space, weapon: u64, n: u64) -> u64 {
     let base = weapon * 1000 + number_of_make(make) * 100
     let steps = if is_cannon { s.cannon.steps() } else { s.guns[weapon].path().steps() }
     let is_full = if is_cannon { s.cannon.is_full } else { s.guns[weapon].path().is_full }
-    if steps >= FULL_AFTER && !is_full && pick(seed, 710 + weapon, 100) < FULL_CHANCE { return base + FULL_CARD }
+    if steps >= FULL_GUN_AFTER && !is_full && pick(seed, 710 + weapon, 100) < FULL_CHANCE { return base + FULL_CARD }
     if pick(seed, 720 + weapon, 100) < OWN_CHANCE + OWN_CHANCE_MORE * s.score.bosses {
         // The cannon doesn't turn faster than at the last step.
         if is_cannon { return base + OWN_CARD + (if s.cannon.turning < TURN_STEPS { pick(seed, 730, 5) } else { 1 + pick(seed, 730, 4) }) }
