@@ -69,11 +69,14 @@ Each family has a color of its own, and a shape that can be told from the others
 | Our shells | Bone, with a thin trail. Those of the main cannon are large and nearly white, with a warm glow |
 | Theirs | `#ff4258`, with a thicker trail. They always go off on the outside of the hull, where a ring closes in before. Inside, that starts a fire now and then. Nothing else ever gets in |
 | A boss | It keeps its distance, so that whoever shoots sees all of it with space around it. Its name and bar are at the top, and when it is off the screen, an arrow at the edge says where it is |
-| A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember |
+| A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember. Skiffs are ochre splinters that never stop. A shieldback pushes a grey wall ahead of it, and only its back glows. Clingers are pale and all hooks, and hang at the bow and the stern. The brood is a large sack of glowing eggs |
+| Scrap | Bent pieces of plates in a warm glow, larger the more there is. It lies still until the ship is near, and then rushes in. It fills a thin ember bar below the one in bone, with the ship's level next to it |
 | A hit | White for a moment, then a torn cloud of fire that cools to ember and dark smoke. It flies off, away from the hull, with sparks, and pieces of plates that tumble on into space. The ship gets one knock the other way. The hull stays black there for a while, and glows in its cracks at first. `web/damage.js` draws it, and all else that blows up |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
 | Fire | Tongues of flame that lick up and away, whitest at their root, with sparks and thin dark smoke, and it lights the floor around it. It starts as a few embers, and creeps on to the floor next to it. Where it was, the floor stays black for a while, with cracks that still glow. Foam turns its smoke white |
-| Foam | White and soft. It lies on the floor for a while. A thin white line around an extinguisher shows how much is left, red when that is little |
+| A post that burns | Its ring is gone, and a flame in ember blinks there. Whoever is at a post and sees the ship from far away gets that flame for one fire in each room. The end of the ship's bar glows and blinks as long as anything burns |
+| Foam | White and soft. It lies on the floor for a while. A thin white line around an extinguisher shows how much is left, red when that is little. Free places in the rack have a drop in them, brighter for whoever carries one |
+| Repair | White-hot sparks at the station in the engine room, and outside at the oldest mark on the hull, which goes sooner. The end of the bar is white meanwhile |
 | The storm | See below |
 
 **The storm** is beautiful and far too large, and the ship is in the calm in its middle. It is the only violet light in the game, so that nobody takes it for a weak spot. `web/storm.js` draws it.
@@ -90,6 +93,10 @@ The ship has its roof off. The ship and the mechs are pictures from straight abo
 **What can be used has a ring in bone around it, and nothing else has.** Consoles, screens, boxes and the reactor are only there to be looked at, so they never get one. The ring is brighter when hands reach it. In it is a sign: a wheel, crosshairs, a wrench. On a computer, the key for it is above, with one word. The signs are `SIGNS` in `web/use.js`.
 
 Each post has a view of its own: on foot one sees the deck, and at the wheel and the guns the whole ship with much space around it, more the faster it flies. Nothing is ever hidden from who shoots. A thin line with a mark at its end says where a gun points and how far it reaches, and it gets warmer as the gun does.
+
+**A crate is on a shoulder**, beside the head, so that one still sees who it is. Whoever has it sees a thin dashed line to where it would land. In the air it is larger, turns, and its shadow falls further away.
+
+**The vote** is three dark steel cards with a sign, a name and one line. The picture behind them stands still and gets darker. Who voted for what is on that card with a name and a dot in their color, a bar gets shorter for the time, and what won stays for 3, 2, 1. A card worth twice as much has a warm border and ×2, and the last one of a path glows red.
 
 ## The map
 
@@ -115,8 +122,9 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 | `rail`, `bolt`, `boom`, `echo`, `hit` | A shot of the rail gun, a strike of lightning like that of a Tesla coil, the main cannon, a Gatling that stops, and something that hits the hull |
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
-| `built`, `held` | A crate was opened, and the shields stopped a shell |
-| `hum`, `engine`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the storm once it is near, and the engines as they burn |
+| `built`, `held` | An upgrade was chosen, and the shields stopped a shell |
+| `cards`, `tick`, `toss`, `wave` | Three cards come out of a crate, a vote or one of the last seconds, someone throws a crate, and the shields break with a shockwave |
+| `hum`, `engine`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust`, `weld` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the storm once it is near, the engines as they burn, and someone who repairs |
 
 ## Colors of the page
 
@@ -150,7 +158,10 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `.shout` | Large letters in worn paint. The filter is slow, so never on something that moves |
 | `.crew` | Everyone in the lobby, as their mech with their name below. Who is new drops in |
 | `.back` | The way back to a run that is still there, above the crew in the lobby. While it shows, Rejoin is the warm button, and Start isn't |
+| `.ships` | The two ships in the lobby, from above and as large as they are next to each other. The one that flies has an edge in bone, and the one that isn't there yet lies in the dark and says so |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
+| `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
+| `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. The lobby's button for it has the points to beat |
 | `--stars` | A few stars, as a background |
 
 What is outside of a plate's outline is cut off, so shadows and outlines don't show there. The focus is a pale edge instead.

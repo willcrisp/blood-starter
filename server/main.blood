@@ -53,6 +53,8 @@ priv struct Server {
     is_dev: bool
     /// The folder where runs are saved, or nothing.
     data: str
+    /// The best runs there ever were. Also a file in `data`.
+    board: live.Board
 }
 
 priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
@@ -87,7 +89,7 @@ priv fn Client.dismiss(mut c: Client, why: str) {
 priv fn Server.share(mut s: Server) {
     let news: Vec<(str, std.bytes.Bytes)> = []
     s.rooms.for_each_mut { code, mut room =>
-        if room.is_new { news.push((code.clone(), frame(.Room { round: room.round, is_started: room.is_started, people: room.people.clone() }))) }
+        if room.is_new { news.push((code.clone(), frame(.Room { round: room.round, is_started: room.is_started, people: room.people.clone(), tally: room.tally.clone() }))) }
         room.is_new = false
     }
     if news.len() == 0 { return }
@@ -95,8 +97,13 @@ priv fn Server.share(mut s: Server) {
 }
 
 /// Lets a moment pass, and sends everyone where the others are now.
-priv fn Server.tick(mut s: Server) {
-    s.rooms.for_each_mut { _, mut room => room.tick() }
+priv fn Server.tick(mut s: Server) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+    let over: Vec<str> = []
+    s.rooms.for_each_mut { code, mut room =>
+        room.tick()
+        if !room.is_told { over.push(code.clone()) }
+    }
+    for code in over { s.count(code) }
     show(mut s.clients, s.rooms)
 }
 
@@ -156,6 +163,40 @@ priv fn Server.make_room(mut s: Server) needs { std.sys.Fs } {
     }
 }
 
+// ---- The best runs ----
+
+/// No room can have this name, because of the `_`.
+const BEST: str = "best_runs.json"
+
+/// A run is over. If it is one of the best, it goes on the board, and its crew hears its place together with the scoreboard.
+priv fn Server.count(mut s: Server, code: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
+    let tally: Option<live.Tally> = .None
+    let _ = s.rooms.modify(code.clone(), { mut r =>
+        r.is_told = true
+        tally = r.tally.clone()
+    })
+    let .Some(it) = tally else { return }
+    let place = s.board.add(it, (std.num.max(std.sys.Clock.wall().ns, 0) / 1_000_000_000).to_u64())
+    if place == 0 { return }
+    it.place = place
+    let _ = s.rooms.modify(code.clone(), { mut r => r.tally = .Some(it.clone()) })
+    if s.data == "" { return }
+    if (try std.sys.Fs.write_atomic(std.path.join(s.data, BEST), s.board.text())) is .Err(err) { log("Can't save the best runs: ${std.text.show(err)}") }
+}
+
+/// Reads the best runs. If the file makes no sense, it is kept under another name, so that nothing is lost for good.
+priv fn Server.load_board(mut s: Server) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let path = std.path.join(s.data, BEST)
+    if s.data == "" || !std.sys.Fs.exists(path)? { return }
+    let text: Option<str> = (try std.sys.Fs.read_text(path)).ok()
+    if live.read_board(text ?? "") is .Some(board) {
+        s.board = move board
+        return
+    }
+    log("The file with the best runs makes no sense. It is kept as $BEST.old")
+    let _ = std.sys.Fs.copy_file(path, "$path.old")?
+}
+
 // ---- Runs on the disk ----
 
 const SAVED: str = ".json"
@@ -192,6 +233,7 @@ priv fn Server.unsave(s: Server, code: str) needs { std.sys.Fs } { if s.data != 
 priv fn Server.load(mut s: Server, now: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     if s.data == "" { return }
     std.sys.Fs.make_dir_all(s.data)?
+    s.load_board()?
     let n: u64 = 0
     for entry in std.sys.Fs.list(s.data)? {
         if entry.hidden || !entry.name.ends_with(SAVED) { continue }
@@ -280,6 +322,7 @@ priv fn Server.request(mut s: Server, mut c: Client) needs { std.sys.Clock, std.
                     if http.write_websocket_upgrade(mut c.outbox, key, "", date) { c.stage = .Live } else { answer(mut c.outbox, 400, "The key is missing.\n", date) }
                 }
                 .Game { code } => answer_json(mut c.outbox, s.game(code), date)
+                .Best => answer_json(mut c.outbox, s.board.text(), date)
             }
         }
     }
@@ -486,7 +529,7 @@ priv fn serve(address: str, web: str, data: str, is_dev: bool)
     let files = try { read_files(web)? } catch {
         _ => fail Trouble { why: "The page isn't in the folder \"$web\". Run scripts/build.sh first." }
     }
-    let s = Server { clients: Map.new(), rooms: Map.new(), files: move files, web: web.clone(), is_dev, data: data.clone() }
+    let s = Server { clients: Map.new(), rooms: Map.new(), files: move files, web: web.clone(), is_dev, data: data.clone(), board: live.Board.new() }
     // Better a game that forgets than none.
     if (try s.load(now_ms())) is .Err(err) {
         log("Runs are not saved. The folder \"$data\" can't be used: ${std.text.show(err)}")

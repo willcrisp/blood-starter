@@ -13,6 +13,8 @@ pub enum Kind { Raider, Sentinel, Nest, Maw, Leviathan }
 pub struct Boss {
     pub id: u64, pub kind: Kind, pub is_timed: bool, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub angle: f64, pub hull: u64, pub most: u64
     pub load: u64, pub volley: bool, pub is_awake: bool, pub burns: u64, pub home: Spot, pub crates: u64
+    /// For how many moments it has been after us.
+    pub seen: u64 = 0
 }
 
 /// What a kind is like: `long` and `deep` say how far it reaches from `mid`, which is on the line from its tail to its head, and `heat` is its warm spot, `hot` wide. All of it counts from what it turns
@@ -107,11 +109,13 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             if b.burns >= BURNS {
                 crates += b.crates
                 s.scatter(b.x, b.y, if b.is_timed { 60 } else { 30 })
-                s.score.bosses += 1
+                s.score.beat(b.is_timed, b.seen)
+                s.feast()
                 // That was the one that kept us here.
                 if b.kind == .Leviathan && b.is_timed { s.over = std.num.max(s.over, 1) }
             }
         } else if b.is_awake {
+            b.seen += 1
             let to = b.station(ship, s.time)
             b.fly(to, ship.vx, ship.vy)
             if build_of(b.kind).looks { b.look(ship.x - b.x, ship.y - b.y) } else { b.look(ship.y - b.y, b.x - ship.x) }
@@ -151,7 +155,9 @@ pub fn Boss.is_there(b: Boss) -> bool { b.hull > 0 }
 
 /// Takes damage from one, in hundredths of a hit, and wakes it up.
 pub fn Space.wound(mut s: Space, k: u64, damage: u64) {
-    s.bosses[k].hull -= std.num.min(s.bosses[k].hull, damage)
+    let less = std.num.min(s.bosses[k].hull, damage)
+    s.bosses[k].hull -= less
+    s.drink(less)
     s.bosses[k].is_awake = true
 }
 

@@ -71,7 +71,7 @@ test "a mine drifts, takes from the hull unless shields hold, and blows up other
     only_these(mut s, 200)
     assert s.swarm.len() == 0 && s.hull == HULL - bite_at(.Mine, 3 * MINUTE) && s.score.kills == 0 && s.scraps.len() == 0 && s.find(SHIP).vy > 1.0
     let it = still_at(3)
-    it.fit.shield = 1
+    it.fit.steps[SHIELD] = 1
     it.fit.up = 1
     put_small(mut it, .Mine, 38.0, -10.0)
     only_these(mut it, 60)

@@ -1,11 +1,22 @@
 // Crates, the three stations where they go, and the extinguishers with their foam. The rules are in `live/crates.blood` and `live/fire.blood`.
 
 import { isStill, load, turn } from "./paint.js";
-import { DEEP, DROPS, WIDE, isOpen, roomAt } from "./ship.js";
+import { DEEP, DROPS, RACK, WIDE, isOpen, roomAt } from "./ship.js";
 
 const CRATE_PICTURE = { picture: load("crate.webp"), wide: 2 }, CAN_PICTURE = { picture: load("extinguisher.webp"), wide: 2 };
 /** Foam: how fast it flies, how long, how long it lies on the floor, in seconds, and how much of it there is at most. */
 const FOAM = { speed: 17, flies: 0.33, lies: 6, most: 700, each: 0.011 };
+
+/** The same as `THROWN` and `FLIGHT` in live/crates.blood, and `THROWING` in live/fit.blood. */
+const FLIGHT = { speed: 21, moments: 11 }, THROWING = 13;
+/** Where a crate comes down that someone throws one way, as far as nothing is in between. */
+export function landing({ x, y, vx, vy }, way, { steps }) {
+  const seconds = FLIGHT.moments * 0.05, fast = FLIGHT.speed * (1 + 0.25 * steps[THROWING]), dx = (vx / 2 + Math.cos(way) * fast) * seconds, dy = (vy / 2 + Math.sin(way) * fast) * seconds;
+  let part = 1;
+  while (part > 0.1 && !isOpen({ x, y }, { x: x + dx * part, y: y + dy * part })) part -= 0.1;
+  const inside = (at, size) => Math.max(0.8, Math.min(size - 0.8, at));
+  return { x: inside(x + dx * part, WIDE), y: inside(y + dy * part, DEEP) };
+}
 
 /** What `put_crates` in Blood says: how many ever came on board, and how many were opened. */
 export const readCrates = (next) => ({ made: next(), opened: next() });
@@ -32,14 +43,81 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
     }
   }
 
+  /** How each crate is drawn: `{ x, y }` is how far from where it is, `size`, `turn`, how high it is, from 0 to 1, and when it began to fly. */
+  const looks = new Map();
+  /** Moves one onto the shoulder of whoever has it, up into the air, or down again. Call it once in a frame, before it is drawn. */
+  function moveCrate(it, holder, wayOf, now, seconds) {
+    const look = looks.get(it.id) ?? { x: 0, y: 0, size: 1, turn: 0, up: 0, flyAt: 0, atX: it.x, atY: it.y }, part = 1 - Math.exp(-16 * seconds), way = holder && wayOf(holder);
+    looks.set(it.id, look);
+    // In the rules, it is with them at once. Here it takes a moment.
+    const jumpX = look.atX - it.x, jumpY = look.atY - it.y;
+    if (Boolean(holder) !== look.isUp && Math.hypot(jumpX, jumpY) < 4) [look.x, look.y] = [look.x + jumpX, look.y + jumpY];
+    [look.atX, look.atY, look.isUp] = [it.x, it.y, Boolean(holder)];
+    if (!it.load) look.flyAt = 0;
+    else look.flyAt ||= now - (FLIGHT.moments - it.load) * 50;
+    const flown = look.flyAt ? Math.min(1, (now - look.flyAt) / (FLIGHT.moments * 50)) : 0;
+    // On the right shoulder, a little to the back
+    const to = holder ? { x: Math.cos(way + 1.9) * 0.62, y: Math.sin(way + 1.9) * 0.62 } : { x: 0, y: 0 };
+    look.x += (to.x - look.x) * part;
+    look.y += (to.y - look.y) * part;
+    look.up += ((holder ? 0.55 : look.flyAt ? 0.55 + 0.45 * Math.sin(Math.PI * flown) : 0) - look.up) * part;
+    if (holder) look.turn = turn(look.turn, way, part);
+    else if (look.flyAt) look.turn += seconds * (isStill() ? 0 : 5);
+    // On the floor it comes to lie along the ship again, to whichever side is nearest.
+    else look.turn = turn(look.turn, Math.round(look.turn / (Math.PI / 2)) * (Math.PI / 2), part);
+  }
+  /** The free places in the rack. They call for whoever brings an extinguisher back. */
+  function drawRack(cans, isWanted) {
+    for (const { x, y } of RACK) {
+      if (cans.some((one) => Math.hypot(one.x - x, one.y - y) < 1)) continue;
+      c.fillStyle = "#050507a0";
+      c.beginPath();
+      c.arc(x, y, 0.85, 0, 7);
+      c.fill();
+      drawSign("spray", x, y, 1.05, isWanted ? "#fff" : "#eadccb60");
+      drawRing(x, y, 0.85, isWanted, isWanted);
+    }
+  }
+
   /** A crate. When it has just come through the hatch, it still slides in. */
   function drawCrate(it, now) {
-    const { picture, wide } = CRATE_PICTURE, { part, off } = roomAt(it) === 1 && it.isFree ? arriving(it, now) : { part: 1, off: 0 };
+    const { picture, wide } = CRATE_PICTURE, { part, off } = roomAt(it) === 1 && it.isFree ? arriving(it, now) : { part: 1, off: 0 }, look = looks.get(it.id) ?? { x: 0, y: 0, turn: 0, up: 0 };
     if (!picture.naturalWidth) return;
+    const x = it.x + look.x, y = it.y + look.y + off, size = wide * (1 + 0.32 * Math.max(0, look.up - 0.55) * 2 - 0.12 * Math.min(1, look.up / 0.55));
     c.save();
     c.globalAlpha = part && 1;
-    c.drawImage(picture, it.x - wide / 2, it.y + off - wide / 2, wide, wide);
+    // Its shadow falls further away the higher it is.
+    if (look.up > 0.03) {
+      c.fillStyle = "#04040a70";
+      c.translate(x + look.up * 0.5, y + look.up * 0.9);
+      c.rotate(look.turn);
+      c.fillRect(-size * 0.42, -size * 0.42, size * 0.84, size * 0.84);
+      c.rotate(-look.turn);
+      c.translate(-look.up * 0.5, -look.up * 0.9);
+    } else c.translate(x, y);
+    c.rotate(look.turn);
+    c.drawImage(picture, -size / 2, -size / 2, size, size);
     c.restore();
+  }
+
+  /** Where the crate on our shoulder would come down: a few dots, and a ring there. */
+  function drawAim(from, to) {
+    const far = Math.hypot(to.x - from.x, to.y - from.y);
+    if (far < 2) return;
+    c.fillStyle = "#eadccb";
+    for (let at = 2; at < far - 1; at += 1.1) {
+      c.globalAlpha = 0.25 + 0.45 * (at / far);
+      c.beginPath();
+      c.arc(from.x + ((to.x - from.x) * at) / far, from.y + ((to.y - from.y) * at) / far, 0.13, 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = 0.7;
+    c.lineWidth = 0.14;
+    c.strokeStyle = "#eadccb";
+    c.beginPath();
+    c.arc(to.x, to.y, 0.8, 0, 7);
+    c.stroke();
+    c.globalAlpha = 1;
   }
 
   /** How far each extinguisher is swung to the front of who sprays with it, from 0 to 1, and which way. Only the picture is: in the rules it still hangs in their hands. */
@@ -73,7 +151,8 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
       c.stroke();
     };
     line("#0b0c0fa0", 1);
-    if (it.breath > 0) line(it.breath < 0.25 ? "#ff4258" : "#eef4f8", it.breath);
+    // Also an empty one shows that it is.
+    line(it.breath < 0.25 ? "#ff4258" : "#eef4f8", Math.max(0.05, it.breath));
   }
 
   /** Foam in the air and on the floor. It is only there to be seen, so each page has its own: `{ x, y, vx, vy, age, size, isDown }`. */
@@ -131,5 +210,5 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
     c.globalAlpha = 1;
   }
 
-  return { drawStations, drawCrate, drawCan, moveFoam, drawFloorFoam, drawFlyingFoam };
+  return { drawStations, drawRack, moveCrate, drawCrate, drawAim, drawCan, moveFoam, drawFloorFoam, drawFlyingFoam };
 }

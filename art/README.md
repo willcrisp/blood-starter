@@ -120,7 +120,7 @@ These are seen from straight above, so they don't go through `iso.js` or `script
 
 ## NPCs and dangers
 
-`npcs/pieces.js` has the raider ship, the sentinel, the mine, the tick, the rock that bites, the leviathan, three plain asteroids, and the salvage that swarms sit around (`pod`, in the game `web/salvage.webp`). `npcs/kit.js` has the paints, the shapes and the light: the machine half is the ship's own, so that they look like one world.
+`npcs/pieces.js` has the raider ship, the sentinel, the mine, the tick, the skiff, the shieldback, the clinger, the brood, three pieces of scrap, the rock that bites, the leviathan, three plain asteroids, and the salvage that swarms sit around (`pod`, in the game `web/salvage.webp`). `npcs/kit.js` has the paints, the shapes and the light: the machine half is the ship's own, so that they look like one world.
 
 ```sh
 scripts/npcs.sh                     # all of them, into build/npcs/game

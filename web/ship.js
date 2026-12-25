@@ -18,11 +18,15 @@ export const STAIRS = { x: 42.5, y: 9.95, wide: 6.5, deep: 2.1, halfway: 45.75 }
 export const REPAIR = { x: 3.2, y: 11 }, REPAIR_DESK = { x: 0.8, y: 11 };
 /** Where crates go, in the order of `Station` in live/crates.blood, and where the word for each is on the floor. */
 export const DROPS = [{ x: 11.5, y: 11, name: "Ship", at: [11.5, 13.4] }, { x: 21.5, y: 17.5, name: "Guns", at: [21.5, 15.2] }, { x: 65.3, y: 14.3, name: "Crew", at: [65.3, 16.7] }];
+/** The places in the rack where extinguishers hang and fill up, `RACK` in live/ship.blood. */
+export const RACK = [{ x: 49.6, y: 1.8 }, { x: 51.7, y: 1.8 }, { x: 53.8, y: 1.8 }];
 export const REACTORS = [{ x: 5, y: 5 }, { x: 5, y: 17 }], CORE = 1.6, LIGHT = 7;
 /** The hatch in the hull, where crates come into the airlock. */
 export const HATCH = { x0: 19.1, x1: 23.9, long: 1600 };
 /** Where flames come out, `[x, y, half their width]`: from the engines, from the bow to brake, and from the upper side of the hull. The lower side is the same. */
 const ENGINES = [[-32.9, -4.1, 3.4], [-32.9, 26.1, 3.4], [-28, 7.5, 2.6], [-28, 14.5, 2.6]], BRAKES = [[103, 7.3, 0.9], [103, 14.7, 0.9]], SIDES = [[-10, -9, 1.2], [84, -1.2, 1.2]];
+/** Which of the upgrades is how many hits the shields stop. */
+const SHIELD_STEPS = 4;
 const SHIELD = { x: 35, long: 80, wide: 27 };
 /** Doors open by themselves and stop nobody, so only the page knows of them: the middle of each, and how far it goes to both sides. */
 const DOORS = [{ x: 14.5, y: 11, half: 3.5 }, { x: 56.5, y: 11, half: 3.5 }], DOOR = { picture: load("door.webp"), scale: 80, wide: 1, half: 3.5, opens: 5, hears: 30 };
@@ -266,7 +270,8 @@ export function ship(view, { halo }, { play, from }) {
   };
 
   /** The shields: a thin warm line around the ship for each shell that they stop, and one that grows while they charge for the next. Where something hits them, they light up. */
-  function drawShield({ up, shield, charge }, now) {
+  function drawShield({ up, steps, charge }, now) {
+    const shield = steps[SHIELD_STEPS];
     const line = (grow, from, to, color, thick) => {
       c.strokeStyle = color;
       c.lineWidth = Math.max(thick, 1.2 / view.scale);

@@ -23,6 +23,8 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     push_bosses(mut out, s)
     push_fires(mut out, s)
     push_crates(mut out, s)
+    push_vote(mut out, s)
+    push_n(mut out, s.waves)
     push_score(mut out, s)
 }
 
@@ -49,6 +51,8 @@ pub fn read_space(bytes: [u8], at: u64) -> Option<Space> {
     read_bosses(bytes, mut at, mut s)
     read_fires(bytes, mut at, mut s)
     read_crates(bytes, mut at, mut s)
+    read_vote(bytes, mut at, mut s)
+    s.waves = read_n(bytes, mut at)
     read_score(bytes, mut at, mut s)
     if at == bytes.len() { .Some(move s) } else { .None }
 }
@@ -65,6 +69,8 @@ pub fn put_space(mut out: std.bytes.Bytes, s: Space, f: Frame, passed: f64) {
     put_bosses(mut out, s, f)
     put_fires(mut out, s)
     put_crates(mut out, s)
+    put_vote(mut out, s)
+    put_n(mut out, s.waves)
     put_score(mut out, s)
 }
 
@@ -82,6 +88,7 @@ priv fn push_bodies(mut out: std.bytes.Bytes, s: Space) {
         push_part(mut out, b.vy, SPEEDS)
         push_push(mut out, b.push, b.is_up)
         push_n(mut out, (b.breath * 100.0 + 100.0).round().to_u64())
+        push_n(mut out, b.load)
     }
 }
 
@@ -117,6 +124,7 @@ priv fn read_bodies(bytes: [u8], mut at: u64, mut s: Space) {
         b.push = push.0
         b.is_up = push.1
         b.breath = (read_n(bytes, mut at).to_f64() - 100.0) / 100.0
+        b.load = read_n(bytes, mut at)
         s.bodies.push(b)
     }
     s.bodies.push(ship)

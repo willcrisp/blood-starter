@@ -1,58 +1,183 @@
-/// How good the ship itself has become in this run: its engines, its shields and its hull. Crates that go to the engine room raise them (`crates.blood`), and everyone else asks here how strong something is.
+/// How good the ship and its crew have become in this run. Crates that go to the engine room and to the helm raise one of the `UPGRADES` (`crates.blood`), and everyone else asks here how strong something is.
 /// What the guns can do is in `guns.blood`.
+///
+/// There are four paths: engines, shields, hull and crew. Each has a few things that get better a step at a time, and one more at its end, for a ship with `FULL_AFTER` steps on that path: at full power it can do something new.
+/// `web/upgrades.js` has the words for all of them.
 namespace live
 
-/// Moments until the shields can stop one more shell. `charge` is sent in two bytes.
-pub const CHARGE: u64 = 300
-/// So far each of them can go. It is sent in one byte.
-pub const STEPS_OF_FIT: u64 = 20
+/// So many things there are to make better. The numbers of the constants below are their places in `Fit.steps`, in the order of `UPGRADES` in `web/upgrades.js`.
+pub const UPGRADES: u64 = 17
+pub const TURNS: u64 = 0
+pub const PUSH_AHEAD: u64 = 1
+pub const MAGNET: u64 = 2
+pub const AFTERBURNER: u64 = 3
+pub const SHIELD: u64 = 4
+pub const RECHARGE: u64 = 5
+pub const SHOCKWAVE: u64 = 6
+pub const PLATES: u64 = 7
+pub const HEALING: u64 = 8
+pub const LIFESTEAL: u64 = 9
+pub const FEAST: u64 = 10
+pub const TWICE_BURNT: u64 = 11
+pub const RUNNING: u64 = 12
+pub const THROWING: u64 = 13
+pub const MENDING: u64 = 14
+pub const LONG_FOAM: u64 = 15
+pub const SPRINKLERS: u64 = 16
 
-@derive(Copy, std.Json)
+/// A path: the first of its upgrades, and its last, which is the one at full power.
+@derive(Copy)
+pub struct Path { pub first: u64, pub full: u64 }
+pub const PATHS: [Path; 4] = [Path { first: TURNS, full: AFTERBURNER }, Path { first: SHIELD, full: SHOCKWAVE }, Path { first: PLATES, full: TWICE_BURNT }, Path { first: RUNNING, full: SPRINKLERS }]
+/// So many steps on a path open its last one.
+pub const FULL_AFTER: u64 = 5
+/// Most have no end, but each is sent in one byte. A ship that turns too fast can't be steered, and people who run too fast can't be either.
+pub const MOST_STEPS: u64 = 200
+const MOST_TURNS: u64 = 5
+const MOST_RUNNING: u64 = 6
+
+/// How much charge the shields need to stop one more shell, and how much they get in a moment, and for each step of `RECHARGE`. So it takes 15 seconds at first.
+const CHARGE: u64 = 3000
+const CHARGES: u64 = 10
+const CHARGES_MORE: u64 = 4
+/// The afterburner burns for `DASH` moments, and can burn again `DASH_LOAD` after it began. Meanwhile it makes the ship so much faster in a second.
+pub const DASH: u64 = 14
+pub const DASH_LOAD: u64 = 160
+pub const DASH_THRUST: f64 = 75.0
+/// How much more hull each step of `PLATES` is, and what a beaten boss gives back for each step of `FEAST`.
+const PLATE: u64 = 150
+const MEAL: u64 = 150
+/// Moments for one bit of hull that heals, with one step.
+const HEALS: u64 = 20
+/// With one step, all our guns have to do so much damage for one bit of hull, and no more than `SIPS` of them come back in a moment.
+const SIP: u64 = 1500
+const SIPS: u64 = 3
+
+@derive(Copy)
 pub struct Fit {
-    /// How many steps each of them is up.
-    pub engines: u64
-    pub shield: u64
-    pub hull: u64
-    /// How many shells the shields stop now, and for how many moments they have been charging for the next one.
+    /// How many steps each of the `UPGRADES` is up.
+    pub steps: [u64; 17]
+    /// How many shells the shields stop now, and how far they are with the next one, up to `CHARGE`.
     pub up: u64
     pub charge: u64
+    /// Moments until the afterburner can burn again.
+    pub dash: u64
+    /// Damage that wasn't enough yet for one bit of hull.
+    pub sipped: u64
+    /// Whether the ship has already come back once (`TWICE_BURNT`).
+    pub is_burnt: bool
     /// The level of the whole ship, which comes from scrap (`scrap.blood`).
     pub level: u64 = 0
 }
 
-pub fn Fit.new() -> Fit { Fit { engines: 0, shield: 0, hull: 0, up: 0, charge: 0, level: 0 } }
+pub fn Fit.new() -> Fit { Fit { steps: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], up: 0, charge: 0, dash: 0, sipped: 0, is_burnt: false, level: 0 } }
 
-/// How much faster the engines make the ship in a second, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes take away in one.
-pub fn Fit.thrust(f: Fit) -> f64 { THRUST + 1.0 * f.engines.to_f64() }
-pub fn Fit.turn(f: Fit) -> f64 { TURNING + 0.05 * f.engines.to_f64() }
-pub fn Fit.swing(f: Fit) -> f64 { SWING + 0.05 * f.engines.to_f64() }
+priv fn Fit.part(f: Fit, upgrade: u64) -> f64 { f.steps[upgrade].to_f64() }
+pub fn Fit.has(f: Fit, upgrade: u64) -> bool { f.steps[upgrade] > 0 }
+
+/// So far one of them can go.
+pub fn most_steps(upgrade: u64) -> u64 {
+    if PATHS.any({ path => path.full == upgrade }) { return 1 }
+    if upgrade == TURNS { MOST_TURNS } else if upgrade == RUNNING { MOST_RUNNING } else { MOST_STEPS }
+}
+
+/// How many steps there are on a path, without its last one.
+pub fn Fit.on_path(f: Fit, path: Path) -> u64 {
+    let n: u64 = 0
+    for i in path.first..path.full { n += f.steps[i] }
+    n
+}
+
+/// Whether a card may offer it: it isn't as far as it goes, shields charge faster only once there are some, and what is at the end of a path comes only after the rest.
+pub fn Fit.is_open(f: Fit, upgrade: u64) -> bool {
+    if f.steps[upgrade] >= most_steps(upgrade) || upgrade == RECHARGE && f.steps[SHIELD] == 0 { return false }
+    for path in PATHS { if path.full == upgrade { return f.on_path(path) >= FULL_AFTER } }
+    true
+}
+
+/// How much faster the engines make the ship in a second, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes and the jets at the sides take away in one.
+pub fn Fit.thrust(f: Fit) -> f64 { THRUST * (1.0 + 0.2 * f.part(PUSH_AHEAD)) }
+pub fn Fit.turn(f: Fit) -> f64 { TURNING + 0.13 * f.part(TURNS) }
+pub fn Fit.swing(f: Fit) -> f64 { SWING + 0.3 * f.part(TURNS) }
 pub fn Fit.braking(f: Fit) -> f64 { f.thrust() }
+pub fn Fit.sideways(f: Fit) -> f64 { SIDEWAYS * (1.0 + 0.3 * f.part(PUSH_AHEAD)) }
+/// How many times as far away scrap can be to come to the ship.
+pub fn Fit.scrap_reach(f: Fit) -> f64 { 1.0 + 0.4 * f.part(MAGNET) }
 /// How much the hull can take.
-pub fn Fit.most_hull(f: Fit) -> u64 { HULL + 150 * f.hull + LEVEL_HULL * f.level }
-/// How much further away than at first scrap starts to come to us.
-pub fn Fit.scrap_reach(_f: Fit) -> f64 { 1.0 }
+pub fn Fit.most_hull(f: Fit) -> u64 { HULL + PLATE * f.steps[PLATES] + LEVEL_HULL * f.level }
+/// How many times as fast people run, throw crates and mend, and as long as one extinguisher lasts.
+pub fn Fit.running(f: Fit) -> f64 { 1.0 + 0.12 * f.part(RUNNING) }
+pub fn Fit.throwing(f: Fit) -> f64 { 1.0 + 0.25 * f.part(THROWING) }
+pub fn Fit.mending(f: Fit) -> u64 { 1 + f.steps[MENDING] }
+pub fn Fit.foam(f: Fit) -> u64 { 1 + f.steps[LONG_FOAM] }
+/// Whether the afterburner burns.
+pub fn Fit.is_dashing(f: Fit) -> bool { f.dash > DASH_LOAD - DASH }
 
-/// The shields charge, one shell after another.
-pub fn Fit.charge_up(mut f: Fit) {
-    if f.up >= f.shield { return }
-    f.charge += 1
-    if f.charge < CHARGE { return }
-    f.charge = 0
-    f.up += 1
+/// The crew has chosen it, so it is `more` steps better from now on. What is new works at once.
+pub fn Space.upgrade(mut s: Space, upgrade: u64, more: u64) {
+    let was = s.fit.steps[upgrade]
+    s.fit.steps[upgrade] = std.num.min(was + more, most_steps(upgrade))
+    let n = s.fit.steps[upgrade] - was
+    if upgrade == SHIELD { s.fit.up += n }
+    if upgrade == PLATES { s.mend(PLATE * n) }
+}
+
+/// All of it that goes on by itself: the shields charge, one shell after another, the hull heals, and the afterburner cools down.
+pub fn Space.keep_fit(mut s: Space) {
+    s.fit.dash -= std.num.min(s.fit.dash, 1)
+    if s.fit.up < s.fit.steps[SHIELD] {
+        s.fit.charge += CHARGES + CHARGES_MORE * s.fit.steps[RECHARGE]
+        if s.fit.charge >= CHARGE {
+            s.fit.charge = 0
+            s.fit.up += 1
+        }
+    }
+    // Spread over the moments, however many steps there are.
+    let n = s.fit.steps[HEALING]
+    s.mend((s.time + 1) * n / HEALS - s.time * n / HEALS)
+}
+
+/// Our guns did so much damage, in hundredths of a hit. With `LIFESTEAL`, a part of that comes back as hull.
+pub fn Space.drink(mut s: Space, damage: u64) {
+    if !s.fit.has(LIFESTEAL) || s.hull == 0 { return }
+    s.fit.sipped = std.num.min(s.fit.sipped + damage * s.fit.steps[LIFESTEAL], SIP * SIPS)
+}
+pub fn Space.sip(mut s: Space) {
+    s.mend(s.fit.sipped / SIP)
+    s.fit.sipped = s.fit.sipped % SIP
+}
+
+/// A boss is beaten.
+pub fn Space.feast(mut s: Space) { s.mend(MEAL * s.fit.steps[FEAST]) }
+
+/// There is nothing left of the hull. Once in a run, a ship that is `TWICE_BURNT` comes back with half of it, throws back all that is near, and has no fire left on board.
+pub fn Space.rise(mut s: Space) {
+    if s.hull > 0 || s.fit.is_burnt || !s.fit.has(TWICE_BURNT) { return }
+    s.fit.is_burnt = true
+    s.hull = s.fit.most_hull() / 2
+    s.fires = []
+    s.push_away()
 }
 
 priv fn push_fit(mut out: std.bytes.Bytes, s: Space) {
-    for n in [s.fit.engines, s.fit.shield, s.fit.hull, s.fit.up] { push_n(mut out, n) }
+    for i in 0..UPGRADES { push_n(mut out, s.fit.steps[i]) }
+    push_n(mut out, s.fit.up)
     push_nn(mut out, s.fit.charge)
+    push_n(mut out, s.fit.dash)
+    push_nn(mut out, s.fit.sipped)
+    push_flag(mut out, s.fit.is_burnt)
 }
 priv fn read_fit(bytes: [u8], mut at: u64, mut s: Space) {
-    s.fit.engines = read_n(bytes, mut at)
-    s.fit.shield = read_n(bytes, mut at)
-    s.fit.hull = read_n(bytes, mut at)
+    for i in 0..UPGRADES { s.fit.steps[i] = read_n(bytes, mut at) }
     s.fit.up = read_n(bytes, mut at)
     s.fit.charge = read_nn(bytes, mut at)
+    s.fit.dash = read_n(bytes, mut at)
+    s.fit.sipped = read_nn(bytes, mut at)
+    s.fit.is_burnt = read_flag(bytes, mut at)
 }
 priv fn put_fit(mut out: std.bytes.Bytes, s: Space) {
-    for n in [s.fit.engines, s.fit.shield, s.fit.hull, s.fit.up, s.fit.most_hull()] { put_n(mut out, n) }
+    for i in 0..UPGRADES { put_n(mut out, s.fit.steps[i]) }
+    for n in [s.fit.up, s.fit.most_hull(), s.fit.dash] { put_n(mut out, n) }
     put(mut out, s.fit.charge.to_f64() / CHARGE.to_f64())
+    put_flag(mut out, s.fit.is_burnt)
 }

@@ -1,5 +1,5 @@
 // The pictures around the game: the ship behind the lobby, the crew that waits in it, both endings, the name of the game, and the
-// icon of the tab. scripts/page-art.sh runs it, on a computer without a graphics card too. `ship` is the model of the Cinder with its roof on, and `mech` the one that mech/mech.js saves.
+// icon of the tab. scripts/page-art.sh runs it, on a computer without a graphics card too. `ship` is the model of the Ember with its roof on (that of the Cinder works too), and `mech` the one that mech/mech.js saves.
 const { out, ship, mech, what, samples = 48, scale = 1, font, colors = [] } = params;
 const linear = (hex) => [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 const { PI, hypot, acos, atan2, cos, sin, round } = Math;
@@ -41,6 +41,8 @@ if (what === 'ship' || what === 'through' || what === 'lost') {
   for (let i = 0; i < co.length; i += 3) { stern = Math.min(stern, co[i]); bow = Math.max(bow, co[i]); }
   /** A place around the ship: lengths of the ship from its middle, forward, to the left and up. */
   const long = bow - stern, around = ([x, y, z]) => [(stern + bow) / 2 + x * long, y * long, z * long];
+  // The Ember is short and broad. It needs more room at the sides, and its halves are nearer to each other.
+  const isShort = long < 200, room = isShort ? 0.78 : 1, part = isShort ? 0.55 : 1;
   const look = (from, to, lens) => { Object.assign(eye().data, { type: 'PERSP', lens, clip_end: 2000 }); aim(eye(), around(from), around(to)); };
   if (what === 'ship') {
     sun([-6, -9, 11], '#fff0de', 3.6, 0.06); sun([-12, 14, 3], '#8fb4ff', 1); sun([14, -6, 3], '#ffd2b0', 1.2, 0.2);
@@ -51,7 +53,7 @@ if (what === 'ship' || what === 'through' || what === 'lost') {
     sun([16, 9, 10], '#ffd9a0', 3.6, 0.1); sun([-6, -9, 13], '#fff0de', 1.5); sun([-12, -6, 5], '#8fb4ff', 1.2);
     skin('drive').get('Emission Color').default_value = [...linear('#ffc890'), 1];
     skin('drive').get('Emission Strength').default_value = 9;
-    look([-0.85, -0.26, 0.17], [-0.17, 0, 0], 40);
+    look([-0.85, -0.26, 0.17], [isShort ? -0.23 : -0.17, isShort ? 0.03 : 0, 0], 40 * room);
     await shoot('through', 1920, 1080);
   } else {
     // No light on, broken in two, with embers where it broke, and the light of the star that blew up on it
@@ -71,9 +73,9 @@ if (what === 'ship' || what === 'through' || what === 'lost') {
     };
     const fore = half('fore', faces.filter(isFore)), aft = half('aft', faces.filter((f) => !isFore(f)));
     D.objects.remove(whole);
-    fore.location = [13, -3, -4]; fore.rotation_euler = [0.22, 0.06, -0.05];
-    aft.location = [-4, 0.5, 0.5]; aft.rotation_euler = [-0.18, -0.06, 0.08];
-    look([0.95, -0.62, 0.34], [0.12, 0, -0.06], 38);
+    fore.location = [13 * part, -3 * part, -4 * part]; fore.rotation_euler = [0.22, 0.06, -0.05];
+    aft.location = [-4 * part, 0.5, 0.5]; aft.rotation_euler = [-0.18, -0.06, 0.08];
+    look([0.95, -0.62, 0.34], [0.12, 0, -0.06], 38 * room);
     await shoot('lost', 1920, 1080);
   }
 }
