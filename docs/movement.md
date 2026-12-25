@@ -72,9 +72,11 @@ is easy for whoever has never flown one. With hands off, it turns freely and fli
 **A ship that people walk around in**: places on board count from the ship's corner, so when it flies, nobody's place changes. What they feel is that they get faster the other way, by as much as the ship does (`fly`), and
 feet make up for it. Extinguishers and crates share the ship's speed and turn, so flying never moves them. For real they would slide aft, but then nothing stays where somebody put it. Only a hit, the kick of a gun or a person moves them. The ship is a body like the others, so it gets the same prediction and smoothing, but is sent exactly, as it can be anywhere.
 
-**Things that people hold** need no owner that somebody has to decide about. Whoever grabs and is near enough pulls with their arms, several at once if they like, and who holds a crate follows from where
+**Things that people hold** need no owner that somebody has to decide about. Whoever grabs and is near enough pulls an extinguisher with their arms, several at once if they like, and who holds it follows from where
 everyone is (`hold`). So a page knows it as soon as the server does, and a tug of war needs no rule of its own.
-Arms are a short rope (`keep`): when a wall stops the crate, whoever drags it is stopped too, and swings around it, but never loses it. Only somebody who bumps into them, or a blast, knocks it loose.
+Arms are a short rope (`keep`): when a wall stops the extinguisher, whoever drags it is stopped too, and swings around it, but never loses it. Only somebody who bumps into them, or a blast, knocks it loose.
+
+**Things on a shoulder**, the crates, have an owner instead (`haul`, in `live/crates.blood`), so nothing knocks them loose, and whoever has one runs as fast as without it. They are at the same place as that person, and the page only draws them beside the head. In the air, nothing but a wall stops them.
 
 **NPCs** should not be a surprise either. Two ways worked: let both sides work out what they do as part of `step`, as the swarm and the bosses do here (they go by the number of the moment and their own, see `pick`), or let the server decide half a second ahead and send it
 along.

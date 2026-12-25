@@ -1,7 +1,7 @@
 /// Crates: beaten bosses leave them, they come on board through the airlock, and someone lifts each onto their shoulder and runs with it to one of the three `DROPS`: in the engine room it is for the ship, at the workstation for the guns,
 /// and at the helm for the crew. One can also throw them, to someone else, who catches it with free hands, or right into a station.
 ///
-/// `Body.load` is all there is about it: for people, which crate is on their shoulder, and for a crate, for how many more moments it flies. What opens there is a `Vote`, in `vote.blood`.
+/// `Body.load` is all there is about it: for people, which crate is on their shoulder, and for a crate, for how many more moments it flies. A crate's `push.pick` is whoever had it last. What opens there is a `Vote`, in `vote.blood`.
 namespace live
 
 /// What a crate is for, in the order of `DROPS`.
@@ -92,6 +92,7 @@ pub fn haul(mut all: Vec<Body>, fit: Fit) {
         let .Some(k) = found else { continue }
         all[i].load = all[k].id - CRATE + 1
         all[k].load = 0
+        all[k].push.pick = if me.id < 256 { me.id.to_u8() } else { 0 }
     }
     ride(mut all)
 }
@@ -121,6 +122,8 @@ pub fn Space.deliver(mut s: Space) {
         for b in s.bodies { if is_crate(b.id) && far_from(b, DROPS[k]) < DROPPED { found = .Some(b.id) } }
         let .Some(id) = found else { continue }
         for b in mut s.bodies { if is_loaded(b) && crate_of(b) == id { b.load = 0 } }
+        // Whoever had it last brought it, also when it flew in.
+        s.credit(s.find(id).push.pick.to_u64(), .Crate, 1)
         s.bodies.retain { b => b.id != id }
         s.opened += 1
         s.open(if k == 0 { .Ship } else if k == 1 { .Guns } else { .Crew })

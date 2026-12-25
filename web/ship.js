@@ -18,6 +18,8 @@ export const STAIRS = { x: 42.5, y: 9.95, wide: 6.5, deep: 2.1, halfway: 45.75 }
 export const REPAIR = { x: 3.2, y: 11 }, REPAIR_DESK = { x: 0.8, y: 11 };
 /** Where crates go, in the order of `Station` in live/crates.blood, and where the word for each is on the floor. */
 export const DROPS = [{ x: 11.5, y: 11, name: "Ship", at: [11.5, 13.4] }, { x: 21.5, y: 17.5, name: "Guns", at: [21.5, 15.2] }, { x: 65.3, y: 14.3, name: "Crew", at: [65.3, 16.7] }];
+/** The places in the rack where extinguishers hang and fill up, `RACK` in live/ship.blood. */
+export const RACK = [{ x: 49.6, y: 1.8 }, { x: 51.7, y: 1.8 }, { x: 53.8, y: 1.8 }];
 export const REACTORS = [{ x: 5, y: 5 }, { x: 5, y: 17 }], CORE = 1.6, LIGHT = 7;
 /** The hatch in the hull, where crates come into the airlock. */
 export const HATCH = { x0: 19.1, x1: 23.9, long: 1600 };

@@ -352,3 +352,89 @@ test "a run that was saved goes on where it was, and everyone gets their place b
     r.space.over = 3
     assert load_room(r.save(3000), 5) is .None
 }
+
+test "whoever shoots, carries, repairs and puts out a fire gets the credit for it" {
+    let s = alone(GUNNERS[0])
+    s.bodies.push(resting(2, REPAIR.x, REPAIR.y))
+    s.hull = 500
+    for b in mut s.bodies { if b.id < SHIP { b.push = Push { x: 15, y: 15, grab: b.id == 1, work: true, pick: 0 } } }
+    let ship = s.find(SHIP)
+    for i in 0..200u64 {
+        // Right in front of the gun
+        let at = to_space(ship, GUNNERS[0].x, -40.0)
+        s.swarm = [Small { id: 1, breed: .Tick, x: at.x, y: at.y, vx: 0.0, vy: 0.0, hull: 1, does: .Fly, left: 0 }]
+        step(mut s)
+        ship = s.find(SHIP)
+        let _ = i
+    }
+    let .Some(one) = s.deed_of(1) else { assert false }
+    let .Some(two) = s.deed_of(2) else { assert false }
+    assert one.kills > 3 && one.kills == s.score.kills && one.mended == 0 && two.kills == 0 && two.mended > 50 && s.score.hand == 0
+    s.credit(0, .Kill, 5)
+    s.credit(SHIP, .Kill, 5)
+    assert s.score.deeds.len() == 2
+    // The faster a boss is beaten, the more it is worth, and a mini boss is worth half.
+    let score = Score.new()
+    score.beat(true, 0)
+    assert score.points() == 2 * BOSS_POINTS
+    score.beat(true, SLOW * 9)
+    score.beat(false, SLOW)
+    assert score.bosses == 3 && score.points() == 3 * BOSS_POINTS + BOSS_POINTS / 2
+}
+
+test "a run ends with a scoreboard of everyone who did something, also who left, and who comes back goes on counting" {
+    let r = Room.new()
+    let _ = r.join("Ann", "a")
+    let _ = r.join("Bob", "b")
+    let _ = r.join("Cleo", "c")
+    r.start()
+    // One that was saved before anyone counted
+    let text = r.save(5)
+    let old = text.replace(",\"scrap\":0,\"prizes\":0,\"hand\":0,\"deeds\":[]", "").replace("\"past\":[],", "")
+    assert old.len() + 50 < text.len() && load_room(old, 5) is .Some(_)
+    r.space.credit(1, .Kill, 3)
+    r.space.credit(2, .Kill, 7)
+    r.space.score.kills = 10
+    r.space.score.scrap = 4
+    r.leave(2)
+    r.leave(3)
+    // Bob is who he was. Cleo did nothing, so she is someone new.
+    assert r.join("Bobby", "b") == .Some(2) && r.join("Cleo", "c") == .Some(4) && r.join("Dan", "d") == .Some(5)
+    r.space.credit(2, .Crate, 1)
+    r.leave(2)
+    let .Some(it) = load_room(r.save(5), 5) else { assert false }
+    assert it.join("Bob", "b") == .Some(2)
+    r.space.hull = 0
+    r.space.time = 1200
+    assert r.tally is .None
+    for id in 0..400u64 {
+        r.push(1, r.round, id + 1, r.orders.at, REST)
+        r.tick()
+    }
+    let .Some(t) = r.tally else { assert false }
+    assert !r.is_started && !r.is_told && !t.is_won && t.seconds == 60 && t.points == 10 * KILL_POINTS + 4 * SCRAP_POINTS
+    assert t.lines.len() == 4 && t.lines[0].kills == 3 && t.lines[3].name == "Bobby" && t.lines[3].kills == 7 && t.lines[3].crates == 1
+    r.start()
+    assert r.tally is .None
+}
+
+test "the board keeps the best runs, the best first" {
+    let b = Board.new()
+    let t = Tally { is_won: false, seconds: 9, points: 0, kills: 1, bosses: 0, scrap: 0, place: 0, lines: [Line { name: "Ann \"A\"", color: 0, kills: 1, crates: 0, mended: 0, doused: 0 }] }
+    assert b.add(t, 1) == 0 && b.runs.len() == 0
+    t.points = 50
+    assert b.add(t, 1) == 1
+    t.points = 90
+    assert b.add(t, 2) == 1
+    // The older one stays ahead.
+    t.points = 50
+    assert b.add(t, 3) == 3 && b.runs[1].at == 1 && b.runs[2].at == 3
+    for i in 0..RUNS {
+        t.points = 100 + i
+        assert b.add(t, 4) == 1
+    }
+    t.points = 90
+    assert b.runs.len() == RUNS && b.add(t, 5) == 0
+    let .Some(it) = read_board(b.text()) else { assert false }
+    assert it.runs.len() == RUNS && it.runs[0].points == 99 + RUNS && it.runs[0].crew[0] == "Ann \"A\"" && read_board("{") is .None
+}

@@ -8,13 +8,13 @@ import { cargo, landing } from "./crates.js";
 import { REACH, crew as mechs } from "./crew.js";
 import { damage } from "./damage.js";
 import { ending, prepare, verdict } from "./ending.js";
-import { fires } from "./fire.js";
+import { fires, isBlaze, isBurning } from "./fire.js";
 import { HEARS as LOUD, RAIL, RELOAD, armory, canReload, landingOf } from "./guns.js";
 import { el } from "./kit.js";
 import { map as chart } from "./map.js";
 import { brush, isStill, turn } from "./paint.js";
 import { isDashing, powers } from "./powers.js";
-import { CANNON, DEEP, DROPS, GUNS, REACTORS, REPAIR, REPAIR_DESK, SEAT, SEAT_REACH, STAIRS, WHEEL, WIDE, isOnStairs, isOpen, ship as hull } from "./ship.js";
+import { CANNON, DEEP, DROPS, GUNS, REACTORS, REPAIR, REPAIR_DESK, SEAT, SEAT_REACH, STAIRS, WHEEL, WIDE, isOnStairs, isOpen, roomAt, ship as hull } from "./ship.js";
 import { boom, built, burst, cards as cardsOut, drop, dry, hit, keep, play, shot, held as stopped, take, tick, toss, wave } from "./sound.js";
 import { spread, springs } from "./spring.js";
 import { drawGlare, drawStorm, gapTo, paintStorm } from "./storm.js";
@@ -46,7 +46,7 @@ const SAID = 220;
 export function hold(main, room, { leave }) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, E to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for all three, R to reload", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner" };
+  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, E to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for all three, R to reload", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", blocked: "It burns. Get an extinguisher", refill: "Empty. It fills up in the rack" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   const mapButton = el("button", { class: "map", ariaPressed: "false", onclick: () => openMap() }, "Map");
@@ -382,12 +382,13 @@ export function hold(main, room, { leave }) {
       return it ? { it, way: ((one.pick - 1) / WAYS) * Math.PI * 2, isFull: it.breath > 0 } : null;
     };
     /** Where there is something to do, and who does it already. */
-    const posts = [{ kind: "steer", stand: SEAT, by: pilot }, { kind: "repair", stand: REPAIR, by: mender }, { kind: "cannon", stand: CANNON.stand, by: cannoneer, isUp: true }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, by: gunners[i] }))].map((one) => ({ isUp: false, ...one, x: one.stand.x, y: one.stand.y }));
+    const posts = [{ kind: "steer", stand: SEAT, by: pilot }, { kind: "repair", stand: REPAIR, by: mender }, { kind: "cannon", stand: CANNON.stand, by: cannoneer, isUp: true }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, by: gunners[i] }))].map((one) => ({ isUp: false, ...one, x: one.stand.x, y: one.stand.y, isBurning: !one.isUp && isBurning(space.fires, one.stand) }));
     myGun = me && (me === cannoneer ? CANNON : (GUNS[gunners.indexOf(me)] ?? null));
     const isHelm = Boolean(me && me === pilot) && !space.over;
     moveCamera(ship, isHelm, Boolean(myGun) || space.over > 0, seconds);
     notice(space, now);
-    top.update(space);
+    const isMending = Boolean(mender) && !space.over && space.hull < space.fit.mostHull;
+    top.update(space, isMending);
     foes.update(space);
     mates = people.filter((one) => one !== me && !one.isUp);
     deal.update(space, people);
@@ -420,15 +421,18 @@ export function hold(main, room, { leave }) {
     listenTo(people, ship, heldBy, nozzleOf, space, now);
     hands.moveFoam(people, nozzleOf, now, seconds);
     blaze.drawFloor(space.fires, now);
+    hands.drawRack(loose.filter(isCan), Boolean(me) && heldBy(me).some(isCan));
     hands.drawStations(Boolean(me) && heldBy(me).some(isCrate), now);
     deck.drawHatch(now);
     deck.drawWheel(true, ship);
     deck.drawWay();
-    for (const one of posts) if (!one.by && !one.isUp) drawPost(one, offer?.at === one.stand);
+    for (const one of posts) if (!one.by && !one.isUp && !one.isBurning) drawPost(one, offer?.at === one.stand);
     blaze.draw(({ x, y }, far) => {
       const [px, py] = onScreen(x, y), reach = far * view.scale;
       return px + reach > 0 && py + reach > 0 && px - reach < view.width && py - reach < view.height;
     });
+    if (isMending) harm.drawWeld(REPAIR_DESK, now, seconds);
+    if (!space.over) drawBurning(posts.filter((one) => one.isBurning), isHelm || myGun ? space.fires : [], now);
     hands.drawFloorFoam();
     for (const one of loose) if (one.isFree) drawReady(one, offer?.kind === "take" && offer.at.id === one.id);
     for (const one of loose) if (isCrate(one)) hands.moveCrate(one, people.find((who) => heldBy(who).includes(one)), crew.wayOf, now, seconds);
@@ -490,7 +494,7 @@ export function hold(main, room, { leave }) {
       else if (post || now - job.at > WAIT) job = null;
     }
     const nearest = (all, reach) => all.filter((one) => near(me, one, reach(one))).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-    const place = nearest(posts.filter((one) => !one.by && one.isUp === me.isUp), () => SEAT_REACH), it = nearest(loose.filter((one) => !me.isUp && one.isFree !== false && !(isCrate(one) && (one.load || people.some(({ load }) => load === one.id - CRATE + 1)))), (one) => REACH + reachOf(one) + ARM);
+    const place = nearest(posts.filter((one) => !one.by && !one.isBurning && one.isUp === me.isUp), () => SEAT_REACH), it = nearest(loose.filter((one) => !me.isUp && one.isFree !== false && !(isCrate(one) && (one.load || people.some(({ load }) => load === one.id - CRATE + 1)))), (one) => REACH + reachOf(one) + ARM);
     const isCloser = place && it && Math.hypot(it.x - me.x, it.y - me.y) < Math.hypot(place.x - me.x, place.y - me.y);
     if (space.over || me.breath < 0 || post) offer = null;
     else if (mine.length) offer = { kind: "drop", at: mine[0] };
@@ -512,7 +516,8 @@ export function hold(main, room, { leave }) {
     if (lastHeld && !mine.length) toDo.delete("drop");
     lastHeld = mine.length;
     // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
-    const next = space.still ? null : me.load && !thumb.isTouch && toDo.has("throw") ? "throw" : post === "steer" && canDash && !thumb.isTouch && toDo.has("dash") ? "dash" : can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
+    const isBlocked = !can && posts.some((one) => one.isBurning && one.isUp === me.isUp && near(me, one, SEAT_REACH + 1.5));
+    const next = space.still ? null : can && !can.breath ? "refill" : isBlocked ? "blocked" : me.load && !thumb.isTouch && toDo.has("throw") ? "throw" : post === "steer" && canDash && !thumb.isTouch && toDo.has("dash") ? "dash" : can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
     if (next && hints[next] && hints[next] !== hint.textContent) hint.textContent = hints[next];
     hint.classList.toggle("gone", !next || !hints[next] || space.over > 0);
   }
@@ -611,6 +616,7 @@ export function hold(main, room, { leave }) {
       roar: [Math.min(1, Math.max(0, 1 - gap / HEARS.storm)) ** 1.5, Math.cos(Math.atan2(ship.y, ship.x) - space.heading) * 0.7],
       thrust: me ? [much ** 0.7 * (0.35 + 0.65 * close), burns.brakes > burns.ahead ? 0.5 : -0.5 * Math.min(1, me.x / 20), 5700 * much * (0.35 + 0.5 * close)] : [0],
       fire: nearestOf(space.fires, HEARS.trouble),
+      weld: space.hull < space.fit.mostHull && people.some((one) => near(one, REPAIR) && one.work && !one.isUp && one.breath >= 0) ? from(REPAIR, HEARS.trouble) : [0],
       engine: [...nearestOf(REACTORS, HEARS.engine), 0.94 + 0.16 * heat],
       charge: charging ? [charging[1] * (0.4 + 0.6 * charging[0]), charging[2], 0.6 + 1.1 * charging[0]] : [0],
       gatling: nearestOf(GUNS.filter((_, i) => arms.barrels[i].isRoaring), LOUD.gun),
@@ -661,6 +667,20 @@ export function hold(main, room, { leave }) {
     c.fill();
     drawRing(x, y, 1.6, isNear);
     drawSign(kind, x, y, 1.7, isNear ? "#fff" : "#eadccb");
+  }
+
+  /** Posts that burn, so that nobody can work there, and for whoever is at a post and sees the ship from far away, one fire in each room: a flame that blinks. */
+  function drawBurning(posts, fires, now) {
+    if (now % 900 > 600) return;
+    const size = Math.max(1.9, 26 / view.scale), rooms = new Map();
+    for (const one of fires) if (isBlaze(one) && !posts.some((post) => roomAt(post) === roomAt(one)) && !(rooms.get(roomAt(one))?.size >= one.size)) rooms.set(roomAt(one), one);
+    for (const { x, y } of [...posts, ...rooms.values()]) {
+      c.fillStyle = "#0b0c0fd0";
+      c.beginPath();
+      c.arc(x, y, size * 0.72, 0, 7);
+      c.fill();
+      drawSign("fire", x, y, size, "#ff6a2c", 2.4);
+    }
   }
 
   /** Around something that one can take along. */

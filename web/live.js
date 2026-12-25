@@ -60,6 +60,8 @@ class Room {
   isStarted = false;
   /** Why you can't be here, or nothing. */
   sorry = "";
+  /** In the lobby after a run, how it went: `{ isWon, seconds, points, kills, bosses, scrap, place, lines: [{ name, color, kills, crates, mended, doused }] }`, and else null. `place` is where it is among the best runs, or 0. */
+  tally = null;
   /** What everyone is here to do, in one line. */
   goal = "Survive the storm for 30 minutes";
   /** Called when any of those changed. */
@@ -237,8 +239,8 @@ class Room {
   #tell() {
     const length = blood.live_news(this.#room);
     if (!length) return;
-    const { online, you, started, sorry, people } = JSON.parse(decoder.decode(this.#take(length)));
-    Object.assign(this, { online, you, isStarted: started, sorry, people });
+    const { online, you, started, sorry, people, tally } = JSON.parse(decoder.decode(this.#take(length)));
+    Object.assign(this, { online, you, isStarted: started, sorry, people, tally: tally && { ...tally, isWon: tally.is_won } });
     this.onchange();
   }
 }

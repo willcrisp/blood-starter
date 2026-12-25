@@ -67,6 +67,12 @@ export const [soot, cracks] = [
 /** The numbers of the fires, in the order of `put_fires` in Blood. */
 export const readFires = (next) => Array.from({ length: next() }, () => ({ x: next(), y: next(), size: next() }));
 
+/** So near to a post, and from this size on, a fire keeps everyone from working there: `BLOCKS` and `BLAZE` in live/fire.blood. */
+const BLOCKS = 2.2, BLAZE = 0.125;
+export const isBlaze = ({ size }) => size >= BLAZE;
+/** Whether nobody can work at a post, because it burns. */
+export const isBurning = (all, { x, y }) => all.some((one) => isBlaze(one) && Math.hypot(one.x - x, one.y - y) < BLOCKS);
+
 export function fires(c) {
   /** Each fire as it is drawn, also for a while after it is out: `{ x, y, size, black, own, age, foamed }`. `black` is how large it has been, and `age` how many seconds it is out. */
   let shown = [], last = 0, time = 0;

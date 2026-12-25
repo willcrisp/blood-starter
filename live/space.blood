@@ -33,10 +33,9 @@ const SPEED: f64 = 11.0
 const GRIP: f64 = 35.0
 /// How much speed two people who bump into each other give back: 1 is all of it. Walls give back nothing.
 const BOUNCE: f64 = 0.2
-/// Fire extinguishers have this number and those after it. They are light. So many are on board at the start, and never more than `MOST_CANS`.
+/// Fire extinguishers have this number and those after it. They are light. So many are on board, one for each place in the `RACK`.
 pub const CAN: u64 = 65_100
 pub const CANS: u64 = 3
-pub const MOST_CANS: u64 = 6
 pub const CAN_REACH: f64 = 0.5
 const CAN_WEIGHT: f64 = 0.8
 /// Crates have this number and those after it. They come in through the airlock, and people carry them on their shoulders (`crates.blood`).
