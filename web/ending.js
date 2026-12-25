@@ -9,8 +9,8 @@ const PICTURES = { won: ["through.webp", 1229, 680], lost: ["lost.webp", 1207, 7
 /** Gets the pictures before anyone needs them, because an ending only lasts for some seconds. */
 export const prepare = () => Object.values(PICTURES).map(([src]) => Object.assign(new Image(), { src }));
 
-/** The line below it: how long it took, or how far they got, and what they beat. */
-export const verdict = ({ seconds, score }) => `${clockOf(seconds)} · ${score.kills} kills · ${score.bosses} ${score.bosses === 1 ? "boss" : "bosses"}`;
+/** The line below it: how long it took, or how far they got, and what they beat. The clock goes on for `over` moments after that. */
+export const verdict = ({ seconds, over, score }) => `${clockOf(Math.max(0, seconds - over / 20))} · ${score.kills} kills · ${score.bosses} ${score.bosses === 1 ? "boss" : "bosses"}`;
 
 const titleOf = (isWon) => (isWon ? "You're through" : "Burnt out");
 
