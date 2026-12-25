@@ -5,6 +5,8 @@
 import { join } from "./live.js";
 import { askName, lobby } from "./lobby.js";
 import { hold } from "./hold.js";
+import { scoreboard } from "./ending.js";
+import { best } from "./best.js";
 import { el } from "./kit.js";
 import { volume } from "./volume.js";
 
@@ -50,14 +52,24 @@ volume();
 
 // A screen puts itself into `main`, and returns `{ update, stop }`.
 let shown, screen;
+/** In the lobby: how the run ended that we were just in, until we have seen it, and whether the best runs are open. */
+let tally = null, isBestOpen = false, wasStarted = false;
 function show(next) {
   if (next !== shown) {
     screen?.stop?.();
     main.replaceChildren();
-    screen = next(main, room, { code, rename, leave, last, rejoin });
+    screen = next(main, room, { code, rename, leave, last, rejoin, tally, openBest, close });
     shown = next;
   }
   screen.update?.();
+}
+
+const openBest = () => ((isBestOpen = true), change());
+/** One screen back: from the best runs to where we were, and from the scoreboard to the lobby. */
+function close() {
+  if (isBestOpen) isBestOpen = false;
+  else tally = null;
+  change();
 }
 
 /** To a lobby of our own, which has the way back. */
@@ -94,9 +106,12 @@ function change() {
     if (room.isStarted) last.set({ code, pass });
     else if (last.get()?.code === code) last.forget();
   }
+  if (room.isStarted) [tally, isBestOpen] = [null, false];
+  else if (wasStarted) tally = room.tally;
+  wasStarted = room.isStarted;
   if (room.sorry) show(sorry);
   // Until we know which one it is, there is nothing to show but that we are connecting.
-  else if (room.you) show(room.isStarted ? hold : lobby);
+  else if (room.you) show(room.isStarted ? hold : isBestOpen ? best : tally ? scoreboard : lobby);
   if (room.online || room.sorry) {
     clearTimeout(slow);
     slow = 0;

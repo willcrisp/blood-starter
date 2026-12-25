@@ -86,7 +86,13 @@ After an update, the new server reads them, and each run waits for its crew. If 
 
 - `live/save.blood` makes the text and reads it. It has the names of everything, so a later version can read it. **A new field in `Space`, or in anything in it, needs a default** (`pub foam: u64 = 0`), or
   every update that has it ends all runs. A test fails without one.
+- `best_runs.json` there has the 50 best runs (`live/board.blood`), written whenever one gets in. `/best` answers with all of them. Without `DATA`, they are only in memory.
 - A file is removed before its run is used, and written anew 10 seconds later. So a run that would stop the server does that twice at most.
+
+## The end of a run
+
+Some seconds after a run is over, `Room.back` takes everyone to the lobby and leaves a `Tally` in the room: points, numbers, and who did what (`live/score.blood`). The server puts it on the board and adds its place, and then everybody gets it in
+`ToPage.Room`. Each page shows it for as long as one likes, while the room is a lobby already. The next Start takes it away.
 
 ## Messages
 
