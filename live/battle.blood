@@ -72,6 +72,7 @@ pub fn step(mut s: Space) {
     s.time += 1
     s.sparks.retain { one => one.time + SPARKLE > s.time }
     let ship = s.find(SHIP)
+    s.clear_posts()
     if s.hull == 0 || s.over > 0 {
         s.over += 1
     } else {

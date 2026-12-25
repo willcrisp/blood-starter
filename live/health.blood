@@ -3,7 +3,7 @@ namespace live
 
 /// How much the hull can take at the start. `Fit.most_hull` is what it is now.
 pub const HULL: u64 = 1000
-/// Whoever works at the repair station mends one every so many moments.
+/// Whoever works at the repair station mends one every so many moments: 10 in a second, which is as much as two and a half large fires take.
 const MENDS: u64 = 2
 
 pub fn Space.harm(mut s: Space, amount: u64) {
