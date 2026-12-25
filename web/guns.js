@@ -2,31 +2,37 @@
 //
 // Nobody's view is cut off at a gun. Whoever is at one sees a thin line to where its shots end, which gets warmer the hotter the gun is.
 
+import { glows } from "./fire.js";
 import { isStill, load, turn } from "./paint.js";
-import { CANNON, GUNS, isInHull } from "./ship.js";
-import { bolt, charged, echo, rail, shell } from "./sound.js";
+import { CANNON, DEEP, GUNS, halfOf, isInHull } from "./ship.js";
+import { bolt, charged, dry, echo, rail, shell } from "./sound.js";
 
 const BARREL = 4;
-/** The makes, in the order of `Make` in live/guns.blood. `reach` is how far each goes from the middle of the gun, for each step of the part that changes it. `charge` is in seconds, and `wide` in radians for
- * flames, and in units for the shot of a rail gun. All of them are from the tables there. */
+/** The makes, in the order of `Make` in live/guns.blood, and what each is best at, in one line. */
 export const MAKES = [
-  { name: "Gatling", reach: [75, 75, 75, 75] },
-  { name: "Rail gun", reach: [110, 110, 110, 110], charge: [3, 2.4, 1.9, 1.4], wide: [1.6, 3, 4.8, 7] },
-  { name: "Lightning", reach: [60, 60, 60, 60] },
-  { name: "Flames", reach: [24, 29, 35, 42], wide: [0.28, 0.4, 0.54, 0.72] },
+  { name: "Gatling", line: "Stay on one target for more crits" },
+  { name: "Rail gun", line: "Goes through all in a line" },
+  { name: "Lightning", line: "Jumps from one to the next" },
+  { name: "Flames", line: "Burns all that is close" },
 ];
 export const GATLING = 0, RAIL = 1, LIGHTNING = 2, FLAMES = 3;
-const reachOf = ({ make, steps }) => MAKES[make].reach[steps[1]], chargeOf = ({ steps }) => MAKES[RAIL].charge[steps[1]], wideOf = ({ make, steps }) => MAKES[make].wide?.[steps[2]] ?? 0;
-/** The cannon, as in live/cannon.blood: how many shots it has, how far they go from its middle, how far around that they blow up what is small, and what `pick` says to load before they are gone. */
-export const SHOTS = 3, CANNON_REACH = 99, BURST = 9, RELOAD = 1;
-export const canReload = ({ shots }) => shots > 0 && shots < SHOTS;
+/** What `pick` says at the cannon to load, and to hit the right moment while it loads, how far its shots go from its middle, and how far from the hull the flames go at full power, as in live/cannon.blood and live/guns.blood. */
+export const RELOAD = 1, CANNON_REACH = 99, FURNACE = 17;
+/** Whether R does something: loading early, or hitting the right moment, as long as that can still come. */
+export const canReload = ({ shots, mostShots, load, right }) => (shots > 0 ? shots < mostShots : load > right[1] && right[0] > 0);
+/** Whether the right moment is now. */
+export const isRight = ({ load, right }) => load > 0 && load <= right[0] && load >= right[1];
 
-/** The Gatling cannon, pointing right: `art/gun` makes it. The turret, the barrels, and how they glow, which has 8 pictures in a row that are a sixth of a turn together. */
-const GUN = { wide: 672, deep: 304, scale: 80, pictures: ["base", "barrels", "hot"].map((part) => load(`gun-${part}.webp`)) };
-/** The other makes, by their number, just as large. */
-const OTHERS = [null, "rail", "lightning", "flame"].map((name) => name && load(`gun-${name}.webp`));
-/** The turret of the cannon from outside, pointing right. */
-const TURRET = { picture: load("gun-cannon.webp"), scale: 60 };
+/** Everything as it is at first, once it has changed, and at full power. `art/gun` makes them, pointing right. */
+const graded = (name) => ["", "-1", "-2"].map((grade) => load(`gun-${name}${grade}.webp`));
+const SCALE = 80;
+/** The turret of each make, by its number. That of the Gatling is without its barrels: those and how they glow have 8 pictures in a row that are a sixth of a turn together. */
+const BODIES = ["base", "rail", "lightning", "flame"].map(graded);
+const TURNS = { wide: 672, deep: 304, barrels: load("gun-barrels.webp"), hot: load("gun-hot.webp") };
+/** Where the barrels are, and how large: `[y, size]`. At full power, there are two of them. */
+const PAIRS = [[[0, 1]], [[0, 1]], [[-0.52, 0.75], [0.52, 0.75]]];
+/** The turret of the cannon from outside. */
+const TURRET = { pictures: graded("cannon"), scale: 60 };
 /** How far one hears a gun, and one that charges. */
 export const HEARS = { gun: 60, charge: 30 };
 
@@ -36,18 +42,33 @@ export function landingOf({ x, y, vx, vy, left }) {
   return null;
 }
 
-/** The numbers of the guns, in the order of `put_guns` and `put_cannon` in Blood. `next()` gives the next one. */
+const STATS = ["damage", "rate", "chance", "crit", "shots", "pierce", "area"];
+const readStats = (next) => Object.fromEntries(STATS.map((name) => [name, next()]));
+/** What a spark is, in the order of `Flash` in live/guns.blood. */
+export const BOLT = 0, BEAM = 1, CRIT = 2, WILDFIRE = 3, COLLAPSE = 4, UNDERTOW = 5, BLAST = 6;
+
+/** The numbers of the guns, in the order of `put_guns` and `put_cannon` in Blood. `next()` gives the next one. `load` is how much a rail gun has charged, and for the others 1 while they shoot. `reach` counts from the middle of the gun, `wide` is
+ * how far flames go to each side, in radians, and `paths` has the steps of each make and its `grade`: 0, 1 once it has changed, 2 at full power. For the cannon, `load` is how much there is still to load, and `right` between which parts of
+ * that the right moment is. */
 export function readGuns(next) {
-  const guns = GUNS.map(() => ({ aim: next(), heat: next(), isJammed: next() === 1, load: next(), make: next(), steps: [next(), next(), next()] }));
-  const sparks = Array.from({ length: next() }, () => ({ age: next(), isRail: next() === 1, x: next(), y: next(), toX: next(), toY: next() }));
-  return { guns, sparks, cannon: { aim: next(), shots: next(), load: next() } };
+  const guns = GUNS.map(() => ({ aim: next(), heat: next(), isJammed: next() === 1, load: next(), make: next(), isChosen: next() === 1, reach: next(), wide: next(), stats: readStats(next), paths: MAKES.map(() => ({ steps: [next(), next(), next()], grade: next() })) }));
+  const sparks = Array.from({ length: next() }, () => ({ time: next(), age: next(), kind: next(), x: next(), y: next(), toX: next(), toY: next(), size: next(), crits: next() }));
+  const cannon = { aim: next(), shots: next(), load: next(), right: [next(), next()], turns: next(), burst: next(), isMissed: next() === 1, isStrong: next() === 1, mostShots: next(), grade: next(), steps: [next(), next(), next(), next(), next()], stats: readStats(next) };
+  return { guns, sparks, cannon };
 }
-export const readShells = (next) => Array.from({ length: next() }, () => ({ id: next(), x: next(), y: next(), vx: next(), vy: next(), left: next(), ours: next() === 1, isBig: next() === 1 }));
+export const readShells = (next) => Array.from({ length: next() }, () => ({ id: next(), x: next(), y: next(), vx: next(), vy: next(), left: next(), ours: next() === 1, isBig: next() === 1, crits: next(), burst: next(), isLast: next() === 1 }));
 
 export function armory(view, { halo, jag }, { play, from }) {
   const { c } = view;
   /** The thinnest line that one still sees, in units. */
   const thin = (wide) => Math.max(wide, 1.1 / view.scale);
+
+  /** A soft light from a picture, which is quick, for where there are many. */
+  function glow(name, x, y, reach, strong) {
+    if (strong < 0.02) return;
+    c.globalAlpha = Math.min(1, strong);
+    c.drawImage(glows[name], x - reach, y - reach, reach * 2, reach * 2);
+  }
 
   // ---- Where they point ----
 
@@ -94,54 +115,49 @@ export function armory(view, { halo, jag }, { play, from }) {
   // ---- The guns at the sides ----
 
   /** How each gun is shown: its make, where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
-  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, charge: 0, isBurning: false, flames: [] }));
+  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, charge: 0, isBurning: false, flames: [], ring: [] }));
 
   /** One of them. The barrels of a Gatling turn while it shoots, and glow the hotter they are. When a gun is too hot, it smokes until it is cold. `isMine` is for who is at it. */
   function drawGun(gun, one, shown, gunner, isMine, seconds, now) {
-    const { aim, heat, isJammed, load, make } = one, pulls = Boolean(gunner?.grab && !isJammed), wasLoad = shown.load;
+    const { aim, heat, isJammed, load, make, reach, wide: flares } = one, { grade } = one.paths[make], pulls = Boolean(gunner?.grab && !isJammed), wasLoad = shown.load;
     shown.aim = shown.aim === null ? aim : shown.aim + (aim - shown.aim) * (1 - Math.exp(-25 * seconds));
     const isTurning = pulls && !make;
     shown.spin += ((isTurning ? 170 : 0) - shown.spin) * (1 - Math.exp(-(isTurning ? 8 : 2) * seconds));
     // With more than 3 pictures at once, they would seem to turn the other way.
     shown.turned += Math.min(3, shown.spin * seconds);
-    // Lightning loads again after each bolt, and the rail gun is hot after each shot.
-    const isShot = shown.make === make && (make === RAIL ? heat > shown.heat + 0.5 : make === LIGHTNING ? load > wasLoad + 0.5 : heat > shown.heat);
-    if (isShot) shown.shotAt = now;
-    if (isShot && make === RAIL) play(rail, ...from(gun, HEARS.gun * 2));
-    if (isShot && make === LIGHTNING) play(bolt, ...from(gun, HEARS.gun));
-    const full = make === RAIL ? Math.min(1, load / (chargeOf(one) * 20)) : 0;
-    if (full === 1 && wasLoad < load) play(charged, ...from(gun, 6));
-    // The slowest one shoots ten times a second.
-    const isRoaring = !make && now - shown.shotAt < 170;
+    const full = make === RAIL ? Math.min(1, load) : 0, isRoaring = isTurning && load === 1;
+    if (full === 1 && wasLoad < 1 && shown.make === make) play(charged, ...from(gun, 6));
     if (shown.isRoaring && !isRoaring) play(echo, ...from(gun, HEARS.gun));
     Object.assign(shown, { heat, load, make, isRoaring, charge: full, isBurning: pulls && make === FLAMES });
-    drawFlame(gun, shown, [0, reachOf(one) - BARREL, wideOf(one)], seconds, now);
-    const isShooting = !make && now - shown.shotAt < 90, back = isShooting ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
+    drawFlame(gun, shown, reach - BARREL, flares * 2, seconds, now);
+    drawFurnace(shown, shown.isBurning && grade === 2, seconds, now);
+    const back = isRoaring ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
     const [tx, ty] = [gun.x + Math.cos(shown.aim) * (BARREL - 0.4), gun.y + Math.sin(shown.aim) * (BARREL - 0.4)];
     if (isJammed && Math.random() < seconds * 22) shown.smoke.push({ x: tx, y: ty, vx: Math.random() * 2 - 1, vy: out * (1.5 + Math.random() * 2), at: now });
     shown.smoke = shown.smoke.filter((one) => now - one.at < 1100);
     c.save();
     c.translate(gun.x, gun.y);
-    if (gunner) drawAim(shown.aim, BARREL + 0.8, reachOf(one), isJammed ? (now % 400 < 200 ? 1 : 0.6) : make === RAIL ? 0 : heat, full, !isMine);
+    if (gunner) drawAim(shown.aim, BARREL + 0.8, reach, isJammed ? (now % 400 < 200 ? 1 : 0.6) : make === RAIL ? 0 : heat, full, !isMine);
     c.rotate(shown.aim);
-    const at = Math.floor(shown.turned) % 8, [wide, deep] = [GUN.wide / GUN.scale, GUN.deep / GUN.scale];
-    if (make && OTHERS[make].naturalWidth) {
-      c.drawImage(OTHERS[make], -wide / 2 - (make === RAIL ? 0.35 * Math.max(0, 1 - (now - shown.shotAt) / 260) : 0), -deep / 2, wide, deep);
-      (make === RAIL ? glowRail : make === LIGHTNING ? glowCoil : glowNozzle)(make === RAIL ? full : pulls ? 1 : 0, heat, now);
+    c.imageSmoothingQuality = "high";
+    const picture = BODIES[make][grade], [wide, deep] = [picture.naturalWidth / SCALE, picture.naturalHeight / SCALE], kick = make === RAIL ? 0.35 * Math.max(0, 1 - (now - shown.shotAt) / 260) : 0;
+    if (wide) c.drawImage(picture, -wide / 2 - kick, -deep / 2, wide, deep);
+    if (make) (make === RAIL ? glowRail : make === LIGHTNING ? glowCoil : glowNozzle)(make === RAIL ? full : pulls ? 1 : 0, heat, now);
+    else for (const [y, size] of PAIRS[grade]) {
+      const at = Math.floor(shown.turned) % 8, high = (TURNS.deep / SCALE) * size;
+      for (const [picture, strong] of [[TURNS.barrels, 1], [TURNS.hot, isJammed && now % 400 < 200 ? heat * 0.45 : Math.max(heat, isRoaring && grade === 2 ? 0.35 : 0)]]) {
+        if (!picture.naturalWidth || strong < 0.02) continue;
+        c.globalAlpha = strong;
+        c.drawImage(picture, at * TURNS.wide, 0, TURNS.wide, TURNS.deep, -TURNS.wide / SCALE / 2 - back, y - high / 2, TURNS.wide / SCALE, high);
+      }
     }
-    if (!make) GUN.pictures.forEach((picture, i) => {
-      if (!picture.naturalWidth || (i === 2 && heat < 0.02)) return;
-      // What is too hot blinks until it has cooled down.
-      c.globalAlpha = i < 2 ? 1 : isJammed && now % 400 < 200 ? heat * 0.45 : heat;
-      c.drawImage(picture, i ? at * GUN.wide : 0, 0, GUN.wide, GUN.deep, -wide / 2 - (i ? back : 0), -deep / 2, wide, deep);
-    });
     c.globalAlpha = 1;
-    if (isShooting) {
-      const long = 1 + Math.random() * 0.9, fire = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
+    if (isRoaring && Math.random() < 0.8) for (const [y, size] of PAIRS[grade]) {
+      const long = (1 + Math.random() * 0.9) * (1 + grade * 0.3), fire = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
       ["#fff", "#ffc27a", "#d9431f00"].forEach((color, i) => fire.addColorStop(i / 2, color));
       c.fillStyle = fire;
       c.beginPath();
-      for (const [x, y] of [[0, -0.35], [long * 0.45, -0.5], [long, 0], [long * 0.45, 0.5], [0, 0.35]]) c.lineTo(BARREL + x, y);
+      for (const [dx, dy] of [[0, -0.35], [long * 0.45, -0.5], [long, 0], [long * 0.45, 0.5], [0, 0.35]]) c.lineTo(BARREL + dx, y + dy * size);
       c.fill();
     }
     c.restore();
@@ -201,50 +217,86 @@ export function armory(view, { halo, jag }, { play, from }) {
 
   // ---- Shots ----
 
-  /** How long the page draws a bolt and a beam, in seconds. */
-  const GLIMPSE = { bolt: 0.28, beam: 0.4 };
-  /** Lightning, from the gun to the first and from there on. It trembles and is gone. */
-  function drawBolt({ age, x, y, toX, toY }) {
-    // Bright until just before it is gone
-    const left = Math.sqrt(Math.max(0, 1 - age / GLIMPSE.bolt));
-    if (left <= 0) return;
+  /** How long the page draws each kind of spark, in seconds. Blood forgets them after 0.4. */
+  const GLIMPSE = [0.28, 0.4, 0.24, 0.36, 0, 0.4, 0];
+  function drawSpark(spark, now) {
+    const left = 1 - spark.age / GLIMPSE[spark.kind];
+    if (!(left > 0) || left > 1) return;
     c.save();
     c.globalCompositeOperation = "lighter";
-    c.lineJoin = "round";
-    for (const [wide, color, alpha] of [[1.3, "#3f7fd0", 0.25], [0.45, "#7fc0ff", 0.7], [0.16, "#fff", 1]]) {
-      c.strokeStyle = color;
-      c.lineWidth = wide * (0.5 + 0.5 * left);
-      c.globalAlpha = alpha * left;
-      jag(x, y, toX, toY, 0.8);
-    }
-    halo(toX, toY, 3.2, "#7fc0ff", 0.9 * left);
-    halo(toX, toY, 1.1, "#ffffff", left);
+    [drawBolt, drawBeam, drawCrit, drawLeap, null, drawUndertow][spark.kind]?.(spark, left, now);
     c.restore();
   }
 
+  /** Lightning, from the gun to the first and from there on. It trembles and is gone. */
+  function drawBolt({ x, y, toX, toY, size, crits }, part) {
+    // Bright until just before it is gone
+    const left = Math.sqrt(part);
+    c.lineJoin = "round";
+    for (const [wide, color, alpha] of [[1.3, "#3f7fd0", 0.25], [0.45, "#7fc0ff", 0.7], [0.16, "#fff", 1]]) {
+      c.strokeStyle = color;
+      c.lineWidth = thin(wide * (0.5 + 0.5 * left) * (crits ? 1.6 : 1));
+      c.globalAlpha = alpha * left;
+      jag(x, y, toX, toY, 0.8);
+    }
+    glow("pale", toX, toY, 3 + size, 0.7 * left);
+    glow("pale", toX, toY, 1.1, left);
+  }
+
   /** The shot of a rail gun: a line of white heat as wide as what it hits, that gets thin and red. */
-  function drawBeam({ age, x, y, toX, toY }) {
-    const left = 1 - age / GLIMPSE.beam;
-    if (left <= 0) return;
-    const gun = GUNS.reduce((best, one) => (Math.hypot(one.x - x, one.y - y) < Math.hypot(best.x - x, best.y - y) ? one : best)), wide = wideOf({ ...view.space.guns[GUNS.indexOf(gun)], make: RAIL });
-    c.save();
-    c.globalCompositeOperation = "lighter";
+  function drawBeam({ x, y, toX, toY, size, crits }, left) {
     c.lineCap = "round";
     for (const [part, color, alpha] of [[1, "#ff4a26", 0.3], [0.45, "#ffb05a", 0.6], [0.16, "#fff", 1]]) {
       c.strokeStyle = color;
-      c.lineWidth = Math.max(0.12, wide * part * left ** 1.5);
+      c.lineWidth = thin(size * 2 * (crits ? 1.5 : 1) * part * left ** 1.5);
       c.globalAlpha = alpha * left;
       c.beginPath();
       c.moveTo(x, y);
       c.lineTo(toX, toY);
       c.stroke();
     }
-    halo(x, y, 3.5, "#ffb05a", left);
-    c.restore();
+    glow("yellow", x, y, 3.5, left);
+  }
+
+  /** A crit: a white star, larger when it went off among the others, or was one twice over. */
+  function drawCrit({ x, y, size, crits }, left) {
+    const long = (2.2 + Math.min(3, crits) * 0.9) * (0.5 + 0.5 * left);
+    if (size > 0) glow("yellow", x, y, size * (1.4 - 0.5 * left), 0.75 * left);
+    glow("white", x, y, long * 0.8, left);
+    c.globalAlpha = left;
+    c.fillStyle = "#fff6e8";
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const way = (i * Math.PI) / 4 + 0.4, far = i % 2 ? long * 0.13 : long;
+      c.lineTo(x + Math.cos(way) * far, y + Math.sin(way) * far);
+    }
+    c.fill();
+  }
+
+  /** Fire leaps from one that died to the next. */
+  function drawLeap({ x, y, toX, toY }, left) {
+    const part = 1 - left;
+    for (let i = 0; i < 7; i++) {
+      const at = Math.min(1, part * 1.8) * (1 - i * 0.12);
+      if (at > 0) glow(i < 2 ? "white" : i < 4 ? "yellow" : "ember", x + (toX - x) * at, y + (toY - y) * at, 1.1 + i * 0.3, left * (0.9 - i * 0.1));
+    }
+  }
+
+  /** Everything is drawn to where the cannon hit: thin rings that close in. */
+  function drawUndertow({ x, y, size }, left) {
+    c.strokeStyle = "#ffe2b8";
+    for (const late of [0, 0.22]) {
+      const far = size * Math.max(0, left - late) ** 1.4;
+      c.globalAlpha = 0.5 * Math.min(1, (1 - left) * 4);
+      c.lineWidth = thin(0.25);
+      c.beginPath();
+      c.arc(x, y, far, 0, 7);
+      c.stroke();
+    }
   }
 
   /** The flames of a gun: puffs that fly as far as it reaches, whiter near the nozzle and redder far away. They are only for the eye, `scorch` in live/guns.blood goes by the cone. */
-  function drawFlame(gun, shown, [, reach, wide], seconds, now) {
+  function drawFlame(gun, shown, reach, wide, seconds, now) {
     const LONG = 480;
     if (shown.isBurning) for (let n = seconds * 170; n > 0; n--) if (n >= 1 || Math.random() < n) shown.flames.push({ way: shown.aim + (Math.random() + Math.random() - 1) * wide * 0.5, far: reach * (0.75 + Math.random() * 0.25), at: now - Math.random() * seconds * 1000, turn: Math.random() * 6 });
     shown.flames = shown.flames.filter(({ at }) => now - at < LONG);
@@ -253,7 +305,7 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.globalCompositeOperation = "lighter";
     for (const { way, far, at, turn } of shown.flames) {
       const part = (now - at) / LONG, long = BARREL + far * (1 - (1 - part) ** 1.4), size = 0.75 + far * (wide * 0.3 + 0.05) * part, x = gun.x + Math.cos(way) * long, y = gun.y + Math.sin(way) * long + Math.sin(turn + part * 5) * 0.3 * part;
-      halo(x, y, size, part < 0.22 ? "#ffe2b8" : part < 0.5 ? "#ff9a4a" : part < 0.78 ? "#ff4a26" : "#8a1a14", 0.42 * (1 - part ** 3));
+      glow(part < 0.34 ? "white" : part < 0.5 ? "yellow" : "ember", x, y, size * 1.1, 0.42 * (1 - part ** 3));
     }
     // Where it comes out, it is one jet.
     if (shown.isBurning) {
@@ -272,19 +324,52 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.restore();
   }
 
+  /** Flames at full power: fire comes out all around the hull, and goes `FURNACE` far. */
+  function drawFurnace(shown, isOn, seconds, now) {
+    const LONG = 620;
+    if (isOn) for (let n = seconds * 480; n > 0; n--) if (n >= 1 || Math.random() < n) {
+      // From the stern to the bow, on both sides, and off the two ends
+      const x = -32 + Math.random() * 134, side = Math.random() < 0.5 ? -1 : 1, half = halfOf(x), lean = ((x - 35) / 67) ** 3;
+      shown.ring.push({ x, y: DEEP / 2 + side * half * 0.92, way: Math.atan2(side, lean * 1.6 + (Math.random() - 0.5) * 0.7), far: FURNACE * (0.7 + Math.random() * 0.35), at: now - Math.random() * seconds * 1000 });
+    }
+    shown.ring = shown.ring.filter(({ at }) => now - at < LONG);
+    if (!shown.ring.length) return;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    for (const { x, y, way, far, at } of shown.ring) {
+      const part = (now - at) / LONG, long = far * (1 - (1 - part) ** 1.6);
+      glow(part < 0.16 ? "white" : part < 0.45 ? "yellow" : "ember", x + Math.cos(way) * long, y + Math.sin(way) * long, 2 + 5.5 * part, 0.42 * (1 - part ** 3));
+    }
+    c.restore();
+  }
+
+  /** The shell that will be a black hole: dark, with a bright edge. */
+  function drawSeed(x, y) {
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    glow("yellow", x, y, 5, 0.9);
+    glow("white", x, y, 2.4, 1);
+    c.restore();
+    c.fillStyle = "#000";
+    c.beginPath();
+    c.arc(x, y, 0.9, 0, 7);
+    c.fill();
+  }
+
   /** A shell and its trail. Where one of theirs will hit the hull, a ring closes in, so that one can get away. */
-  function drawShell({ x, y, vx, vy, left, ours, isBig }) {
-    if (isBig) {
+  function drawShell({ x, y, vx, vy, left, ours, isBig, crits, isLast }) {
+    if (isBig && isLast) drawSeed(x, y);
+    else if (isBig) {
       c.save();
       c.globalCompositeOperation = "lighter";
       halo(x, y, 2.6, "#ff8a3c", 0.7);
       c.restore();
     }
-    const long = isBig ? 0.13 : ours ? 0.05 : 0.12, trail = c.createLinearGradient(x, y, x - vx * long, y - vy * long);
-    trail.addColorStop(0, isBig ? "#fff0d8" : ours ? "#eadccb" : "#ff4258");
-    trail.addColorStop(1, "#ff425800");
+    const long = isBig ? 0.13 : ours ? (crits ? 0.09 : 0.05) : 0.12, trail = c.createLinearGradient(x, y, x - vx * long, y - vy * long);
+    trail.addColorStop(0, isBig ? "#fff0d8" : ours ? (crits ? "#ffffff" : "#eadccb") : "#ff4258");
+    trail.addColorStop(1, ours && crits ? "#ff8a3c00" : "#ff425800");
     c.strokeStyle = trail;
-    c.lineWidth = thin(isBig ? 0.9 : ours ? 0.22 : 0.5);
+    c.lineWidth = thin(isBig ? 0.9 : ours ? (crits ? 0.45 : 0.22) : 0.5);
     c.lineCap = "round";
     c.beginPath();
     c.moveTo(x, y);
@@ -307,16 +392,65 @@ export function armory(view, { halo, jag }, { play, from }) {
 
   // ---- The cannon ----
 
-  /** The cannon as it is shown: where it points, and when it last shot. */
-  const cannonShown = { aim: null, shotAt: -Infinity, load: 0, smoke: [] };
-  /** The cannon, from outside. Whoever is at it also sees its shots, as three parts of a ring around it, which fill again while it loads, and which way it still has to turn: to `wanted`. `roof` is how much one sees of it. */
-  function drawCannon({ aim, shots, load }, { gunner, isMine, wanted, roof }, seconds, now) {
-    const shown = cannonShown, { picture, scale: zoom } = TURRET, { x, y, barrel } = CANNON, since = now - shown.shotAt;
+  /** The cannon as it is shown: where it points, when it last shot, how it loads, and when the right moment was hit or missed. */
+  const cannonShown = { aim: null, shotAt: -Infinity, load: 0, isMissed: false, goodAt: -Infinity, badAt: -Infinity, smoke: [] };
+  /** The ring of its shots, how far from the middle, and where a load begins on it: at the top. */
+  const RING = 12.5, TOP = -Math.PI / 2;
+  function arc(far, from, to, wide, color) {
+    if (to <= from) return;
+    c.lineWidth = wide;
+    c.strokeStyle = color;
+    c.beginPath();
+    c.arc(0, 0, far, from, to);
+    c.stroke();
+  }
+
+  /** Around whoever is at the cannon: a part of a ring for each shot. While it loads, a needle goes around, and where the right moment is, there is a bright part. Pressed there, everything is loaded at once. */
+  function drawLoad(cannon, now) {
+    const { shots, mostShots, load, right, isStrong, isMissed } = cannon, all = Math.PI * 2, good = 1 - (now - cannonShown.goodAt) / 450, bad = 1 - (now - cannonShown.badAt) / 450;
+    c.lineCap = "butt";
+    arc(RING, 0, all, 2.1, "#0b0c0fa0");
+    if (load > 0) {
+      const at = TOP + (1 - load) * all, from = TOP + (1 - right[0]) * all, to = TOP + (1 - right[1]) * all, isNow = isRight(cannon);
+      arc(RING, TOP, at, 0.6, isMissed ? "#8f8a86" : "#eadccb");
+      if (right[0] > 0 && load > right[1]) {
+        arc(RING, from, to, isNow ? 2.1 : 1.6, isNow ? "#ffe2b8" : "#ff8a3c");
+        if (isNow) arc(RING, from, to, 3.4, "#ff8a3c50");
+      }
+      // The needle
+      c.lineWidth = thin(0.6);
+      c.strokeStyle = isMissed ? "#a2a2a2" : "#fff";
+      c.beginPath();
+      for (const far of [RING - 1.9, RING + 1.9]) c.lineTo(Math.cos(at) * far, Math.sin(at) * far);
+      c.stroke();
+    } else for (let i = 0; i < mostShots; i++) {
+      // They go out from the last to the first.
+      const long = all / mostShots, from = TOP + i * long + 0.06, isOn = i < shots;
+      if (isOn && isStrong) arc(RING, from, from + long - 0.12, 2.6, "#ff8a3c50");
+      arc(RING, from, from + long - 0.12, isOn ? 1.1 : 0.4, isOn ? (isStrong ? "#ffe2b8" : "#ff8a3c") : "#eadccb50");
+    }
+    if (good > 0) arc(RING + (1 - good) * 6, 0, all, 1.6 * good, "#ffe2b8");
+    if (bad > 0) arc(RING, 0, all, 1.2 * bad, "#ff4258");
+  }
+
+  /** The cannon, from outside. Whoever is at it also sees its shots, and which way it still has to turn: to `wanted`. `roof` is how much one sees of it. */
+  function drawCannon(cannon, { gunner, isMine, wanted, roof }, seconds, now) {
+    const { aim, shots, load, grade, burst, isStrong, isMissed, mostShots } = cannon, shown = cannonShown, { pictures, scale: zoom } = TURRET, picture = pictures[grade], { x, y, barrel } = CANNON, since = now - shown.shotAt;
     shown.aim = shown.aim === null ? aim : turn(shown.aim, aim, 1 - Math.exp(-25 * seconds));
-    if (load === 0 && shown.load > 0 && gunner) play(charged, ...from(CANNON, 8));
-    // A new shell goes in at each third of the way, and first the breech opens.
-    if (load > 0 && Math.ceil(load * SHOTS) !== Math.ceil(shown.load * SHOTS)) play(shell, ...from(CANNON, 12));
-    shown.load = load;
+    if (load === 0 && shown.load > 0) {
+      if (isStrong) {
+        shown.goodAt = now;
+        play(shell, ...from(CANNON, 12));
+      }
+      if (gunner) play(charged, ...from(CANNON, isStrong ? 14 : 8));
+    }
+    if (isMissed && !shown.isMissed) {
+      shown.badAt = now;
+      play(dry, ...from(CANNON, 12));
+    }
+    // A new shell goes in at each part of the way, and first the breech opens.
+    if (load > 0 && Math.ceil(load * mostShots) !== Math.ceil(shown.load * mostShots)) play(shell, ...from(CANNON, 12));
+    Object.assign(shown, { load, isMissed });
     if (since < 260) for (let i = 0; i < 2; i++) shown.smoke.push({ way: shown.aim + (Math.random() - 0.5) * 0.24, far: barrel + Math.random() * 2, at: now, speed: 1.5 + Math.random() * 3 });
     shown.smoke = shown.smoke.filter((one) => now - one.at < 1400);
     const alpha = Math.max(roof, 0.9 * Math.max(0, 1 - since / 300));
@@ -324,30 +458,18 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.translate(x, y);
     if (gunner) drawAim(shown.aim, barrel + 1.5, CANNON_REACH, load > 0 ? 0.25 : 0, 0, !isMine);
     if (isMine) {
-      // Around where a shot goes off, it blows up what is small.
+      // Around where a shot goes off, it hits everyone.
       c.lineWidth = thin(0.12);
       c.strokeStyle = "#eadccb38";
       c.beginPath();
-      c.arc(Math.cos(shown.aim) * CANNON_REACH, Math.sin(shown.aim) * CANNON_REACH, BURST, 0, 7);
+      c.arc(Math.cos(shown.aim) * CANNON_REACH, Math.sin(shown.aim) * CANNON_REACH, burst, 0, 7);
       c.stroke();
-      // The shots, which go out from the last to the first, and a mark where it is wanted to point
-      c.lineCap = "butt";
-      for (let i = 0; i < SHOTS; i++) {
-        const long = (Math.PI * 2) / SHOTS, from = -Math.PI / 2 + i * long + 0.09, full = load > 0 ? Math.min(1, Math.max(0, (1 - load) * SHOTS - i)) : i < shots ? 1 : 0;
-        for (const [part, color] of [[1, "#eadccb38"], [full, load > 0 ? "#eadccb" : "#ff8a3c"]]) {
-          if (!part) continue;
-          c.lineWidth = part === 1 && color === "#ff8a3c" ? 0.9 : 0.5;
-          c.strokeStyle = color;
-          c.beginPath();
-          c.arc(0, 0, 6.8, from, from + part * (long - 0.18));
-          c.stroke();
-        }
-      }
+      drawLoad(cannon, now);
       if (wanted !== null && Math.abs(turn(0, wanted - aim, 1)) > 0.03) {
         c.lineWidth = 0.5;
         c.strokeStyle = "#eadccb";
         c.beginPath();
-        for (const [far, aside] of [[13, -0.035], [14.4, 0], [13, 0.035]]) c.lineTo(Math.cos(wanted + aside) * far, Math.sin(wanted + aside) * far);
+        for (const [far, aside] of [[16.6, -0.03], [18, 0], [16.6, 0.03]]) c.lineTo(Math.cos(wanted + aside) * far, Math.sin(wanted + aside) * far);
         c.stroke();
       }
     }
@@ -357,6 +479,14 @@ export function armory(view, { halo, jag }, { play, from }) {
     const back = isStill() || since > 900 ? 0 : 0.9 * Math.min(1, since / 40) * (1 - since / 900) ** 2, [wide, deep] = [picture.naturalWidth / zoom, picture.naturalHeight / zoom];
     c.imageSmoothingQuality = "high";
     if (wide) c.drawImage(picture, -wide / 2 - back, -deep / 2, wide, deep);
+    if (grade === 2 || isStrong) {
+      // What waits in the barrel in the middle
+      c.globalCompositeOperation = "lighter";
+      const strong = (grade === 2 && shots === 1 ? 1 : 0.45) * (0.85 + 0.15 * Math.sin(now / 90));
+      if (shots) for (const far of [4.2, 5.8, 7.4, barrel]) halo(far, 0, far === barrel ? 1.7 : 1.1, "#ff8a3c", alpha * strong);
+      c.globalCompositeOperation = "source-over";
+      c.globalAlpha = alpha;
+    }
     if (since < 150) {
       c.globalCompositeOperation = "lighter";
       for (const aside of [-1.15, 0, 1.15]) {
@@ -376,5 +506,16 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.globalAlpha = 1;
   }
 
-  return { barrels, drawGun, drawBolt, drawBeam, drawShell, drawCannon, cannonShot: (now) => (cannonShown.shotAt = now) };
+  /** What has just been shot, once for each: the guns jump back, and one hears them. */
+  function notice(sparks, now) {
+    for (const kind of [BOLT, BEAM]) {
+      const [spark] = sparks.filter((one) => one.kind === kind);
+      if (!spark) continue;
+      const far = (gun) => Math.hypot(gun.x - spark.x, gun.y - spark.y), gun = far(GUNS[0]) < far(GUNS[1]) ? GUNS[0] : GUNS[1];
+      if (kind === BEAM) barrels[GUNS.indexOf(gun)].shotAt = now;
+      play(kind === BEAM ? rail : bolt, ...from(gun, HEARS.gun * (kind === BEAM ? 2 : 1)));
+    }
+  }
+
+  return { barrels, drawGun, drawSpark, drawShell, drawCannon, notice, cannonShot: (now) => (cannonShown.shotAt = now) };
 }

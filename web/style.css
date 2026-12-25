@@ -205,6 +205,27 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .threat i { display: block; height: 100%; background: linear-gradient(var(--bright), var(--red)); transition: width .2s; }
 .threat.gone { height: 0; margin: 0; overflow: hidden; opacity: 0; }
 /* The button for the map */
+/* The workstation: both guns at the sides, and what each could be. The ship can still be seen above it. */
+.bench { position: absolute; z-index: 1; bottom: 40px; left: 50%; display: grid; gap: 10px; width: min(860px, calc(100% - 24px)); padding: 14px 18px 12px; translate: -50%; animation: appear .16s; }
+.bench .gun { opacity: .55; transition: opacity .15s; }
+.bench .gun.near { opacity: 1; }
+.bench h3 { font: 400 17px/1.3 Anton, Impact, sans-serif; text-transform: uppercase; color: var(--bone); }
+.bench .makes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0; }
+.bench button { display: grid; justify-items: center; gap: 2px; padding: 6px 6px 9px; color: var(--quiet); font: 400 16px/1.2 Anton, Impact, sans-serif; }
+.bench button b { font-weight: 400; }
+.bench .picture { width: min(100%, 176px); aspect-ratio: 896 / 384; overflow: hidden; opacity: .6; }
+.bench button.on { color: var(--ink); background: var(--bone); --fill: linear-gradient(170deg, #40434d, #23262d 60%, #1b1d23); }
+.bench button.on .picture { opacity: 1; }
+.bench .path { display: flex; gap: 3px; height: 7px; }
+.bench .path i { width: 11px; background: #0b0c0f; box-shadow: inset 0 0 0 1px #5b606d; }
+.bench .path i.mark { margin-right: 5px; }
+.bench .path i.on { background: var(--bone); }
+.bench button.full .path i.on { background: var(--hot); }
+.bench p { font-size: 13px; line-height: 1.4; }
+.touch .bench { top: 70px; bottom: auto; }
+.pad.again.now { background: var(--hottest); --fill: var(--hot); color: #140503; }
+@media (max-width: 480px), (max-height: 480px) { .bench { gap: 4px; padding: 8px 10px; } .bench .makes { gap: 5px; margin: 2px 0; } .bench button { padding: 3px 2px 6px; font-size: 13px; } .bench .picture { width: min(100%, 84px); } .bench .path { gap: 2px; } .bench .path i { width: 6px; } .bench p { font-size: 12px; } }
+
 main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
 .map[aria-pressed="true"] { background: var(--pale); }
 @media (max-width: 480px) { .top { width: calc(100vw - 176px); } main > :is(.map, .leave) { padding: 6px 12px; } }

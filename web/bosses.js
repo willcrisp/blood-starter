@@ -2,6 +2,7 @@
 
 import { el } from "./kit.js";
 import { DEEP, WIDE } from "./ship.js";
+import { readWoe, woes } from "./woe.js";
 
 /** The kinds, in the order of `Kind` in live/bosses.blood, and how they are called, as in docs/world.md. */
 const KINDS = ["raider", "sentinel", "nest", "maw", "leviathan"], NAMES = { raider: "Raider", sentinel: "Sentinel", nest: "Ticks", maw: "Maw", leviathan: "Leviathan" };
@@ -21,17 +22,20 @@ const TICKS = 13;
 const pictureOf = (part) => (part[3] ??= Object.assign(new Image(), { src: `foe-${part[0]}.webp` }));
 
 /** The numbers of the bosses, in the order of `put_bosses` in Blood: `x`, `y` and `angle` count from our deck, and `at` is where it is in space. */
-export const readBosses = (next) => Array.from({ length: next() }, () => ({ id: next(), kind: KINDS[next()], isTimed: next() === 1, isAwake: next() === 1, x: next(), y: next(), vx: next(), vy: next(), angle: next(), hull: next(), at: { x: next(), y: next() } }));
+export const readBosses = (next) => Array.from({ length: next() }, () => ({ id: next(), kind: KINDS[next()], isTimed: next() === 1, isAwake: next() === 1, x: next(), y: next(), vx: next(), vy: next(), angle: next(), hull: next(), at: { x: next(), y: next() }, woe: readWoe(next) }));
 
 /** Marks for the map: red for those that are after us, and pale for those that wait. */
 export const bossMarks = ({ bosses }) => bosses.filter(({ hull }) => hull > 0).map(({ at, kind, isTimed, isAwake }) => ({ ...at, name: NAMES[kind], color: isAwake ? "#ff4258" : "#eadccb", size: isTimed ? 9 : 7, isUrgent: isTimed }));
 
-export function bosses(main, view, { halo }) {
-  const { c } = view;
+/** How far around its middle each burns. */
+const BURNS = { raider: 13, sentinel: 15, nest: 9, maw: 12, leviathan: 11 };
+
+export function bosses(main, view, { halo, jag }) {
+  const { c } = view, drawWoe = woes(c, { jag });
   /** For each of them, where its head was, from the middle of our ship, with the newest first, and when it was last alive. */
   const shown = new Map();
 
-  function drawBoss({ id, kind, x, y, angle, hull }, now) {
+  function drawBoss({ id, kind, x, y, angle, hull, woe }, now) {
     const foe = FOES[kind], state = shown.get(id) ?? { trail: [], aliveAt: now };
     shown.set(id, state);
     if (hull > 0) state.aliveAt = now;
@@ -57,6 +61,7 @@ export function bosses(main, view, { halo }) {
       }
     } else if (kind === "leviathan") drawLeviathan(x, y, angle, foe, part, state);
     else part(foe.parts.all, x, y, angle);
+    if (hull > 0) drawWoe(woe, x, y, BURNS[kind], id, now);
     if (!foe.heat || !(hull > 0)) return;
     // The warm spot, where a shell does the most
     const [hx, hy, reach] = foe.heat;
