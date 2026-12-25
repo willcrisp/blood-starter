@@ -109,6 +109,8 @@ export function crew(view, { play, from }) {
 
   return {
     drawRunner, drawName,
+    /** Which way someone's body is turned. */
+    wayOf: ({ id }) => gaits.get(id)?.body ?? Math.PI / 2,
     /** Call it when the size of the screen has changed. */
     resize: () => small.clear(),
     /** Forgets who is gone. */

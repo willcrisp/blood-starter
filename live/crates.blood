@@ -1,15 +1,24 @@
-/// Crates: beaten bosses leave them, they come on board through the airlock, and someone carries each to one of the three `DROPS`: in the engine room it is for the ship, at the workstation for the guns,
-/// and at the helm for the crew.
+/// Crates: beaten bosses leave them, they come on board through the airlock, and someone lifts each onto their shoulder and runs with it to one of the three `DROPS`: in the engine room it is for the ship, at the workstation for the guns,
+/// and at the helm for the crew. One can also throw them, to someone else, who catches it with free hands, or right into a station.
 ///
-/// For now a crate gives the next thing in turn at once (`Space.open`). The vote with three cards comes in its place, with `Space.still` to stop everything meanwhile.
+/// `Body.load` is all there is about it: for people, which crate is on their shoulder, and for a crate, for how many more moments it flies. A crate's `push.pick` is whoever had it last. What opens there is a `Vote`, in `vote.blood`.
 namespace live
 
 /// What a crate is for, in the order of `DROPS`.
 @derive(Copy, Eq, std.Json)
 pub enum Station { Ship, Guns, Crew }
 
-/// How near to the middle of a station a crate has to come.
-const DROPPED: f64 = 1.3
+/// How near to the middle of a station a crate has to come, and so many are in the airlock at the start.
+const DROPPED: f64 = 1.5
+pub const FIRST_CRATES: u64 = 2
+/// How fast one is thrown, in units a second, and for how many moments it flies. When it comes down, it keeps `LANDS` of its speed, and slides on.
+const THROWN: f64 = 21.0
+const FLIGHT: u64 = 11
+const LANDS: f64 = 0.35
+/// What `Push.pick` says to put down what is on our shoulder. One of the `WAYS` throws it there.
+pub const PUT_DOWN: u8 = 124
+/// Where one lands that is put down: so far in front of whoever had it.
+const IN_FRONT: f64 = 1.0
 
 /// `n` crates come into the airlock. Each gets a number of its own, which are used again after a hundred.
 pub fn Space.load(mut s: Space, n: u64) {
@@ -20,42 +29,105 @@ pub fn Space.load(mut s: Space, n: u64) {
     }
 }
 
-/// What is brought to a station is gone from the deck, and opened there.
+/// Whether there is a crate on their shoulder, and which one: `load` is one more than its place after `CRATE`, so that 0 is none.
+pub fn is_loaded(b: Body) -> bool { b.id < SHIP && b.load > 0 }
+pub fn crate_of(b: Body) -> u64 { CRATE + b.load - 1 }
+priv fn is_carried(all: Vec<Body>, id: u64) -> bool { all.any({ b => is_loaded(b) && crate_of(b) == id }) }
+/// Whether it is in the air, over everyone's heads. Only walls stop it there.
+pub fn is_flying(b: Body) -> bool { is_crate(b.id) && b.load > 0 }
+
+/// Who lifts one, throws it, catches it, and puts it down. Before anyone moves.
+pub fn haul(mut all: Vec<Body>, fit: Fit) {
+    for b in mut all {
+        if !is_flying(b) { continue }
+        b.load -= 1
+        if b.load == 0 {
+            b.vx *= LANDS
+            b.vy *= LANDS
+        }
+    }
+    for i in 0..all.len() {
+        let me = all[i]
+        if me.id >= SHIP { continue }
+        if is_loaded(me) {
+            let pick = me.push.pick.to_u64()
+            let k: Option<u64> = .None
+            for n in 0..all.len() { if all[n].id == crate_of(me) { k = .Some(n) } }
+            let .Some(k) = k else {
+                all[i].load = 0
+                continue
+            }
+            let is_thrown = me.breath >= 0.0 && pick > 0 && pick <= WAYS
+            if !is_thrown && me.breath >= 0.0 && me.push.pick != PUT_DOWN { continue }
+            all[i].load = 0
+            if is_thrown {
+                let way = way_of(me.push)
+                all[k].load = FLIGHT
+                all[k].vx = me.vx * 0.5 + way.x * THROWN * fit.throwing()
+                all[k].vy = me.vy * 0.5 + way.y * THROWN * fit.throwing()
+                continue
+            }
+            // Down where they look, or else in the way of their own feet.
+            let fast = (me.vx * me.vx + me.vy * me.vy).sqrt()
+            if fast > 0.5 {
+                all[k].x += me.vx / fast * IN_FRONT
+                all[k].y += me.vy / fast * IN_FRONT
+            } else { all[k].y += IN_FRONT }
+            stay(mut all[k])
+            continue
+        }
+        if me.breath < 0.0 || me.is_up || me.push.work || holds_can(all, i) { continue }
+        // The nearest one that is free: on the floor for whoever reaches for it, and in the air for everyone whom it flies to.
+        let best = REACH + CRATE_REACH + ARM
+        let found: Option<u64> = .None
+        for n in 0..all.len() {
+            let it = all[n]
+            if !is_crate(it.id) || is_carried(all, it.id) { continue }
+            let far = far_apart(me, it)
+            let comes = (me.x - it.x) * (it.vx - me.vx) + (me.y - it.y) * (it.vy - me.vy) > 0.0
+            if far > best || !(if is_flying(it) { comes } else { grabs(me) }) || !is_clear(Spot { x: me.x, y: me.y }, Spot { x: it.x, y: it.y }) { continue }
+            best = far
+            found = .Some(n)
+        }
+        let .Some(k) = found else { continue }
+        all[i].load = all[k].id - CRATE + 1
+        all[k].load = 0
+        all[k].push.pick = if me.id < 256 { me.id.to_u8() } else { 0 }
+    }
+    ride(mut all)
+}
+
+/// Whether someone has an extinguisher in their hands.
+priv fn holds_can(all: Vec<Body>, who: u64) -> bool { grabs(all[who]) && all.any({ it => is_can(it.id) && has_hold(all[who], it) }) }
+
+/// What is on a shoulder goes where that goes.
+priv fn ride(mut all: Vec<Body>) {
+    for i in 0..all.len() {
+        if !is_loaded(all[i]) { continue }
+        for k in 0..all.len() {
+            if all[k].id != crate_of(all[i]) { continue }
+            all[k].x = all[i].x
+            all[k].y = all[i].y
+            all[k].vx = all[i].vx
+            all[k].vy = all[i].vy
+        }
+    }
+}
+
+/// What is brought to a station, or flies into it, is gone from the deck, and the crew votes on what comes out. One at a time.
 pub fn Space.deliver(mut s: Space) {
+    if s.still > 0 || s.over > 0 { return }
     for k in 0..DROPS.len() {
         let found: Option<u64> = .None
         for b in s.bodies { if is_crate(b.id) && far_from(b, DROPS[k]) < DROPPED { found = .Some(b.id) } }
         let .Some(id) = found else { continue }
-        let crate = s.find(id)
-        let by: u64 = 0
-        for b in s.bodies { if by == 0 && grabs(b) && has_hold(b, crate) { by = b.id } }
-        s.credit(by, .Crate, 1)
+        for b in mut s.bodies { if is_loaded(b) && crate_of(b) == id { b.load = 0 } }
+        // Whoever had it last brought it, also when it flew in.
+        s.credit(s.find(id).push.pick.to_u64(), .Crate, 1)
         s.bodies.retain { b => b.id != id }
         s.opened += 1
         s.open(if k == 0 { .Ship } else if k == 1 { .Guns } else { .Crew })
-    }
-}
-
-/// What someone gets for a crate.
-priv fn Space.open(mut s: Space, station: Station) {
-    match station {
-        .Ship => {
-            let n = s.opened % 3
-            if n == 0 { s.fit.engines = std.num.min(s.fit.engines + 1, STEPS_OF_FIT) }
-            if n == 1 { s.fit.shield = std.num.min(s.fit.shield + 1, STEPS_OF_FIT) }
-            if n == 2 {
-                s.fit.hull = std.num.min(s.fit.hull + 1, STEPS_OF_FIT)
-                s.mend(150)
-            }
-        }
-        .Guns => {
-            let k = s.opened % s.guns.len()
-            let gun = s.guns[k]
-            let part = s.opened / s.guns.len() % PARTS_OF_GUN
-            gun.steps[part] = std.num.min(gun.steps[part] + 1, STEPS)
-            s.guns[k] = gun
-        }
-        .Crew => s.mend(200)
+        return
     }
 }
 

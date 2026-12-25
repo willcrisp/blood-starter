@@ -1,5 +1,5 @@
-/// What moves, and how: the crew of a ship, who run around in its rooms, the crates and extinguishers that they
-/// drag, and the ship itself, which one of them can steer. Where its walls and posts are is in `ship.blood`.
+/// What moves, and how: the crew of a ship, who run around in its rooms, the extinguishers that they
+/// drag, the crates that they carry, and the ship itself, which one of them can steer. Where its walls and posts are is in `ship.blood`.
 ///
 /// Places on board count from the ship's upper left corner, so they go along with it, and turn with it. The ship is a body too: its place is where the middle
 /// of the deck is in space, and `angle` is where the bow points. `to_deck` and `to_space` go from one to the other.
@@ -38,7 +38,7 @@ pub const CAN: u64 = 65_100
 pub const CANS: u64 = 3
 pub const CAN_REACH: f64 = 0.5
 const CAN_WEIGHT: f64 = 0.8
-/// Crates have this number and those after it. They come in through the airlock (`crates.blood`).
+/// Crates have this number and those after it. They come in through the airlock, and people carry them on their shoulders (`crates.blood`).
 pub const CRATE: u64 = 65_200
 pub const CRATE_REACH: f64 = 0.8
 const CRATE_WEIGHT: f64 = 1.5
@@ -62,7 +62,7 @@ const PARTS: u64 = 2
 
 /// What someone does: a push to the side and down, each from 0 to 30, with 15 for none, and whether their hands
 /// hold on to a thing that is near (`grab`), and whether they work: steer, shoot or repair, whatever is there to do (`work`), and one number for what they choose there (`pick`): at the cannon it asks to load, and with
-/// an extinguisher in their hands, it says which way they spray, see `sprays`. A few whole numbers, so that both sides have exactly the same, and it costs five bytes to send.
+/// an extinguisher in their hands, it says which way they spray, see `sprays`. With a crate on their shoulder, it throws that there (`haul`), and while the crew votes, it is their vote (`vote.blood`). A few whole numbers, so that both sides have exactly the same, and it costs five bytes to send.
 @derive(Copy, Eq, std.Json)
 pub struct Push { pub x: u8, pub y: u8, pub grab: bool, pub work: bool, pub pick: u8 }
 
@@ -87,6 +87,8 @@ pub struct Body {
     /// For our ship: where the bow points, in radians, with 0 to the right and more clockwise, and how fast that changes.
     pub angle: f64
     pub spin: f64
+    /// For people: which crate is on their shoulder, counted from 1, or 0. For crates: for how many more moments they fly. See `crates.blood`.
+    pub load: u64 = 0
 }
 
 /// The same arrow after a turn by `angle`.
@@ -107,8 +109,8 @@ pub fn to_space(ship: Body, x: f64, y: f64) -> Spot {
 /// Our ship is the only body that isn't on board.
 pub fn is_ship(id: u64) -> bool { id == SHIP }
 /// Whether someone's hands hold on to things, and whether they work, down on the deck. Who is passed out does neither, and up at the cannon there is only that (`cannoneer`).
-priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 && !b.is_up }
-priv fn works(b: Body) -> bool { b.id < SHIP && b.push.work && b.breath >= 0.0 && !b.is_up }
+priv fn grabs(b: Body) -> bool { b.id < SHIP && b.push.grab && b.breath >= 0.0 && !b.is_up && !is_loaded(b) }
+priv fn works(b: Body) -> bool { b.id < SHIP && b.push.work && b.breath >= 0.0 && !b.is_up && !is_loaded(b) }
 /// Whether they want to spray. If they have an extinguisher with some foam in it, `Space.spray` does it. Who works has no hand for that.
 priv fn sprays(b: Body) -> bool { grabs(b) && !b.push.work && b.push.pick > 0 && b.push.pick.to_u64() <= WAYS }
 priv fn way_of(push: Push) -> Spot { turned(1.0, 0.0, (push.pick.to_f64() - 1.0) / WAYS.to_f64() * 6.283_185_307_179_586) }
@@ -130,13 +132,14 @@ priv fn wanted(push: Push) -> Spot {
 }
 
 /// Runs for `seconds`: feet push towards the speed that is wanted, but no harder than they hold. Who steers or shoots stands still. Things only slide
-/// to a stop.
-priv fn go(mut b: Body, is_busy: bool, seconds: f64) {
+/// to a stop, and those that fly don't even do that.
+priv fn go(mut b: Body, is_busy: bool, fit: Fit, seconds: f64) {
+    if is_flying(b) { return }
     let to = wanted(if is_busy || b.breath < 0.0 { REST } else { b.push })
-    let fast = if is_on_stairs(b) { SPEED * CLIMB } else { SPEED }
+    let fast = SPEED * fit.running() * (if is_on_stairs(b) { CLIMB } else { 1.0 })
     let x = to.x * fast
     let y = to.y * fast
-    let most = if b.breath < 0.0 { SLIDE } else { GRIP }
+    let most = if b.breath < 0.0 { SLIDE } else { GRIP * fit.running() }
     if is_loose(b.id) { most = SLIDE }
     let dx = x - b.vx
     let dy = y - b.vy
@@ -257,7 +260,8 @@ priv fn stay(mut b: Body) {
     if b.is_up { return stay_out(mut b, LOFT) }
     let reach = reach_of(b)
     stay_out(mut b, WALLS)
-    if is_loose(b.id) { stay_out(mut b, STEPS_UP) } else { stay_out(mut b, RAILS) }
+    // With a crate on their shoulder, nobody fits on the stairs.
+    if is_loose(b.id) || is_loaded(b) { stay_out(mut b, STEPS_UP) } else { stay_out(mut b, RAILS) }
     for one in REACTORS {
         let x = b.x - one.x
         let y = b.y - one.y
@@ -353,9 +357,11 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
         let ahead = v.x - to.y * force * seconds
         // Whoever turned around at speed goes back much faster than the brakes ever would, and they don't change that.
         if to.y > 0.0 { ahead = std.num.max(ahead, std.num.min(v.x, -ASTERN)) }
-        let trim = std.num.min(to.y.abs() * 1.5, 1.0) * SIDEWAYS * seconds
+        let trim = std.num.min(to.y.abs() * 1.5, 1.0) * fit.sideways() * seconds
         let aside = v.y - std.num.clamp(v.y, -trim, trim)
         gain = Spot { x: ahead - v.x, y: aside - v.y }
+        // Nobody could stand if they felt all of the afterburner.
+        if fit.is_dashing() { ahead += DASH_THRUST * seconds }
         let new = turned(ahead, aside, b.angle)
         b.vx = new.x
         b.vy = new.y
@@ -366,10 +372,10 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
             all[i].vx += (all[i].y - DEEP / 2.0) * swing * FEELS - gain.x * FEELS
             all[i].vy -= (all[i].x - WIDE / 2.0) * swing * FEELS + gain.y * FEELS
         }
-        go(mut all[i], busy.any({ who => who == i }), seconds)
+        go(mut all[i], busy.any({ who => who == i }), fit, seconds)
     }
     for i in 0..all.len() {
-        if !is_loose(all[i].id) { continue }
+        if !is_can(all[i].id) { continue }
         for k in 0..all.len() { if grabs(all[k]) && !busy.any({ who => who == k }) { hold(mut all, k, i, seconds) } }
     }
 }
@@ -384,13 +390,16 @@ pub fn run(mut all: Vec<Body>, fit: Fit) {
             b.y += b.vy * part
         }
         // Every pair once. That is fine for a room. For hundreds, look only at those in the squares around (see docs/movement.md).
-        for i in 0..all.len() { for k in i + 1..all.len() { if !is_ship(all[i].id) && !is_ship(all[k].id) && !is_past(all[i], all[k]) { meet(mut all, i, k) } } }
+        // What is on a shoulder or in the air touches nobody.
+        let above: Vec<bool> = []
+        for b in all { above.push(is_ship(b.id) || is_flying(b) || is_crate(b.id) && is_carried(all, b.id)) }
+        for i in 0..all.len() { for k in i + 1..all.len() { if !above[i] && !above[k] && !is_past(all[i], all[k]) { meet(mut all, i, k) } } }
         // Who holds what, before the walls get in the way.
         let busy = at_posts(all)
         let held: Vec<(u64, u64)> = []
         for i in 0..all.len() {
             if !grabs(all[i]) || busy.any({ who => who == i }) { continue }
-            for k in 0..all.len() { if is_loose(all[k].id) && has_hold(all[i], all[k]) { held.push((i, k)) } }
+            for k in 0..all.len() { if is_can(all[k].id) && has_hold(all[i], all[k]) { held.push((i, k)) } }
         }
         for b in mut all { if !is_ship(b.id) { stay(mut b) } }
         for _k in 0..KEEPS {
@@ -401,6 +410,7 @@ pub fn run(mut all: Vec<Body>, fit: Fit) {
                 stay(mut all[pair.1])
             }
         }
+        ride(mut all)
         for b in mut all { climb(mut b) }
     }
 }
