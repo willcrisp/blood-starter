@@ -222,9 +222,9 @@ export function hold(main, room, { leave }) {
       if (!held.size) x = cannonWay === null || !room.space ? 0 : turn(0, cannonWay - room.space.cannon.aim, 1) / 0.05;
       y = 0;
     } else if (!held.size && myGun && mouse && !thumb.isTouch && room.space) {
-      // The gun turns to where the mouse is.
+      // The gun turns to where the mouse is. With the mouse over the ship, it lies flat along the hull, on that side.
       const [a, b] = [(mouse[0] - left) / scale - myGun.x, (mouse[1] - top) / scale - myGun.y], side = myGun.isUpper ? 1 : -1;
-      if (b * side < 0) x = (side * (Math.atan2(b, a) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
+      x = (side * (Math.atan2(-side * Math.max(0, -side * b), a) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
     }
     if (x || y) facing = Math.atan2(y, x);
     if (thumb.isTouch && !thumb.isDown) isSpraying = false;
