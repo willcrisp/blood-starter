@@ -5,7 +5,7 @@
 /// The test `a run that an older version saved` fails without one. When that isn't enough, because the rules are too different, raise `FORM`, and runs from before are forgotten.
 namespace live
 
-const FORM: u64 = 1
+const FORM: u64 = 2
 /// How often a run is saved while someone plays, in milliseconds.
 const SAVE_EVERY: u64 = 10_000
 
@@ -61,36 +61,20 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
     .Some(move r)
 }
 
-/// Whether this version can go on with it. Pages work the map out from its seed (`read_space`), so it is the one of today, also when it was another one then.
+/// Whether this version can go on with it.
 priv fn Space.fits(mut s: Space) -> bool {
-    if s.mission.seed > 65_535 || s.mission.places.len() != STOPS || s.mission.nests.len() != NESTS || s.guns.len() != GUNNERS.len() || s.air.len() != ROOMS.len() { return false }
-    if s.mission.guard > NOWHERE || s.mission.at > NOWHERE || (s.mission.guard >= STOPS && s.mission.guard != NOWHERE) || (s.mission.at >= STOPS && s.mission.at != NOWHERE) || (s.nest >= NESTS && s.nest != NOWHERE) { return false }
-    if s.mission.trail.len() > 255 || s.swarm.len() > SMALLS || s.mission.opened > OPEN || s.hull > HULL || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
-    let f = s.fit
-    for n in [f.speed, f.turning, f.brakes, f.foam, f.shield, f.up] { if n > STEPS { return false } }
+    if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
+    if s.swarm.len() > SMALLS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
+    for n in [s.fit.engines, s.fit.shield, s.fit.hull, s.fit.up] { if n > STEPS_OF_FIT { return false } }
     for gun in s.guns { if !is_sound(gun.aim) || gun.steps[0] > STEPS || gun.steps[1] > STEPS || gun.steps[2] > STEPS { return false } }
-    for x in s.air { if !(x >= 0.0 && x <= 1.0) { return false } }
     for b in mut s.bodies {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.spin, b.breath] { if !is_sound(x) { return false } }
         if b.id > 65_535 { return false }
         // Nobody holds a key down any more.
         b.push = REST
     }
-    for id in [SHIP, FOE, CELL, CELL + 1, CELL + 2] { if !s.bodies.any({ b => b.id == id }) { return false } }
-    let map = Mission.new(s.mission.seed)
-    for k in 0..STOPS {
-        map.places[k].is_done = s.mission.places[k].is_done
-        map.places[k].is_free = s.mission.places[k].is_free
-        map.places[k].is_known = s.mission.places[k].is_known
-    }
-    for k in 0..NESTS {
-        map.nests[k].is_cleared = s.mission.nests[k].is_cleared
-        map.nests[k].is_known = s.mission.nests[k].is_known
-    }
-    s.mission.places = map.places.clone()
-    s.mission.nests = map.nests.clone()
     s.sparks = []
-    true
+    s.bodies.any({ b => b.id == SHIP })
 }
 
 /// A gun, as it is saved: the parts in a list, which `std.Json` can write by itself.

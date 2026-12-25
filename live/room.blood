@@ -54,7 +54,7 @@ pub struct Room {
 }
 
 pub fn Room.new() -> Room {
-    Room { people: [], guests: [], is_started: false, round: 0, space: Space.new(), orders: Orders.new(), last_id: 0, empty_at: 0, saved_at: 0, saved_time: 0, is_saved: false, is_new: false }
+    Room { people: [], guests: [], is_started: false, round: 0, space: Space.new(0), orders: Orders.new(), last_id: 0, empty_at: 0, saved_at: 0, saved_time: 0, is_saved: false, is_new: false }
 }
 
 /// Room codes are part of the address, so they are kept simple: a to z, digits and dashes.
@@ -190,7 +190,7 @@ pub fn Room.rename(mut r: Room, id: u64, name: str) {
     r.is_new = true
 }
 
-/// Another map for every round and every room. There are no dice in here, but each page has made up its pass with some.
+/// Another number for every round and every room. There are no dice in here, but each page has made up its pass with some.
 priv fn Room.seed(r: Room) -> u64 {
     let seed = r.round * 7_919
     for g in r.guests { for i in 0..g.pass.len() { seed = (seed * 31 + g.pass.byte(i).to_u64()) % 65_521 } }
@@ -210,13 +210,11 @@ pub fn Room.start(mut r: Room) {
     }
     let ids: Vec<u64> = []
     for p in r.people { ids.push(p.id) }
-    r.space = Space.new()
-    r.space.mission = Mission.new(r.seed())
+    r.space = Space.new(r.seed())
     // The crew comes first.
     let rest = std.mem.replace(mut r.space.bodies, [])
     for id in ids { r.place(id) }
     for b in rest { r.space.bodies.push(b) }
-    r.space.stock(ids.len())
     r.is_new = true
 }
 
@@ -224,7 +222,7 @@ pub fn Room.start(mut r: Room) {
 pub fn Room.back(mut r: Room) {
     if !r.is_started { return }
     r.is_started = false
-    r.space = Space.new()
+    r.space = Space.new(0)
     let over: Vec<u64> = []
     for g in r.guests { if g.gone_at > 0 { over.push(g.id) } }
     for id in over { r.remove(id) }
@@ -232,7 +230,7 @@ pub fn Room.back(mut r: Room) {
     r.is_new = true
 }
 
-/// Puts someone on the emptiest of some places in the hall, which are in two rows next to the stairs.
+/// Puts someone on the emptiest of some places aft of the stairs, which are in two rows.
 pub fn Room.place(mut r: Room, id: u64) {
     let best: f64 = -1.0
     let x: f64 = 0.0
@@ -240,8 +238,8 @@ pub fn Room.place(mut r: Room, id: u64) {
     for i in 0..PEOPLE {
         // Every fifth, so that the first few are far from each other.
         let spot = i * 5 % PEOPLE
-        let to_x = 62.0 + (spot % 8).to_f64() * 2.4
-        let to_y = if spot < 8 { 11.2 } else { 13.4 }
+        let to_x = 18.5 + (spot % 8).to_f64() * 2.4
+        let to_y = if spot < 8 { 10.0 } else { 12.4 }
         let room: f64 = 1000.0
         for b in r.space.bodies { if !is_ship(b.id) { room = std.num.min(room, (b.x - to_x) * (b.x - to_x) + (b.y - to_y) * (b.y - to_y)) } }
         if room > best + 0.001 {
@@ -256,7 +254,7 @@ pub fn Room.place(mut r: Room, id: u64) {
 /// Someone pushes differently from moment `at` on. It waits for that moment, so that it happens in the same one as on their page.
 pub fn Room.push(mut r: Room, id: u64, round: u64, n: u64, at: u64, push: Push) {
     let i = r.find(id) ?? return
-    if !r.is_started || round != r.round || n <= r.guests[i].n || push.x > MOST || push.y > MOST || push.pick.to_u64() > std.num.max(PICKS, WAYS) { return }
+    if !r.is_started || round != r.round || n <= r.guests[i].n || push.x > MOST || push.y > MOST || push.pick.to_u64() > WAYS { return }
     r.guests[i].n = n
     r.guests[i].early = r.orders.take(id, at, push)
     r.guests[i].heard_at = r.orders.at

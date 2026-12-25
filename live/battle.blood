@@ -1,217 +1,52 @@
-/// The fight on the way through space: our guns, the other ship, shells, the holes and fires they make, and the air that gets out through them.
+/// The whole game in one place: `Space`, which is everything there is in a run, and `step`, which moves all of it on by one moment.
 ///
-/// `Space` is everything there is in a round. `step` is one moment of it, and like all of `space.blood`, it gives the same on the
-/// server and on every page. Where to go and who waits there is in `mission.blood`. So the other ship is no surprise either: what it does follows from the number of the moment and of its shots.
+/// What each part does is in a file of its own: `space.blood` for what moves on board and how the ship flies, `ship.blood` for its rooms, `storm.blood`, `health.blood`, `guns.blood`, `cannon.blood`, `shells.blood`, `swarm.blood`, `bosses.blood`,
+/// `fire.blood`, `crates.blood`, `fit.blood` and `score.blood`. `docs/survival.md` says how they fit together.
+///
+/// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here, nor in anything that it calls.
 namespace live
-
-/// Shells that our ship takes, and rounds from our gun that the other one takes. Both are sent as one byte.
-pub const HULL: u64 = 20
-pub const FOE_HULL: u64 = 85
-/// The other ship has this number.
-pub const FOE: u64 = 64_001
-/// How hard it can push itself: a little more than we can, so it is never lost.
-const FOE_THRUST: f64 = 10.0
-const FOE_TURN: f64 = 0.6
-const SIDE: u64 = 700
-/// Our engines and brakes can get stronger, and then it does as well: by this much for each step of either.
-const KEEPS_UP: f64 = 2.0
-/// How fast the leviathan swims around us, in radians a second, and how far ahead and behind of `SHIELD_X`: around the tip of the bow and the engines, never below them.
-const AROUND: f64 = 0.09
-const AROUND_LONG: f64 = 160.0
-
-/// From the engines to the tip of the bow, which are longer than the deck.
-const HULL_LEFT: f64 = -50.0
-const HULL_RIGHT: f64 = 210.0
-/// How far the plates stick out from the deck to each side, and how wide half of the hull is at the tip of the bow.
-const PLATES: f64 = 1.5
-const TIP: f64 = 4.0
-
-/// What our guns turn around, outside of the hull, in the order of `GUNNERS`.
-pub const PIVOTS: [Spot; 6] = [Spot { x: 40.0, y: -1.5 }, Spot { x: 71.0, y: -1.5 }, Spot { x: 107.0, y: -1.5 }, Spot { x: 40.0, y: 23.5 }, Spot { x: 69.0, y: 23.5 }, Spot { x: 109.0, y: 23.5 }]
-/// Another ship waits at the place that it guards, comes when we are nearer to that than `WAKE`, and goes back there when we are further away than `HUNT`.
-const WAKE: f64 = 200.0
-const HUNT: f64 = 360.0
-/// How many rounds the first one takes, and how many more for each core that we have on board. All of them together with three are `FOE_HULL`.
-const TOUGH: u64 = 40
-const TOUGHER: u64 = 15
-/// And how many more for one on the straight way (`Place.is_hard`), which also shoots nearly twice as often.
-const HARDER: u64 = 75
-/// What the warmth of a core that comes on board gives back: hits, and air in every room. So nobody starts the next fight without any.
-const WARMTH: u64 = 6
-const FRESH: f64 = 0.8
-/// Moments until another ship shoots after it has seen us, and how long one burns that is lost. Both are sent as one byte.
-const PEACE: u64 = 120
-const BURNS: u64 = 60
-/// Straight out of the upper side, in radians. On the lower one it is the other way. How fast a gun turns in a second, and how far to each side: until it lies flat along the hull.
-const OUTWARD: f64 = -1.570_796_326_794_896_6
-const TURN: f64 = 1.2
-const ASIDE: f64 = 1.570_796_326_794_896_6
-/// Shots leave from `BARREL` ahead. The Gatling's rounds are as fast as `SHELL`. What else each make of gun can do is in `guns.blood`.
-const BARREL: f64 = 4.0
-const SHELL: f64 = 62.0
-/// How far apart the rounds go, in radians, and after how many moments they are gone.
-const SPREAD: f64 = 0.02
-const RANGE: u64 = 23
-/// Shooting makes a gun hotter. At `HOT` it is jammed until it is all cold again, which takes longer than when one stops before. It is sent as one byte.
-pub const HOT: u64 = 200
-const COOL: u64 = 3
-const COOL_JAMMED: u64 = 2
-const FOE_SHELL: f64 = 28.0
-/// Moments that their shells still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
-const FLIES_ON: u64 = 20
-/// One hit in so many starts a fire, and the others make a hole. How far inside a hole is, and a fire in the rooms along the hull and in the hall.
-const FIERY: u64 = 3
-const BEHIND_HULL: f64 = 1.8
-const IN_ROOM: f64 = 3.5
-/// How much slower the ship gets when it shoots, and how much of its speed a shell that hits gives to it.
-const KICK: f64 = 0.02
-const HIT: f64 = 0.08
-const ROUND_HIT: f64 = 0.004
-/// How far from a hit it throws people and cells, and how fast at most.
-const BLAST: f64 = 5.0
-const THROW: f64 = 13.0
-
-/// How many moments it takes one person to patch a hole, and from how far.
-pub const PATCH: u64 = 50
-pub const PATCH_REACH: f64 = 2.2
-const HOLES: u64 = 16
-/// How much of a room's air is gone in a second through a hole that nobody has patched yet, how fast it evens out through a door, and what the pump gives to each room.
-const LEAK: f64 = 0.08
-const DOOR: f64 = 0.25
-const PUMP: f64 = 0.05
-/// How hard the air pulls towards a hole.
-const DRAFT: f64 = 16.0
-/// With less air than this, breath runs out: from 1 to 0 in `BREATH` seconds, and in `BURNT` in a fire. Then someone lies there for `OUT` seconds.
-pub const THIN: f64 = 0.25
-const BREATH: f64 = 10.0
-const BURNT: f64 = 4.0
-const OUT: f64 = 5.0
-
-/// Fires: they grow by one every `GROWS` moments until they are at `FULL`, and then creep on: once every `SPREADS` moments, something right next to them starts to glow, from nothing. So one that nobody puts out
-/// slowly takes the whole room, but there is time to run there. They eat air, and go out without it, so a hole helps against them. Near one that is no longer just an ember, breath runs out. Who sprays with an extinguisher takes away `SPRAY` in a moment from every fire that is no further away than `SPRAY_REACH`, and no further to the side than `ASIDE_FOAM`, which is the
-/// cosine of that angle, or closer than `CLOSE`. A full one lasts for `FOAM` moments, also when it hits nothing.
-pub const FULL: u64 = 200
-const KINDLED: u64 = 50
-const GROWS: u64 = 2
-const SPREADS: u64 = 800
-const SPREAD_REACH: f64 = 2.6
-/// How many ways a fire tries to spread, one after another, until there is one without a wall or another fire.
-const TRIES: u64 = 5
-const EMBER: u64 = 1
-const FIRES: u64 = 12
-const EATS: f64 = 0.03
-const NO_FIRE: f64 = 0.12
-const HOT_REACH: f64 = 1.9
-const SPRAY: u64 = 5
-pub const SPRAY_REACH: f64 = 5.0
-const ASIDE_FOAM: f64 = 0.86
-const CLOSE: f64 = 1.6
-const FOAM: f64 = 100.0
-/// Where the extinguishers are kept at the start, each in one place of the rack and far enough from each other that nobody takes two at once, and where those come to rest in the airlock that were found in a wreck.
-const RACK: [Spot; 3] = [Spot { x: 86.75, y: 0.9 }, Spot { x: 91.25, y: 0.9 }, Spot { x: 94.25, y: 0.9 }]
-const FOUND: [Spot; 2] = [Spot { x: 80.8, y: 3.4 }, Spot { x: 80.8, y: 1.6 }]
-/// How many of them are in a wreck. A barge and salvage have one.
-const IN_WRECK: u64 = 2
-
-/// Where crates come to rest in the airlock, one after another. How many there are is in `Place.crates`.
-const ARRIVALS: [Spot; 4] = [Spot { x: 79.5, y: 2.2 }, Spot { x: 82.3, y: 2.4 }, Spot { x: 78.8, y: 4.6 }, Spot { x: 81.4, y: 4.8 }]
-/// What is on board at the start, and with one or two people, who have fewer hands for everything.
-const FIRST: u64 = 1
-const FIRST_FEW: u64 = 3
-/// The shields go all around the ship, from its engines to the tip of its bow: a box with very round corners, so long and so wide to each side of `SHIELD_X`.
-pub const SHIELD_X: f64 = 80.0
-pub const SHIELD_LONG: f64 = 130.0
-pub const SHIELD_WIDE: f64 = 24.0
-/// With foam, at its second step, a fire gets smaller by one every so many moments, and at the third, every moment. At the first it doesn't spread, and grows half as fast.
-const DAMP: u64 = 4
-
-/// What the other ship aims at, one after the other. All rooms get their share.
-const TARGETS: [Spot; 14] = [
-    Spot { x: 60.0, y: 11.0 }, Spot { x: 45.0, y: 3.5 }, Spot { x: 128.0, y: 8.0 }, Spot { x: 73.0, y: 18.5 }, Spot { x: 14.0, y: 9.0 }, Spot { x: 102.0, y: 11.0 }, Spot { x: 78.0, y: 3.5 }
-    Spot { x: 88.0, y: 17.5 }, Spot { x: 33.0, y: 11.0 }, Spot { x: 112.0, y: 3.5 }, Spot { x: 48.0, y: 18.5 }, Spot { x: 137.0, y: 14.0 }, Spot { x: 82.0, y: 11.0 }, Spot { x: 105.0, y: 18.5 }
-]
-
-/// What a guard is like: `long` and `deep` say how far it reaches from `mid`, which is on the line from its tail to its head, and `heat` is its warm spot, `hot` wide. All of it counts from what it turns
-/// around, with the front to the right. It shoots from `mouth`, `off` is how far from our hull it stays, and `looks` whether it turns to us and doesn't fly alongside. `is_double` ones shoot twice.
-/// The large ones stay so far away that there is always space between them and us. Only the ticks come close.
-@derive(Copy)
-pub struct Build { pub mid: f64, pub long: f64, pub deep: f64, pub heat: Spot, pub hot: f64, pub mouth: Spot, pub off: f64, pub looks: bool, pub is_double: bool }
-
-/// The same as `FOES` in `web/hold.js`: a swarm of ticks, a sentinel, a raider, the maw that looked like a rock, and the leviathan.
-priv fn build_of(kind: Kind) -> Build {
-    match kind {
-        .Wreck => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 22.0, looks: true, is_double: true }
-        .Station => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 50.0, looks: true, is_double: false }
-        .Rocks => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 42.0, looks: true, is_double: true }
-        .Gate => Build { mid: -60.0, long: 82.0, deep: 15.0, heat: Spot { x: -29.0, y: 0.0 }, hot: 5.6, mouth: Spot { x: 16.4, y: 0.0 }, off: 50.0, looks: false, is_double: true }
-        _ => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 45.0, looks: false, is_double: true }
-    }
-}
-
-/// A shell in space. Theirs goes off when it touches the hull, and is gone after `left` moments if it doesn't. `step` is how much damage one of ours does (see `round_damage`), and `BIG` for the main cannon.
-@derive(Copy, std.Json)
-pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub step: u64 }
-
-/// A hole in the floor, and how many moments of patching it still takes.
-@derive(Copy, std.Json)
-pub struct Hole { pub x: f64, pub y: f64, pub left: u64 }
-
-@derive(Copy, std.Json)
-pub struct Fire { pub x: f64, pub y: f64, pub size: u64 }
 
 @derive(std.Json)
 pub struct Space {
-    /// The crew, the power cells, the extinguishers and the two ships.
+    /// What makes this run another one than the last, up to 65535 (see `pick`).
+    pub seed: u64
+    /// Moments since the start, and since the end, or 0. Our ship is lost if there is no hull left then, and else the run is won.
+    pub time: u64
+    pub over: u64
+    /// For so many more moments, everything stands still, also the clock, and only what people push counts. A vote sets it.
+    pub still: u64
+    /// The crew, what is loose on board, and our ship.
     pub bodies: Vec<Body>
-    pub shells: Vec<Shell>
-    pub holes: Vec<Hole>
-    pub fires: Vec<Fire>
-    /// In each of the `ROOMS`: 1 is as much as there should be.
-    pub air: Vec<f64>
+    pub hull: u64
+    pub fit: Fit
+    pub score: Score
     /// In the order of `GUNNERS`.
     pub guns: Vec<Gun>
     pub cannon: Cannon
-    /// Moments until their gun can shoot.
-    pub foe_load: u64
-    /// Whether their second shell is still to come.
-    pub volley: bool
-    /// The small ones that are there now, and the salvage that they sit around: one of `Mission.nests`, or `NOWHERE`.
-    pub swarm: Vec<Small>
-    pub nest: u64
-    /// Whether they are after us, and the moments until the next one comes at the hull.
-    pub is_roused: bool
-    pub dive_in: u64
-    /// Hits that are left.
-    pub hull: u64
-    pub foe_hull: u64
-    /// What was done to it that doesn't make a whole hit yet, in hundredths.
-    pub chip: u64
-    /// Bolts and shots that have just been, for the page to draw.
-    pub sparks: Vec<Spark>
-    /// What was built into our ship.
-    pub fit: Fit
-    /// Where to go, and what is done. The other ship is the guard from there.
-    pub mission: Mission
-    /// Whether the other ship has seen us, and for how long it has been burning.
-    pub is_awake: bool
-    pub burns: u64
-    /// Moments since our ship came apart, or since it got through the gate, or 0.
-    pub over: u64
-    /// Moments since the start, and shots by anyone.
-    pub time: u64
+    /// What flies, and how many there ever were. Bolts and shots that have just been are `sparks`, for the page to draw.
+    pub shells: Vec<Shell>
     pub shots: u64
+    pub sparks: Vec<Spark>
+    /// The small ones, and how many there ever were, and the same for the large ones.
+    pub swarm: Vec<Small>
+    pub bred: u64
+    pub bosses: Vec<Boss>
+    pub brought: u64
+    pub fires: Vec<Fire>
+    /// How many crates ever came on board, and how many were opened.
+    pub made: u64
+    pub opened: u64
 }
 
 /// Something that rests at a place on board, or a ship.
 pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 0.0, push: REST, breath: 1.0, is_up: false, angle: 0.0, spin: 0.0 } }
 
-pub fn Space.new() -> Space {
+pub fn Space.new(seed: u64) -> Space {
     let s = Space {
-        bodies: [resting(CELL, HELM.x, HELM.y), resting(CELL + 1, UPPER.x, UPPER.y), resting(CELL + 2, CHART.x, CHART.y), resting(SHIP, 0.0, 0.0), resting(FOE, 0.0, -1000.0)], shells: [], holes: [], fires: [], air: [], guns: [], cannon: Cannon.new()
-        foe_load: PEACE, volley: false, swarm: [], nest: NOWHERE, is_roused: false, dive_in: 0, hull: HULL, foe_hull: 0, chip: 0, sparks: [], fit: Fit.new(), mission: Mission.new(0), is_awake: false, burns: 0, over: 0, time: 0, shots: 0
+        seed, time: 0, over: 0, still: 0, bodies: [resting(SHIP, 0.0, 0.0)], hull: HULL, fit: Fit.new(), score: Score.new(), guns: [], cannon: Cannon.new(), shells: [], shots: 0, sparks: []
+        swarm: [], bred: 0, bosses: [], brought: 0, fires: [], made: 0, opened: 0
     }
     for i in 0..CANS { s.bodies.push(resting(CAN + i, RACK[i].x, RACK[i].y)) }
-    for _r in ROOMS { s.air.push(1.0) }
     for k in 0..GUNNERS.len() { s.guns.push(Gun.new(outward(k))) }
     s
 }
@@ -221,494 +56,38 @@ pub fn Space.find(s: Space, id: u64) -> Body {
     resting(id, 0.0, 0.0)
 }
 
-/// Straight out of the ship's side, for one of our guns.
-pub fn outward(gun: u64) -> f64 { if gun < UPPER_GUNS { OUTWARD } else { -OUTWARD } }
-
-/// Which of the `ROOMS` a place on board is in.
-pub fn room_at(x: f64, y: f64) -> u64 {
-    for i in 0..ROOMS.len() {
-        let r = ROOMS[i]
-        if x >= r.x && x < r.x + r.wide && y >= r.y && y < r.y + r.deep { return i }
-    }
-    0
-}
-
-/// How fast the air changes in a room: the larger it is, the slower.
-priv fn quick(room: u64) -> f64 { std.num.clamp(150.0 / (ROOMS[room].wide * ROOMS[room].deep), 0.25, 1.0) }
-
-/// Whether a place, counted from our ship's corner, is on board.
-priv fn is_aboard(x: f64, y: f64) -> bool { x > 0.0 && x < WIDE && y > 0.0 && y < DEEP && x - y < WIDE - BOW && x + y < WIDE - BOW + DEEP }
-
-/// Where a guard wants to be, counted from our corner: alongside, now on this side and then on the other, `SIDE` moments each. It dives through below us. It also sways, so one has to aim.
-/// The leviathan swims around the whole ship instead.
-priv fn station(kind: Kind, time: u64) -> Spot {
-    let t = time.to_f64() * MOMENT
-    let far = DEEP / 2.0 + build_of(kind).off
-    if kind == .Gate { return Spot { x: SHIELD_X + AROUND_LONG * (t * AROUND).sin(), y: DEEP / 2.0 - far * (t * AROUND).cos() } }
-    let side = if time / SIDE % 2 == 0 { -1.0 } else { 1.0 }
-    Spot { x: WIDE / 2.0 + 34.0 * (t * 0.13).sin(), y: DEEP / 2.0 + side * (far + 3.0 * (t * 0.23).sin()) }
-}
-
-/// Which way it wants to look, as seen from our deck, when it is at `at`.
-priv fn look(kind: Kind, time: u64, at: Spot) -> Spot {
-    if build_of(kind).looks { return Spot { x: std.num.clamp(at.x, 20.0, 130.0) - at.x, y: DEEP / 2.0 - at.y } }
-    if kind != .Gate { return Spot { x: 1.0, y: 0.0 } }
-    let next = station(kind, time + 1)
-    let now = station(kind, time)
-    Spot { x: next.x - now.x, y: next.y - now.y }
-}
-
-/// How far below us a guard is at a place that is counted from our corner: 0 is as high as we are, and at 1 it is deep enough to pass under the hull. It is down there before it gets to us, so it never
-/// looks as if it rams us, and comes up again on the other side. The same as `depthOf` in `web/hold.js`, which draws it smaller and darker the deeper it is.
-priv fn depth(kind: Kind, at: Spot) -> f64 {
-    let x = std.num.max(std.num.max(HULL_LEFT - at.x, at.x - HULL_RIGHT), 0.0)
-    let y = std.num.max(std.num.max(0.0 - at.y, at.y - DEEP), 0.0)
-    let far = (x * x + y * y).sqrt()
-    let off = build_of(kind).off
-    // The leviathan is nearer to us at the bow and the engines, but still next to us.
-    let up = if kind == .Gate { 16.0 } else { off - 4.0 }
-    let down = if kind == .Gate { 6.0 } else { off / 2.0 }
-    std.num.clamp((up - far) / (up - down), 0.0, 1.0)
-}
-
-/// Whether the guard is below us. Then nothing that it or we shoot gets to the other.
-pub fn Space.is_below(s: Space, ship: Body, foe: Body) -> bool { s.mission.guard < STOPS && depth(s.mission.places[s.mission.guard].kind, to_deck(ship, foe.x, foe.y)) > 0.5 }
-
-/// Whether a place that is counted from our corner is inside of the hull, from the engines to the tip of the bow. The same as `isInHull` in `web/hold.js`.
-pub fn is_in_hull(at: Spot) -> bool {
-    if at.x < HULL_LEFT || at.x > HULL_RIGHT { return false }
-    let half = DEEP / 2.0 + PLATES
-    let wide = if at.x < WIDE { half } else { half - (half - TIP) * (at.x - WIDE) / (HULL_RIGHT - WIDE) }
-    (at.y - DEEP / 2.0).abs() < wide
-}
-
-/// The place on board right behind one on the hull.
-priv fn behind_hull(at: Spot) -> Spot {
-    // At the engines and at the bow, the nearest room is the one at that end.
-    if at.x < BEHIND_HULL { return Spot { x: BEHIND_HULL, y: std.num.clamp(at.y, BEHIND_HULL, DEEP - BEHIND_HULL) } }
-    if at.x > WIDE - BOW { return Spot { x: std.num.min(at.x, WIDE - 4.0), y: std.num.clamp(at.y, 6.0, DEEP - 6.0) } }
-    Spot { x: at.x, y: if at.y < DEEP / 2.0 { BEHIND_HULL } else { DEEP - BEHIND_HULL } }
-}
-
-/// Our ship gets this much faster at once, as seen on board, and what is on board stays behind.
-pub fn Space.shove(mut s: Space, x: f64, y: f64) {
-    for b in mut s.bodies {
-        if b.id == FOE { continue }
-        let by = if b.id == SHIP { turned(x, y, b.angle) } else { Spot { x: -x, y: -y } }
-        b.vx += by.x
-        b.vy += by.y
-    }
-}
-
-/// The other ship flies to a place in space that moves along with `vx`, `vy`.
-priv fn Space.move_foe(mut s: Space, to: Spot, vx: f64, vy: f64) {
-    for b in mut s.bodies {
-        if b.id != FOE { continue }
-        let x = (to.x - b.x) * 1.5 - (b.vx - vx) * 2.2
-        let y = (to.y - b.y) * 1.5 - (b.vy - vy) * 2.2
-        let most = FOE_THRUST + KEEPS_UP * (s.fit.speed + s.fit.brakes).to_f64()
-        let part = std.num.min(1.0, most / std.num.max((x * x + y * y).sqrt(), 0.001)) * MOMENT
-        b.vx += x * part
-        b.vy += y * part
-    }
-}
-
-/// The other ship shoots at one place on board after another, about half as often at a crew of one or two, who can't shoot and mend at once. It counts on us going on as we do now, so it
-/// misses when we don't.
-priv fn Space.work_foe(mut s: Space, ship: Body, foe: Body) {
-    if s.foe_load > 0 { s.foe_load -= 1 }
-    if s.foe_load > 0 || s.is_below(ship, foe) { return }
-    let crew = s.crew()
-    let is_pair = crew <= PAIR
-    // Mostly two soon after each other, at different rooms: getting out of the way of one can mean the other.
-    let build = build_of(s.mission.places[s.mission.guard].kind)
-    s.volley = build.is_double && !s.volley && !is_pair
-    let pause = 340 - std.num.min(crew, 5) * 20
-    s.foe_load = if s.volley { 10 } else if build.is_double || is_pair { std.num.min(pause, 250) } else { pause / 2 }
-    // The tough ones hardly wait.
-    if s.mission.places[s.mission.guard].is_hard && !s.volley { s.foe_load = s.foe_load * 11 / 20 }
-    s.shots += 1
-    let to = TARGETS[s.time / 10 * 5 % TARGETS.len()]
-    let at = to_space(ship, to.x, to.y)
-    let mouth = turned(build.mouth.x, build.mouth.y, foe.angle)
-    let from = Spot { x: foe.x + mouth.x, y: foe.y + mouth.y }
-    let x = at.x - from.x
-    let y = at.y - from.y
-    let left = ((x * x + y * y).sqrt() / FOE_SHELL / MOMENT).round().to_u64() + 1
-    let seconds = left.to_f64() * MOMENT
-    s.shells.push(Shell { id: s.shots, x: from.x, y: from.y, vx: ship.vx + x / seconds, vy: ship.vy + y / seconds, left: std.num.min(left + FLIES_ON, 250), is_ours: false, step: 0 })
-}
-
-pub fn Space.move_shells(mut s: Space, ship: Body, foe: Body) {
-    for i in 0..s.shells.len() {
-        // Lightning has burst it.
-        if s.shells[i].left == 0 { continue }
-        s.shells[i].x += s.shells[i].vx * MOMENT
-        s.shells[i].y += s.shells[i].vy * MOMENT
-        s.shells[i].left -= 1
-        let one = s.shells[i]
-        if one.is_ours {
-            // The small ones are at the end of this moment already.
-            let is_big = one.step == BIG
-            if s.nearest_small(one.x, one.y, if is_big { SMALL_REACH + 1.5 } else { SMALL_REACH }) is .Some(k) {
-                if is_big { s.blow(one.x, one.y) } else { s.hurt(k, round_hits(one.step)) }
-                s.shells[i].left = 0
-                continue
-            }
-            // Where the ship is at the end of this moment, as the shell is there already.
-            let x = one.x - foe.x - foe.vx * MOMENT
-            let y = one.y - foe.y - foe.vy * MOMENT
-            if !s.has_foe(ship, foe) { continue }
-            let build = build_of(s.mission.places[s.mission.guard].kind)
-            let at = turned(x, y, -foe.angle)
-            let is_hot = (at.x - build.heat.x) * (at.x - build.heat.x) + (at.y - build.heat.y) * (at.y - build.heat.y) < build.hot * build.hot
-            let along = (at.x - build.mid) / build.long
-            if !is_hot && along * along + (at.y / build.deep) * (at.y / build.deep) > 1.0 { continue }
-            // One that is on its way to the warm spot goes on to there, over the plates. So it can be hit from both sides.
-            let v = turned(one.vx - foe.vx, one.vy - foe.vy, -foe.angle)
-            let gx = build.heat.x - at.x
-            let gy = build.heat.y - at.y
-            let ahead = (gx * v.x + gy * v.y) / (v.x * v.x + v.y * v.y)
-            let missed = (gx * v.y - gy * v.x).abs() / (v.x * v.x + v.y * v.y).sqrt()
-            if !is_big && !is_hot && ahead > 0.0 && missed < build.hot { continue }
-            s.shells[i].left = 0
-            if is_big {
-                s.blow(one.x, one.y)
-                s.wound(CANNON_DAMAGE)
-            } else { s.wound(round_damage(one.step, is_hot)) }
-            for b in mut s.bodies {
-                if b.id != FOE { continue }
-                b.vx += (one.vx - foe.vx) * ROUND_HIT
-                b.vy += (one.vy - foe.vy) * ROUND_HIT
-            }
-        } else if s.fit.up > 0 && is_in_shield(to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)) {
-            s.shells[i].left = 0
-            s.is_shielded()
-        } else {
-            let at = to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)
-            if !is_in_hull(at) { continue }
-            s.shells[i].left = 0
-            let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
-            let inside = behind_hull(at)
-            s.burst(inside.x, inside.y, v.x, v.y)
-        }
-    }
-    s.shells.retain { one => one.left > 0 }
-}
-
-/// Whether a place that is counted from our corner is inside of the shields.
-pub fn is_in_shield(at: Spot) -> bool {
-    let x = (at.x - SHIELD_X) / SHIELD_LONG
-    let y = (at.y - DEEP / 2.0) / SHIELD_WIDE
-    x * x * x * x + y * y * y * y < 1.0
-}
-
-/// Something is about to hit us. Returns whether the shields held, which costs them one of what they can stop.
-pub fn Space.is_shielded(mut s: Space) -> bool {
-    if s.fit.up == 0 { return false }
-    s.fit.up -= 1
-    s.fit.charge = 0
-    true
-}
-
-/// The hatch opens, and `n` crates come into the airlock. The air in there goes out, and comes back in from the hall.
-pub fn Space.load(mut s: Space, n: u64) {
-    if n == 0 { return }
-    s.air[AIRLOCK] = 0.0
-    for _i in 0..n {
-        let at = ARRIVALS[s.fit.made % ARRIVALS.len()]
-        s.bodies.push(resting(CRATE + s.fit.made, at.x, at.y))
-        s.fit.made = (s.fit.made + 1) % 100
-    }
-}
-
-/// `n` extinguishers come in with the crates, full, as long as there is room for them in the rack.
-pub fn Space.stow(mut s: Space, n: u64) {
-    for i in 0..n {
-        let id = CAN
-        while s.bodies.any({ b => b.id == id }) { id += 1 }
-        if id >= CAN + MOST_CANS { return }
-        s.bodies.push(resting(id, FOUND[i % FOUND.len()].x, FOUND[i % FOUND.len()].y))
-    }
-}
-
-/// What there is on board when a run starts, for so many people.
-pub fn Space.stock(mut s: Space, crew: u64) {
-    s.load(if crew <= 2 { FIRST_FEW } else { FIRST })
-    s.air[AIRLOCK] = 1.0
-}
-
-/// The workshop: crates go into the ship at the end of the belt, whoever is at the bench spends them, and the shields charge.
-priv fn Space.fit_out(mut s: Space) {
-    let before = s.bodies.len()
-    s.bodies.retain { b => !(is_crate(b.id) && is_on_belt(b) && b.x > BELT_END && (b.y - BELT.y - BELT.deep / 2.0).abs() < 0.8) }
-    s.fit.crates += before - s.bodies.len()
-    if builder(s.bodies) is .Some(i) { s.build(s.bodies[i].push.pick.to_u64()) }
-    s.fit.charge_up(has_power(s.bodies, SHIELD))
-}
-
-/// A shell goes off at a place that is counted from our corner. When we got out of its way, nothing happens. It makes two holes for each fire.
-pub fn Space.burst(mut s: Space, x: f64, y: f64, vx: f64, vy: f64) {
-    if !is_aboard(x, y) || s.hull == 0 { return }
-    s.hull -= 1
-    let at = beside_reactor(x, y)
-    // Always another one, but the same on both sides.
-    if pick(s.mission.seed + s.time, 90, FIERY) == 0 {
-        // Inside, now in the room behind the hull and then in the hall.
-        let deep = if pick(s.mission.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else { IN_ROOM }
-        let there = beside_reactor(x, if y < DEEP / 2.0 { std.num.max(y, deep) } else { std.num.min(y, DEEP - deep) })
-        let _ = s.kindle(there.x, there.y, KINDLED)
-    } else { s.tear(at.x, at.y, PATCH) }
-    s.shove(vx * HIT, vy * HIT)
-    for b in mut s.bodies {
-        if is_ship(b.id) || b.is_up { continue }
-        let dx = b.x - x
-        let dy = b.y - y
-        let far = std.num.max((dx * dx + dy * dy).sqrt(), 0.1)
-        // Walls hold it back.
-        if far >= BLAST || room_at(b.x, b.y) != room_at(x, y) { continue }
-        let speed = THROW * (1.0 - far / BLAST) / weight_of(b) / far
-        b.vx += dx * speed
-        b.vy += dy * speed
-    }
-}
-
-/// A new hole, that takes so many moments to patch.
-pub fn Space.tear(mut s: Space, x: f64, y: f64, left: u64) {
-    if s.holes.len() >= HOLES { return }
-    let at = in_reach(x, y)
-    s.holes.push(Hole { x: at.x, y: at.y, left })
-}
-
-/// The same place, or when nobody's hands get there, because it is behind boxes or in a corner, the nearest one that they do.
-priv fn in_reach(x: f64, y: f64) -> Spot {
-    // Whoever is on the stairs is soon above everything, so what is under them is reached from the hall.
-    let me = resting(1, x, if is_under_stairs(x, y) { CORNER.y + REACH } else { y })
-    // Out of one wall can be into the next.
-    for _i in 0..4u64 { stay(mut me) }
-    let far = far_from(me, Spot { x, y })
-    let near = PATCH_REACH - 0.3
-    if far <= near { return Spot { x, y } }
-    Spot { x: me.x + (x - me.x) / far * near, y: me.y + (y - me.y) / far * near }
-}
-
-/// A new fire, so large, unless there is one already. Whether there is a new one now.
-pub fn Space.kindle(mut s: Space, x: f64, y: f64, size: u64) -> bool {
-    if s.fires.len() >= FIRES || s.fires.any({ one => (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) < 4.0 }) { return false }
-    s.fires.push(Fire { x, y, size })
-    true
-}
-
-/// Whoever sprays uses up the foam, and it takes away from every fire that it gets to. It doesn't go through walls. An empty extinguisher is thrown out once nobody holds it any more.
-priv fn Space.spray(mut s: Space) {
-    for i in 0..s.bodies.len() {
-        let me = s.bodies[i]
-        if !sprays(me) { continue }
-        let can: Option<u64> = .None
-        for k in 0..s.bodies.len() { if can.is_none() && is_can(s.bodies[k].id) && s.bodies[k].breath > 0.0 && has_hold(me, s.bodies[k]) { can = .Some(k) } }
-        let .Some(k) = can else { continue }
-        // Always a whole hundredth, as it is sent.
-        s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM
-        let way = way_of(me.push)
-        for one in mut s.fires {
-            let x = one.x - me.x
-            let y = one.y - me.y
-            let far = (x * x + y * y).sqrt()
-            if far > SPRAY_REACH || far > CLOSE && x * way.x + y * way.y < far * ASIDE_FOAM { continue }
-            if room_at(one.x, one.y) != room_at(me.x, me.y) && !is_clear(Spot { x: me.x, y: me.y }, Spot { x: one.x, y: one.y }) { continue }
-            one.size -= std.num.min(one.size, SPRAY)
-        }
-    }
-    let gone: Vec<u64> = []
-    for b in s.bodies { if is_can(b.id) && b.breath <= 0.0 && !s.bodies.any({ who => grabs(who) && has_hold(who, b) }) { gone.push(b.id) } }
-    s.bodies.retain { b => !gone.contains(b.id) }
-}
-
-/// Fires grow, spread, eat the air and go out without it.
-priv fn Space.burn(mut s: Space) {
-    s.fires.retain { one => one.size > 0 }
-    for i in 0..s.fires.len() {
-        let one = s.fires[i]
-        let at = room_at(one.x, one.y)
-        s.air[at] = std.num.max(s.air[at] - EATS * quick(at) * MOMENT, 0.0)
-        if s.air[at] < NO_FIRE {
-            s.fires[i].size -= std.num.min(one.size, SPRAY)
-            continue
-        }
-        // The foam comes from the ceiling. What it does to a fire, an extinguisher does much faster.
-        if s.fit.foam >= 2 {
-            if s.fit.foam > 2 || s.time % DAMP == 0 { s.fires[i].size -= std.num.min(one.size, 1) }
-            continue
-        }
-        if s.time % (if s.fit.foam == 0 { GROWS } else { GROWS * 2 }) == 0 { s.fires[i].size = std.num.min(one.size + 1, FULL) }
-        if s.fit.foam > 0 || one.size < FULL || (s.time + i * 47) % SPREADS != 0 { continue }
-        // Always another way, but the same on both sides, and never through a wall.
-        let way = (s.time % 1000).to_f64() * 0.7 + i.to_f64()
-        for k in 0..TRIES {
-            let to = way + k.to_f64() * 2.4
-            let x = one.x + to.cos() * SPREAD_REACH
-            let y = one.y + to.sin() * SPREAD_REACH
-            if is_aboard(x, y) && room_at(x, y) == at && s.kindle(x, y, EMBER) { break }
-        }
-    }
-    s.fires.retain { one => one.size > 0 }
-}
-
-/// Everyone who works near a hole, and not at the helm or a gun, patches it.
-priv fn Space.patch(mut s: Space) {
-    let busy = at_posts(s.bodies)
-    for i in 0..s.bodies.len() {
-        if !works(s.bodies[i]) || busy.any({ who => who == i }) { continue }
-        for hole in mut s.holes {
-            if hole.left == 0 || far_from(s.bodies[i], Spot { x: hole.x, y: hole.y }) > PATCH_REACH { continue }
-            hole.left -= 1
-            break
-        }
-    }
-    s.holes.retain { hole => hole.left > 0 }
-}
-
-priv fn Space.breathe(mut s: Space) {
-    for hole in s.holes {
-        let at = room_at(hole.x, hole.y)
-        s.air[at] -= LEAK * hole.left.to_f64() / PATCH.to_f64() * quick(at) * MOMENT
-    }
-    // The hall is the first room, and all the doors go there.
-    for i in 1..s.air.len() {
-        let flow = (s.air[i] - s.air[0]) * DOOR * MOMENT
-        s.air[i] -= flow * quick(i)
-        s.air[0] += flow * quick(0)
-    }
-    let more = if has_power(s.bodies, AIR) { PUMP * MOMENT } else { 0.0 }
-    for x in mut s.air { x = std.num.clamp(x + more, 0.0, 1.0) }
-    for b in mut s.bodies {
-        if is_ship(b.id) { continue }
-        let at = room_of(b)
-        for hole in s.holes {
-            if b.is_up || room_at(hole.x, hole.y) != at { continue }
-            let x = hole.x - b.x
-            let y = hole.y - b.y
-            let far = (x * x + y * y).sqrt()
-            if far < 0.3 { continue }
-            let pull = DRAFT * s.air[at] * std.num.min(1.0, 1.5 / far) * MOMENT / far
-            b.vx += x * pull
-            b.vy += y * pull
-        }
-        if is_loose(b.id) { continue }
-        let is_hot = !b.is_up && s.fires.any({ one => one.size >= KINDLED / 2 && far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
-        if b.breath < 0.0 {
-            b.breath += MOMENT / OUT
-            // They come to in the hall.
-            if b.breath >= 0.0 {
-                b.x = std.num.clamp(b.x, 28.0, 114.0)
-                b.y = 11.0
-                b.is_up = false
-                b.vx = 0.0
-                b.vy = 0.0
-                b.breath = 0.4
-            }
-        } else if s.air[at] < THIN || is_hot {
-            b.breath -= MOMENT / (if is_hot { BURNT } else { BREATH })
-            if b.breath < 0.0 { b.breath = -1.0 }
-        } else {
-            b.breath = std.num.min(b.breath + MOMENT / 3.0, 1.0)
-        }
-    }
-}
-
-/// Puts another ship somewhere in space, asleep until we are near. There is only ever one at a time.
-pub fn Space.bring_foe(mut s: Space, at: Spot, hull: u64) {
-    s.foe_hull = hull
-    s.chip = 0
-    s.is_awake = false
-    s.burns = 0
-    for b in mut s.bodies { if b.id == FOE { b = resting(FOE, at.x, at.y) } }
-}
-
-/// Where the other one waits: right at what it guards. The one at the Gate comes from further away, and the one among the rocks has slept there all the time (`SLEEPER` in `web/hold.js`).
-priv fn home_of(p: Place) -> Spot {
-    match p.kind {
-        .Gate => Spot { x: p.x, y: p.y - 120.0 },
-        .Rocks => Spot { x: p.x + 28.0, y: p.y + 15.0 },
-        _ => Spot { x: p.x, y: p.y - 30.0 },
-    }
-}
-
-/// The other ship: it waits until we are near, fights, goes home when we get away, and burns when it is lost.
-priv fn Space.meet_foe(mut s: Space, ship: Body, foe: Body) {
-    if s.mission.guard >= STOPS { return }
-    let home = home_of(s.mission.places[s.mission.guard])
-    let far = far_from(ship, home)
-    if s.foe_hull == 0 {
-        s.burns += 1
-        if s.burns >= BURNS {
-            s.load(s.mission.places[s.mission.guard].crates)
-            if s.mission.places[s.mission.guard].kind == .Wreck { s.stow(IN_WRECK) }
-            s.mission.free()
-        }
-    } else if s.is_awake {
-        let kind = s.mission.places[s.mission.guard].kind
-        let at = station(kind, s.time)
-        s.move_foe(to_space(ship, at.x, at.y), ship.vx, ship.vy)
-        // It turns there on the shorter side.
-        let to = look(kind, s.time, to_deck(ship, foe.x, foe.y))
-        let way = turned(to.x, to.y, ship.angle)
-        let long = std.num.max((way.x * way.x + way.y * way.y).sqrt(), 0.001)
-        for b in mut s.bodies {
-            if b.id != FOE { continue }
-            let off = turned(way.x / long, way.y / long, -b.angle)
-            b.angle += std.num.clamp(if off.x < 0.0 { if off.y < 0.0 { -1.0 } else { 1.0 } } else { off.y * 2.0 }, -FOE_TURN, FOE_TURN) * MOMENT
-        }
-        s.work_foe(ship, foe)
-        if far > HUNT { s.is_awake = false }
-    } else {
-        s.move_foe(home, 0.0, 0.0)
-        if far > WAKE { return }
-        s.is_awake = true
-        s.foe_load = PEACE
-        s.volley = false
-    }
-}
-
-/// Does what the mission says. Returns whether we are through the Gate.
-priv fn Space.go_on(mut s: Space, ship: Body) -> bool {
-    let news = s.mission.step(ship.x, ship.y, (ship.vx * ship.vx + ship.vy * ship.vy).sqrt(), s.time)
-    if news.leaves { s.foe_hull = 0 }
-    if news.comes < STOPS { s.bring_foe(home_of(s.mission.places[news.comes]), TOUGH + TOUGHER * std.num.min(s.mission.cores(), CORES) + (if s.mission.places[news.comes].is_hard { HARDER } else { 0 })) }
-    if news.is_taken {
-        s.hull = std.num.min(s.hull + WARMTH, HULL)
-        for i in 0..s.air.len() { s.air[i] = std.num.min(s.air[i] + FRESH, 1.0) }
-    }
-    if news.is_repaired { s.hull = std.num.min(s.hull + 1, HULL) }
-    s.load(news.crates)
-    s.stow(news.cans)
-    if news.is_cracked {
-        let at = TARGETS[s.time / 100 % TARGETS.len()]
-        s.burst(at.x, at.y, 0.0, 0.0)
-    }
-    news.is_through
+/// How many people are on board.
+pub fn Space.crew(s: Space) -> u64 {
+    let n: u64 = 0
+    for b in s.bodies { if b.id < SHIP { n += 1 } }
+    n
 }
 
 /// Moves everything on by one moment.
 pub fn step(mut s: Space) {
+    if s.still > 0 {
+        s.still -= 1
+        return
+    }
     s.time += 1
     s.sparks.retain { one => one.time + SPARKLE > s.time }
     let ship = s.find(SHIP)
-    let foe = s.find(FOE)
-    if s.hull == 0 || s.over > 0 || s.go_on(ship) {
+    if s.hull == 0 || s.over > 0 {
         s.over += 1
     } else {
-        for k in 0..s.guns.len() { s.work_gun(ship, foe, k) }
+        for k in 0..s.guns.len() { s.work_gun(ship, k) }
         s.work_cannon(ship)
-        s.meet_foe(ship, foe)
+        s.move_bosses(ship)
+        s.weather(ship)
+        s.repair()
+        s.fit.charge_up()
     }
     s.move_swarm(ship)
-    s.move_shells(ship, foe)
+    s.move_shells(ship)
     s.sweep_swarm()
     s.spray()
     s.burn()
-    s.patch()
     s.breathe()
-    s.fit_out()
+    s.deliver()
     run(mut s.bodies, s.fit)
 }

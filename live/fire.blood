@@ -1,0 +1,125 @@
+/// Fire is the only trouble on board. It takes from the hull as long as it burns, spreads slowly, and hurts who stands in it, until someone puts it out with an extinguisher.
+namespace live
+
+@derive(Copy, std.Json)
+pub struct Fire { pub x: f64, pub y: f64, pub size: u64 }
+
+/// Fires grow by one every `GROWS` moments until they are at `FULL`, and then creep on: once every `SPREADS` moments, something right next to them starts to glow, from nothing. So one that nobody puts out
+/// slowly takes the whole room, but there is time to run there. A full one takes `BURNS_HULL` every `EVERY_BURN` moments, and a smaller one less.
+pub const FULL: u64 = 200
+const KINDLED: u64 = 50
+const GROWS: u64 = 2
+const SPREADS: u64 = 800
+const SPREAD_REACH: f64 = 2.6
+/// How many ways a fire tries to spread, one after another, until there is one without a wall or another fire.
+const TRIES: u64 = 5
+const EMBER: u64 = 1
+const FIRES: u64 = 12
+const BURNS_HULL: u64 = 4
+const EVERY_BURN: u64 = 20
+/// Near one that is no longer just an ember, breath runs out in `BURNT` seconds. Then someone lies there for `OUT` seconds, and comes to in the middle of the ship.
+const HOT_REACH: f64 = 1.9
+const BURNT: f64 = 4.0
+const OUT: f64 = 5.0
+/// Who sprays with an extinguisher takes away `SPRAY` in a moment from every fire that is no further away than `SPRAY_REACH`, and no further to the side than `ASIDE_FOAM`, which is the
+/// cosine of that angle, or closer than `CLOSE`. A full one lasts for `FOAM` moments, also when it hits nothing.
+const SPRAY: u64 = 5
+pub const SPRAY_REACH: f64 = 5.0
+const ASIDE_FOAM: f64 = 0.86
+const CLOSE: f64 = 1.6
+const FOAM: f64 = 100.0
+
+/// A new fire, so large, unless there is one already. Whether there is a new one now.
+pub fn Space.kindle(mut s: Space, x: f64, y: f64, size: u64) -> bool {
+    if s.fires.len() >= FIRES || !is_aboard(x, y) || s.fires.any({ one => (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) < 4.0 }) { return false }
+    s.fires.push(Fire { x, y, size })
+    true
+}
+
+/// Whoever sprays uses up the foam, and it takes away from every fire that it gets to. It doesn't go through walls. An empty one is thrown out once nobody holds it any more.
+pub fn Space.spray(mut s: Space) {
+    for i in 0..s.bodies.len() {
+        let me = s.bodies[i]
+        if !sprays(me) { continue }
+        let can: Option<u64> = .None
+        for k in 0..s.bodies.len() { if can.is_none() && is_can(s.bodies[k].id) && s.bodies[k].breath > 0.0 && has_hold(me, s.bodies[k]) { can = .Some(k) } }
+        let .Some(k) = can else { continue }
+        // Always a whole hundredth, as it is sent.
+        s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM
+        let way = way_of(me.push)
+        for one in mut s.fires {
+            let x = one.x - me.x
+            let y = one.y - me.y
+            let far = (x * x + y * y).sqrt()
+            if far > SPRAY_REACH || far > CLOSE && x * way.x + y * way.y < far * ASIDE_FOAM { continue }
+            if room_at(one.x, one.y) != room_at(me.x, me.y) && !is_clear(Spot { x: me.x, y: me.y }, Spot { x: one.x, y: one.y }) { continue }
+            one.size -= std.num.min(one.size, SPRAY)
+        }
+    }
+    let gone: Vec<u64> = []
+    for b in s.bodies { if is_can(b.id) && b.breath <= 0.0 && !s.bodies.any({ who => grabs(who) && has_hold(who, b) }) { gone.push(b.id) } }
+    s.bodies.retain { b => !gone.contains(b.id) }
+}
+
+pub fn Space.burn(mut s: Space) {
+    s.fires.retain { one => one.size > 0 }
+    for i in 0..s.fires.len() {
+        let one = s.fires[i]
+        if s.over == 0 && (s.time + i * 3) % EVERY_BURN == 0 { s.harm(1 + one.size * (BURNS_HULL - 1) / FULL) }
+        if s.time % GROWS == 0 { s.fires[i].size = std.num.min(one.size + 1, FULL) }
+        if one.size < FULL || (s.time + i * 47) % SPREADS != 0 { continue }
+        // Always another way, but the same on both sides, and never through a wall.
+        let way = (s.time % 1000).to_f64() * 0.7 + i.to_f64()
+        for k in 0..TRIES {
+            let to = way + k.to_f64() * 2.4
+            let x = one.x + to.cos() * SPREAD_REACH
+            let y = one.y + to.sin() * SPREAD_REACH
+            if is_aboard(x, y) && room_at(x, y) == room_at(one.x, one.y) && s.kindle(x, y, EMBER) { break }
+        }
+    }
+}
+
+/// Whoever stands in a fire gets out of breath, passes out, and comes to again.
+pub fn Space.breathe(mut s: Space) {
+    for b in mut s.bodies {
+        if is_ship(b.id) || is_loose(b.id) { continue }
+        let is_hot = !b.is_up && s.fires.any({ one => one.size >= KINDLED / 2 && far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
+        if b.breath < 0.0 {
+            b.breath += MOMENT / OUT
+            if b.breath >= 0.0 {
+                b.x = std.num.clamp(b.x, 18.0, 40.0)
+                b.y = 11.0
+                b.is_up = false
+                b.vx = 0.0
+                b.vy = 0.0
+                b.breath = 0.4
+            }
+        } else if is_hot {
+            b.breath -= MOMENT / BURNT
+            if b.breath < 0.0 { b.breath = -1.0 }
+        } else { b.breath = std.num.min(b.breath + MOMENT / 3.0, 1.0) }
+    }
+}
+
+/// How places on board are sent: in steps of 1/400, as far as 80 from the middle.
+const PLACES: f64 = 400.0
+
+priv fn push_fires(mut out: std.bytes.Bytes, s: Space) {
+    push_n(mut out, s.fires.len())
+    for one in s.fires {
+        push_part(mut out, one.x - WIDE / 2.0, PLACES)
+        push_part(mut out, one.y - DEEP / 2.0, PLACES)
+        push_n(mut out, one.size)
+    }
+}
+priv fn read_fires(bytes: [u8], mut at: u64, mut s: Space) {
+    for _i in 0..read_n(bytes, mut at) {
+        let x = read_part(bytes, mut at, PLACES) + WIDE / 2.0
+        let y = read_part(bytes, mut at, PLACES) + DEEP / 2.0
+        s.fires.push(Fire { x, y, size: std.num.min(read_n(bytes, mut at), FULL) })
+    }
+}
+priv fn put_fires(mut out: std.bytes.Bytes, s: Space) {
+    put_n(mut out, s.fires.len())
+    for one in s.fires { for x in [one.x, one.y, one.size.to_f64() / FULL.to_f64()] { put(mut out, x) } }
+}

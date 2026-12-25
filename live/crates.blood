@@ -1,0 +1,69 @@
+/// Crates: beaten bosses leave them, they come on board through the airlock, and someone carries each to one of the three `DROPS`: in the engine room it is for the ship, at the workstation for the guns,
+/// and at the helm for the crew.
+///
+/// For now a crate gives the next thing in turn at once (`Space.open`). The vote with three cards comes in its place, with `Space.still` to stop everything meanwhile.
+namespace live
+
+/// What a crate is for, in the order of `DROPS`.
+@derive(Copy, Eq, std.Json)
+pub enum Station { Ship, Guns, Crew }
+
+/// How near to the middle of a station a crate has to come.
+const DROPPED: f64 = 1.3
+
+/// `n` crates come into the airlock. Each gets a number of its own, which are used again after a hundred.
+pub fn Space.load(mut s: Space, n: u64) {
+    for _i in 0..n {
+        let at = ARRIVALS[s.made % ARRIVALS.len()]
+        s.bodies.push(resting(CRATE + s.made % 100, at.x, at.y))
+        s.made += 1
+    }
+}
+
+/// What is brought to a station is gone from the deck, and opened there.
+pub fn Space.deliver(mut s: Space) {
+    for k in 0..DROPS.len() {
+        let found: Option<u64> = .None
+        for b in s.bodies { if is_crate(b.id) && far_from(b, DROPS[k]) < DROPPED { found = .Some(b.id) } }
+        let .Some(id) = found else { continue }
+        s.bodies.retain { b => b.id != id }
+        s.opened += 1
+        s.open(if k == 0 { .Ship } else if k == 1 { .Guns } else { .Crew })
+    }
+}
+
+/// What someone gets for a crate.
+priv fn Space.open(mut s: Space, station: Station) {
+    match station {
+        .Ship => {
+            let n = s.opened % 3
+            if n == 0 { s.fit.engines = std.num.min(s.fit.engines + 1, STEPS_OF_FIT) }
+            if n == 1 { s.fit.shield = std.num.min(s.fit.shield + 1, STEPS_OF_FIT) }
+            if n == 2 {
+                s.fit.hull = std.num.min(s.fit.hull + 1, STEPS_OF_FIT)
+                s.mend(150)
+            }
+        }
+        .Guns => {
+            let k = s.opened % s.guns.len()
+            let gun = s.guns[k]
+            let part = s.opened / s.guns.len() % PARTS_OF_GUN
+            gun.steps[part] = std.num.min(gun.steps[part] + 1, STEPS)
+            s.guns[k] = gun
+        }
+        .Crew => s.mend(200)
+    }
+}
+
+priv fn push_crates(mut out: std.bytes.Bytes, s: Space) {
+    push_nn(mut out, s.made)
+    push_nn(mut out, s.opened)
+}
+priv fn read_crates(bytes: [u8], mut at: u64, mut s: Space) {
+    s.made = read_nn(bytes, mut at)
+    s.opened = read_nn(bytes, mut at)
+}
+priv fn put_crates(mut out: std.bytes.Bytes, s: Space) {
+    put_n(mut out, s.made)
+    put_n(mut out, s.opened)
+}

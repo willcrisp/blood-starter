@@ -1,0 +1,144 @@
+/// Everything that flies and hits: rounds of our Gatlings, shells of our cannon, and what the large ones throw at us.
+namespace live
+
+/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull. It is gone after `left` moments if it doesn't hit.
+@derive(Copy, std.Json)
+pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool }
+
+/// At most so many at once. It is sent in one byte.
+const SHELLS: u64 = 250
+/// Moments that theirs still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
+const FLIES_ON: u64 = 20
+/// One hit in so many starts a fire, along the hull or in the middle.
+const FIERY: u64 = 3
+/// How much of its speed a shell that hits gives to our ship, and a round to a large one.
+const HIT: f64 = 0.04
+const ROUND_HIT: f64 = 0.004
+
+pub fn Space.throw(mut s: Space, x: f64, y: f64, vx: f64, vy: f64, left: u64, is_ours: bool, hurts: u64, is_big: bool) {
+    s.shots += 1
+    if s.shells.len() >= SHELLS { return }
+    s.shells.push(Shell { id: s.shots % 65_536, x, y, vx, vy, left: std.num.min(left, 250), is_ours, hurts, is_big })
+}
+
+/// Someone throws a shell at a place in space that goes along with our ship, so fast as seen from there.
+pub fn Space.throw_at(mut s: Space, ship: Body, from: Spot, to: Spot, speed: f64, hurts: u64) {
+    let x = to.x - from.x
+    let y = to.y - from.y
+    let left = ((x * x + y * y).sqrt() / speed / MOMENT).round().to_u64() + 1
+    let seconds = left.to_f64() * MOMENT
+    s.throw(from.x, from.y, ship.vx + x / seconds, ship.vy + y / seconds, left + FLIES_ON, false, hurts, false)
+}
+
+pub fn Space.move_shells(mut s: Space, ship: Body) {
+    for i in 0..s.shells.len() {
+        // Lightning has burst it.
+        if s.shells[i].left == 0 { continue }
+        s.shells[i].x += s.shells[i].vx * MOMENT
+        s.shells[i].y += s.shells[i].vy * MOMENT
+        s.shells[i].left -= 1
+        let one = s.shells[i]
+        if one.is_ours {
+            if s.is_hit(one) { s.shells[i].left = 0 }
+            continue
+        }
+        // Where the ship is at the end of this moment, as the shell is there already.
+        let at = to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)
+        if s.fit.up > 0 && is_in_shield(at) {
+            s.shells[i].left = 0
+            let _ = s.is_shielded()
+        } else if is_in_hull(at) {
+            s.shells[i].left = 0
+            let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
+            s.land(behind_hull(at), v, one.hurts)
+        }
+    }
+    s.shells.retain { one => one.left > 0 }
+}
+
+/// Whether one of ours hits something, which it then does.
+priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
+    if s.nearest_small(one.x, one.y, if one.is_big { SMALL_REACH + 1.5 } else { SMALL_REACH }) is .Some(k) {
+        if one.is_big { s.blow(one.x, one.y, one.hurts) } else { s.hurt(k, one.hurts) }
+        return true
+    }
+    for k in 0..s.bosses.len() {
+        let b = s.bosses[k]
+        if !b.is_there() { continue }
+        let build = build_of(b.kind)
+        let at = turned(one.x - b.x, one.y - b.y, -b.angle)
+        let is_hot = (at.x - build.heat.x) * (at.x - build.heat.x) + (at.y - build.heat.y) * (at.y - build.heat.y) < build.hot * build.hot
+        let along = (at.x - build.mid) / build.long
+        if !is_hot && along * along + (at.y / build.deep) * (at.y / build.deep) > 1.0 { continue }
+        // One that is on its way to the warm spot goes on to there, over the plates. So it can be hit from both sides.
+        let v = turned(one.vx - b.vx, one.vy - b.vy, -b.angle)
+        let gx = build.heat.x - at.x
+        let gy = build.heat.y - at.y
+        let ahead = (gx * v.x + gy * v.y) / (v.x * v.x + v.y * v.y)
+        let missed = (gx * v.y - gy * v.x).abs() / (v.x * v.x + v.y * v.y).sqrt()
+        if !one.is_big && !is_hot && ahead > 0.0 && missed < build.hot { continue }
+        if one.is_big {
+            s.blow(one.x, one.y, one.hurts)
+            s.wound(k, one.hurts)
+        } else { s.wound(k, if is_hot { one.hurts } else { (one.hurts + ARMOR - 1) / ARMOR }) }
+        s.bosses[k].vx += (one.vx - b.vx) * ROUND_HIT
+        s.bosses[k].vy += (one.vy - b.vy) * ROUND_HIT
+        return true
+    }
+    false
+}
+
+/// One of theirs goes off on the hull, next to a place on the deck. Nothing comes through but, now and then, fire.
+priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64) {
+    s.harm(hurts)
+    s.shove(v.x * HIT, v.y * HIT)
+    if pick(s.seed + s.time, 90, FIERY) > 0 { return }
+    let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
+    let _ = s.kindle(inside.x, y, KINDLED)
+}
+
+/// Our ship gets this much faster at once, as seen on board, and what is on board stays behind a little.
+pub fn Space.shove(mut s: Space, x: f64, y: f64) {
+    for b in mut s.bodies {
+        let by = if b.id == SHIP { turned(x, y, b.angle) } else { Spot { x: -x * FEELS, y: -y * FEELS } }
+        b.vx += by.x
+        b.vy += by.y
+    }
+}
+
+priv fn push_shells(mut out: std.bytes.Bytes, s: Space) {
+    push_nn(mut out, s.shots % 65_536)
+    push_n(mut out, s.shells.len())
+    for one in s.shells {
+        push_nn(mut out, one.id)
+        for x in [one.x, one.y, one.vx, one.vy] { push_exact(mut out, x) }
+        push_n(mut out, one.left)
+        push_n(mut out, (if one.is_ours { 1 } else { 0 }) + (if one.is_big { 2 } else { 0 }))
+        push_nn(mut out, one.hurts)
+    }
+}
+
+priv fn read_shells(bytes: [u8], mut at: u64, mut s: Space) {
+    s.shots = read_nn(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let id = read_nn(bytes, mut at)
+        let x = read_exact(bytes, mut at)
+        let y = read_exact(bytes, mut at)
+        let vx = read_exact(bytes, mut at)
+        let vy = read_exact(bytes, mut at)
+        let left = read_n(bytes, mut at)
+        let is = read_n(bytes, mut at)
+        s.shells.push(Shell { id, x, y, vx, vy, left, is_ours: is % 2 == 1, hurts: read_nn(bytes, mut at), is_big: is / 2 % 2 == 1 })
+    }
+}
+
+priv fn put_shells(mut out: std.bytes.Bytes, s: Space, f: Frame) {
+    put_n(mut out, s.shells.len())
+    for one in s.shells {
+        put_n(mut out, one.id)
+        put_flying(mut out, f, one.x, one.y, one.vx, one.vy)
+        put(mut out, one.left.to_f64() * MOMENT + f.early)
+        put_flag(mut out, one.is_ours)
+        put_flag(mut out, one.is_big)
+    }
+}

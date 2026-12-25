@@ -1,0 +1,119 @@
+/// The ship as it stands: its rooms, walls, posts and guns, for a crew of three. Only places are in here, and nothing that moves. The same numbers are in `web/ship.js`, and the pictures come from the layout in `art`.
+///
+/// All of it counts from the upper left corner of the deck, with the bow to the right. Where to stand for something is a `Spot`, and `SEAT_REACH` is how near one has to be.
+namespace live
+
+/// The size of the deck. A unit is about 28 cm, so it is 21 by 6 meters. The ship turns around the middle of it.
+pub const WIDE: f64 = 76.0
+pub const DEEP: f64 = 22.0
+/// The bow is on the right. So much of each side is cut off there, at 45 degrees.
+pub const BOW: f64 = 8.0
+
+@derive(Copy, std.Json)
+pub struct Spot { pub x: f64, pub y: f64 }
+
+@derive(Copy)
+pub struct Wall { pub x: f64, pub y: f64, pub wide: f64, pub deep: f64 }
+
+/// First the walls between the rooms: those of the engine room, of the helm, and of the airlock. Doors are the gaps. Then five piles along the hull, two consoles at the helm, the console of the
+/// repair station, the bench of the gun workstation, and the rack for the extinguishers.
+pub const WALLS: [Wall; 17] = [
+    Wall { x: 14.0, y: 0.0, wide: 1.0, deep: 7.5 }, Wall { x: 14.0, y: 14.5, wide: 1.0, deep: 7.5 }, Wall { x: 56.0, y: 0.0, wide: 1.0, deep: 7.5 }, Wall { x: 56.0, y: 14.5, wide: 1.0, deep: 7.5 }
+    Wall { x: 28.0, y: 0.0, wide: 1.0, deep: 7.5 }, Wall { x: 15.0, y: 6.5, wide: 3.5, deep: 1.0 }, Wall { x: 24.5, y: 6.5, wide: 3.5, deep: 1.0 }
+    Wall { x: 29.0, y: 0.0, wide: 5.0, deep: 1.2 }, Wall { x: 30.0, y: 20.8, wide: 5.0, deep: 1.2 }, Wall { x: 47.0, y: 20.8, wide: 6.0, deep: 1.2 }, Wall { x: 57.0, y: 0.0, wide: 1.3, deep: 4.5 }, Wall { x: 57.0, y: 17.8, wide: 1.2, deep: 4.2 }
+    Wall { x: 60.4, y: 2.6, wide: 2.3, deep: 4.0 }, Wall { x: 60.4, y: 15.4, wide: 2.3, deep: 4.0 }
+    Wall { x: 0.0, y: 9.4, wide: 1.6, deep: 3.2 }, Wall { x: 16.5, y: 20.7, wide: 10.0, deep: 1.3 }, Wall { x: 48.5, y: 0.0, wide: 6.5, deep: 1.2 }
+]
+
+/// The two reactors in the engine room are round: their middles, and how far they reach.
+pub const REACTORS: [Spot; 2] = [Spot { x: 5.0, y: 5.0 }, Spot { x: 5.0, y: 17.0 }]
+pub const REACTOR_REACH: f64 = 2.6
+
+/// The rooms, up to the middle of their walls. A place is in the first one that has it. Fire stays in its room.
+pub const ROOMS: [Wall; 4] = [Wall { x: 0.0, y: 0.0, wide: 14.5, deep: 22.0 }, Wall { x: 14.5, y: 0.0, wide: 14.0, deep: 7.0 }, Wall { x: 56.5, y: 0.0, wide: 19.5, deep: 22.0 }, Wall { x: 14.5, y: 0.0, wide: 42.0, deep: 22.0 }]
+
+/// How near one has to be to a post to work there.
+pub const SEAT_REACH: f64 = 2.6
+/// Where to stand to steer, for each gun, first the upper ones and then the lower ones, and at the repair station. Up at the cannon it is `CANNON`.
+pub const SEAT: Spot = Spot { x: 69.0, y: 11.0 }
+pub const GUNNERS: [Spot; 2] = [Spot { x: 42.0, y: 3.0 }, Spot { x: 42.0, y: 19.0 }]
+pub const UPPER_GUNS: u64 = 1
+pub const REPAIR: Spot = Spot { x: 3.2, y: 11.0 }
+/// What the guns turn around, outside of the hull, in the order of `GUNNERS`.
+pub const PIVOTS: [Spot; 2] = [Spot { x: 42.0, y: -1.5 }, Spot { x: 42.0, y: 23.5 }]
+
+/// Where a crate goes, in the order of `Station` in `crates.blood`: in the engine room for the ship, at the workstation for all guns, and at the helm for the crew.
+pub const DROPS: [Spot; 3] = [Spot { x: 11.5, y: 11.0 }, Spot { x: 21.5, y: 17.5 }, Spot { x: 65.3, y: 14.3 }]
+/// Where crates come to rest in the airlock, one after another, and where the extinguishers are at the start.
+pub const ARRIVALS: [Spot; 4] = [Spot { x: 21.5, y: 2.2 }, Spot { x: 18.5, y: 2.6 }, Spot { x: 24.5, y: 2.6 }, Spot { x: 21.5, y: 4.6 }]
+pub const RACK: [Spot; 3] = [Spot { x: 49.6, y: 1.8 }, Spot { x: 51.7, y: 1.8 }, Spot { x: 53.8, y: 1.8 }]
+
+/// The stairs in the middle of the deck. One comes in from the right, and is on the upper floor past the middle, where `is_up` changes. A rail is on both sides and at the far end.
+pub const STAIRS: Wall = Wall { x: 42.5, y: 9.95, wide: 6.5, deep: 2.1 }
+const HALFWAY: f64 = 45.75
+const RAILS: [Wall; 3] = [Wall { x: 42.5, y: 9.65, wide: 6.5, deep: 0.3 }, Wall { x: 42.5, y: 12.05, wide: 6.5, deep: 0.3 }, Wall { x: 42.2, y: 9.65, wide: 0.3, deep: 2.7 }]
+/// For what is loose, they are only something in the way.
+const STEPS_UP: [Wall; 1] = [Wall { x: 42.2, y: 9.65, wide: 6.8, deep: 2.7 }]
+/// What is around the room above, which goes from 33.5 to 42.5 and from 6.5 to 15.5, and around the upper half of the stairs. Thick, as there is nothing behind it.
+const LOFT: [Wall; 5] = [
+    Wall { x: 30.5, y: 3.5, wide: 3.0, deep: 15.0 }, Wall { x: 30.5, y: 3.5, wide: 12.0, deep: 3.0 }, Wall { x: 30.5, y: 15.5, wide: 12.0, deep: 3.0 }
+    Wall { x: 42.5, y: 3.5, wide: 6.5, deep: 6.45 }, Wall { x: 42.5, y: 12.05, wide: 6.5, deep: 6.45 }
+]
+/// What the cannon turns around, which is also where to stand.
+pub const CANNON: Spot = Spot { x: 38.0, y: 11.0 }
+
+/// The hull goes from the nozzles of the engines to the tips of the bow.
+pub const HULL_LEFT: f64 = -33.0
+pub const HULL_RIGHT: f64 = 103.0
+/// The shields go all around that: a box with very round corners, so long and so wide to each side of `SHIELD_X`.
+pub const SHIELD_X: f64 = 35.0
+pub const SHIELD_LONG: f64 = 80.0
+pub const SHIELD_WIDE: f64 = 27.0
+
+/// How far the hull reaches to each side of its middle line: far at the engines, less along the deck, and from there it narrows down to the tips of the bow. The same as `halfOf` in `web/ship.js`.
+pub fn half_of_hull(x: f64) -> f64 {
+    if x < 12.0 { return 20.0 }
+    if x < 80.0 { return 14.0 }
+    14.0 - 10.0 * (x - 80.0) / (HULL_RIGHT - 80.0)
+}
+
+/// What large enemies aim at, one after the other.
+pub const TARGETS: [Spot; 8] = [
+    Spot { x: 30.0, y: 11.0 }, Spot { x: 8.0, y: 11.0 }, Spot { x: 64.0, y: 9.0 }, Spot { x: 48.0, y: 18.0 }
+    Spot { x: 21.0, y: 4.0 }, Spot { x: 52.0, y: 6.0 }, Spot { x: 35.0, y: 16.0 }, Spot { x: 68.0, y: 13.0 }
+]
+
+/// Which of the `ROOMS` a place on board is in.
+pub fn room_at(x: f64, y: f64) -> u64 {
+    for i in 0..ROOMS.len() {
+        let r = ROOMS[i]
+        if x >= r.x && x < r.x + r.wide && y >= r.y && y < r.y + r.deep { return i }
+    }
+    0
+}
+
+/// Whether a place, counted from our ship's corner, is on board.
+pub fn is_aboard(x: f64, y: f64) -> bool { x > 0.0 && x < WIDE && y > 0.0 && y < DEEP && x - y < WIDE - BOW && x + y < WIDE - BOW + DEEP }
+
+/// Whether it is inside of the hull. The same as `isInHull` in `web/ship.js`.
+pub fn is_in_hull(at: Spot) -> bool { at.x > HULL_LEFT && at.x < HULL_RIGHT && (at.y - DEEP / 2.0).abs() < half_of_hull(at.x) }
+
+/// Whether it is inside of the shields.
+pub fn is_in_shield(at: Spot) -> bool {
+    let x = (at.x - SHIELD_X) / SHIELD_LONG
+    let y = (at.y - DEEP / 2.0) / SHIELD_WIDE
+    x * x * x * x + y * y * y * y < 1.0
+}
+
+/// The place on the deck right behind one on the hull.
+pub fn behind_hull(at: Spot) -> Spot {
+    // At the engines and at the bow, the nearest room is the one at that end.
+    if at.x < BEHIND { return Spot { x: BEHIND, y: std.num.clamp(at.y, BEHIND, DEEP - BEHIND) } }
+    if at.x > WIDE - BOW { return Spot { x: std.num.min(at.x, WIDE - 4.0), y: std.num.clamp(at.y, 6.0, DEEP - 6.0) } }
+    Spot { x: at.x, y: if at.y < DEEP / 2.0 { BEHIND } else { DEEP - BEHIND } }
+}
+const BEHIND: f64 = 1.8
+
+/// Straight out of the ship's side, for one of our guns.
+pub fn outward(gun: u64) -> f64 { if gun < UPPER_GUNS { OUTWARD } else { -OUTWARD } }
+const OUTWARD: f64 = -1.570_796_326_794_896_6

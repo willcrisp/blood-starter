@@ -1,0 +1,375 @@
+/// The run itself: the ship, the storm, the clock, what comes for us, and what we do against it. Each part has some tests here, and more of them go into a file next to it, like `swarm_tests.blood`.
+namespace live
+
+/// A run with one person at a place, who works.
+priv fn alone(at: Spot) -> Space {
+    let s = Space.new(7)
+    let one = resting(1, at.x, at.y)
+    one.push.work = true
+    s.bodies.push(one)
+    s
+}
+
+/// What everyone on board does from now on.
+priv fn says(mut s: Space, push: Push) { for b in mut s.bodies { if b.id < SHIP { b.push = push } } }
+
+/// Lets time go by without anyone who comes for us.
+priv fn quiet(mut s: Space, moments: u64) {
+    for _i in 0..moments {
+        s.swarm = []
+        step(mut s)
+    }
+}
+
+/// Runs until someone is somewhere, or for ten seconds.
+priv fn walks(mut s: Space, x: u8, y: u8, moments: u64) {
+    says(mut s, Push { x, y, grab: false, work: false, pick: 0 })
+    quiet(mut s, moments)
+}
+
+test "every post can be reached, nobody starts in a wall, and places are where the rooms say" {
+    let posts: Vec<Spot> = [SEAT, REPAIR, GUNNERS[0], GUNNERS[1], DROPS[0], DROPS[1], DROPS[2], ARRIVALS[0], ARRIVALS[1], ARRIVALS[2], ARRIVALS[3]]
+    for at in posts {
+        let one = resting(1, at.x, at.y)
+        stay(mut one)
+        assert far_from(one, at) < 0.2 && is_aboard(at.x, at.y)
+    }
+    assert room_at(REPAIR.x, REPAIR.y) == 0 && room_at(ARRIVALS[0].x, ARRIVALS[0].y) == 1 && room_at(SEAT.x, SEAT.y) == 2 && room_at(DROPS[1].x, DROPS[1].y) == 3
+    let r = Room.new()
+    for i in 0..PEOPLE { let _ = r.join("p", "$i") }
+    r.start()
+    for b in r.space.bodies {
+        if b.id >= SHIP { continue }
+        let one = b.clone()
+        stay(mut one)
+        assert far_from(one, Spot { x: b.x, y: b.y }) < 0.01 && !is_on_stairs(b)
+    }
+}
+
+test "the helm: a full circle takes about ten seconds, under power it goes where the bow points, and the crew can stand" {
+    let s = alone(SEAT)
+    let other = resting(2, 20.0, 11.0)
+    s.bodies.push(other)
+    let time: u64 = 0
+    while s.find(SHIP).angle < 6.283 {
+        says(mut s, Push { x: 30, y: 0, grab: false, work: true, pick: 0 })
+        for b in mut s.bodies { if b.id == 2 { b.push = REST } }
+        quiet(mut s, 1)
+        time += 1
+        assert time < 240
+    }
+    assert time > 180 && far_from(s.find(1), SEAT) < 0.5 && far_from(s.find(2), Spot { x: 20.0, y: 11.0 }) < 4.0
+    s.bodies.retain { b => b.id != 2 }
+    says(mut s, Push { x: 15, y: 0, grab: false, work: true, pick: 0 })
+    quiet(mut s, 80)
+    let ship = s.find(SHIP)
+    let way = turned(ship.vx, ship.vy, -ship.angle)
+    assert ship.spin == 0.0 && way.x > 30.0 && way.y.abs() < 1.0
+    // Nothing brakes it out there.
+    says(mut s, REST)
+    quiet(mut s, 60)
+    assert (s.find(SHIP).vx - ship.vx).abs() < THRUST * MOMENT + 0.01
+    // A place on board and the same one in space
+    let back = to_deck(ship, to_space(ship, 3.0, 4.0).x, to_space(ship, 3.0, 4.0).y)
+    assert (back.x - 3.0).abs() < 0.000_001 && (back.y - 4.0).abs() < 0.000_001
+}
+
+test "the storm takes from the hull outside of the calm, more the deeper one is, and closes in after the end" {
+    let s = alone(SEAT)
+    quiet(mut s, 100)
+    assert s.hull == HULL
+    let near = s.clone()
+    for b in mut near.bodies { if b.id == SHIP { b.x = CALM + 10.0 } }
+    let far = s.clone()
+    for b in mut far.bodies { if b.id == SHIP { b.x = CALM + 300.0 } }
+    quiet(mut near, 20)
+    quiet(mut far, 20)
+    assert near.hull == HULL - 20 && far.hull < near.hull - 60 && near.score.lost == 20
+    assert storm_at(0) == CALM && storm_at(END) == CALM && storm_at(END + MINUTE) < CALM - 600.0 && storm_at(END * 2) == 0.0
+    // Lost is lost, and then it is over.
+    far.hull = 1
+    quiet(mut far, 3)
+    assert far.hull == 0 && far.over > 0
+}
+
+test "the repair station mends the hull, but never more than there can be" {
+    let s = alone(REPAIR)
+    s.hull = HULL - 30
+    quiet(mut s, 40)
+    assert s.hull == HULL - 10
+    quiet(mut s, 100)
+    assert s.hull == HULL
+    s.fit.hull = 1
+    quiet(mut s, 10)
+    assert s.hull == HULL + 5
+}
+
+test "small ones come all the time, more of them later, bite the hull, never get inside, and are always near enough to send" {
+    let s = alone(SEAT)
+    s.time = MINUTE * 3
+    let most: u64 = 0
+    for i in 0..1500u64 {
+        // Whatever the helm does
+        says(mut s, Push { x: if i / 100 % 2 == 0 { 30 } else { 4 }, y: if i / 150 % 2 == 0 { 0 } else { 30 }, grab: false, work: true, pick: 0 })
+        let ship = s.find(SHIP)
+        step(mut s)
+        most = std.num.max(most, s.swarm.len())
+        for one in s.swarm {
+            assert (one.x - s.find(SHIP).x).abs() < 512.0 && (one.y - s.find(SHIP).y).abs() < 512.0
+            // They come up to where the ship was, before it moved on.
+            let at = to_deck(ship, one.x, one.y)
+            assert !is_in_hull(Spot { x: at.x, y: DEEP / 2.0 + (at.y - DEEP / 2.0) * 1.001 })
+        }
+    }
+    assert most >= 15 && most <= 24 && s.hull < HULL && s.fires.len() == 0
+    assert wanted_at(MINUTE * 20) > wanted_at(MINUTE) && wanted_at(END * 3) == SMALLS
+}
+
+test "a side gun: it turns flat to both sides, shoots, hits what comes, gets too hot, and cools down" {
+    for k in 0..GUNNERS.len() {
+        for x in [0u8, 30] {
+            let s = alone(GUNNERS[k])
+            says(mut s, Push { x, y: 15, grab: false, work: true, pick: 0 })
+            quiet(mut s, 60)
+            let to = if x == 0 { -1.0 } else { 1.0 }
+            assert (s.guns[k].aim.cos() - to).abs() < 0.000_001
+            says(mut s, Push { x, y: 15, grab: true, work: true, pick: 0 })
+            quiet(mut s, 20)
+            assert s.shells.len() > 0
+            for one in s.shells { assert one.is_ours && one.vx * to > SHELL * 0.9 }
+        }
+    }
+    let s = alone(GUNNERS[0])
+    says(mut s, Push { x: 15, y: 15, grab: true, work: true, pick: 0 })
+    let jams: u64 = 0
+    for _i in 0..400u64 {
+        let was = s.guns[0].is_jammed
+        // One sits right in front of it.
+        s.swarm = [Small { id: 1, breed: .Tick, x: PIVOTS[0].x - WIDE / 2.0, y: -60.0, vx: 0.0, vy: 0.0, hull: 100, does: .Fly, left: 0 }]
+        step(mut s)
+        if s.guns[0].is_jammed && !was { jams += 1 }
+    }
+    assert s.score.kills > 10 && jams >= 2
+}
+
+test "every make of gun hurts small ones and large ones" {
+    for make in [Make.Gatling, .Rail, .Lightning, .Flame] {
+        let s = alone(GUNNERS[0])
+        s.guns[0].make = make
+        s.bring(.Sentinel, true, Spot { x: PIVOTS[0].x - WIDE / 2.0, y: -45.0 }, 10_000, 3)
+        for i in 0..200u64 {
+            // The rail gun shoots when one lets go.
+            says(mut s, Push { x: 15, y: 15, grab: make != .Rail || i % 70 < 65, work: true, pick: 0 })
+            for b in mut s.bosses {
+                b.x = PIVOTS[0].x - WIDE / 2.0
+                b.y = -45.0
+            }
+            s.swarm = [Small { id: 1, breed: .Tick, x: PIVOTS[0].x - WIDE / 2.0 + 1.0, y: -27.0, vx: 0.0, vy: 0.0, hull: 100, does: .Fly, left: 0 }]
+            if i > 100 { s.swarm = [] }
+            step(mut s)
+        }
+        assert s.score.kills > 0 && s.bosses[0].hull < 10_000
+    }
+}
+
+test "the stairs lead to the cannon, which turns all the way around, shoots three times, and blows up what is near" {
+    let s = Space.new(1)
+    s.bodies.push(resting(1, 52.0, 11.0))
+    walks(mut s, 0, 15, 80)
+    assert s.find(1).is_up && s.find(1).x < 42.0
+    says(mut s, Push { x: 30, y: 15, grab: false, work: true, pick: 0 })
+    quiet(mut s, 130)
+    assert s.cannon.aim > 3.0 && s.cannon.aim < 3.6
+    let at = to_space(s.find(SHIP), CANNON.x + s.cannon.aim.cos() * 85.0, CANNON.y + s.cannon.aim.sin() * 85.0)
+    says(mut s, Push { x: 15, y: 15, grab: true, work: true, pick: 0 })
+    s.swarm = []
+    for i in 0..4u64 { s.swarm.push(Small { id: i, breed: .Tick, x: at.x + i.to_f64() * 1.5, y: at.y, vx: 0.0, vy: 0.0, hull: 200, does: .Fly, left: 0 }) }
+    for _i in 0..60u64 {
+        // They stay where they are.
+        for one in mut s.swarm { if one.id < 4 { one.x = at.x + one.id.to_f64() * 1.5 } }
+        for one in mut s.swarm { if one.id < 4 { one.y = at.y } }
+        step(mut s)
+    }
+    assert s.score.kills >= 3 && s.cannon.shots == 0 && s.cannon.load > 0
+    // And down again
+    walks(mut s, 30, 15, 120)
+    assert !s.find(1).is_up && s.find(1).x > 49.0
+}
+
+test "the large ones come at their times, follow wherever we fly, shoot at us, leave crates, and with the last one the run is won" {
+    let s = alone(SEAT)
+    for k in 0..COMING.len() {
+        s.time = COMING[k] - 1
+        s.hull = HULL
+        quiet(mut s, 1)
+        assert s.bosses.len() == 1 && s.bosses[0].kind == kind_at(k) && s.bosses[0].is_awake
+        // As far away as one gets in half a minute
+        says(mut s, Push { x: 15, y: if k % 2 == 0 { 0 } else { 30 }, grab: false, work: true, pick: 0 })
+        for _i in 0..500u64 {
+            s.hull = HULL
+            s.fires = []
+            quiet(mut s, 1)
+        }
+        assert far_from(s.find(SHIP), Spot { x: s.bosses[0].x, y: s.bosses[0].y }) < 260.0 && s.score.lost > 0
+        for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, 0.0, 0.0) } }
+        let before = s.made
+        s.wound(0, 1_000_000)
+        s.hull = HULL
+        quiet(mut s, BURNS)
+        assert s.bosses.len() == 0 && s.made == before + build_of(kind_at(k)).crates && s.score.bosses == k + 1
+        s.shells = []
+        assert (s.over > 0) == (k == 4)
+    }
+    assert s.hull > 0
+}
+
+test "a mini boss waits at its place, comes when we are near, and goes home when we get away" {
+    let s = alone(SEAT)
+    s.bring(.Maw, false, Spot { x: 600.0, y: 0.0 }, 5000, 2)
+    quiet(mut s, 40)
+    assert !s.bosses[0].is_awake
+    for b in mut s.bodies { if b.id == SHIP { b.x = 450.0 } }
+    quiet(mut s, 40)
+    assert s.bosses[0].is_awake
+    for b in mut s.bodies { if b.id == SHIP { b.x = -100.0 } }
+    quiet(mut s, 600)
+    assert !s.bosses[0].is_awake && (s.bosses[0].x - 600.0).abs() < 20.0
+}
+
+test "a crate comes in through the airlock, someone carries it to a station, and it does something there" {
+    let s = alone(DROPS[1])
+    s.load(1)
+    let crate = s.find(CRATE)
+    assert room_at(crate.x, crate.y) == 1
+    for b in mut s.bodies {
+        if b.id == 1 {
+            b.x = ARRIVALS[0].x
+            b.y = ARRIVALS[0].y + 1.8
+        }
+    }
+    says(mut s, Push { x: 15, y: 30, grab: true, work: false, pick: 0 })
+    let time: u64 = 0
+    while s.opened == 0 {
+        // The bench is in the way, so they step aside at the end.
+        if s.find(1).y > 17.0 { says(mut s, Push { x: 30, y: 30, grab: true, work: false, pick: 0 }) }
+        quiet(mut s, 1)
+        time += 1
+        assert time < 200
+    }
+    assert !s.bodies.any({ b => is_crate(b.id) }) && s.guns.any({ gun => gun.steps[0] + gun.steps[1] + gun.steps[2] == 1 })
+}
+
+test "a fire takes from the hull, hurts who stands in it, stays in its room, and foam puts it out" {
+    let s = alone(Spot { x: 8.0, y: 11.0 })
+    says(mut s, REST)
+    assert s.kindle(9.0, 11.0, KINDLED) && !s.kindle(9.5, 11.0, KINDLED) && !s.kindle(-5.0, 11.0, KINDLED)
+    let is_out = false
+    for _i in 0..1800u64 {
+        s.swarm = []
+        step(mut s)
+        if s.find(1).breath < 0.0 { is_out = true }
+        for one in s.fires { assert room_at(one.x, one.y) == 0 }
+    }
+    assert is_out && s.hull < HULL - 100 && s.fires.len() > 1
+    let it = Space.new(1)
+    it.bodies.push(resting(1, 34.0, 4.0))
+    for b in mut it.bodies { if b.id == CAN { b = resting(CAN, 35.6, 4.0) } }
+    says(mut it, Push { x: 15, y: 15, grab: true, work: false, pick: 1 })
+    let _ = it.kindle(38.0, 4.0, FULL)
+    quiet(mut it, 60)
+    assert it.fires.len() == 0 && it.find(CAN).breath < 0.9
+}
+
+test "while everything stands still, nothing moves and the clock stops, and then it goes on" {
+    let s = alone(SEAT)
+    says(mut s, Push { x: 30, y: 0, grab: false, work: true, pick: 0 })
+    for _i in 0..100u64 { step(mut s) }
+    let ship = s.find(SHIP)
+    let time = s.time
+    s.still = 30
+    for _i in 0..30u64 { step(mut s) }
+    assert s.time == time && s.find(SHIP).x == ship.x && s.find(SHIP).angle == ship.angle && s.still == 0
+    step(mut s)
+    assert s.time == time + 1 && s.find(SHIP).x != ship.x
+}
+
+/// A run in the middle of everything.
+priv fn busy(seed: u64) -> Space {
+    let s = Space.new(seed % 65_536)
+    s.bodies.push(resting(1, GUNNERS[0].x, GUNNERS[0].y))
+    s.bodies.push(resting(2, SEAT.x, SEAT.y))
+    s.time = MINUTE * 9
+    s.load(3)
+    s.bring(.Maw, false, Spot { x: 500.0, y: 20.0 }, 5000, 2)
+    s.bring(.Raider, true, Spot { x: 200.0, y: 20.0 }, 70_000, 2)
+    for k in 0..GUNNERS.len() { s.guns[k].make = make_of(seed / 7 % 4) }
+    let _ = s.kindle(20.0, 11.0, 50)
+    for i in 0..300u64 {
+        for b in mut s.bodies { if b.id < SHIP { b.push = Push { x: 30, y: (i / 40 * 11 % 31).to_u8(), grab: i % 60 < 50, work: true, pick: 0 } } }
+        step(mut s)
+    }
+    s.still = 5
+    s
+}
+
+test "what is sent comes out as it was, and the page guesses the same as the server for a while" (random: u64) {
+    let s = busy(random % 1_000_000)
+    let bytes = std.bytes.Bytes.new()
+    push_space(mut bytes, s)
+    let .Some(it) = read_space(bytes, 0) else { assert false }
+    let again = std.bytes.Bytes.new()
+    push_space(mut again, it)
+    assert bytes.view_of() == again.view_of() && s.swarm.len() > 5
+    for _i in 0..20u64 {
+        step(mut s)
+        step(mut it)
+    }
+    assert s.time == it.time && s.hull == it.hull && s.swarm.len() == it.swarm.len() && s.shells.len() == it.shells.len() && s.score.kills == it.score.kills
+    // One that bites a moment earlier there is somewhere else for a while.
+    let off: u64 = 0
+    for i in 0..s.swarm.len() { if (s.swarm[i].x - it.swarm[i].x).abs() > 0.5 { off += 1 } }
+    assert off * 5 < s.swarm.len()
+    assert (s.bosses[1].x - it.bosses[1].x).abs() < 0.01 && far_from(s.find(1), Spot { x: it.find(1).x, y: it.find(1).y }) < 0.05
+    // Broken ones are refused.
+    let short = bytes.view_of()
+    assert read_space(short[0..short.len() - 1], 0) is .None && read_space(short[0..40], 0) is .None
+}
+
+test "a run that was saved goes on where it was, and everyone gets their place back" (random: u64) {
+    let r = Room.new()
+    let _ = r.join("Ann \"A\"", "a")
+    let _ = r.join("Bob", "b")
+    r.start()
+    for i in 0..50u64 {
+        r.push(1, 1, i + 1, r.orders.at, REST)
+        r.push(2, 1, i + 1, r.orders.at, REST)
+        r.tick()
+    }
+    let crew = r.space.bodies.clone()
+    r.space = busy(random % 1_000_000)
+    let time = r.space.time
+    assert crew.len() > 0 && r.is_due(20_000) && !Room.new().is_due(20_000)
+    let text = r.save(20_000)
+    assert !r.is_due(100_000)
+    let .Some(it) = load_room(text, 5000) else { assert false }
+    assert it.is_going() && it.is_empty() && it.round == 1 && it.people.len() == 2 && it.people[0].name == "Ann \"A\"" && it.people[1].color == r.people[1].color
+    for b in mut r.space.bodies { b.push = REST }
+    let before = std.bytes.Bytes.new()
+    let after = std.bytes.Bytes.new()
+    push_space(mut before, r.space)
+    push_space(mut after, it.space)
+    assert before.view_of() == after.view_of()
+    // It waits until someone comes.
+    for _i in 0..100u64 { it.tick() }
+    assert it.space.time == time && it.sweep(6000)
+    assert it.join("Bob", "b") == .Some(2) && it.join("Cleo", "c") == .Some(3) && it.people.len() == 3
+    // How long it waits goes on after a restart, and one that is over isn't kept.
+    for bad in ["", "{}", "null", "[1]"] { assert load_room(bad, 5) is .None }
+    assert load_room(text[0..random % text.len()].clone(), 5) is .None
+    assert load_room(text.replace("\"form\":2", "\"form\":1"), 5) is .None
+    r.space.guns[0].steps[0] = 9
+    assert load_room(r.save(2000), 5) is .None
+    r.space.guns[0].steps[0] = 0
+    r.space.over = 3
+    assert load_room(r.save(3000), 5) is .None
+}
