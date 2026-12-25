@@ -367,7 +367,7 @@ if (open) {
   { const wide = grow(DECK, THICK); DECK.forEach((a, i) => { const j = (i + 1) % DECK.length, b = DECK[j], c = wide[j], d = wide[i]; block(at(-0.1), [a, b, c, d].map(G), HIGH + 0.1, 'wall', 0.025); const n = max(1, round(hypot(b[0] - a[0], b[1] - a[1]) / 2.6)); for (let k = 0; k < n; k++) { const t0 = (k + 0.04) / n, t1 = (k + 0.96) / n, q = (u, w) => lerp(lerp(a, b, u), lerp(d, c, u), w); block(at(HIGH), [q(t0, 0.2), q(t1, 0.2), q(t1, 0.8), q(t0, 0.8)].map(G), 0.03, k % 4 === 1 ? 'bare' : k % 7 === 3 ? 'dark' : 'red', 0.012); } }); }
 
   const lamp = (x, y, hex, energy, z = 0.95) => { const l = D.lights.new('lamp', 'POINT'); l.energy = energy * 2.6; l.color = linear(hex); l.shadow_soft_size = 0.3; const ob = D.objects.new('lamp', l); ob.location = [...G([x, y]), z]; ob.visible_camera = false; scene.collection.objects.link(ob); };
-  if (small) emberRooms({ ring, block, tube, world, shift, rect, disk, G, U, FLOOR, INNER, HIGH, top0, at, put, disc, stripes, cable, tiles, room, extinguisher, lamp, DECK, DEEP }, furnish, layout);
+  if (small) emberRooms({ ring, block, tube, world, shift, rect, disk, G, U, FLOOR, INNER, HIGH, top0, at, put, disc, stripes, cable, tiles, room, lamp, DECK, DEEP }, furnish, layout);
   else {
   // Sockets: a round plate that is sunk into the floor
   for (const p of Object.values(sockets)) { disc(p, 1.6, top0, 0.01, 'dark'); ring(p, 1.24, 1.42, top0 + 0.01, 0.01, 'gun'); disc(p, 1.18, top0 + 0.01, 0.004, 'pit', 0); }

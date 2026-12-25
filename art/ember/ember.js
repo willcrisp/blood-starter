@@ -24,7 +24,7 @@ export function emberHull(kit) {
   // Its shoulders: armor in front of and behind each gun, lower than the gun so that it can turn over them
   both((s) => {
     const S = (x, out, z) => [X(x), [[4.95, z], [out - 0.45, z], [out, z - 0.4], [out - 0.1, z - 1.2], [5.2, z - 1.7], [4.95, z - 1.2]].map(([a, b]) => [a * s, b])];
-    for (const [parts, from, to] of [[[S(47.5, 5.85, 0.62), S(50, 6.55, 0.72), S(58, 6.45, 0.7), S(66.5, 5.45, 0.5)], 48.2, 65.5], [[S(20, 5.75, 0.5), S(25, 6.45, 0.7), S(33.5, 6.55, 0.72), S(36.5, 5.85, 0.62)], 20.8, 35.8]]) {
+    for (const [parts, from, to] of [[[S(47.5, 5.85, 0.62), S(50, 6.55, 0.72), S(58, 6.45, 0.7), S(66.5, 5.45, 0.5)], 50.1, 65.5], [[S(20, 5.75, 0.5), S(25, 6.45, 0.7), S(33.5, 6.55, 0.72), S(36.5, 5.85, 0.62)], 20.8, 35.8]]) {
       const h = loft(parts, ['red', 'red', 'hull', 'dark', 'dark', 'dark']);
       plate(h, 0, X(from), X(to), 2, (x, r) => (r === 1 && rnd() < 0.8 ? 'red' : pick(tones)), { fill: 0.88, busy: 0.7, long: [0.7, 1.7] }); plate(h, 1, X(from), X(to), 1, () => 'red', { fill: 0.84, busy: 0.6, long: [0.7, 1.8] }); plate(h, 2, X(from), X(to), 1, tones, { lights: 0.5 });
       for (let i = 0; i < 4; i++) { const f = spot(h, 1, X(from > 40 ? 60 + i * 1.25 : 23.5 + i * 1.25), 0.5); block(shift(f, 0, 0, 0.09), [[-0.2, -f.len * 0.42], [0.04, -f.len * 0.42], [0.2, f.len * 0.42], [-0.04, f.len * 0.42]], 0.03, 'bone', 0.01); }
@@ -111,7 +111,7 @@ export function emberHull(kit) {
 
 /** Its rooms, on the deck of layout.json. `kit` has the helpers of cinder.js, and `kit.arrange` gets those of clutter.js. */
 export function emberRooms(kit, furnish, layout) {
-  const { ring, block, tube, disk, G, U, FLOOR, INNER, HIGH, top0, at, put, disc, stripes, cable, tiles, room, extinguisher, lamp, DECK, DEEP } = kit;
+  const { ring, block, tube, disk, G, U, FLOOR, INNER, HIGH, top0, at, put, disc, stripes, cable, tiles, room, lamp, DECK, DEEP } = kit;
   const { PI, cos, sin, max } = Math;
   const { rooms, walls, guns, posts, crates, bench, stairs, extinguishers, reactors, consoles } = layout;
   const upper = (y) => y < DEEP / 2;
@@ -140,8 +140,9 @@ export function emberRooms(kit, furnish, layout) {
     for (const s of up ? [-1, 1] : [-1]) { const x0 = x + s * 4.4 - 1.7; put(x0, Y(0, 0.75), 3.4, 0.75, 0, 0.2, 'dark', 0.03); for (let i = 0; i < 7; i++) { const [a, b] = G([x0 + 0.3 + i * 0.46, Y(0.38, 0)]); tube([a, b, 0.2], [a, b, 0.52], [[0, 0.07], [0.7, 0.07], [1, 0.02]], i % 4 === 3 ? 'red' : 'bone', 10); } }
   }
 
-  // The rack with the extinguishers
-  { const [x, y, w, d] = extinguishers; put(x, y, w, d, 0, 0.12, 'dark', 0.03); put(x, y, w, 0.2, 0, 0.62, 'gun', 0.03); const n = 5, l = w / n; for (let i = 0; i <= n; i++) put(x + i * l - (i ? (i === n ? 0.12 : 0.06) : 0), y + 0.1, 0.12, d - 0.15, 0.1, 0.3, 'gun', 0.02); for (let i = 0; i < n; i++) { const [a, b] = G([x + (i + 0.5) * l, y + 0.28]); extinguisher([a, b, 0.34], [a, b - 0.86 * U, 0.34], U); } }
+  // The rack for three extinguishers. It is empty, because the game draws the ones that people can take in front of it
+  { const [x, y, w, d] = extinguishers, n = 3, l = w / n; put(x, y, w, d, 0, 0.12, 'dark', 0.03); put(x, y, w, 0.2, 0, 0.62, 'gun', 0.03); for (let i = 0; i <= n; i++) put(x + i * l - (i ? (i === n ? 0.16 : 0.08) : 0), y + 0.1, 0.16, d - 0.15, 0.1, 0.34, 'red', 0.02);
+    for (let i = 0; i < n; i++) { const m = x + (i + 0.5) * l; put(m - 0.55, y + 0.3, 1.1, d - 0.42, 0.12, 0.01, 'pit', 0); for (const s of [-1, 1]) put(m + s * 0.42 - 0.06, y + 0.2, 0.12, 0.6, 0.12, 0.2, 'edge', 0.02); put(m - 0.42, y + 0.2, 0.84, 0.1, 0.12, 0.2, 'edge', 0.02); } }
 
   // The airlock: stripes around its floor, and a hatch in the hull that crates come through
   { const [x0, y0, x1, y1] = rooms.airlock; stripes(x0 + 0.2, y0 + 0.25, x1 - x0 - 0.4, 0.5, 14); for (const x of [x0 + 0.2, x1 - 0.6]) stripes(x, y0 + 0.9, 0.4, y1 - y0 - 1.1, 7);
