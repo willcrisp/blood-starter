@@ -354,11 +354,15 @@ priv fn Space.pierce(mut s: Space, ship: Body, k: u64) {
         for i in 0..s.bosses.len() {
             let far = s.far_to_boss(i, ship, from, aim, reach, wide)
             if far > reach { continue }
-            let b = s.bosses[i]
-            let build = build_of(b.kind)
-            let heat = turned(build.heat.x, build.heat.y, b.angle)
-            let there = to_deck(ship, b.x + heat.x, b.y + heat.y)
-            all.push(Pierced { far, is_boss: true, i, is_weak: ((there.x - from.x) * y - (there.y - from.y) * x).abs() < build.hot + wide })
+            // Whether something warm lies on its way through it.
+            let start = to_space(ship, from.x, from.y)
+            let to = turned(x, y, ship.angle)
+            let is_weak = false
+            for step in 0..16u64 {
+                let at = far + step.to_f64() * 2.5
+                if s.bosses[i].struck(start.x + to.x * at, start.y + to.y * at, to.x * 1000.0, to.y * 1000.0, false) == .Warm { is_weak = true }
+            }
+            all.push(Pierced { far, is_boss: true, i, is_weak })
         }
         for i in 0..s.swarm.len() {
             let there = to_deck(ship, s.swarm[i].x, s.swarm[i].y)
@@ -446,9 +450,10 @@ pub fn Space.chain(mut s: Space, ship: Body, bolt: Bolt, from: Spot, aim: Option
         for i in 0..s.bosses.len() {
             let b = s.bosses[i]
             if !b.is_there() || marked.contains(i) { continue }
-            let mid = turned(build_of(b.kind).mid, 0.0, b.angle)
+            let mid = turned(b.build().mid, 0.0, b.angle)
             let there = to_deck(ship, b.x + mid.x, b.y + mid.y)
-            let turns = (there.y - at.y).atan2(there.x - at.x)
+            // The leviathan is all around us, so to it, it goes outwards.
+            let turns = if b.kind == .Leviathan { way ?? (at.y - DEEP / 2.0).atan2(at.x - WIDE / 2.0) } else { (there.y - at.y).atan2(there.x - at.x) }
             let far = s.far_to_boss(i, ship, at, turns, best, 0.0)
             let edge = Spot { x: at.x + turns.cos() * far, y: at.y + turns.sin() * far }
             if far >= best || !is_that_way(way, at, edge) { continue }
@@ -459,7 +464,8 @@ pub fn Space.chain(mut s: Space, ship: Body, bolt: Bolt, from: Spot, aim: Option
         let mark = NOBODY
         if large is .Some(i) {
             marked.push(i)
-            s.wound(i, bolt.hurts)
+            let there = to_space(ship, to.x, to.y)
+            s.wound_at(i, there.x, there.y, bolt.hurts)
             if bolt.is_shock { s.bosses[i].woe.zap(bolt.soft, 0) }
         } else if small is .Some(i) {
             struck.push(i)

@@ -2,7 +2,7 @@
 namespace live
 
 const UP: f64 = -1.570_796_326_794_896_6
-const PULLS: Push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 }
+const SHOOTS: Push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 }
 const WORKS: Push = Push { x: 15, y: 15, grab: false, work: true, pick: 0 }
 
 /// Someone at the upper gun, which is of a make, on its path as far as this.
@@ -63,8 +63,8 @@ test "plain steps: more damage, faster, more crits, and more rounds, and nothing
             }
             crowd(mut s, [Spot { x: 25.0, y: 0.0 }, Spot { x: 25.0, y: 5.0 }], MANY)
             crowd(mut other, [Spot { x: 25.0, y: 0.0 }, Spot { x: 25.0, y: 5.0 }], MANY)
-            holds(mut s, PULLS, 90)
-            holds(mut other, PULLS, 90)
+            holds(mut s, SHOOTS, 90)
+            holds(mut other, SHOOTS, 90)
             let mine = MANY * 2 - left_of(s, 0) - left_of(s, 1)
             let theirs = MANY * 2 - left_of(other, 0) - left_of(other, 1)
             assert mine > 0
@@ -78,7 +78,7 @@ test "plain steps: more damage, faster, more crits, and more rounds, and nothing
 test "the Gatling: crits get likelier on one target, crits go off, rounds bounce and go through, and the shredder never gets hot" {
     let s = at_gun(.Gatling, GunPath { one: 4, two: 0, three: 0 })
     crowd(mut s, [Spot { x: 30.0, y: 0.0 }], MANY)
-    holds(mut s, PULLS, 60)
+    holds(mut s, SHOOTS, 60)
     assert s.guns[0].streak == ZEROED_MOST && s.guns[0].mark == 0
     // Rounds bounce to someone who isn't in front of it.
     let aside: Vec<Spot> = [Spot { x: 30.0, y: 0.0 }, Spot { x: 30.0, y: 18.0 }]
@@ -86,14 +86,14 @@ test "the Gatling: crits get likelier on one target, crits go off, rounds bounce
     let bounces = at_gun(.Gatling, GunPath { one: 0, two: 0, three: 1 })
     crowd(mut plain, aside, MANY)
     crowd(mut bounces, aside, MANY)
-    holds(mut plain, PULLS, 60)
-    holds(mut bounces, PULLS, 60)
+    holds(mut plain, SHOOTS, 60)
+    holds(mut bounces, SHOOTS, 60)
     assert left_of(plain, 1) == MANY && left_of(bounces, 1) < MANY
     // Crits hurt those around.
     let bursts = at_gun(.Gatling, GunPath { one: 0, two: 2, three: 0 })
     for _i in 0..5u64 { bursts.guns[0].stats.raise(2) }
     crowd(mut bursts, [Spot { x: 30.0, y: 0.0 }, Spot { x: 30.0, y: 7.0 }], MANY)
-    holds(mut bursts, PULLS, 60)
+    holds(mut bursts, SHOOTS, 60)
     assert left_of(bursts, 1) < MANY
     // Through one, to the one behind it
     let through = at_gun(.Gatling, NO_GUN_PATH)
@@ -102,12 +102,12 @@ test "the Gatling: crits get likelier on one target, crits go off, rounds bounce
     let stops = at_gun(.Gatling, NO_GUN_PATH)
     crowd(mut through, behind, MANY)
     crowd(mut stops, behind, MANY)
-    holds(mut through, PULLS, 50)
-    holds(mut stops, PULLS, 50)
+    holds(mut through, SHOOTS, 50)
+    holds(mut stops, SHOOTS, 50)
     assert left_of(through, 1) < MANY && left_of(stops, 1) == MANY && left_of(through, 0) == left_of(stops, 0)
     let shredder = at_gun(.Gatling, GunPath { one: 3, two: 3, three: 2, is_full: true })
     crowd(mut shredder, [Spot { x: 30.0, y: 0.0 }], MANY)
-    holds(mut shredder, PULLS, 400)
+    holds(mut shredder, SHOOTS, 400)
     assert shredder.guns[0].heat == 0 && shredder.guns[0].frenzy > 50
 }
 
@@ -115,24 +115,24 @@ test "the rail gun: each it goes through adds damage, weak spots, more shots for
     let row: Vec<Spot> = [Spot { x: 20.0, y: 2.0 }, Spot { x: 30.0, y: 2.0 }, Spot { x: 40.0, y: 2.0 }, Spot { x: 200.0, y: 2.0 }]
     let once = at_gun(.Rail, NO_GUN_PATH)
     crowd(mut once, row, MANY)
-    holds(mut once, PULLS, 60)
+    holds(mut once, SHOOTS, 60)
     let plain = MANY - left_of(once, 0)
     assert plain > 0 && left_of(once, 2) == left_of(once, 0) && left_of(once, 3) == MANY
     let skewer = at_gun(.Rail, GunPath { one: 2, two: 0, three: 0 })
     crowd(mut skewer, row, MANY)
-    holds(mut skewer, PULLS, 60)
+    holds(mut skewer, SHOOTS, 60)
     assert MANY - left_of(skewer, 0) == plain && MANY - left_of(skewer, 1) == plain * 150 / 100 && MANY - left_of(skewer, 2) == plain * 2
     let weak = at_gun(.Rail, GunPath { one: 0, two: 1, three: 0 })
     crowd(mut weak, [Spot { x: 20.0, y: 0.0 }, Spot { x: 30.0, y: 2.0 }], MANY)
-    holds(mut weak, PULLS, 60)
+    holds(mut weak, SHOOTS, 60)
     assert MANY - left_of(weak, 0) == (MANY - left_of(weak, 1)) * 2
     let twice = at_gun(.Rail, GunPath { one: 0, two: 0, three: 1 })
     crowd(mut twice, row, MANY)
-    holds(mut twice, PULLS, 66)
+    holds(mut twice, SHOOTS, 66)
     assert MANY - left_of(twice, 0) >= plain * 2
     let lance = at_gun(.Rail, GunPath { one: 0, two: 0, three: 0, is_full: true })
     crowd(mut lance, row, MANY)
-    holds(mut lance, PULLS, 47)
+    holds(mut lance, SHOOTS, 47)
     let first = left_of(lance, 3)
     holds(mut lance, WORKS, 12)
     assert first < MANY && left_of(lance, 3) < first
@@ -143,27 +143,27 @@ test "lightning: more jumps, shocked ones take more from every gun and can't mov
     for i in 0..8u64 { row.push(Spot { x: 25.0 + i.to_f64() * 9.0, y: 0.0 }) }
     let plain = at_gun(.Lightning, NO_GUN_PATH)
     crowd(mut plain, row, MANY)
-    holds(mut plain, PULLS, 30)
+    holds(mut plain, SHOOTS, 30)
     assert left_of(plain, 2) < MANY && left_of(plain, 3) == MANY
     let forks = at_gun(.Lightning, GunPath { one: 2, two: 0, three: 0 })
     crowd(mut forks, row, MANY)
-    holds(mut forks, PULLS, 30)
+    holds(mut forks, SHOOTS, 30)
     assert left_of(forks, 6) < MANY && left_of(forks, 7) == MANY
     let shocks = at_gun(.Lightning, GunPath { one: 0, two: 2, three: 0 })
     crowd(mut shocks, row, MANY)
-    holds(mut shocks, PULLS, 30)
+    holds(mut shocks, SHOOTS, 30)
     assert shocks.swarm[0].woe.weakness() == 100 + 2 * CONDUCTS
     let was = shocks.swarm[0].hull
     shocks.hurt(0, 100)
     assert was - shocks.swarm[0].hull == 140
     let stuns = at_gun(.Lightning, GunPath { one: 0, two: 0, three: 1 })
     crowd(mut stuns, row, MANY)
-    holds(mut stuns, PULLS, 15)
+    holds(mut stuns, SHOOTS, 15)
     assert stuns.swarm.any({ one => one.woe.speed() == 0.0 })
     // The first dies, and those at its sides get it, further away than the bolt goes by itself.
     let tempest = at_gun(.Lightning, GunPath { one: 0, two: 0, three: 0, is_full: true })
     crowd(mut tempest, row, 100)
-    holds(mut tempest, PULLS, 12)
+    holds(mut tempest, SHOOTS, 12)
     assert tempest.score.kills == 8
 }
 
@@ -171,11 +171,11 @@ test "flames: more of them on one, they spread when someone dies, slow down, and
     let near: Vec<Spot> = [Spot { x: 20.0, y: 0.0 }]
     let plain = at_gun(.Flame, NO_GUN_PATH)
     crowd(mut plain, near, MANY)
-    holds(mut plain, PULLS, 60)
+    holds(mut plain, SHOOTS, 60)
     assert plain.swarm[0].woe.fires == 1 && plain.swarm[0].woe.speed() == 1.0
     let sticks = at_gun(.Flame, GunPath { one: 2, two: 0, three: 1 })
     crowd(mut sticks, near, MANY)
-    holds(mut sticks, PULLS, 60)
+    holds(mut sticks, SHOOTS, 60)
     assert sticks.swarm[0].woe.fires == 7 && sticks.swarm[0].woe.speed() < 0.6
     // It burns on after that.
     let was = left_of(sticks, 0)
@@ -186,12 +186,12 @@ test "flames: more of them on one, they spread when someone dies, slow down, and
     // One burns to death next to another that no flame gets to.
     let spreads = at_gun(.Flame, GunPath { one: 0, two: 1, three: 0 })
     crowd(mut spreads, [Spot { x: 30.0, y: 0.0 }, Spot { x: 42.0, y: 0.0 }], 500)
-    holds(mut spreads, PULLS, 60)
+    holds(mut spreads, SHOOTS, 60)
     assert left_of(spreads, 0) == 0 && left_of(spreads, 1) < 500
     // Behind the ship, below it, where it doesn't point
     let furnace = at_gun(.Flame, GunPath { one: 0, two: 0, three: 0, is_full: true })
     crowd(mut furnace, [Spot { x: -40.0, y: 0.0 }], MANY)
-    holds(mut furnace, PULLS, 40)
+    holds(mut furnace, SHOOTS, 40)
     assert left_of(furnace, 0) < MANY
 }
 
@@ -207,7 +207,7 @@ priv fn asks(is: bool) -> Push { Push { x: 15, y: 15, grab: false, work: true, p
 test "the timed reload: right is loaded at once, and strong, wrong waits, and holding the key counts once" {
     for is_right in [true, false] {
         let s = at_cannon()
-        says(mut s, PULLS)
+        says(mut s, SHOOTS)
         quiet(mut s, 24)
         assert s.cannon.shots == 0 && s.cannon.to_load() > 0.9 && !s.cannon.is_strong
         says(mut s, asks(false))
@@ -224,7 +224,7 @@ test "the timed reload: right is loaded at once, and strong, wrong waits, and ho
         says(mut s, asks(false))
         quiet(mut s, CANNON_LOAD)
         assert s.cannon.shots == CANNON_SHOTS && s.cannon.is_strong == is_right
-        says(mut s, PULLS)
+        says(mut s, SHOOTS)
         quiet(mut s, 1)
         assert s.shells.len() == 1 && s.shells[0].hurts >= CANNON_DAMAGE * (if is_right { STRONG } else { 100 }) / 100
         // Asked for too early, and still held: that isn't a miss.
@@ -250,7 +250,7 @@ test "the cannon's path: faster turning, more shells, undertow, cluster, cracks,
     s.cannon.cluster = 1
     s.cannon.cracks = 2
     s.bring(.Sentinel, true, Spot { x: CANNON.x - WIDE / 2.0, y: -70.0 }, MANY, 0)
-    says(mut s, PULLS)
+    says(mut s, SHOOTS)
     let shells: u64 = 0
     let is_cracked = false
     for _i in 0..60u64 {
@@ -270,7 +270,7 @@ test "the cannon's path: faster turning, more shells, undertow, cluster, cracks,
     let far = (pulls.swarm[0].x - pulls.swarm[1].x).abs()
     let least = far
     let at = pulls.swarm[2]
-    pulls.go_off(pulls.find(SHIP), Shell { id: 0, x: at.x, y: at.y, vx: 0.0, vy: 0.0, left: 0, is_ours: true, hurts: 1600, is_big: true, gun: 3, burst: BURST }, .None)
+    pulls.go_off(pulls.find(SHIP), Shell { id: 0, x: at.x, y: at.y, vx: 0.0, vy: 0.0, left: 0, is_ours: true, hurts: 1600, is_big: true, gun: 3, burst: BURST }, .None, 1)
     for _i in 0..12u64 {
         step(mut pulls)
         pulls.swarm.retain { one => one.hull > 1000 }
@@ -282,7 +282,7 @@ test "the cannon's path: faster turning, more shells, undertow, cluster, cracks,
 test "the black hole: the last shell of a load opens it, the swarm spirals in, their shells bend, and it goes off" {
     let s = at_cannon()
     s.cannon.is_full = true
-    says(mut s, PULLS)
+    says(mut s, SHOOTS)
     // Shots at nothing go off at the end of their way.
     quiet(mut s, 24)
     says(mut s, WORKS)

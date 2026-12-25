@@ -138,13 +138,13 @@ pub fn Space.work_cannon(mut s: Space, ship: Body) {
     s.shove(-x * CANNON_KICK, -y * CANNON_KICK)
 }
 
-/// A shell goes off, on a large one if it hit that. Those of the cannon do more, once they can, and the little ones that come out of them don't.
-pub fn Space.go_off(mut s: Space, ship: Body, one: Shell, on: Option<u64>) {
+/// A shell goes off, on a large one if it hit that. Those of the cannon do more, once they can, and the little ones that come out of them don't. `more` is how many times as much it does to the one it hit.
+pub fn Space.go_off(mut s: Space, ship: Body, one: Shell, on: Option<u64>, more: u64) {
     let c = s.cannon
     s.splash(one.x, one.y, one.burst, one.hurts, NOBODY, true)
     for k in 0..s.bosses.len() {
         if !(if on is .Some(hit) { hit == k } else { false }) && !s.is_near_boss(k, one.x, one.y, one.burst * 0.6) { continue }
-        s.wound(k, one.hurts)
+        s.wound_at(k, one.x, one.y, one.hurts * more)
         if one.is_big && c.cracks > 0 {
             s.bosses[k].woe.open = std.num.max(if s.bosses[k].woe.crack > 0 { s.bosses[k].woe.open } else { 0 }, CRACKS_OPEN * c.cracks)
             s.bosses[k].woe.crack = CRACKS
@@ -182,7 +182,16 @@ pub fn Space.go_off(mut s: Space, ship: Body, one: Shell, on: Option<u64>) {
 pub fn Space.is_near_boss(s: Space, k: u64, x: f64, y: f64, reach: f64) -> bool {
     let b = s.bosses[k]
     if !b.is_there() { return false }
-    let build = build_of(b.kind)
+    // The leviathan is bent, so look around for it.
+    if b.kind == .Leviathan {
+        for i in 0..16u64 {
+            let way = i.to_f64() * 0.7854
+            let far = reach * (if i < 8 { 1.0 } else { 0.5 })
+            if b.is_on(Spot { x: x + way.cos() * far, y: y + way.sin() * far }) { return true }
+        }
+        return b.is_on(Spot { x, y })
+    }
+    let build = b.build()
     let at = turned(x - b.x, y - b.y, -b.angle)
     let along = (at.x - build.mid) / (build.long + reach)
     let aside = at.y / (build.deep + reach)

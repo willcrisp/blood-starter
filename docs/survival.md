@@ -19,7 +19,7 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | Shells and hits | `live/shells.blood` | `web/guns.js` | `Space.throw`, `Space.throw_at`, `Space.land` |
 | Swarm | `live/swarm.blood` | `web/swarm.js` | `traits_of` has what each kind is like, `COMES_AT` when it joins, and `wanted_at` how many there are. A new `Breed` also needs a row in `number_of_breed`, `breed_of`, and `BREEDS` on the page. All damage to them goes through `Space.hurt`, or `Space.hurt_through` for what armor doesn't stop. What they do when they die is in `Space.sweep_swarm`. `Space.hatch` lets some out anywhere |
 | Scrap and levels | `live/scrap.blood` | `web/scrap.js` | `Space.leave_scrap` and `Space.scatter` leave some in space, `Space.gather` takes it in. Each full bar is a level for the whole ship: `Space.gun_strength`, by which every gun multiplies its damage, and `Fit.most_hull` |
-| Bosses | `live/bosses.blood` | `web/bosses.js` | `Space.bring` puts one in space, timed or waiting at a place. `COMING` is when, `build_of` what each is like. All damage to them goes through `Space.wound`. |
+| Bosses | `live/bosses.blood` | `web/bosses.js` | `Space.bring` puts one in space, timed or waiting at a place. `COMING` is when, `build_of` what each is like. All damage to them goes through `Space.wound`, or `Space.wound_at` when one knows where it hit. More below. |
 | Fire and foam | `live/fire.blood` | `web/fire.js`, `web/crates.js` | `Space.ignite` for whatever hits the hull, `Space.kindle` for a fire at one place, `Space.burn`. A post that burns can't be worked (`Space.clear_posts`), and extinguishers fill up in the rack (`Space.refill`) |
 | Crates and stations | `live/crates.blood` | `web/crates.js` | `Space.load` brings some on board. `haul` is lifting, throwing, catching and putting down, `Space.deliver` a crate that comes to a station. `Body.load` says which one is on whose shoulder. |
 | The vote | `live/vote.blood` | `web/cards.js` | `Space.open` stops everything and lays out three cards, `Space.hold_vote` counts, and `Space.still` counts down the vote and then 3, 2, 1. Votes are `Push.pick`, from `VOTES` + 1 on. |
@@ -32,9 +32,25 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 
 ## Not built yet
 
-These have a place to go, and nothing in it: mini bosses and their places (`Space.bring` with `is_timed` false already sleeps, hunts and gives up), cards for each gun (`live/gun_cards.blood` is a stand-in), the cannon's own upgrades, the attacks that make each boss its own, and the 5-player ship. Numbers for how hard it is are a first guess.
+These have a place to go, and nothing in it: cards for each gun (`live/gun_cards.blood` is a stand-in), the cannon's own upgrades, and the 5-player ship. Numbers for how hard it is are a first guess.
 
 **Everything can stand still.** While `Space.still` is above 0, `step` only counts it down: no clock, no shells, nobody walks. The page has it as `space.still`, in seconds. What people push still arrives, and that is how they vote: `Space.hold_vote` reads `pick` before the `return` at the top of `step`.
+
+## Bosses
+
+Each of the timed ones has one big attack. `Boss.act` is 0 while it only shoots, 1 while it gets ready, which everyone can see, and 2 while it goes on. They always follow, and whoever gets `GETS_AWAY` far off has escaped the attack.
+
+| At | Who | Its attack | What helps |
+|---|---|---|---|
+| 5:00 | Raider | Six lanes of fiery shells from its side | Turn the bow to it, so that most lanes miss. Its engine is warm |
+| 10:00 | Sentinel | A beam that sweeps over us from the stern | Fly on ahead of it. Meanwhile its warm back is open |
+| 15:00 | Nest | Ticks without an end, one for each sac now and then | Break the glowing sacs. After the last one its middle is bare |
+| 20:00 | Maw | Pulls us in and bites | Burn away. A cannon shell in the open mouth hurts a lot and shuts it |
+| 25:00 | Leviathan | Lies around us and closes the ring | Break one of its glowing pieces, and it lets go for a while. Beating it wins |
+
+Six places are on the map (`place_at`, other ones in each run), each with one of these, smaller and without its big attack. It sleeps until we are `WAKE` near, gives up when we are `HUNT` far from its home, heals there, and leaves two crates. The longer it is left alone, the more it takes. A crew of one or two meets bosses with less hull (`Space.for_crew`).
+
+`parts` are the sacs and the pieces. The leviathan is a ring: `x`, `y` is its head, `way` where on the ring that is, `ring` how wide. Everything else is counted from there, so ask `Boss.part_at`, `Boss.is_on` and `Space.far_to_boss`, never its `x` and `y`.
 
 ## How many small ones there can be
 

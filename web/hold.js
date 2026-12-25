@@ -2,7 +2,7 @@
 // `crates.js`, `crew.js`, `damage.js`, `clock.js` and `map.js`. What moves and how is in `live/`. docs/survival.md says where something new goes.
 
 import { bench } from "./bench.js";
-import { bossMarks, bosses } from "./bosses.js";
+import { bossMarks, bosses, burningAt } from "./bosses.js";
 import { cards } from "./cards.js";
 import { clock } from "./clock.js";
 import { cargo, landing } from "./crates.js";
@@ -36,6 +36,10 @@ const isCrate = ({ id }) => id >= CRATE, isCan = ({ id }) => id >= CAN && id < C
 const HEARS = { hands: 22, trouble: 16, engine: 22, storm: 300 };
 /** So much of the ship and of space around it one sees at a gun and at the helm, `[wide, deep]`, with the ship in the middle. Whoever steers sees even more the faster it flies. The crew sees so much around them, and the camera goes along. */
 const FIGHT = [250, 190], AROUND = [52, 42], DECK = { left: -8, right: WIDE + 8, top: -7, bottom: DEEP + 7 };
+/** So much more one sees of all that while a boss that came at its time is there. */
+const BOSS = 1.25;
+/** And our ship is so much of the screen further down then, away from the bars at the top. */
+const BELOW = 0.05;
 /** At least so many pixels for one unit on foot, at a gun and at the helm. On a phone that is more than fits, and the ship's ends can be off the screen. */
 const LEAST = 12, LEAST_FIGHT = 2.6, LEAST_HELM = 1.3;
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
@@ -278,11 +282,13 @@ export function hold(main, room, { leave }) {
   /** Moves it to where it should be now: at a post and at the end, the ship is in the middle, and on foot, we are, but not further than the edge of the deck. It takes as long on every screen. */
   function moveCamera(ship, isHelm, isWide, seconds) {
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1, { width, height } = view;
-    view.scale += ((isHelm ? Math.max(LEAST_HELM, view.wide / spread(ship)) : isWide ? view.wide : view.base) - view.scale) * part;
+    // One of the large ones is there: a step back, to have all of it on the screen.
+    const isBoss = Boolean(room.space?.bosses.some(({ isTimed, hull }) => isTimed && hull > 0)), far = isBoss ? Math.max(LEAST_FIGHT, view.wide / BOSS) : view.wide;
+    view.scale += ((isHelm ? Math.max(LEAST_HELM, far / spread(ship)) : isWide ? far : view.base) - view.scale) * part;
     steers += ((isHelm ? 1 : 0) - steers) * part;
     const { scale } = view, middle = (size, long) => (size - long * scale) / 2;
     const place = (size, from, to, at) => ((to - from) * scale <= size + 1 ? (size - (to - from) * scale) / 2 - from * scale : Math.min(-from * scale, Math.max(size - to * scale, size / 2 - at * scale)));
-    const to = isHelm || isWide ? [middle(width, WIDE), middle(height, DEEP)] : [place(width, DECK.left, DECK.right, me?.x ?? WIDE / 2), place(height, DECK.top, DECK.bottom, me?.y ?? DEEP / 2)];
+    const to = isHelm || isWide ? [middle(width, WIDE), middle(height, DEEP) + (isBoss ? height * BELOW : 0)] : [place(width, DECK.left, DECK.right, me?.x ?? WIDE / 2), place(height, DECK.top, DECK.bottom, me?.y ?? DEEP / 2)];
     view.left += (to[0] - view.left) * part;
     view.top += (to[1] - view.top) * part;
     // Who is upstairs sees the room there, and from outside, the turret has its roof on.
@@ -377,6 +383,7 @@ export function hold(main, room, { leave }) {
       const long = Math.hypot(toX - x, toY - y), far = ((one.x - x) * (toX - x) + (one.y - y) * (toY - y)) / long;
       harm.blast({ x: x + ((toX - x) / long) * far, y: y + ((toY - y) / long) * far, at: now, size: 7 });
     }
+    foes.notice(old, space, harm, now);
     if (space.made !== old.made) deck.openHatch(now);
     if (space.waves !== old.waves) {
       might.wave(now);
@@ -384,7 +391,7 @@ export function hold(main, room, { leave }) {
     }
     if (isDashing(space.fit) && !isDashing(old.fit)) play(boom, 0.5);
     // Whichever is lost goes up in flames.
-    const wrecks = space.bosses.filter(({ hull }) => hull === 0).map(({ x, y }) => ({ x, y, wide: 40, deep: 16 }));
+    const wrecks = space.bosses.filter(({ hull }) => hull === 0).flatMap((one) => (one.kind === "leviathan" ? [one, one, one] : [one])).map(burningAt).map(([x, y]) => ({ x, y, wide: 4, deep: 4 }));
     if (space.hull === 0 && space.over < 80) wrecks.push({ x: WIDE / 2, y: DEEP / 2, wide: WIDE + 30, deep: DEEP });
     if (wrecks.length && now - wreckAt > 55 && harm.count < 26) {
       wreckAt = now;
@@ -440,7 +447,7 @@ export function hold(main, room, { leave }) {
     // Many large pictures get very small out here, and would flicker.
     c.imageSmoothingQuality = "high";
     drawSky(ship, space.heading, [view.left - home[0], view.top - home[1]]);
-    drawSpace(ship, space);
+    drawSpace(ship, space, now);
     if (gapTo(space.storm, ship) >= 0) drawGlare(c, view, space, ship, now, isStill());
     deck.burn(ship, space, seconds);
     deck.drawFlames(now);
@@ -502,6 +509,7 @@ export function hold(main, room, { leave }) {
     might.draw(space, now, seconds);
     for (const shell of space.shells) arms.drawShell(shell);
     for (const spark of space.sparks) arms.drawSpark(spark, now);
+    foes.drawAttacks(space, now);
     harm.drawBlasts(now, 1.2 / view.scale);
     for (const one of here) crew.drawName(one, known.get(one.id), one.isUp === Boolean(me?.isUp) ? 1 : 0.45);
     if (offer && !thumb.isTouch && !me?.work) drawKey(offer);
@@ -591,7 +599,8 @@ export function hold(main, room, { leave }) {
   }
 
   /** What is out there and stays where it is, in units of space, turned with the ship. Whoever has more of that draws it here. */
-  function drawSpace(ship, { heading, storm }) {
+  function drawSpace(ship, space, now) {
+    const { heading, storm } = space;
     const far = Math.max(260, (Math.hypot(view.width, view.height) / view.scale) * 0.8 + 60);
     aboard();
     c.save();
@@ -599,6 +608,7 @@ export function hold(main, room, { leave }) {
     c.rotate(-heading);
     c.translate(-ship.x, -ship.y);
     drawStorm(c, storm, [ship.x - far, ship.y - far, ship.x + far, ship.y + far]);
+    foes.drawPlaces(space, ship, far, now);
     c.restore();
   }
 

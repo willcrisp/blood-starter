@@ -1,11 +1,28 @@
 /// The large ones. Five come at set times, each once the storm has let it through, and follow the ship wherever it goes. When the last of them, the leviathan, is beaten, the run is won.
 ///
-/// There can be several at once. One with `is_timed` always follows. One without stays at its `home`, wakes up when we come near, and goes back there when we get away: that is what the mini bosses at places on the map are for, and
-/// `Space.bring` puts one there. All damage goes through `Space.wound`. No clock and no dice in here either.
+/// There can be several at once. One with `is_timed` always follows, is larger than the others of its kind, and has one big attack of its own (`Space.attack`), which it announces first. One without guards a place on the map
+/// (`place_at`): it stays at its `home`, wakes up when we come near, and goes back there and heals when we get away. All damage goes through `Space.wound`, or `Space.wound_at` when it is known where it hits. No clock and no dice in here either.
 namespace live
 
 @derive(Copy, Eq, std.Json)
 pub enum Kind { Raider, Sentinel, Nest, Maw, Leviathan }
+
+/// What is left of each sac of the nest, or of each piece of the leviathan that can be broken, and 0 for the broken ones and for whoever has none.
+@derive(Copy, std.Json)
+pub struct Parts { pub a: u64, pub b: u64, pub c: u64, pub d: u64, pub e: u64 }
+pub const PARTS_OF_BOSS: u64 = 5
+const NO_PARTS: Parts = Parts { a: 0, b: 0, c: 0, d: 0, e: 0 }
+pub fn Parts.left(p: Parts, i: u64) -> u64 { match i { 0 => p.a, 1 => p.b, 2 => p.c, 3 => p.d, _ => p.e } }
+priv fn Parts.set(mut p: Parts, i: u64, to: u64) {
+    match i {
+        0 => { p.a = to }
+        1 => { p.b = to }
+        2 => { p.c = to }
+        3 => { p.d = to }
+        _ => { p.e = to }
+    }
+}
+priv fn Parts.are_gone(p: Parts) -> bool { p.a + p.b + p.c + p.d + p.e == 0 }
 
 /// Where it is and where it looks, in space, what is left of its `hull` out of `most`, in the hundredths that all our guns count in, moments until it shoots, whether its second shell is still to come, whether it is after us,
 /// and for how many moments it has been burning. `crates` is what it leaves.
@@ -13,6 +30,16 @@ pub enum Kind { Raider, Sentinel, Nest, Maw, Leviathan }
 pub struct Boss {
     pub id: u64, pub kind: Kind, pub is_timed: bool, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub angle: f64, pub hull: u64, pub most: u64
     pub load: u64, pub volley: bool, pub is_awake: bool, pub burns: u64, pub home: Spot, pub crates: u64
+    /// Its big attack: 0 while it only shoots, 1 while it gets ready for it and everyone can see that, and 2 while it goes on. `left` is for how many more moments.
+    pub act: u64 = 0
+    pub left: u64 = 0
+    /// Which way the attack goes, in space, and whether that turns to the left. For the leviathan, `way` is where on its ring the head is, and `ring` how wide that is.
+    pub way: f64 = 0.0
+    pub is_left: bool = false
+    pub ring: f64 = 0.0
+    pub parts: Parts = NO_PARTS
+    /// Which place it guards, counted from 1, or 0.
+    pub place: u64 = 0
     /// For how many moments it has been after us.
     pub seen: u64 = 0
     /// What our guns did to it (`woe.blood`)
@@ -25,15 +52,36 @@ pub struct Boss {
 @derive(Copy)
 pub struct Build { pub mid: f64, pub long: f64, pub deep: f64, pub heat: Spot, pub hot: f64, pub mouth: Spot, pub off: f64, pub looks: bool, pub is_double: bool, pub hull: u64, pub crates: u64 }
 
-/// The same as `FOES` in `web/bosses.js`: a raider, a sentinel, a nest of ticks, the maw that looked like a rock, and the leviathan.
+/// The same as `FOES` in `web/bosses.js`: a raider, a sentinel, a nest of ticks, the maw that looked like a rock, and the leviathan. They are as they are at a place on the map: ask `Boss.build` for one that is really there.
+/// The leviathan is a ring and not a box, so for it only the last few count.
 pub fn build_of(kind: Kind) -> Build {
     match kind {
-        .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 7000, crates: 3 }
-        .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 10_000, crates: 3 }
-        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 85.0, looks: true, is_double: true, hull: 14_000, crates: 4 }
-        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 92.0, looks: true, is_double: true, hull: 19_000, crates: 5 }
-        .Leviathan => Build { mid: -60.0, long: 82.0, deep: 15.0, heat: Spot { x: -29.0, y: 0.0 }, hot: 5.6, mouth: Spot { x: 16.4, y: 0.0 }, off: 100.0, looks: false, is_double: true, hull: 30_000, crates: 6 }
+        .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 9000, crates: 3 }
+        .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 18_000, crates: 4 }
+        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 22_000, crates: 5 }
+        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 28_000, crates: 6 }
+        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 40_000, crates: 0 }
     }
+}
+
+/// Those that come at their time are so much larger. The same as `size` on the page, which gets it.
+pub fn Boss.size(b: Boss) -> f64 { if !b.is_timed || b.kind == .Leviathan { 1.0 } else if b.kind == .Nest { 2.0 } else { 1.5 } }
+
+/// What this one is like, as large as it is.
+pub fn Boss.build(b: Boss) -> Build {
+    let one = build_of(b.kind)
+    let n = b.size()
+    one.mid *= n
+    one.long *= n
+    one.deep *= n
+    one.heat = Spot { x: one.heat.x * n, y: one.heat.y * n }
+    one.hot *= n
+    one.mouth = Spot { x: one.mouth.x * n, y: one.mouth.y * n }
+    // As long as it has sacs, nothing else on a nest is soft.
+    if b.kind == .Nest && !b.parts.are_gone() { one.hot = 0.0 }
+    // A maw that sucks us in has its whole mouth open.
+    if b.is_open() { one.hot = MOUTH }
+    one
 }
 
 /// Who comes when, in moments. `web/clock.js` has a mark for each of them.
@@ -41,57 +89,172 @@ pub const COMING: [u64; 5] = [6000, 12_000, 18_000, 24_000, 30_000]
 pub const BOSSES: u64 = 12
 /// How far from us one comes out of the dark.
 const FAR: f64 = 320.0
-/// One that waits at its home comes when we are nearer to that than `WAKE`, and goes back when we are further away than `HUNT`.
+/// One that waits at its home comes when we are nearer to that than `WAKE`, and goes back when we are further away than `HUNT`. It is never faster than `HUNTS`, so we can outrun it. Back home, it heals one part in `GUARD_HEALS` in a moment.
 const WAKE: f64 = 200.0
 const HUNT: f64 = 420.0
-/// How much one can change its speed in a second, how fast it turns, and how fast it flies around us, all in units or radians a second.
+const HUNTS: f64 = 46.0
+const GUARD_HEALS: u64 = 100
+/// What one at a place takes at the start, and so much more every so many moments, for as long as nobody has woken it up.
+const GUARD: u64 = 3500
+const GROWS_IN: u64 = 7200
+/// How much one can change its speed in a second, how fast it turns, and how fast it flies around us, all in units or radians a second. One that came at its time is always quicker than our engines.
 const BOSS_THRUST: f64 = 22.0
+const QUICKER: f64 = 1.6
 const BOSS_TURN: f64 = 0.9
 const AROUND: f64 = 0.16
-/// How fast its shells are, moments until it shoots after it has seen us, and how long it burns when it is lost.
+/// How fast its shells are, what one does, less for those at places, moments until it shoots after it has seen us, and how long it burns when it is lost.
 const BOSS_SHELL: f64 = 28.0
+const BOSS_HURTS: u64 = 40
+const GUARD_HURTS: u64 = 25
 const PEACE: u64 = 120
 const BURNS: u64 = 60
 /// How much of a shell is left for one that is hit where it isn't warm.
 pub const ARMOR: u64 = 3
 
+/// Moments between two big attacks. They only begin when we are nearer than `NEAR`, and end when we are further away than `GETS_AWAY`.
+const RESTS: u64 = 220
+const NEAR: f64 = 170.0
+const GETS_AWAY: f64 = 250.0
+/// The raider flies alongside, and then shoots so many shells all along its hull, `APART` from each other, one every `SALVO` moments, straight at where we were when it began to aim. Whoever turns the bow or the stern to it is missed by most.
+/// `LANES` and `APART` are also in `web/bosses.js`.
+const LANES: u64 = 6
+const APART: f64 = 17.0
+const SALVO: u64 = 4
+const LANE_SHELL: f64 = 45.0
+const LANE_HURTS: u64 = 35
+/// For so long before it aims, it comes to our side, and nearer.
+const COMES_ALONG: u64 = 90
+const ALONGSIDE: f64 = 82.0
+/// The sentinel stops following, and turns with a beam from its eye, so long and so fast, in radians a second. It begins `BEHIND_US` behind us, so whoever flies on ahead of it gets away. As long as it burns on the hull, it takes `BEAM_HURTS` every `BEAM_EVERY` moments.
+const BEAM_LONG: f64 = 240.0
+const SWEEPS: f64 = 0.24
+const BEHIND_US: f64 = 1.1
+const BEAM_EVERY: u64 = 5
+const BEAM_HURTS: u64 = 12
+/// Each sac of the nest lets out a tick every `HATCHES` moments, as long as there are fewer than `CROWD` around. They sit so far from its middle, and reach so far, before `Boss.size`. The same as in `web/bosses.js`.
+const HATCHES: u64 = 100
+const CROWD: u64 = 100
+const SAC_OFF: f64 = 8.5
+const SAC_REACH: f64 = 3.3
+/// The maw pulls us in by so much more speed in a second. When our hull is as near to its mouth as `JAWS`, it bites. A shell of the main cannon in its open mouth, which is so wide, does `CHOKES` times as much, and shuts it.
+const SUCKS: f64 = 5.0
+const JAWS: f64 = 18.0
+const BITES: u64 = 160
+const SPITS: f64 = 30.0
+const MOUTH: f64 = 10.0
+const CHOKES: u64 = 3
+/// The leviathan lies in a ring around us, so long from its head to its tail and so far to each side, and swims along it. It pulls the ring together from the one width to the other, by `PULLS` in a second, and presses
+/// whatever it touches. When one of its warm pieces breaks, it lets go for a while. The first is so far behind the head, and the others follow. All of this is in `web/bosses.js` too.
+const BODY_LONG: f64 = 470.0
+const BODY_DEEP: f64 = 13.0
+const TIGHT: f64 = 78.0
+const PULLS: f64 = 1.7
+const SWIMS: f64 = 0.28
+const PIECE_FIRST: f64 = 58.0
+const PIECE_NEXT: f64 = 72.0
+/// A bit more than the body is deep, or the plates would stop every round before it gets there.
+const PIECE_REACH: f64 = 16.0
+const PRESS_EVERY: u64 = 5
+const PRESSES: u64 = 7
+const SHOVES: f64 = 16.0
+/// A part takes one of so many shares of the whole hull, and when it breaks, that costs it one of so many more. The leviathan's pieces come round to each gun only now and then, so they break sooner.
+priv fn part_share(kind: Kind) -> u64 { if kind == .Leviathan { 16 } else { 8 } }
+priv fn breaks(kind: Kind) -> u64 { if kind == .Leviathan { 12 } else { 20 } }
+
+/// How long one of a kind gets ready for its big attack, and how long that goes on.
+priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (55, LANES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
+
+/// Whether the maw has its mouth open.
+priv fn Boss.is_open(b: Boss) -> bool { b.kind == .Maw && b.act == 2 }
+
+/// The six places around the calm, each with someone who guards it. `what` is its picture, in the order of `PLACES` in `web/bosses.js`: a raiders' camp, a station, rocks, a wreck, a yard and a barge.
+@derive(Copy)
+pub struct Place { pub what: u64, pub kind: Kind, pub at: Spot, pub home: Spot }
+pub const PLACES_AROUND: u64 = 6
+
+/// Where a place is in a run, always the same for one seed: all around the middle, by turns nearer and further out.
+pub fn place_at(seed: u64, i: u64) -> Place {
+    let way = pick(seed, 70, 628).to_f64() / 100.0 + i.to_f64() * 1.047_2 + pick(seed, 71 + i, 40).to_f64() / 100.0
+    let far = (if i % 2 == 0 { 520.0 } else { 820.0 }) + pick(seed, 80 + i, 100).to_f64()
+    let at = Spot { x: way.cos() * far, y: way.sin() * far }
+    let what = (i + pick(seed, 69, PLACES_AROUND)) % PLACES_AROUND
+    let kind: Kind = match what { 0 => .Raider, 1 => .Sentinel, 2 => .Maw, 3 => .Nest, 4 => .Sentinel, _ => .Raider }
+    // Next to it, so that one sees both. The maw is one of the rocks, and the sentinel lies where ships came into the yard.
+    let next = match what { 0 => Spot { x: 0.0, y: 40.0 }, 1 => Spot { x: 0.0, y: -58.0 }, 2 => Spot { x: 28.0, y: 15.0 }, 3 => Spot { x: 6.0, y: 34.0 }, 4 => Spot { x: 52.0, y: 0.0 }, _ => Spot { x: 0.0, y: -36.0 } }
+    Place { what, kind, at, home: Spot { x: at.x + next.x, y: at.y + next.y } }
+}
+
 /// Puts one somewhere in space.
 pub fn Space.bring(mut s: Space, kind: Kind, is_timed: bool, at: Spot, hull: u64, crates: u64) {
     if s.bosses.len() >= BOSSES { return }
     let ship = s.find(SHIP)
-    s.bosses.push(Boss {
+    let b = Boss {
         id: s.brought % 256, kind, is_timed, x: at.x, y: at.y, vx: if is_timed { ship.vx } else { 0.0 }, vy: if is_timed { ship.vy } else { 0.0 }, angle: 0.0, hull, most: hull
-        load: PEACE, volley: false, is_awake: is_timed, burns: 0, home: at, crates
-    })
+        load: PEACE, volley: false, is_awake: is_timed, burns: 0, home: at, crates, act: 0, left: RESTS, way: 0.0, is_left: false, ring: 0.0, parts: NO_PARTS, place: 0
+    }
+    if is_timed && (kind == .Nest || kind == .Leviathan) { for i in 0..PARTS_OF_BOSS { b.parts.set(i, std.num.max(hull / part_share(kind), 1)) } }
+    if kind == .Leviathan {
+        b.way = (at.y - ship.y).atan2(at.x - ship.x)
+        b.ring = std.num.max(far_from(ship, at), TIGHT)
+        let swims = b.swims()
+        b.vx += swims.x
+        b.vy += swims.y
+    }
+    s.bosses.push(b)
     s.brought += 1
 }
 
 /// The kinds in the order in which they come.
 pub fn kind_at(n: u64) -> Kind { match n { 0 => .Raider, 1 => .Sentinel, 2 => .Nest, 3 => .Maw, _ => .Leviathan } }
 
+/// A crew of one or two meets weaker ones.
+priv fn Space.for_crew(s: Space, hull: u64) -> u64 { match s.crew() { 0 => hull / 2, 1 => hull / 2, 2 => hull * 3 / 4, _ => hull } }
+
+priv fn guard_at(time: u64) -> u64 { GUARD + GUARD * time / GROWS_IN }
+
 priv fn Space.schedule(mut s: Space, ship: Body) {
+    if s.time == 1 {
+        for i in 0..PLACES_AROUND {
+            let one = place_at(s.seed, i)
+            let n = s.bosses.len()
+            s.bring(one.kind, false, one.home, s.for_crew(GUARD), 2)
+            if s.bosses.len() > n { s.bosses[n].place = i + 1 }
+        }
+    }
     for i in 0..COMING.len() {
         if s.time != COMING[i] { continue }
         let kind = kind_at(i)
         let way = pick(s.seed, 50 + i, 628).to_f64() / 100.0
-        s.bring(kind, true, Spot { x: ship.x + way.cos() * FAR, y: ship.y + way.sin() * FAR }, build_of(kind).hull, build_of(kind).crates)
+        s.bring(kind, true, Spot { x: ship.x + way.cos() * FAR, y: ship.y + way.sin() * FAR }, s.for_crew(build_of(kind).hull), build_of(kind).crates)
     }
 }
 
-/// Where one wants to be around us: it flies in a circle, so that it is never long on one side.
+/// Where one wants to be around us: it flies in a circle, so that it is never long on one side. A raider that is about to shoot with all it has comes to the side of our ship that is nearer, and stays there.
 priv fn Boss.station(b: Boss, ship: Body, time: u64) -> Spot {
     let way = time.to_f64() * MOMENT * AROUND + b.id.to_f64() * 2.4
-    let off = build_of(b.kind).off
+    let off = b.build().off
+    if b.is_timed && b.kind == .Raider {
+        if b.act > 0 || b.left < COMES_ALONG { off = ALONGSIDE }
+        if b.act > 0 { way = b.way } else if b.left < COMES_ALONG {
+            let at = turned(b.x - ship.x, b.y - ship.y, -ship.angle)
+            way = ship.angle + (if at.y < 0.0 { OUTWARD } else { -OUTWARD })
+        }
+    }
     Spot { x: ship.x + way.cos() * off, y: ship.y + way.sin() * off }
 }
 
-/// It flies to a place in space that moves along with `vx`, `vy`.
-priv fn Boss.fly(mut b: Boss, to: Spot, vx: f64, vy: f64) {
-    let x = (to.x - b.x) * 1.5 - (b.vx - vx) * 2.2
-    let y = (to.y - b.y) * 1.5 - (b.vy - vy) * 2.2
-    let part = std.num.min(1.0, BOSS_THRUST / std.num.max((x * x + y * y).sqrt(), 0.001)) * MOMENT
-    b.vx += x * part
-    b.vy += y * part
+/// The speed that something has a moment later when it wants to be at a place that itself moves along with `v`, and can change its own by `most` in a second.
+priv fn chase(at: Spot, v: Spot, to: Spot, along: Spot, most: f64) -> Spot {
+    let x = (to.x - at.x) * 1.5 - (v.x - along.x) * 2.2
+    let y = (to.y - at.y) * 1.5 - (v.y - along.y) * 2.2
+    let part = std.num.min(1.0, most / std.num.max((x * x + y * y).sqrt(), 0.001)) * MOMENT
+    Spot { x: v.x + x * part, y: v.y + y * part }
+}
+
+priv fn Boss.fly(mut b: Boss, to: Spot, along: Spot, most: f64) {
+    let v = chase(Spot { x: b.x, y: b.y }, Spot { x: b.vx, y: b.vy }, to, along, most)
+    b.vx = v.x
+    b.vy = v.y
 }
 
 /// It turns to the shorter side.
@@ -104,8 +267,11 @@ priv fn Boss.look(mut b: Boss, x: f64, y: f64) {
 pub fn Space.move_bosses(mut s: Space, ship: Body) {
     s.schedule(ship)
     let crates: u64 = 0
+    // One that is always there would never let us go.
+    let quick = std.num.max(BOSS_THRUST, s.fit.thrust() * QUICKER)
     for k in 0..s.bosses.len() {
         let b = s.bosses[k]
+        if b.is_awake && b.hull > 0 { b.seen += 1 }
         if b.hull == 0 {
             b.burns += 1
             if b.burns >= BURNS {
@@ -116,60 +282,359 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
                 // That was the one that kept us here.
                 if b.kind == .Leviathan && b.is_timed { s.over = std.num.max(s.over, 1) }
             }
-        } else if b.is_awake {
-            b.seen += 1
-            let to = b.station(ship, s.time)
-            b.fly(to, ship.vx, ship.vy)
-            if build_of(b.kind).looks { b.look(ship.x - b.x, ship.y - b.y) } else { b.look(ship.y - b.y, b.x - ship.x) }
-            if !b.is_timed && far_from(ship, b.home) > HUNT { b.is_awake = false }
+        } else if b.kind == .Leviathan {
+            s.coil(ship, mut b, quick)
+            s.attack(ship, mut b)
             s.shoot_at_us(ship, mut b)
-        } else {
-            b.fly(b.home, 0.0, 0.0)
-            if far_from(ship, b.home) < WAKE {
-                b.is_awake = true
-                b.load = PEACE
+        } else if b.is_awake {
+            // While the sentinel turns with its beam and the maw sucks, they only drift on.
+            let drifts = b.act > 0 && (b.kind == .Sentinel || b.kind == .Maw)
+            if !drifts { b.fly(b.station(ship, s.time), Spot { x: ship.vx, y: ship.vy }, if b.is_timed { quick * std.num.max(far_from(ship, Spot { x: b.x, y: b.y }) / GETS_AWAY, 1.0) } else { BOSS_THRUST }) }
+            if b.act > 0 && b.kind == .Sentinel {
+                if b.act == 1 { b.look(b.way.cos(), b.way.sin()) }
+            } else if b.build().looks { b.look(ship.x - b.x, ship.y - b.y) } else { b.look(ship.y - b.y, b.x - ship.x) }
+            if b.is_timed { s.attack(ship, mut b) } else {
+                let fast = (b.vx * b.vx + b.vy * b.vy).sqrt()
+                if fast > HUNTS {
+                    b.vx *= HUNTS / fast
+                    b.vy *= HUNTS / fast
+                }
+                if far_from(ship, b.home) > HUNT { b.is_awake = false }
             }
+            s.shoot_at_us(ship, mut b)
+        } else { s.rest(ship, mut b) }
+        if b.kind != .Leviathan || b.hull == 0 {
+            b.x += b.vx * MOMENT
+            b.y += b.vy * MOMENT
         }
-        b.x += b.vx * MOMENT
-        b.y += b.vy * MOMENT
         s.bosses[k] = b
     }
     s.bosses.retain { b => b.burns < BURNS }
     s.load(crates)
 }
 
+/// One that isn't after us goes home, heals there, and lies still until we come.
+priv fn Space.rest(mut s: Space, ship: Body, mut b: Boss) {
+    let far = ((b.x - b.home.x) * (b.x - b.home.x) + (b.y - b.home.y) * (b.y - b.home.y)).sqrt()
+    if far < 40.0 { b.hull = std.num.min(b.hull + b.most / GUARD_HEALS + 1, b.most) }
+    if far < 1.5 && b.vx.abs() + b.vy.abs() < 1.5 {
+        b.x = b.home.x
+        b.y = b.home.y
+        b.vx = 0.0
+        b.vy = 0.0
+        b.angle = 0.0
+        b.load = PEACE
+        b.volley = false
+        if b.place > 0 && b.hull == b.most {
+            b.most = std.num.max(b.most, s.for_crew(guard_at(s.time)))
+            b.hull = b.most
+        }
+    } else {
+        b.fly(b.home, Spot { x: 0.0, y: 0.0 }, BOSS_THRUST)
+        b.look(b.home.x - b.x, b.home.y - b.y)
+    }
+    if far_from(ship, b.home) < WAKE {
+        b.is_awake = true
+        b.load = PEACE
+    }
+}
+
+/// It lies still at its place, with nothing to say about it but that.
+pub fn Boss.is_resting(b: Boss) -> bool { !b.is_awake && !b.is_timed && b.hull == b.most && b.x == b.home.x && b.y == b.home.y && b.vx == 0.0 && b.vy == 0.0 && b.angle == 0.0 && b.load == PEACE && !b.volley }
+
+/// Its big attack: it waits, gets ready, and then does it.
+priv fn Space.attack(mut s: Space, ship: Body, mut b: Boss) {
+    if b.kind == .Nest { return s.let_out(ship, b) }
+    let (ready, lasts) = lasts_of(b.kind)
+    if b.act == 0 {
+        if b.left > 1 {
+            b.left -= 1
+            return
+        }
+        // The leviathan only has to be around us, and once all its pieces are broken, it has nothing left to hold us with.
+        let is_ready = if b.kind == .Leviathan { b.ring < build_of(.Leviathan).off + 6.0 && !b.parts.are_gone() } else { far_from(ship, Spot { x: b.x, y: b.y }) < NEAR }
+        if !is_ready { return }
+        b.act = 1
+        b.left = ready
+        let to_us = (ship.y - b.y).atan2(ship.x - b.x)
+        if b.kind == .Raider { b.way = to_us + OUTWARD * 2.0 }
+        if b.kind == .Sentinel {
+            // From behind our stern, so that the engines are what gets us away.
+            b.is_left = (ship.angle - to_us).sin() < 0.0
+            b.way = to_us + (if b.is_left { BEHIND_US } else { -BEHIND_US })
+        }
+        return
+    }
+    if b.act == 1 {
+        b.left -= 1
+        if b.left > 0 { return }
+        b.act = 2
+        b.left = lasts
+    }
+    // Whoever is that far away has got away from it, and it comes after them again.
+    if b.kind != .Leviathan && far_from(ship, Spot { x: b.x, y: b.y }) > GETS_AWAY { b.left = 1 }
+    match b.kind {
+        .Raider => s.broadside(ship, b)
+        .Sentinel => s.sweep(ship, mut b)
+        .Maw => s.suck(ship, mut b)
+        _ => {}
+    }
+    if b.act == 0 { return }
+    b.left -= std.num.min(b.left, 1)
+    if b.left == 0 {
+        b.act = 0
+        b.left = RESTS
+    }
+}
+
+priv fn Space.broadside(mut s: Space, ship: Body, b: Boss) {
+    if b.left % SALVO != 0 { return }
+    let n = LANES - b.left / SALVO
+    let aside = (n.to_f64() - (LANES - 1).to_f64() / 2.0) * APART
+    let x = -b.way.cos()
+    let y = -b.way.sin()
+    let from = Spot { x: b.x - y * aside, y: b.y + x * aside }
+    let before = s.shells.len()
+    s.throw_at(ship, from, Spot { x: from.x + x * 150.0, y: from.y + y * 150.0 }, LANE_SHELL, LANE_HURTS)
+    if s.shells.len() > before { s.shells[before].is_fiery = true }
+}
+
+/// How far the beam of a sentinel gets, and where that is on our deck if it burns there.
+priv fn Boss.beam(b: Boss, s: Space, ship: Body) -> (f64, Option<Spot>) {
+    let mouth = turned(b.build().mouth.x, 0.0, b.angle)
+    let from = to_deck(ship, b.x + mouth.x, b.y + mouth.y)
+    let way = turned(1.0, 0.0, b.angle - ship.angle)
+    let far = 0.0
+    while far < BEAM_LONG {
+        let at = Spot { x: from.x + way.x * far, y: from.y + way.y * far }
+        if is_in_hull(at) || s.fit.up > 0 && is_in_shield(at) { return (far, .Some(at)) }
+        far += 1.5
+    }
+    (BEAM_LONG, .None)
+}
+
+priv fn Space.sweep(mut s: Space, ship: Body, mut b: Boss) {
+    b.angle += (if b.is_left { -SWEEPS } else { SWEEPS }) * MOMENT
+    if b.left % BEAM_EVERY != 0 { return }
+    let (_far, hit) = b.beam(s, ship)
+    let .Some(at) = hit else { return }
+    // The shields hold it for a moment.
+    if s.is_shielded() { return }
+    s.harm(BEAM_HURTS)
+    if pick(s.seed + s.time, 92, 6) == 0 {
+        let inside = behind_hull(at)
+        s.ignite(inside)
+    }
+}
+
+/// Where the sacs of a nest and the pieces of the leviathan are in space.
+pub fn Boss.part_at(b: Boss, i: u64) -> Spot {
+    if b.kind == .Leviathan {
+        let way = b.way - (PIECE_FIRST + PIECE_NEXT * i.to_f64()) / b.ring
+        let mid = b.middle()
+        return Spot { x: mid.x + way.cos() * b.ring, y: mid.y + way.sin() * b.ring }
+    }
+    let at = turned(SAC_OFF * b.size(), 0.0, b.angle + i.to_f64() * 1.256_637)
+    Spot { x: b.x + at.x, y: b.y + at.y }
+}
+priv fn Boss.reach_of_part(b: Boss) -> f64 { if b.kind == .Leviathan { PIECE_REACH } else { SAC_REACH * b.size() } }
+
+priv fn Space.let_out(mut s: Space, ship: Body, b: Boss) {
+    if far_from(ship, Spot { x: b.x, y: b.y }) > NEAR || s.swarm.len() >= CROWD { return }
+    for i in 0..PARTS_OF_BOSS {
+        if b.parts.left(i) == 0 || (s.time + i * HATCHES / PARTS_OF_BOSS) % HATCHES != 0 { continue }
+        let at = b.part_at(i)
+        s.hatch(.Tick, at.x, at.y, 1)
+    }
+}
+
+priv fn Space.suck(mut s: Space, ship: Body, mut b: Boss) {
+    let x = b.x - ship.x
+    let y = b.y - ship.y
+    let far = std.num.max((x * x + y * y).sqrt(), 0.001)
+    let jaws = to_deck(ship, b.x - x / far * std.num.min(JAWS, far), b.y - y / far * std.num.min(JAWS, far))
+    let to = turned(x / far, y / far, -ship.angle)
+    if !is_in_hull(jaws) { return s.shove(to.x * SUCKS * MOMENT, to.y * SUCKS * MOMENT) }
+    // It lets go of what it can't swallow.
+    s.harm(BITES)
+    s.shove(-to.x * SPITS, -to.y * SPITS)
+    b.act = 0
+    b.left = RESTS
+}
+
+/// The middle of the leviathan's ring, how fast its head goes around that, and how fast the ring gets wider.
+pub fn Boss.middle(b: Boss) -> Spot { Spot { x: b.x - b.way.cos() * b.ring, y: b.y - b.way.sin() * b.ring } }
+priv fn Boss.swims(b: Boss) -> Spot { Spot { x: -b.way.sin() * b.ring * SWIMS, y: b.way.cos() * b.ring * SWIMS } }
+priv fn Boss.widens(b: Boss) -> f64 { if b.act == 2 { if b.ring > TIGHT { -PULLS } else { 0.0 } } else { std.num.clamp((build_of(.Leviathan).off - b.ring) * 0.8, -60.0, 14.0) } }
+
+/// The leviathan swims around us, and goes along with us. It can't be left behind, but it can be pushed against.
+priv fn Space.coil(mut s: Space, ship: Body, mut b: Boss, quick: f64) {
+    let swims = b.swims()
+    let mid = b.middle()
+    let v = chase(mid, Spot { x: b.vx - swims.x, y: b.vy - swims.y }, Spot { x: ship.x, y: ship.y }, Spot { x: ship.vx, y: ship.vy }, quick)
+    b.ring += b.widens() * MOMENT
+    b.way += SWIMS * MOMENT
+    b.angle = b.way - OUTWARD
+    b.x = mid.x + v.x * MOMENT + b.way.cos() * b.ring
+    b.y = mid.y + v.y * MOMENT + b.way.sin() * b.ring
+    swims = b.swims()
+    b.vx = v.x + swims.x
+    b.vy = v.y + swims.y
+    // What touches it is pressed, and pushed back in.
+    if !EDGES.any({ at => b.is_on(to_space(ship, at.x, at.y)) }) { return }
+    if s.time % PRESS_EVERY == 0 { s.harm(PRESSES) }
+    let now = b.middle()
+    let x = now.x - ship.x
+    let y = now.y - ship.y
+    let far = (x * x + y * y).sqrt()
+    if far < 1.0 { return }
+    let to = turned(x / far, y / far, -ship.angle)
+    s.shove(to.x * SHOVES * MOMENT, to.y * SHOVES * MOMENT)
+}
+/// Places all around our hull.
+const EDGES: [Spot; 12] = [
+    Spot { x: 103.0, y: 11.0 }, Spot { x: 80.0, y: -3.0 }, Spot { x: 80.0, y: 25.0 }, Spot { x: 60.0, y: -3.0 }, Spot { x: 60.0, y: 25.0 }, Spot { x: 35.0, y: -3.0 }, Spot { x: 35.0, y: 25.0 }
+    Spot { x: 11.0, y: -9.0 }, Spot { x: 11.0, y: 31.0 }, Spot { x: -33.0, y: -9.0 }, Spot { x: -33.0, y: 11.0 }, Spot { x: -33.0, y: 31.0 }
+]
+
+/// Whether a place in space is on the leviathan.
+pub fn Boss.is_on(b: Boss, at: Spot) -> bool {
+    let mid = b.middle()
+    let x = at.x - mid.x
+    let y = at.y - mid.y
+    if ((x * x + y * y).sqrt() - b.ring).abs() > BODY_DEEP { return false }
+    let behind = turned(x, y, -b.way)
+    let way = -(behind.y.atan2(behind.x))
+    // Its jaws are a bit ahead of it.
+    if way * b.ring < -build_of(.Leviathan).long { way += 6.283_185_307_179_586 }
+    way * b.ring < BODY_LONG
+}
+
 /// It shoots at one place on board after another, and counts on us going on as we do now, so it misses when we don't.
 priv fn Space.shoot_at_us(mut s: Space, ship: Body, mut b: Boss) {
+    // Nobody does two things at once, and a nest has something better to throw.
+    if b.act > 0 || b.is_timed && b.kind == .Nest { return }
     b.load -= std.num.min(b.load, 1)
     if b.load > 0 { return }
-    let build = build_of(b.kind)
+    let build = b.build()
     // Mostly two soon after each other, at different places: getting out of the way of one can mean the other.
     b.volley = build.is_double && !b.volley
     b.load = if b.volley { 10 } else { 130 }
     let to = TARGETS[pick(s.seed + s.time, b.id, TARGETS.len())]
     let at = to_space(ship, to.x, to.y)
     let mouth = turned(build.mouth.x, build.mouth.y, b.angle)
-    s.throw_at(ship, Spot { x: b.x + mouth.x, y: b.y + mouth.y }, at, BOSS_SHELL, 40)
+    s.throw_at(ship, Spot { x: b.x + mouth.x, y: b.y + mouth.y }, at, BOSS_SHELL, if b.is_timed { BOSS_HURTS } else { GUARD_HURTS })
 }
 
 /// Whether any of ours can hit it.
 pub fn Boss.is_there(b: Boss) -> bool { b.hull > 0 }
 
-/// Takes damage from one, in hundredths of a hit, and wakes it up.
+/// The part that is still whole and nearest to a place in space, if there is one within `reach` of its edge.
+priv fn Boss.near_part(b: Boss, x: f64, y: f64, reach: f64) -> Option<u64> {
+    let best = b.reach_of_part() + reach
+    let found: Option<u64> = .None
+    for i in 0..PARTS_OF_BOSS {
+        if b.parts.left(i) == 0 { continue }
+        let at = b.part_at(i)
+        let far = ((at.x - x) * (at.x - x) + (at.y - y) * (at.y - y)).sqrt()
+        if far > best { continue }
+        best = far
+        found = .Some(i)
+    }
+    found
+}
+
+/// What one of our shells does at a place in space, as fast as `v`: it is next to it, it hits a plate, or something warm, or it is still on its way over the plates to something warm.
+@derive(Copy, Eq)
+pub enum Struck { Miss, Plate, Warm, Passing }
+pub fn Boss.struck(b: Boss, x: f64, y: f64, vx: f64, vy: f64, is_big: bool) -> Struck {
+    if !b.is_there() { return .Miss }
+    if b.near_part(x, y, 0.0).is_some() { return .Warm }
+    if b.kind == .Leviathan { return if b.is_on(Spot { x, y }) { .Plate } else { .Miss } }
+    let build = b.build()
+    let at = turned(x - b.x, y - b.y, -b.angle)
+    let gx = build.heat.x - at.x
+    let gy = build.heat.y - at.y
+    if gx * gx + gy * gy < build.hot * build.hot { return .Warm }
+    let along = (at.x - build.mid) / build.long
+    if along * along + (at.y / build.deep) * (at.y / build.deep) > 1.0 { return .Miss }
+    // One that is on its way to the warm spot goes on to there, over the plates. So it can be hit from both sides. A large one bursts on the first plate, unless a whole mouth is open for it.
+    if is_big && !b.is_open() { return .Plate }
+    let v = turned(vx - b.vx, vy - b.vy, -b.angle)
+    if build.hot > 0.0 && is_ahead_of(v, gx, gy, build.hot) { return .Passing }
+    for i in 0..PARTS_OF_BOSS {
+        if b.parts.left(i) == 0 { continue }
+        let sac = b.part_at(i)
+        let to = turned(sac.x - x, sac.y - y, -b.angle)
+        if is_ahead_of(v, to.x, to.y, b.reach_of_part()) { return .Passing }
+    }
+    .Plate
+}
+
+/// Whether something that flies with `v` will come to a place that is so far away, or nearer to it than `wide`.
+priv fn is_ahead_of(v: Spot, x: f64, y: f64, wide: f64) -> bool { x * v.x + y * v.y > 0.0 && (x * v.y - y * v.x).abs() < wide * (v.x * v.x + v.y * v.y).sqrt() }
+
+/// Takes damage from one, in hundredths of a hit, and wakes it up. What has sacs or pieces that can break is hit at the one that is nearest to our ship.
 pub fn Space.wound(mut s: Space, k: u64, damage: u64) {
-    let less = std.num.min(s.bosses[k].hull, damage * s.bosses[k].woe.weakness() / 100)
-    s.bosses[k].hull -= less
+    let ship = s.find(SHIP)
+    let part = s.bosses[k].near_part(ship.x, ship.y, 1.0e6)
+    s.wound_part(k, part, damage)
+}
+
+/// The same for a hit of which one knows where in space it was.
+pub fn Space.wound_at(mut s: Space, k: u64, x: f64, y: f64, damage: u64) {
+    let part = s.bosses[k].near_part(x, y, 2.0)
+    s.wound_part(k, part, damage)
+}
+
+/// All damage to them ends here, and what our guns did to one before counts.
+priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, hits: u64) {
+    let b = s.bosses[k]
+    let damage = hits * b.woe.weakness() / 100
+    let less = std.num.min(b.hull, damage)
+    b.hull -= less
     s.drink(less)
-    s.bosses[k].is_awake = true
+    b.is_awake = true
+    if part is .Some(i) {
+        let left = b.parts.left(i)
+        b.parts.set(i, left - std.num.min(left, damage))
+        if left <= damage {
+            b.hull -= std.num.min(b.hull, b.most / breaks(b.kind))
+            // That hurts so much that it lets go of us.
+            if b.kind == .Leviathan {
+                b.act = 0
+                b.left = RESTS
+            }
+        }
+    }
+    s.bosses[k] = b
+}
+
+/// A shell of the main cannon in the open mouth of a maw. Returns how much more it does there, and shuts it.
+pub fn Space.choke(mut s: Space, k: u64) -> u64 {
+    if !s.bosses[k].is_open() { return 1 }
+    s.bosses[k].act = 0
+    s.bosses[k].left = RESTS
+    CHOKES
 }
 
 /// How far it is from a place on board or next to it to a boss, along a way. `wide` is how much further to each side it still counts. More than `reach` if it isn't there.
 pub fn Space.far_to_boss(s: Space, k: u64, ship: Body, from: Spot, way: f64, reach: f64, wide: f64) -> f64 {
     let b = s.bosses[k]
     if !b.is_there() { return reach + 1.0 }
-    let build = build_of(b.kind)
-    // Everything as it sees it, with its middle in the middle.
     let start = to_space(ship, from.x, from.y)
+    if b.kind == .Leviathan {
+        // It is bent, so step by step.
+        let to = turned(1.0, 0.0, way + ship.angle)
+        let far = 0.0
+        while far <= reach {
+            if b.is_on(Spot { x: start.x + to.x * far, y: start.y + to.y * far }) { return far }
+            far += 3.0
+        }
+        return reach + 1.0
+    }
+    let build = b.build()
+    // Everything as it sees it, with its middle in the middle.
     let at = turned(start.x - b.x, start.y - b.y, -b.angle)
     let to = turned(way.cos(), way.sin(), ship.angle - b.angle)
     // Then squeezed, so that it is a circle of 1.
@@ -193,12 +658,29 @@ priv fn push_bosses(mut out: std.bytes.Bytes, s: Space) {
     push_nn(mut out, s.brought)
     push_n(mut out, s.bosses.len())
     for b in s.bosses {
-        for n in [b.id, number_of(b.kind), (if b.is_timed { 1 } else { 0 }) + (if b.volley { 2 } else { 0 }) + (if b.is_awake { 4 } else { 0 }), b.load, b.burns, b.crates] { push_n(mut out, n) }
-        for x in [b.x, b.y, b.vx, b.vy, b.angle, b.home.x, b.home.y] { push_exact(mut out, x) }
-        out.push_u32_le(b.hull.to_u32())
+        let is_resting = b.is_resting()
+        push_n(mut out, b.id)
+        push_n(mut out, number_of(b.kind))
+        push_n(mut out, (if b.is_timed { 1 } else { 0 }) + (if b.volley { 2 } else { 0 }) + (if b.is_awake { 4 } else { 0 }) + (if b.is_left { 8 } else { 0 }) + (if is_resting { 16 } else { 0 }))
+        push_n(mut out, b.crates)
+        push_n(mut out, b.place)
+        push_exact(mut out, b.home.x)
+        push_exact(mut out, b.home.y)
         out.push_u32_le(b.most.to_u32())
+        push_nn(mut out, b.left)
+        // Most of them lie at their places all the time, and that is all there is to say about them.
+        if is_resting { continue }
+        for n in [b.load, b.burns, b.act] { push_n(mut out, n) }
+        for x in [b.x, b.y, b.vx, b.vy, b.angle, b.way, b.ring] { push_exact(mut out, x) }
+        out.push_u32_le(b.hull.to_u32())
+        for i in 0..PARTS_OF_BOSS { out.push_u32_le(b.parts.left(i).to_u32()) }
         push_woe(mut out, b.woe)
     }
+}
+
+priv fn read_long(bytes: [u8], mut at: u64) -> u64 {
+    let low = read_nn(bytes, mut at)
+    low + read_nn(bytes, mut at) * 65_536
 }
 
 priv fn read_bosses(bytes: [u8], mut at: u64, mut s: Space) {
@@ -207,25 +689,36 @@ priv fn read_bosses(bytes: [u8], mut at: u64, mut s: Space) {
         let id = read_n(bytes, mut at)
         let kind = kind_at(read_n(bytes, mut at))
         let is = read_n(bytes, mut at)
-        let load = read_n(bytes, mut at)
-        let burns = read_n(bytes, mut at)
         let crates = read_n(bytes, mut at)
-        let x = read_exact(bytes, mut at)
-        let y = read_exact(bytes, mut at)
-        let vx = read_exact(bytes, mut at)
-        let vy = read_exact(bytes, mut at)
-        let angle = read_exact(bytes, mut at)
+        let place = read_n(bytes, mut at)
         let home_x = read_exact(bytes, mut at)
-        let home_y = read_exact(bytes, mut at)
-        let hull = read_nn(bytes, mut at)
-        hull += read_nn(bytes, mut at) * 65_536
-        let most = read_nn(bytes, mut at)
-        most += read_nn(bytes, mut at) * 65_536
-        s.bosses.push(Boss { id, kind, is_timed: is % 2 == 1, x, y, vx, vy, angle, hull, most, load, volley: is / 2 % 2 == 1, is_awake: is / 4 % 2 == 1, burns, home: Spot { x: home_x, y: home_y }, crates, woe: read_woe(bytes, mut at) })
+        let home = Spot { x: home_x, y: read_exact(bytes, mut at) }
+        let most = read_long(bytes, mut at)
+        let left = read_nn(bytes, mut at)
+        let b = Boss {
+            id, kind, is_timed: is % 2 == 1, x: home.x, y: home.y, vx: 0.0, vy: 0.0, angle: 0.0, hull: most, most, load: PEACE, volley: is / 2 % 2 == 1, is_awake: is / 4 % 2 == 1, burns: 0, home, crates
+            act: 0, left, way: 0.0, is_left: is / 8 % 2 == 1, ring: 0.0, parts: NO_PARTS, place
+        }
+        if is / 16 % 2 == 0 {
+            b.load = read_n(bytes, mut at)
+            b.burns = read_n(bytes, mut at)
+            b.act = read_n(bytes, mut at)
+            b.x = read_exact(bytes, mut at)
+            b.y = read_exact(bytes, mut at)
+            b.vx = read_exact(bytes, mut at)
+            b.vy = read_exact(bytes, mut at)
+            b.angle = read_exact(bytes, mut at)
+            b.way = read_exact(bytes, mut at)
+            b.ring = read_exact(bytes, mut at)
+            b.hull = read_long(bytes, mut at)
+            for i in 0..PARTS_OF_BOSS { b.parts.set(i, read_long(bytes, mut at)) }
+            b.woe = read_woe(bytes, mut at)
+        }
+        s.bosses.push(b)
     }
 }
 
-/// The page also gets where each of them is in space, for the map.
+/// The page also gets where each of them is in space, for the map, and the places.
 priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
     put_n(mut out, s.bosses.len())
     for b in s.bosses {
@@ -233,11 +726,29 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put_n(mut out, number_of(b.kind))
         put_flag(mut out, b.is_timed)
         put_flag(mut out, b.is_awake)
-        put_flying(mut out, f, b.x, b.y, b.vx, b.vy)
-        put(mut out, b.angle - f.ship.angle)
+        let is_ring = b.kind == .Leviathan
+        let widens = if is_ring && b.hull > 0 { b.widens() } else { 0.0 }
+        put_flying(mut out, f, b.x, b.y, b.vx + b.way.cos() * widens, b.vy + b.way.sin() * widens)
+        put(mut out, b.angle - f.ship.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
         put(mut out, b.hull.to_f64() / std.num.max(b.most, 1).to_f64())
         put(mut out, b.x)
         put(mut out, b.y)
+        put(mut out, b.size())
+        put_n(mut out, b.act)
+        let (ready, lasts) = lasts_of(b.kind)
+        // How much of what it does now is over, up to 1
+        put(mut out, if b.act == 0 { 0.0 } else { std.num.clamp(1.0 - (b.left.to_f64() + f.early / MOMENT) / (if b.act == 1 { ready } else { lasts }).to_f64(), 0.0, 1.0) })
+        put(mut out, b.way - f.ship.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
+        put(mut out, if is_ring { b.ring - widens * f.early } else if b.act == 2 && b.kind == .Sentinel { b.beam(s, f.ship).0 } else { 0.0 })
+        for i in 0..PARTS_OF_BOSS { put(mut out, b.parts.left(i).to_f64() / std.num.max(b.most / part_share(b.kind), 1).to_f64()) }
         put_woe(mut out, b.woe)
+    }
+    put_n(mut out, PLACES_AROUND)
+    for i in 0..PLACES_AROUND {
+        let one = place_at(s.seed, i)
+        put_n(mut out, one.what)
+        put(mut out, one.at.x)
+        put(mut out, one.at.y)
+        put_flag(mut out, s.bosses.any({ b => b.place == i + 1 && b.hull > 0 }))
     }
 }

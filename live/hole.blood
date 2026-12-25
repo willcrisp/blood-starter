@@ -98,7 +98,7 @@ pub fn Space.move_holes(mut s: Space) {
         if one.left > 0 { continue }
         s.score.hand = one.by
         s.splash(one.x, one.y, HOLE_BURST, one.hurts, NOBODY, true)
-        for k in 0..s.bosses.len() { if s.is_near_boss(k, one.x, one.y, HOLE_BURST) { s.wound(k, one.hurts) } }
+        for k in 0..s.bosses.len() { if s.is_near_boss(k, one.x, one.y, HOLE_BURST) { s.wound_at(k, one.x, one.y, one.hurts) } }
         s.flash(.Collapse, one.x, one.y, HOLE_BURST)
     }
     s.score.hand = 0
