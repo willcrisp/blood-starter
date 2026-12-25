@@ -54,11 +54,11 @@ pub struct Build { pub mid: f64, pub long: f64, pub deep: f64, pub heat: Spot, p
 /// The leviathan is a ring and not a box, so for it only the last few count.
 pub fn build_of(kind: Kind) -> Build {
     match kind {
-        .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 7000, crates: 3 }
-        .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 10_000, crates: 4 }
-        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 104.0, looks: true, is_double: true, hull: 14_000, crates: 5 }
-        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 19_000, crates: 6 }
-        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 30_000, crates: 0 }
+        .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 9000, crates: 3 }
+        .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 18_000, crates: 4 }
+        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 22_000, crates: 5 }
+        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 28_000, crates: 6 }
+        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 40_000, crates: 0 }
     }
 }
 
