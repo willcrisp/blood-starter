@@ -1,0 +1,19 @@
+{
+  "about": "The deck of the 3-player ship, the Ember. Units as in the game: a mech is 1.8 wide, x goes to the bow, y down the screen. The ship turns around (38, 11).",
+  "ship": "ember",
+  "deck": { "wide": 76, "deep": 22, "bow": 8, "hullWall": 1 },
+  "walls": [
+    [14, 0, 1, 7.5], [14, 14.5, 1, 7.5], [56, 0, 1, 7.5], [56, 14.5, 1, 7.5],
+    [28, 0, 1, 7.5], [15, 6.5, 3.5, 1], [24.5, 6.5, 3.5, 1]
+  ],
+  "piles": [[29, 0, 5, 1.2], [30, 20.8, 5, 1.2], [47, 20.8, 6, 1.2], [57, 0, 1.3, 4.5], [57, 17.8, 1.2, 4.2]],
+  "consoles": [[60.4, 2.6, 2.3, 4], [60.4, 15.4, 2.3, 4]],
+  "reactors": { "at": [[5, 5], [5, 17]], "reach": 2.6 },
+  "rooms": { "engine": [0, 0, 14, 22], "airlock": [15, 0, 28, 6.5], "hall": [15, 0, 56, 22], "helm": [57, 0, 76, 22] },
+  "guns": [{ "pivot": [42, -1.5], "stand": [42, 3] }, { "pivot": [42, 23.5], "stand": [42, 19] }],
+  "posts": { "helmsman": { "stand": [69, 11], "wheel": [71.5, 11] }, "repair": { "stand": [3.2, 11], "console": [0, 9.4, 1.6, 3.2] } },
+  "crates": { "ship": [11.5, 11], "guns": [21.5, 17.5], "crew": [65.3, 14.3] },
+  "bench": [16.5, 20.7, 10, 1.3],
+  "stairs": { "at": [42.5, 9.95, 6.5, 2.1], "rail": 0.3, "loft": [33.5, 6.5, 42.5, 15.5], "cannon": [38, 11] },
+  "extinguishers": [48.5, 0, 6.5, 1.2]
+}
