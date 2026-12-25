@@ -300,7 +300,7 @@ export function hold(main, room, { leave }) {
   // ---- What just happened ----
 
   /** What we saw last, to know what is new, when the last blast of a wreck was, and when we last heard a bite and a piece of scrap. */
-  let seen = null, wreckAt = 0, bittenAt = 0, takenAt = 0;
+  let seen = null, wreckAt = 0, bittenAt = 0, clinkedAt = 0;
   function notice(space, now) {
     const old = seen;
     seen = space;
@@ -335,10 +335,10 @@ export function hold(main, room, { leave }) {
     }
     // Scrap that comes on board clinks.
     const pieces = ids(space.scraps);
-    if (space.scrap > old.scrap && now - takenAt > 90) {
+    if (space.scrap > old.scrap && now - clinkedAt > 90) {
       const one = old.scraps.find(({ id }) => !pieces.has(id));
       if (one) play(take, 0.35, from(one, 60)[1]);
-      takenAt = now;
+      clinkedAt = now;
     }
     for (const one of space.shells) if (one.ours && !before.has(one.id)) {
       if (!one.isBig) play(shot, ...from(one, LOUD.gun));
