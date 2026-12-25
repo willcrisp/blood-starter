@@ -1,15 +1,15 @@
 /// Everything that flies and hits: rounds of our Gatlings, shells of our cannon, and what the large ones throw at us.
 namespace live
 
-/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull, and an `is_fiery` one mostly starts a fire. It is gone after `left` moments if it doesn't hit.
+/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. `by` is who shot it, which pages don't hear. Theirs takes `hurts` from our hull, and an `is_fiery` one mostly starts a fire. It is gone after `left` moments if it doesn't hit.
 @derive(Copy, std.Json)
-pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool, pub is_fiery: bool = false }
+pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool, pub is_fiery: bool = false, pub by: u64 = 0 }
 
 /// At most so many at once. It is sent in one byte.
 const SHELLS: u64 = 250
 /// Moments that theirs still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
 const FLIES_ON: u64 = 20
-/// One hit in so many starts a fire, along the hull or in the middle, and more of the fiery ones.
+/// One hit in so many starts a fire (`Space.ignite`), and more of the fiery ones.
 const FIERY: u64 = 3
 const FIERIER: u64 = 2
 /// How much of its speed a shell that hits gives to our ship, and a round to a large one.
@@ -19,7 +19,7 @@ const ROUND_HIT: f64 = 0.004
 pub fn Space.throw(mut s: Space, x: f64, y: f64, vx: f64, vy: f64, left: u64, is_ours: bool, hurts: u64, is_big: bool) {
     s.shots += 1
     if s.shells.len() >= SHELLS { return }
-    s.shells.push(Shell { id: s.shots % 65_536, x, y, vx, vy, left: std.num.min(left, 250), is_ours, hurts, is_big, is_fiery: false })
+    s.shells.push(Shell { id: s.shots % 65_536, x, y, vx, vy, left: std.num.min(left, 250), is_ours, hurts, is_big, is_fiery: false, by: s.score.hand })
 }
 
 /// Someone throws a shell at a place in space that goes along with our ship, so fast as seen from there.
@@ -40,7 +40,9 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
         s.shells[i].left -= 1
         let one = s.shells[i]
         if one.is_ours {
+            s.score.hand = one.by
             if s.is_hit(one) { s.shells[i].left = 0 }
+            s.score.hand = 0
             continue
         }
         // Where the ship is at the end of this moment, as the shell is there already.
@@ -84,8 +86,7 @@ priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64, fiery: u64) 
     s.harm(hurts)
     s.shove(v.x * HIT, v.y * HIT)
     if pick(s.seed + s.time, 90, fiery) > 0 { return }
-    let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
-    let _ = s.kindle(inside.x, y, KINDLED)
+    s.ignite(inside)
 }
 
 /// Our ship gets this much faster at once, as seen on board, and what is on board stays behind a little.

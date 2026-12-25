@@ -40,6 +40,8 @@ pub struct Boss {
     pub parts: Parts = NO_PARTS
     /// Which place it guards, counted from 1, or 0.
     pub place: u64 = 0
+    /// For how many moments it has been after us.
+    pub seen: u64 = 0
 }
 
 /// What a kind is like: `long` and `deep` say how far it reaches from `mid`, which is on the line from its tail to its head, and `heat` is its warm spot, `hot` wide. All of it counts from what it turns
@@ -266,11 +268,12 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
     let quick = std.num.max(BOSS_THRUST, s.fit.thrust() * QUICKER)
     for k in 0..s.bosses.len() {
         let b = s.bosses[k]
+        if b.is_awake && b.hull > 0 { b.seen += 1 }
         if b.hull == 0 {
             b.burns += 1
             if b.burns >= BURNS {
                 crates += b.crates
-                s.score.bosses += 1
+                s.score.beat(b.is_timed, b.seen)
                 // That was the one that kept us here.
                 if b.kind == .Leviathan && b.is_timed { s.over = std.num.max(s.over, 1) }
             }
@@ -415,7 +418,7 @@ priv fn Space.sweep(mut s: Space, ship: Body, mut b: Boss) {
     s.harm(BEAM_HURTS)
     if pick(s.seed + s.time, 92, 6) == 0 {
         let inside = behind_hull(at)
-        let _ = s.kindle(inside.x, inside.y, KINDLED)
+        s.ignite(inside)
     }
 }
 

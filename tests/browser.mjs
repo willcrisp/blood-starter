@@ -401,7 +401,7 @@ const tests = {
     assert.equal((await places(ann)).Ann.grab, false);
   },
 
-  async "an extinguisher: E takes it, left click sprays until it is empty"() {
+  async "an extinguisher: E takes it, left click sprays until it is empty, and in the rack it fills up again"() {
     const ann = await person("foam", "Ann"), bob = await person("foam", "Bob");
     await ann.click("text=Start");
     await until("Bob to be there", () => isStarted(bob));
@@ -422,13 +422,55 @@ const tests = {
     await wait(500);
     assert.equal(await left(bob), rest, "it goes on after the button is up");
     for (const name of ["take", "burst", "spray"]) assert.ok((await sounds(ann, name)) > 0, `no sound of ${name}`);
-    // Empty, it is gone once it is out of their hands.
+    // Empty, it stays empty until somebody hangs it up in the rack.
     await ann.mouse.down();
     await until("it to run empty", async () => (await left(bob)) === 0);
     await until("it to click", async () => (await sounds(ann, "dry")) > 0);
     await ann.mouse.up();
     await ann.keyboard.press("KeyE");
-    await until("it to be gone", async () => !(await thing(bob, CAN)));
+    await until("it to be let go", async () => !(await places(bob)).Ann.grab);
+    await wait(700);
+    assert.equal(await left(bob), 0);
+    await ann.keyboard.press("KeyE");
+    await go(ann, 49, 3.4);
+    await ann.keyboard.press("KeyE");
+    await until("it to fill up in its place", async () => (await left(bob)) > 0.05 && (await thing(bob, CAN)).y < 1.9);
+  },
+
+  async "a gun that burns can't be used until the fire is out"() {
+    const ann = await person("blaze", "Ann", "&lag=60"), bob = await person("blaze", "Bob");
+    await ann.click("text=Start");
+    await until("Bob to be there", () => isStarted(bob));
+    const fire = (x, y, size = 200) => (space, who) => {
+      Object.assign(space, { swarm: [], fires: [{ x, y, size }], hull: 900 });
+      Object.assign(who("Ann"), { x: 42, y: 5.6 });
+      Object.assign(who("Bob"), { x: 46, y: 3.2 });
+      Object.assign(space.bodies.find(({ id }) => id === CAN), { x: 46, y: 5 });
+    };
+    await change([ann, bob], fire(42, 3));
+    await ann.keyboard.press("KeyE");
+    await wait(500);
+    assert.equal((await places(bob)).Ann.work, false, "she works at a gun that burns");
+    assert.match(await ann.textContent(".hint"), /burns/);
+    assert.ok(await ann.isVisible(".health.burning"));
+    // Bob puts it out, and then she can.
+    await bob.keyboard.press("KeyE");
+    await until("Bob to have it", async () => (await places(bob)).Bob.grab);
+    const { width, height } = bob.viewportSize();
+    // The ship is in the middle of the screen from top to bottom, and Bob above that.
+    await bob.mouse.move(width / 2 - 200, height / 2 - 130);
+    await bob.mouse.down();
+    await until("the fire to be out", async () => !(await run(ann)).fires.length);
+    await bob.mouse.up();
+    await go(ann, 42, 3.6);
+    await ann.keyboard.press("KeyE");
+    await until("Ann to be at the gun", async () => (await places(bob)).Ann.work);
+    // It starts to burn while she is at it.
+    await change([ann, bob], (space, who) => {
+      fire(42, 3)(space, who);
+      Object.assign(who("Ann"), { x: 42, y: 3.6 });
+    });
+    await until("her to let go", async () => !(await places(bob)).Ann.work);
   },
 
   async "E begins at a gun, the repair station and the helm, and E or walking away stops"() {
@@ -933,9 +975,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([33, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([35, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [33, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [35, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

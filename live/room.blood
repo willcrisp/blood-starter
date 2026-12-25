@@ -32,10 +32,14 @@ priv struct Guest {
     heard_at: u64
 }
 
+priv struct Past { who: Person, pass: str }
+
 pub struct Room {
     pub people: Vec<Person>
     /// One for each of `people`, in the same order.
     priv guests: Vec<Guest>
+    /// Who did something in this run and is gone. They are still on its scoreboard, and get their number back if they return.
+    priv past: Vec<Past>
     pub is_started: bool
     /// Goes up at every start, so that what was done in an earlier round doesn't count.
     pub round: u64
@@ -51,10 +55,13 @@ pub struct Room {
     pub is_saved: bool
     /// Whether everyone has to hear how the room is now.
     pub is_new: bool
+    /// How the last run ended, and whether the server still has to look at it.
+    pub tally: Option<Tally>
+    pub is_told: bool
 }
 
 pub fn Room.new() -> Room {
-    Room { people: [], guests: [], is_started: false, round: 0, space: Space.new(0), orders: Orders.new(), last_id: 0, empty_at: 0, saved_at: 0, saved_time: 0, is_saved: false, is_new: false }
+    Room { people: [], guests: [], past: [], is_started: false, round: 0, space: Space.new(0), orders: Orders.new(), last_id: 0, empty_at: 0, saved_at: 0, saved_time: 0, is_saved: false, is_new: false, tally: .None, is_told: true }
 }
 
 /// Room codes are part of the address, so they are kept simple: a to z, digits and dashes.
@@ -126,8 +133,12 @@ pub fn Room.join(mut r: Room, name: str, pass: str) -> Option<u64> {
         return .Some(r.guests[i].id)
     }
     if r.people.len() >= PEOPLE { return .None }
-    r.last_id += 1
-    let id = r.last_id
+    let id: u64 = 0
+    for one in r.past { if pass != "" && one.pass == pass { id = one.who.id } }
+    if id > 0 { r.past.retain { one => one.who.id != id } } else {
+        r.last_id += 1
+        id = r.last_id
+    }
     r.people.push(Person { id, name: r.free_name(name, id), color: r.free_color(), is_here: true })
     r.guests.push(Guest { id, pass: pass.clone(), gone_at: 0, n: 0, early: ON_TIME, heard_at: r.orders.at })
     // Who comes later goes right in.
@@ -149,6 +160,9 @@ pub fn Room.lose(mut r: Room, id: u64, now: u64) {
 }
 
 priv fn Room.remove(mut r: Room, id: u64) {
+    if r.is_started && r.space.deed_of(id) is .Some(_) {
+        if r.find(id) is .Some(i) { r.past.push(Past { who: r.people[i].clone(), pass: r.guests[i].pass.clone() }) }
+    }
     r.people.retain { p => p.id != id }
     r.guests.retain { g => g.id != id }
     r.space.bodies.retain { b => b.id != id }
@@ -201,6 +215,8 @@ priv fn Room.seed(r: Room) -> u64 {
 pub fn Room.start(mut r: Room) {
     if r.is_started { return }
     r.is_started = true
+    r.past = []
+    r.tally = .None
     r.round += 1
     r.orders = Orders.new()
     for g in mut r.guests {
@@ -218,10 +234,28 @@ pub fn Room.start(mut r: Room) {
     r.is_new = true
 }
 
+/// The scoreboard: everyone who is here, and then whoever did something and left.
+priv fn Room.sum_up(r: Room) -> Tally {
+    let score = r.space.score.clone()
+    let lines: Vec<Line> = []
+    let all: Vec<Person> = r.people.clone()
+    for one in r.past { all.push(one.who.clone()) }
+    for one in all {
+        let did = r.space.deed_of(one.id) ?? Deed { who: one.id, kills: 0, crates: 0, mended: 0, doused: 0 }
+        lines.push(Line { name: one.name.clone(), color: one.color, kills: did.kills, crates: did.crates, mended: did.mended, doused: did.doused })
+    }
+    Tally { is_won: r.space.hull > 0, seconds: (r.space.time - std.num.min(r.space.over, r.space.time)) / (1000 / MOMENT_MS.to_u64()), points: score.points(), kills: score.kills, bosses: score.bosses, scrap: score.scrap, place: 0, lines: move lines }
+}
+
 /// Everyone goes back to the lobby.
 pub fn Room.back(mut r: Room) {
     if !r.is_started { return }
+    if r.space.over > 0 {
+        r.tally = .Some(r.sum_up())
+        r.is_told = false
+    }
     r.is_started = false
+    r.past = []
     r.space = Space.new(0)
     let over: Vec<u64> = []
     for g in r.guests { if g.gone_at > 0 { over.push(g.id) } }

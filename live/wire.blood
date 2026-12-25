@@ -5,7 +5,7 @@
 /// still open from before reload themselves instead of misreading.
 namespace live
 
-pub const VERSION: u8 = 33
+pub const VERSION: u8 = 35
 
 /// The most bytes one message to the server may take.
 pub const MESSAGE_BYTES: u64 = 4096
@@ -30,8 +30,8 @@ pub enum ToServer {
 pub enum ToPage {
     /// We are in, with this number.
     Welcome(u64)
-    /// Everything about the room but where people are. Sent to everyone whenever any of it changes.
-    Room { round: u64, is_started: bool, people: Vec<Person> }
+    /// Everything about the room but where people are. Sent to everyone whenever any of it changes. In the lobby after a run, `tally` says how that went.
+    Room { round: u64, is_started: bool, people: Vec<Person>, tally: Option<Tally> }
     /// Where everyone is, 20 times a second. `Room.sight` writes it and `View.see` reads it.
     Sight(Vec<u8>)
     Pong

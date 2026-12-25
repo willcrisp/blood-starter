@@ -3,7 +3,7 @@ namespace live
 
 /// How much the hull can take at the start. `Fit.most_hull` is what it is now.
 pub const HULL: u64 = 1000
-/// Whoever works at the repair station mends one every so many moments.
+/// Whoever works at the repair station mends one every so many moments: 10 in a second, which is as much as two and a half large fires take.
 const MENDS: u64 = 2
 
 pub fn Space.harm(mut s: Space, amount: u64) {
@@ -23,4 +23,10 @@ pub fn Space.is_shielded(mut s: Space) -> bool {
     true
 }
 
-pub fn Space.repair(mut s: Space) { if s.time % MENDS == 0 && worker_at(s.bodies, REPAIR) is .Some(_) { s.mend(1) } }
+pub fn Space.repair(mut s: Space) {
+    if s.time % MENDS != 0 { return }
+    let .Some(i) = worker_at(s.bodies, REPAIR) else { return }
+    let before = s.hull
+    s.mend(1)
+    s.credit(s.bodies[i].id, .Mend, s.hull - before)
+}

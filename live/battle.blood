@@ -72,11 +72,17 @@ pub fn step(mut s: Space) {
     s.time += 1
     s.sparks.retain { one => one.time + SPARKLE > s.time }
     let ship = s.find(SHIP)
+    s.clear_posts()
     if s.hull == 0 || s.over > 0 {
         s.over += 1
     } else {
-        for k in 0..s.guns.len() { s.work_gun(ship, k) }
+        for k in 0..s.guns.len() {
+            s.score.hand = s.id_of(worker_at(s.bodies, GUNNERS[k]))
+            s.work_gun(ship, k)
+        }
+        s.score.hand = s.id_of(cannoneer(s.bodies))
         s.work_cannon(ship)
+        s.score.hand = 0
         s.move_bosses(ship)
         s.weather(ship)
         s.repair()
