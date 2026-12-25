@@ -17,7 +17,8 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | Side guns | `live/guns.blood` | `web/guns.js` | `Space.work_gun`, and `MAKES` on the page |
 | Cannon | `live/cannon.blood` | `web/guns.js` | `Space.work_cannon`, `Space.blow` |
 | Shells and hits | `live/shells.blood` | `web/guns.js` | `Space.throw`, `Space.throw_at`, `Space.land` |
-| Swarm | `live/swarm.blood` | `web/swarm.js` | A new `Breed` needs a row in `traits_of`, `number_of_breed`, `breed_of` and `BREEDS` on the page. How many come is `wanted_at`. All damage to them goes through `Space.hurt`, and who dies is seen in `Space.sweep_swarm`: scrap starts there. |
+| Swarm | `live/swarm.blood` | `web/swarm.js` | `traits_of` has what each kind is like, `COMES_AT` when it joins, and `wanted_at` how many there are. A new `Breed` also needs a row in `number_of_breed`, `breed_of`, and `BREEDS` on the page. All damage to them goes through `Space.hurt`, or `Space.hurt_through` for what armor doesn't stop. What they do when they die is in `Space.sweep_swarm`. `Space.hatch` lets some out anywhere |
+| Scrap and levels | `live/scrap.blood` | `web/scrap.js` | `Space.leave_scrap` and `Space.scatter` leave some in space, `Space.gather` takes it in. Each full bar is a level for the whole ship: `Space.gun_strength`, by which every gun multiplies its damage, and `Fit.most_hull` |
 | Bosses | `live/bosses.blood` | `web/bosses.js` | `Space.bring` puts one in space, timed or waiting at a place. `COMING` is when, `build_of` what each is like. All damage to them goes through `Space.wound`. |
 | Fire and foam | `live/fire.blood` | `web/fire.js`, `web/crates.js` | `Space.ignite` for whatever hits the hull, `Space.kindle` for a fire at one place, `Space.burn`. A post that burns can't be worked (`Space.clear_posts`), and extinguishers fill up in the rack (`Space.refill`) |
 | Crates and stations | `live/crates.blood` | `web/crates.js` | `Space.load` brings some on board. `haul` is lifting, throwing, catching and putting down, `Space.deliver` a crate that comes to a station. `Body.load` says which one is on whose shoulder. |
@@ -31,9 +32,13 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 
 ## Not built yet
 
-These have a place to go, and nothing in it: scrap, mini bosses and their places (`Space.bring` with `is_timed` false already sleeps, hunts and gives up), cards for each gun (`live/gun_cards.blood` is a stand-in), the cannon's own upgrades, the attacks that make each boss its own, and the 5-player ship. Numbers for how hard it is are a first guess.
+These have a place to go, and nothing in it: mini bosses and their places (`Space.bring` with `is_timed` false already sleeps, hunts and gives up), cards for each gun (`live/gun_cards.blood` is a stand-in), the cannon's own upgrades, the attacks that make each boss its own, and the 5-player ship. Numbers for how hard it is are a first guess.
 
 **Everything can stand still.** While `Space.still` is above 0, `step` only counts it down: no clock, no shells, nobody walks. The page has it as `space.still`, in seconds. What people push still arrives, and that is how they vote: `Space.hold_vote` reads `pick` before the `return` at the top of `step`.
+
+## How many small ones there can be
+
+At most `SMALLS`, 160. Each takes about 15 bytes in every message, so that is 2.4 KB, 20 times a second, for each page. Without a graphics card, a page of 1280 x 720 needs 3 ms of its own time for a frame with 160 of them, and draws 60 frames a second with up to 100, and 30 with 160. Nobody has measured it on a phone. More of them only makes sense if they also get easier to send.
 
 ## Adding a field
 

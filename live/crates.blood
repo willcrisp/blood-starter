@@ -15,6 +15,8 @@ pub const FIRST_CRATES: u64 = 2
 const THROWN: f64 = 21.0
 const FLIGHT: u64 = 11
 const LANDS: f64 = 0.35
+/// So much further than something on the floor, one is caught out of the air.
+const CATCH: f64 = 1.0
 /// What `Push.pick` says to put down what is on our shoulder. One of the `WAYS` throws it there.
 pub const PUT_DOWN: u8 = 124
 /// Where one lands that is put down: so far in front of whoever had it.
@@ -85,8 +87,8 @@ pub fn haul(mut all: Vec<Body>, fit: Fit) {
             if !is_crate(it.id) || is_carried(all, it.id) { continue }
             let far = far_apart(me, it)
             let comes = (me.x - it.x) * (it.vx - me.vx) + (me.y - it.y) * (it.vy - me.vy) > 0.0
-            if far > best || !(if is_flying(it) { comes } else { grabs(me) }) || !is_clear(Spot { x: me.x, y: me.y }, Spot { x: it.x, y: it.y }) { continue }
-            best = far
+            if far > best + (if is_flying(it) { CATCH } else { 0.0 }) || !(if is_flying(it) { comes } else { grabs(me) }) || !is_clear(Spot { x: me.x, y: me.y }, Spot { x: it.x, y: it.y }) { continue }
+            best = std.num.min(best, far)
             found = .Some(n)
         }
         let .Some(k) = found else { continue }

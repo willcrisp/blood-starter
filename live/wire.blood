@@ -5,7 +5,7 @@
 /// still open from before reload themselves instead of misreading.
 namespace live
 
-pub const VERSION: u8 = 36
+pub const VERSION: u8 = 37
 
 /// The most bytes one message to the server may take.
 pub const MESSAGE_BYTES: u64 = 4096

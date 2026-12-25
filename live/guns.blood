@@ -76,7 +76,7 @@ const RAIL_REACH: f64 = 110.0
 const LANCE_REACH: f64 = 260.0
 const RAIL_COOL: u64 = 10
 const RAIL_KICK: f64 = 0.7
-/// How much more each one adds that the shot went through before, in percent, how near to its middle a small one has to be hit for it to be the weak spot, and moments between two shots of one charge, and until it comes back.
+/// How much more each one adds that the shot went through before, in percent, how near to its middle a tick has to be hit for it to be the weak spot, and moments between two shots of one charge, and until it comes back.
 const SKEWERS: u64 = 25
 const DEAD_CENTER: f64 = 1.1
 const RAIL_GAP: u64 = 4
@@ -166,9 +166,6 @@ pub fn Gun.mount(mut g: Gun, make: Make) {
     g.again = 0
     g.back = 0
 }
-
-/// All damage of our guns and of the cannon is this many percent of what it would be. The level of the ship raises it.
-pub fn Space.gun_strength(_s: Space) -> u64 { 100 }
 
 /// How much damage something does with `stats`, in percent.
 priv fn power_of(stats: Stats, grade: u64, strength: u64) -> u64 { (100 + PER_DAMAGE * stats.damage + (match grade { 0 => 0, 1 => CHANGED_POWER, _ => FULL_POWER })) * strength / 100 }
@@ -276,6 +273,9 @@ pub fn Space.work_bench(mut s: Space) {
     s.guns[(pick - 1) / 4].mount(make_of((pick - 1) % 4))
 }
 
+/// How much all our guns do, in percent: more with each level of the ship.
+pub fn Space.gun_strength(s: Space) -> u64 { 100 + LEVEL_DAMAGE * s.fit.level }
+
 /// The end of a gun's barrel, counted from our corner.
 priv fn muzzle(k: u64, aim: f64) -> Spot { Spot { x: PIVOTS[k].x + aim.cos() * BARREL, y: PIVOTS[k].y + aim.sin() * BARREL } }
 
@@ -285,12 +285,13 @@ pub fn Space.flash(mut s: Space, kind: Flash, x: f64, y: f64, size: f64) {
     s.sparks.push(Spark { time: s.time, kind, x: at.x, y: at.y, to: at, size })
 }
 
-/// Hurts all small ones around a place in space but one.
-pub fn Space.splash(mut s: Space, x: f64, y: f64, reach: f64, damage: u64, but: u64) {
+/// Hurts all small ones around a place in space but one, and `is_through` says that armor doesn't help.
+pub fn Space.splash(mut s: Space, x: f64, y: f64, reach: f64, damage: u64, but: u64, is_through: bool) {
     for i in 0..s.swarm.len() {
         let dx = s.swarm[i].x - x
         let dy = s.swarm[i].y - y
-        if dx * dx + dy * dy < reach * reach && mark_of(s.swarm[i]) != but { s.hurt(i, damage) }
+        let edge = reach + traits_of(s.swarm[i].breed).reach - SMALL_REACH
+        if dx * dx + dy * dy < edge * edge && mark_of(s.swarm[i]) != but { if is_through { s.hurt_through(i, damage) } else { s.hurt(i, damage) } }
     }
 }
 
@@ -329,7 +330,7 @@ pub fn Space.rounds_hit(mut s: Space, one: Shell, mark: u64) {
     s.guns[one.gun - 1] = gun
     let reach = if one.crits > 0 && path.two > 0 { HOT_ROUND + HOT_ROUND_MORE * path.two.to_f64() } else { 0.0 }
     if gun.stats.area > 0 { reach = std.num.max(reach * area_of(gun.stats), 1.5 + 1.5 * gun.stats.area.to_f64()) }
-    if reach > 0.0 { s.splash(one.x, one.y, reach, part_of(one.hurts, HOT_ROUND_PART), mark) }
+    if reach > 0.0 { s.splash(one.x, one.y, reach, part_of(one.hurts, HOT_ROUND_PART), mark, false) }
     if one.crits > 0 { s.flash(.Crit, one.x, one.y, std.num.max(reach, 2.0)) }
 }
 
@@ -363,7 +364,7 @@ priv fn Space.pierce(mut s: Space, ship: Body, k: u64) {
             let there = to_deck(ship, s.swarm[i].x, s.swarm[i].y)
             let ahead = (there.x - from.x) * x + (there.y - from.y) * y
             let aside = ((there.x - from.x) * y - (there.y - from.y) * x).abs()
-            if s.swarm[i].hull > 0 && ahead > 0.0 && ahead < reach && aside < wide + SMALL_REACH { all.push(Pierced { far: ahead, is_boss: false, i, is_weak: aside < DEAD_CENTER }) }
+            if s.swarm[i].hull > 0 && ahead > 0.0 && ahead < reach && aside < wide + traits_of(s.swarm[i].breed).reach { all.push(Pierced { far: ahead, is_boss: false, i, is_weak: aside < DEAD_CENTER * traits_of(s.swarm[i].breed).reach / SMALL_REACH }) }
         }
         all.sort_by({ a, b => if a.far < b.far { .Less } else if a.far > b.far { .Greater } else { .Equal } })
         let crits = crits_of(chance_of(gun.stats), pick(s.seed + s.time, 300 + k * 50 + n, 100))
@@ -371,7 +372,7 @@ priv fn Space.pierce(mut s: Space, ship: Body, k: u64) {
         for j in 0..all.len() {
             let one = all[j]
             let more = part_of(hurts, (100 + SKEWERS * path.one * j) * (if one.is_weak { 1 + path.two } else { 1 }))
-            if one.is_boss { s.wound(one.i, more) } else { s.hurt(one.i, more) }
+            if one.is_boss { s.wound(one.i, more) } else { s.hurt_through(one.i, more) }
         }
         s.sparks.push(Spark { time: s.time, kind: .Rail, x: from.x, y: from.y, to: Spot { x: from.x + x * reach, y: from.y + y * reach }, size: wide, crits })
     }
@@ -470,7 +471,7 @@ pub fn Space.chain(mut s: Space, ship: Body, bolt: Bolt, from: Spot, aim: Option
         s.sparks.push(Spark { time: s.time, kind: .Bolt, x: at.x, y: at.y, to, size: bolt.around, crits: bolt.crits })
         if bolt.around > 0.0 {
             let there = to_space(ship, to.x, to.y)
-            s.splash(there.x, there.y, bolt.around, part_of(bolt.hurts, HOT_ROUND_PART), mark)
+            s.splash(there.x, there.y, bolt.around, part_of(bolt.hurts, HOT_ROUND_PART), mark, false)
         }
         at = to
     }
@@ -510,8 +511,9 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
             let there = to_deck(ship, s.swarm[i].x, s.swarm[i].y)
             let far = far_between(from, there)
             let ahead = (there.x - from.x) * aim.cos() + (there.y - from.y) * aim.sin()
+            let edge = traits_of(s.swarm[i].breed).reach
             // Its side counts too, not only its middle.
-            if far >= puff.reach + SMALL_REACH || ahead < far * puff.wide.cos() - SMALL_REACH { continue }
+            if far >= puff.reach + edge || ahead < far * puff.wide.cos() - edge { continue }
             s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar, s.score.hand)
             s.hurt(i, hurts)
         }

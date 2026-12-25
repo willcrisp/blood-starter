@@ -66,9 +66,11 @@ pub struct Fit {
     pub sipped: u64
     /// Whether the ship has already come back once (`TWICE_BURNT`).
     pub is_burnt: bool
+    /// The level of the whole ship, which comes from scrap (`scrap.blood`).
+    pub level: u64 = 0
 }
 
-pub fn Fit.new() -> Fit { Fit { steps: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], up: 0, charge: 0, dash: 0, sipped: 0, is_burnt: false } }
+pub fn Fit.new() -> Fit { Fit { steps: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], up: 0, charge: 0, dash: 0, sipped: 0, is_burnt: false, level: 0 } }
 
 priv fn Fit.part(f: Fit, upgrade: u64) -> f64 { f.steps[upgrade].to_f64() }
 pub fn Fit.has(f: Fit, upgrade: u64) -> bool { f.steps[upgrade] > 0 }
@@ -102,7 +104,7 @@ pub fn Fit.sideways(f: Fit) -> f64 { SIDEWAYS * (1.0 + 0.3 * f.part(PUSH_AHEAD))
 /// How many times as far away scrap can be to come to the ship.
 pub fn Fit.scrap_reach(f: Fit) -> f64 { 1.0 + 0.4 * f.part(MAGNET) }
 /// How much the hull can take.
-pub fn Fit.most_hull(f: Fit) -> u64 { HULL + PLATE * f.steps[PLATES] }
+pub fn Fit.most_hull(f: Fit) -> u64 { HULL + PLATE * f.steps[PLATES] + LEVEL_HULL * f.level }
 /// How many times as fast people run, throw crates and mend, and as long as one extinguisher lasts.
 pub fn Fit.running(f: Fit) -> f64 { 1.0 + 0.12 * f.part(RUNNING) }
 pub fn Fit.throwing(f: Fit) -> f64 { 1.0 + 0.25 * f.part(THROWING) }

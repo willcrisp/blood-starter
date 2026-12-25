@@ -121,8 +121,8 @@ test "small ones come all the time, more of them later, bite the hull, never get
             assert !is_in_hull(Spot { x: at.x, y: DEEP / 2.0 + (at.y - DEEP / 2.0) * 1.001 })
         }
     }
-    assert most >= 15 && most <= 24 && s.hull < HULL && s.fires.len() == 0
-    assert wanted_at(MINUTE * 20) > wanted_at(MINUTE) && wanted_at(END * 3) == SMALLS
+    assert most >= 8 && most <= 14 && s.hull < HULL && s.fires.len() == 0
+    assert wanted_at(MINUTE * 20, 3) > wanted_at(MINUTE, 3) && wanted_at(MINUTE, 3) > wanted_at(MINUTE, 1) && wanted_at(END * 3, 16) == SMALLS
 }
 
 test "a side gun: it turns flat to both sides, shoots, hits what comes, gets too hot, and cools down" {

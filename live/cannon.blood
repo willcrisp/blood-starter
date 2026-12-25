@@ -141,7 +141,7 @@ pub fn Space.work_cannon(mut s: Space, ship: Body) {
 /// A shell goes off, on a large one if it hit that. Those of the cannon do more, once they can, and the little ones that come out of them don't.
 pub fn Space.go_off(mut s: Space, ship: Body, one: Shell, on: Option<u64>) {
     let c = s.cannon
-    s.splash(one.x, one.y, one.burst, one.hurts, NOBODY)
+    s.splash(one.x, one.y, one.burst, one.hurts, NOBODY, true)
     for k in 0..s.bosses.len() {
         if !(if on is .Some(hit) { hit == k } else { false }) && !s.is_near_boss(k, one.x, one.y, one.burst * 0.6) { continue }
         s.wound(k, one.hurts)
@@ -160,7 +160,7 @@ pub fn Space.go_off(mut s: Space, ship: Body, one: Shell, on: Option<u64>) {
             let x = one.x - who.x
             let y = one.y - who.y
             let far = (x * x + y * y).sqrt()
-            if who.hull == 0 || far > reach || far < 0.5 { continue }
+            if who.hull == 0 || who.does == .Hold || far > reach || far < 0.5 { continue }
             // Those further away get faster, so that they all come together.
             let pull = UNDERTOW_PULL * (0.5 + far / reach)
             s.swarm[i].vx = ship.vx + x / far * pull

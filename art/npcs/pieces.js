@@ -217,9 +217,98 @@ function pod() {
   return [done('pod')];
 }
 
+// ---------------------------------------------------------------- the skiff: one raider in a hull that was a lifeboat, with an engine that is too large and a gun that is too long
+function skiff() {
+  reseed(143);
+  const big = { long: [0.4, 0.9], thick: [0.05, 0.12], skip: 0.1 };
+  const h = loft([[-1.9, prof(0.55, 0.5, 0.25, -0.3, -0.5)], [-0.8, prof(0.8, 0.62, 0.3, -0.35, -0.6)], [0.9, prof(0.62, 0.5, 0.25, -0.3, -0.45)], [2.6, prof(0.16, 0.18, 0.08, -0.1, -0.16)]], 'dark');
+  for (const k of [0, 1, 7]) plate(h, k, -1.8, 2.4, k ? 1 : 2, () => (rnd() < 0.75 ? 'ochre' : pick(['rust', 'hull'])), { ...big, busy: 0.4, lights: 0 });
+  // One long wing with somebody's red on it, and one that is only a stump
+  block(world(-0.5, 1.3, 0.0, 0.0), [[0.9, -0.8], [0.2, 1.5], [-1.0, 1.9], [-1.1, -0.8]], 0.16, 'ochre', 0.05); block(world(-0.7, 2.0, 0.17, 0.1), rect(0.75, 0.9, 0.08), 0.06, 'red', 0.02);
+  for (const y of [1.0, 1.5]) block(world(-0.4, y, 0.17), rect(1.0, 0.07), 0.05, 'dark', 0.01);
+  block(world(-0.6, -1.05, 0.0), [[0.7, 0.5], [0.3, -0.45], [-0.8, -0.3], [-0.9, 0.5]], 0.16, 'rust', 0.05); for (const y of [-1.5, -1.25]) tube([-0.6, y + 0.3, 0.08], [-0.9, y - 0.35, 0.05], [[0, 0.05], [1, 0.03]], 'gun', 6);
+  // The gun lies on its left side
+  tube([-0.6, 0.78, 0.42], [3.5, 0.72, 0.36], [[0, 0.2], [0.3, 0.2], [0.31, 0.11], [0.88, 0.09], [0.89, 0.16], [1, 0.14]], 'gun', 12, 'pit'); for (const x of [-0.2, 0.2, 0.6]) tube([x, 0.78, 0.42], [x + 0.14, 0.78, 0.42], [[0, 0.25], [1, 0.25]], 'rust', 10);
+  // The engine, which was made for something else
+  tube([-1.2, -0.1, 0.25], [-3.0, -0.1, 0.2], [[0, 0.45], [0.2, 0.68], [0.75, 0.72], [1, 0.6]], 'hull', 16, 'pit'); for (const x of [-1.7, -2.3]) tube([x, -0.1, 0.24], [x - 0.2, -0.1, 0.24], [[0, 0.78], [1, 0.78]], 'rust', 16);
+  tube([-2.02, -0.1, 0.24], [-2.26, -0.1, 0.24], [[0, 0.75], [1, 0.75]], 'ember', 16); tube([-2.98, -0.1, 0.2], [-3.04, -0.1, 0.2], [[0, 0.54], [1, 0.5]], 'fire', 16);
+  // Whoever flies it looks out of one small window
+  block(world(0.75, -0.1, 0.5), rect(0.75, 0.6, 0.12), 0.2, 'hull', 0.05); for (const y of [-0.28, 0.08]) block(world(1.08, y, 0.6), rect(0.14, 0.26), 0.12, 'window', 0.01);
+  tube([-0.4, -0.4, 0.6], [-1.3, -0.7, 1.3], [[0, 0.04], [1, 0.015]], 'gun', 6);
+  return [done('skiff')];
+}
+
+// ---------------------------------------------------------------- the shieldback: a small sentinel that pushes a wall in front of itself. From behind, it is all open
+function shieldback() {
+  reseed(27);
+  const arc = (a0, a1, r0, r1, k = 6) => { const q = []; for (let j = 0; j <= k; j++) q.push([cos(a0 + ((a1 - a0) * j) / k) * r1, sin(a0 + ((a1 - a0) * j) / k) * r1]); for (let j = k; j >= 0; j--) q.push([cos(a0 + ((a1 - a0) * j) / k) * r0, sin(a0 + ((a1 - a0) * j) / k) * r0]); return q; };
+  // The shield: thick plates in an arc, the same on both sides
+  both((s) => { for (let i = 0; i < 3; i++) { const a0 = s * (0.03 + i * 0.42), a1 = s * (0.4 + i * 0.42), up = 0.95 - i * 0.12; block(world(-0.6, 0, -0.6), arc(a0, a1, 2.75, 3.55 - i * 0.05), 0.7 + up, i === 1 ? 'bone' : 'gray', 0.12, 0.96); block(world(-0.6, 0, up + 0.08), arc(a0 + s * 0.06, a1 - s * 0.06, 2.92, 3.2), 0.08, 'graydark', 0.02); } });
+  both((s) => block(world(-0.6, 0, -0.5), arc(s * 0.0, s * 1.3, 2.35, 2.78, 10), 0.9, 'graydark', 0.05));
+  // Its body, with arms that hold the shield
+  tube([-0.5, 0, -0.6], [-0.5, 0, 0.5], [[0, 0.7], [0.3, 1.3], [0.85, 1.35], [1, 1.15]], 'graydark', 20);
+  for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * 2 * PI; if (abs(sin(a)) < 0.5 && cos(a) < 0) continue; block(world(-0.5, 0, 0.48), arc(a - 0.36, a + 0.36, 0.72, 1.28, 3), 0.16, i % 4 === 1 ? 'bone' : 'gray', 0.04, 0.98); }
+  both((s) => { tube([-0.1, s * 0.9, 0.1], [1.35, s * 1.55, 0.2], [[0, 0.24], [0.5, 0.17], [1, 0.26]], 'gun', 10); tube([-0.6, s * 1.2, 0.0], [0.1, s * 2.3, 0.1], [[0, 0.22], [1, 0.2]], 'gun', 10); });
+  ball(24, 14, () => 0.36, 'pale', [-0.3, 0, 0.62]); both((s) => block(world(-0.3, s * 0.42, 0.68), rect(0.95, 0.3, 0.08), 0.24, 'gray', 0.04));
+  // Behind: hot vents without any plate over them
+  for (let i = 0; i < 3; i++) block(world(-1.75 - i * 0.36, 0, 0.1), rect(0.2, 1.45 - i * 0.2), 0.3, 'hot', 0.01);
+  both((s) => { block(world(-2.0, s * 0.95, -0.2), rect(1.5, 0.26, 0.06), 0.7, 'gray', 0.05); tube([-1.6, s * 1.35, 0.0], [-2.7, s * 1.45, 0.0], [[0, 0.24], [0.6, 0.3], [1, 0.24]], 'gun', 12, 'pit'); }); block(world(-2.1, 0, 0.1), rect(1.2, 0.1), 0.36, 'graydark', 0.02);
+  return [done('shieldback')];
+}
+
+// ---------------------------------------------------------------- the clinger: a tick that never let go and grew broad. Four hooks in front, a flat back
+function clinger() {
+  reseed(88);
+  const body = (x) => { const t = min(1, max(0, (x + 2.3) / 3.9)), w = max(0.02, sin(PI * (0.02 + 0.94 * t)) ** 0.5); return [2.05 * w * (1.12 - 0.3 * t), 0.75 * w, 0]; };
+  sheet(44, 28, (u, v) => { const a = u * 2 * PI, x = 1.6 - v * 3.9, [ry, rz] = body(x), w = 1 + 0.04 * clouds(x * 2, a * 2, 5, 3); return [x, sin(a) * ry * w, cos(a) * rz * w]; }, 'flesh', { closed: true, from: (u, v) => [1.6 - v * 3.9, 0, 0] });
+  // Hooks that reach around ahead, thick as its body, with a bright tip
+  both((s) => {
+    horn([[0.9, s * 1.2, 0], [2.1, s * 2.7, 0.5], [3.6, s * 2.6, 0.4], [4.4, s * 1.5, 0], [4.0, s * 0.75, -0.3]], (t) => 0.5 * (1 - t) ** 0.6 + 0.02, 'shell', { flat: 0.75, bumps: 0.05, m: 40, n: 16 });
+    horn([[1.3, s * 0.6, 0.1], [2.3, s * 1.25, 0.45], [3.1, s * 1.0, 0.3], [3.4, s * 0.35, -0.1]], (t) => 0.3 * (1 - t) ** 0.7 + 0.015, 'shelldark', { flat: 0.8, bumps: 0.05 });
+    for (let k = 0; k < 4; k++) horn([[2.9 + k * 0.42, s * (2.55 - k * 0.3), 0.3], [2.85 + k * 0.38, s * (2.2 - k * 0.3), 0.3], [2.7 + k * 0.36, s * (1.95 - k * 0.3), 0.2]], (t) => 0.11 * (1 - t) + 0.006, 'tooth', { n: 7, m: 8 });
+    // Short legs along the side, held flat
+    [[0.2, 0.6, 2.9, 0.9, 3.7], [-0.6, -0.7, 3.0, -1.3, 3.8], [-1.4, -1.9, 2.6, -3.0, 3.1]].forEach(([x, kx, ky, fx, fy]) => { horn([[x, s * 1.5, 0], [kx, s * ky, 0.4], [fx, s * fy, -0.4]], (t) => 0.27 * (1 - t) ** 0.6 + 0.02, 'shelldark', { flat: 0.8, bumps: 0.06 }); });
+  });
+  tube([1.4, 0, 0], [2.2, 0, -0.1], [[0, 0.5], [1, 0.36]], 'gum', 18, 'hot');
+  for (let k = 0; k < 9; k++) { const a = (k / 9) * 2 * PI, y = cos(a), z = sin(a); horn([[2.0, y * 0.4, z * 0.4], [2.5, y * 0.42, z * 0.42], [2.9, y * 0.1, z * 0.1]], (t) => 0.1 * (1 - t) + 0.006, 'tooth', { n: 7, m: 8 }); }
+  for (let k = 3; k >= 0; k--) { const x = 1.25 - k * 0.85; both((s) => scute(body, x, x - 1.15, s * 0.7, s * 1.45, 'shelldark', { lift: 0.2, thick: 0.16, ridges: 2, point: 0.3 })); scute(body, x + 0.15, x - 1.25, -0.78, 0.78, 'shell', { lift: 0.28, thick: 0.2, keel: 0.12, ridges: 3, point: -0.25 }); }
+  both((s) => { for (const [x, y, z, r] of [[1.3, 0.75, 0.52, 0.13], [1.05, 1.05, 0.45, 0.1], [1.45, 0.4, 0.5, 0.09]]) ball(12, 8, () => r, 'pale', [x, s * y, z]); });
+  return [done('clinger')];
+}
+
+// ---------------------------------------------------------------- the brood: so full that its shell has burst open, and one sees what is in there
+function brood() {
+  reseed(512);
+  const body = (x) => { const t = min(1, max(0, (x + 4.2) / 6.6)), w = max(0.02, sin(PI * (0.01 + 0.95 * t)) ** 0.5); return [2.9 * w * (1.2 - 0.45 * t), 1.7 * w, 0]; };
+  sheet(56, 40, (u, v) => { const a = u * 2 * PI, x = 2.4 - v * 6.6, [ry, rz] = body(x), w = 1 + 0.07 * clouds(x * 1.5, a * 2, 2, 4); return [x, sin(a) * ry * w, cos(a) * rz * w]; }, 'flesh', { closed: true, from: (u, v) => [2.4 - v * 6.6, 0, 0] });
+  // Its young, in warm sacs that push up between the plates
+  const sacs = [[-0.6, 0, 0.82], [-1.7, 0.85, 0.75], [-1.6, -0.9, 0.7], [-2.7, 0.05, 0.78], [0.45, 0.75, 0.55], [0.4, -0.8, 0.5], [-0.75, 1.5, 0.5], [-0.8, -1.55, 0.52], [-2.75, 1.3, 0.48], [-2.7, -1.25, 0.5]];
+  for (const [x, y, r] of sacs) { const [ry, rz] = body(x), z = rz * Math.sqrt(max(0.05, 1 - (y / ry) ** 2)); ball(24, 16, (d) => r * (1 + 0.06 * clouds(d[0] * 3 + x, d[1] * 3, d[2] * 3, 3)), 'belly', [x, y, z * 0.92]); for (let k = 0; k < 3; k++) { const a = k * 2.1 + x; horn([[x + cos(a) * r * 0.95, y + sin(a) * r * 0.95, z * 0.95], [x + cos(a + 0.5) * r * 0.7, y + sin(a + 0.5) * r * 0.7, z * 0.92 + r * 0.72], [x + cos(a + 1) * r * 0.25, y + sin(a + 1) * r * 0.25, z * 0.92 + r * 0.98]], (t) => 0.07 * (1 - t) + 0.012, 'shelldark', { n: 6, m: 10 }); } }
+  // What is left of its shell, on the sides and over the head
+  both((s) => { for (let k = 4; k >= 0; k--) { const x = 1.6 - k * 1.15; scute(body, x, x - 1.5, s * 0.98, s * 1.62, 'shell', { lift: 0.34, thick: 0.24, ridges: 2, keel: 0.1, point: 0.4, ragged: 0.14 }); } });
+  scute(body, 2.3, 0.75, -0.95, 0.95, 'shell', { lift: 0.4, thick: 0.26, keel: 0.25, ridges: 3, point: -0.4 }); scute(body, -3.3, -4.3, -0.9, 0.9, 'shelldark', { lift: 0.25, thick: 0.18, ridges: 2, point: -0.3 });
+  both((s) => {
+    [[1.4, 2.3, 3.4, 3.2, 3.9], [0.3, 0.6, 4.1, 0.9, 5.0], [-1.2, -1.5, 4.2, -2.3, 5.1], [-2.6, -3.5, 3.6, -5.0, 4.0]].forEach(([x, kx, ky, fx, fy]) => { horn([[x, s * 2.0, -0.2], [kx, s * ky, 0.7], [fx, s * fy, -0.6]], (t) => 0.36 * (1 - t) ** 0.6 + 0.03, 'shelldark', { flat: 0.85, bumps: 0.06 }); });
+    horn([[2.0, s * 0.8, 0], [3.2, s * 1.5, 0.3], [4.2, s * 1.1, 0.1], [4.6, s * 0.3, -0.1]], (t) => 0.36 * (1 - t) ** 0.7 + 0.015, 'shell', { flat: 0.75, bumps: 0.05 });
+    for (const [x, y, z, r] of [[2.35, 0.55, 0.75, 0.13], [2.15, 0.9, 0.65, 0.1]]) ball(12, 8, () => r, 'pale', [x, s * y, z]);
+  });
+  return [done('brood')];
+}
+
+// ---------------------------------------------------------------- scrap: what is left of whatever was shot, still warm inside
+const scrap = (n) => () => {
+  reseed(700 + n * 13);
+  const l = [0.8, 1.05, 1.3][n - 1];
+  for (let i = 0; i < 2 + n; i++) { const a = i * 2.4 + n, r = i ? 0.55 * l : 0; block(world(cos(a) * r, sin(a) * r, -0.1 + i * 0.09, rnd() * 6), [[-0.8 * l, -0.4], [0.1, -0.62 * l], [0.75 * l, -0.2], [0.55, 0.5 * l], [-0.3, 0.38], [-0.62 * l, 0.6]], 0.12, pick(['bare', 'hull', 'rust', 'red', 'bone']), 0.03); }
+  for (let i = 0; i < n + 1; i++) { const a = i * 1.9 + 0.5 * n; tube([cos(a) * 0.2, sin(a) * 0.2, 0.3], [cos(a) * (1 + 0.4 * rnd()) * l, sin(a) * (1 + 0.3 * rnd()) * l, 0.25], [[0, 0.09], [1, 0.05]], 'gun', 6); }
+  ball(20, 12, () => 0.3 + n * 0.05, 'hot', [0, 0, 0.45]); for (let k = 0; k < 3; k++) { const a = k * 2.1; tube([cos(a) * 0.5, sin(a) * 0.5, 0.42], [cos(a + 2.4) * 0.5, sin(a + 2.4) * 0.5, 0.75], [[0, 0.05], [1, 0.05]], 'gun', 6); }
+  return [done(`scrap${n}`)];
+};
+
 export const pieces = {
   raider: { make: raider, units: 75 }, sentinel: { make: sentinel, units: 50 }, leviathan: { make: leviathan, units: 200, split: true }, tick: { make: tick(false), units: 7 }, 'tick-fed': { make: tick(true), units: 7 },
-  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, pod: { make: pod, units: 18 },
+  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, skiff: { make: skiff, units: 15 }, shieldback: { make: shieldback, units: 14 }, clinger: { make: clinger, units: 15 }, brood: { make: brood, units: 30 },
+  scrap1: { make: scrap(1), units: 3 }, scrap2: { make: scrap(2), units: 4 }, scrap3: { make: scrap(3), units: 5.5 }, pod: { make: pod, units: 18 },
 };
 /** The leviathan along a bent line, for pictures. */
 export function pose(parts, { n = 9, amp = 0.32, phase = 0 } = {}) {

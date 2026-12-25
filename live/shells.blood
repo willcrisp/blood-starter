@@ -1,9 +1,9 @@
 /// Everything that flies and hits: rounds of our Gatlings, shells of our cannon, and what the large ones throw at us.
 namespace live
 
-/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull. It is gone after `left` moments if it doesn't hit.
+/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull, and sets it on fire if it `is_big`, as those of skiffs do. It is gone after `left` moments if it doesn't hit.
 ///
-/// The rest is only for ours. `gun` is 1 and 2 for the guns at the sides, 3 for the cannon, and 0 for others. `crits` is how many times over it is a crit, which is in `hurts` already. It bounces on to someone else `jumps` times, and goes on
+/// The rest is only for ours. `by` is who shot it, which pages don't hear. `gun` is 1 and 2 for the guns at the sides, 3 for the cannon, and 0 for others. `crits` is how many times over it is a crit, which is in `hurts` already. It bounces on to someone else `jumps` times, and goes on
 /// through `pierce` of them, but never hits the `last` one again. What goes off does so as far as `burst`, and `is_last` is the shell that opens a black hole.
 @derive(Copy, std.Json)
 pub struct Shell {
@@ -73,7 +73,7 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
         } else if is_in_hull(at) {
             s.shells[i].left = 0
             let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
-            s.land(behind_hull(at), v, one.hurts)
+            s.land(behind_hull(at), v, one.hurts, one.is_big)
         }
     }
     s.shells.retain { one => one.left > 0 }
@@ -81,13 +81,15 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
 
 /// The nearest small one that a shell touches, but not the one that it has hit already.
 priv fn Space.touched(s: Space, one: Shell, reach: f64) -> Option<u64> {
-    let best = reach * reach
+    let best = reach
     let found: Option<u64> = .None
     for i in 0..s.swarm.len() {
         let who = s.swarm[i]
         let far = (who.x - one.x) * (who.x - one.x) + (who.y - one.y) * (who.y - one.y)
-        if who.hull == 0 || far > best || mark_of(who) == one.last { continue }
-        best = far
+        // Large ones are hit from further off.
+        let more = traits_of(who.breed).reach - SMALL_REACH
+        if who.hull == 0 || best + more < 0.0 || far > (best + more) * (best + more) || mark_of(who) == one.last { continue }
+        best = far.sqrt() - more
         found = .Some(i)
     }
     found
@@ -154,10 +156,10 @@ priv fn Space.goes_on(mut s: Space, i: u64) -> bool {
 }
 
 /// One of theirs goes off on the hull, next to a place on the deck. Nothing comes through but, now and then, fire.
-priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64) {
+priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64, is_hot: bool) {
     s.harm(hurts)
     s.shove(v.x * HIT, v.y * HIT)
-    if pick(s.seed + s.time, 90, FIERY) > 0 { return }
+    if !is_hot && pick(s.seed + s.time, 90, FIERY) > 0 { return }
     s.ignite(inside)
 }
 

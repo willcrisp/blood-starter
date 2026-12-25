@@ -1,4 +1,4 @@
-// The screen of a run: this file reads the keys, moves the camera, and puts everything together. What there is to see is in a file for each area: `ship.js`, `guns.js`, `swarm.js`, `bosses.js`, `storm.js`, `fire.js`,
+// The screen of a run: this file reads the keys, moves the camera, and puts everything together. What there is to see is in a file for each area: `ship.js`, `guns.js`, `swarm.js`, `scrap.js`, `bosses.js`, `storm.js`, `fire.js`,
 // `crates.js`, `crew.js`, `damage.js`, `clock.js` and `map.js`. What moves and how is in `live/`. docs/survival.md says where something new goes.
 
 import { bench } from "./bench.js";
@@ -16,11 +16,12 @@ import { el } from "./kit.js";
 import { map as chart } from "./map.js";
 import { brush, isStill, turn } from "./paint.js";
 import { isDashing, powers } from "./powers.js";
+import { scrap, scrapMarks } from "./scrap.js";
 import { CANNON, DEEP, DROPS, GUNS, REACTORS, REPAIR, REPAIR_DESK, SEAT, SEAT_REACH, STAIRS, WHEEL, WIDE, isOnStairs, isOpen, roomAt, ship as hull } from "./ship.js";
 import { blast, boom, built, burst, cards as cardsOut, collapse, drop, dry, hit, hole as opens, keep, play, shot, held as stopped, take, tick, toss, wave } from "./sound.js";
 import { spread, springs } from "./spring.js";
 import { drawGlare, drawStorm, gapTo, paintStorm } from "./storm.js";
-import { swarm } from "./swarm.js";
+import { MINE, TICK, blastOf, swarm } from "./swarm.js";
 import { AFTERBURNER } from "./upgrades.js";
 import { SIGNS, WORDS, thumbs } from "./use.js";
 
@@ -67,7 +68,7 @@ export function hold(main, room, { leave }) {
   /** The nearest of them, as loud as it is for us. */
   const nearestOf = (all, far) => all.map((one) => from(one, far)).reduce((a, b) => (b[0] > a[0] ? b : a), [0, 0]);
   let me = null, mates = [];
-  const paint = brush(c), sounds = { play, from }, top = clock(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), chartRoom = chart(view, paint), workbench = bench(main);
+  const paint = brush(c), sounds = { play, from }, top = clock(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), chartRoom = chart(view, paint), workbench = bench(main);
 
   /** The cards from a crate. */
   const deal = cards(main, room, { onopen: () => play(cardsOut, 0.9), onchoose: () => play(built, 1), ontick: (left) => play(tick, 0.7, 0, left === 1) });
@@ -304,8 +305,8 @@ export function hold(main, room, { leave }) {
 
   // ---- What just happened ----
 
-  /** What we saw last, to know what is new, when the last blast of a wreck was, and when we last heard a bite. */
-  let seen = null, wreckAt = 0, bittenAt = 0, shotAt = 0, sparkAt = 0;
+  /** What we saw last, to know what is new, when the last blast of a wreck was, and when we last heard a bite and a piece of scrap. */
+  let seen = null, wreckAt = 0, bittenAt = 0, clinkedAt = 0, shotAt = 0, sparkAt = 0;
   function notice(space, now) {
     const old = seen;
     seen = space;
@@ -330,7 +331,21 @@ export function hold(main, room, { leave }) {
       if (now - bittenAt > 180) play(hit, 0.3 * from(one, 70)[0], from(one, 70)[1]);
       bittenAt = Math.max(bittenAt, now - bittenAt > 180 ? now : 0);
     }
-    for (const one of old.swarm) if (!small.has(one.id) && Math.abs(one.x - WIDE / 2) < 250) harm.blast({ x: one.x, y: one.y, at: now, size: 3.4 });
+    // A mine that is gone right at the hull went off there.
+    const isAtHull = ({ x, y }) => x > -45 && x < 115 && Math.abs(y - DEEP / 2) < 30;
+    for (const one of old.swarm) if (!small.has(one.id) && Math.abs(one.x - WIDE / 2) < 250) {
+      const isHull = one.breed === MINE && space.hull < old.hull - 20 && isAtHull(one), way = one.y < DEEP / 2 ? -Math.PI / 2 : Math.PI / 2;
+      harm.blast({ x: one.x, y: one.y, at: now, size: blastOf(one), way: isHull ? way : null, isHull });
+      if (isHull) harm.knock(-way, 1, now);
+      if (one.breed !== TICK) play(hit, (isHull ? 0.7 : 0.35) * from(one, 120)[0], from(one, 60)[1]);
+    }
+    // Scrap that comes on board clinks.
+    const pieces = ids(space.scraps);
+    if (space.scrap > old.scrap && now - clinkedAt > 90) {
+      const one = old.scraps.find(({ id }) => !pieces.has(id));
+      if (one) play(take, 0.35, from(one, 60)[1]);
+      clinkedAt = now;
+    }
     for (const one of space.shells) if (one.ours && !before.has(one.id)) {
       if (!one.isBig) {
         // At its fastest, a Gatling is louder than one can count.
@@ -411,6 +426,7 @@ export function hold(main, room, { leave }) {
     const isMending = Boolean(mender) && !space.over && space.hull < space.fit.mostHull;
     top.update(space, isMending);
     foes.update(space);
+    finds.update(space);
     workbench.update(space, Boolean(me) && me === smith && job?.kind === "bench" && !space.over);
     mates = people.filter((one) => one !== me && !one.isUp);
     deal.update(space, people);
@@ -470,6 +486,7 @@ export function hold(main, room, { leave }) {
     for (const one of here) if (!one.isUp && !isOnStairs(one)) drawOne(one);
     for (const one of loose) if (isCrate(one) && !one.isFree) hands.drawCrate(one, now);
     hands.drawFlyingFoam();
+    finds.draw(space, now);
     pests.draw(space, now);
     bend(space, now);
     GUNS.forEach((gun, i) => arms.drawGun(gun, space.guns[i], arms.barrels[i], gunners[i], gunners[i] === me, seconds, now));
@@ -501,7 +518,7 @@ export function hold(main, room, { leave }) {
   }
 
   /** Everything on the map but our ship and the storm. Whoever has more of it adds it here. */
-  const marksOf = (space) => [...bossMarks(space)];
+  const marksOf = (space) => [...scrapMarks(space), ...bossMarks(space)];
 
   /** What there is to do where we are, for E and the button, and what to say about it. */
   function serve(me, { near, posts, people, loose, heldBy, space }) {

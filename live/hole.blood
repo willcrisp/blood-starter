@@ -24,14 +24,14 @@ const SPIRALS: f64 = 24.0
 const GRIPS: f64 = 0.4
 const BENDS: f64 = 3.2
 const TUGS: f64 = 0.22
-/// What is loose gets this much faster in a moment.
-const GATHERS: f64 = 2.5
+/// So fast, what is loose comes near.
+const GATHERS: f64 = 34.0
 
 pub fn Space.open_hole(mut s: Space, x: f64, y: f64, ship: Body, hurts: u64) {
     if s.holes.len() < HOLES { s.holes.push(Hole { x, y, vx: ship.vx, vy: ship.vy, left: HOLE_LASTS, hurts, by: s.score.hand }) }
 }
 
-/// How much the speed of something loose at a place in space changes in this moment, such as of scrap. Nothing without a hole.
+/// How fast something loose at a place in space, such as scrap, is pulled along. Not at all without a hole.
 pub fn Space.tug(s: Space, x: f64, y: f64) -> Spot { s.pulls(x, y, HOLE_BENDS, GATHERS) }
 
 /// The pull of all holes at a place that are not further away than `reach`: `much` near one, and less at the edge.
@@ -59,6 +59,8 @@ pub fn Space.move_holes(mut s: Space) {
     }
     for i in 0..s.swarm.len() {
         let one = s.swarm[i]
+        // What holds on to our hull stays there.
+        if one.does == .Hold { continue }
         for hole in s.holes {
             let dx = hole.x - one.x
             let dy = hole.y - one.y
@@ -95,7 +97,7 @@ pub fn Space.move_holes(mut s: Space) {
     for one in ends {
         if one.left > 0 { continue }
         s.score.hand = one.by
-        s.splash(one.x, one.y, HOLE_BURST, one.hurts, NOBODY)
+        s.splash(one.x, one.y, HOLE_BURST, one.hurts, NOBODY, true)
         for k in 0..s.bosses.len() { if s.is_near_boss(k, one.x, one.y, HOLE_BURST) { s.wound(k, one.hurts) } }
         s.flash(.Collapse, one.x, one.y, HOLE_BURST)
     }
