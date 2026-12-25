@@ -222,7 +222,7 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .bench .path i.on { background: var(--bone); }
 .bench button.full .path i.on { background: var(--hot); }
 .bench p { font-size: 13px; line-height: 1.4; }
-.touch .bench { top: 70px; bottom: auto; }
+.touch .bench { top: 124px; bottom: auto; }
 .pad.again.now { background: var(--hottest); --fill: var(--hot); color: #140503; }
 @media (max-width: 480px), (max-height: 480px) { .bench { gap: 4px; padding: 8px 10px; } .bench .makes { gap: 5px; margin: 2px 0; } .bench button { padding: 3px 2px 6px; font-size: 13px; } .bench .picture { width: min(100%, 84px); } .bench .path { gap: 2px; } .bench .path i { width: 6px; } .bench p { font-size: 12px; } }
 
