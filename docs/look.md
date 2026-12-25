@@ -150,7 +150,10 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `.shout` | Large letters in worn paint. The filter is slow, so never on something that moves |
 | `.crew` | Everyone in the lobby, as their mech with their name below. Who is new drops in |
 | `.back` | The way back to a run that is still there, above the crew in the lobby. While it shows, Rejoin is the warm button, and Start isn't |
+| `.ships` | The two ships in the lobby, from above and as large as they are next to each other. The one that flies has an edge in bone, and the one that isn't there yet lies in the dark and says so |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
+| `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
+| `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. The lobby's button for it has the points to beat |
 | `--stars` | A few stars, as a background |
 
 What is outside of a plate's outline is cut off, so shadows and outlines don't show there. The focus is a pale edge instead.

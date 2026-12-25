@@ -667,17 +667,27 @@ const tests = {
     assert.ok(after.hull > 0 && before.hull < 1000, JSON.stringify([before.hull, after.hull]));
   },
 
-  async "a lost run and a won one end with what they did, and everyone is back in the lobby"() {
+  async "a lost run and a won one end with a scoreboard, and go on the leaderboard, which a restart keeps"() {
     const ann = await person("ends", "Ann");
     const isEnding = async (isWon) => {
       await until("the ending", () => ann.isVisible(`.ending.${isWon ? "won" : "lost"}`));
       assert.match(await ann.textContent(".ending p"), /^\d+:\d\d · \d+ kills? · \d+ boss(es)?$/);
       if (process.env.SHOT) await ann.screenshot({ path: process.env.SHOT.replace(".", isWon ? "-won." : "-lost.") });
+      // The scoreboard stays until she goes on.
+      await until("the scoreboard", () => ann.isVisible(`.tally.${isWon ? "won" : "lost"}`));
+      assert.equal(await ann.textContent(".tally tbody th"), "Ann");
+      await ann.click("text=Leaderboard");
+      await until("her run on it", () => ann.isVisible(".best-runs .ours"));
+      if (process.env.SHOT) await ann.screenshot({ path: process.env.SHOT.replace(".", "-best.") });
+      await ann.keyboard.press("Escape");
+      await ann.click("text=To the lobby");
       await until("the lobby", () => ann.isVisible(".lobby"));
     };
     await ann.click("text=Start");
     await change([ann], (space) => {
       Object.assign(space, { time: 3000, hull: 1 });
+      // Without any points, a run doesn't count.
+      space.score.scrap = 7;
       Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 1700, y: 0 });
     });
     await isEnding(false);
@@ -697,6 +707,11 @@ const tests = {
     await ann.mouse.down();
     await until("it to be beaten", async () => (await run(ann))?.over > 0, 30_000);
     await isEnding(true);
+    const best = async () => JSON.parse((await get("/best")).body).runs.filter(({ crew }) => crew[0] === "Ann").map((run) => [run.is_won, run.points > 1000]);
+    assert.deepEqual(await best(), [[true, true], [false, false]]);
+    assert.equal(await stop("SIGTERM"), 0);
+    await start();
+    assert.deepEqual(await best(), [[true, true], [false, false]]);
   },
 
   async "a door slides open for whoever comes, once, and is heard"() {
