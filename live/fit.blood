@@ -108,7 +108,7 @@ pub fn Fit.most_hull(f: Fit) -> u64 { HULL + PLATE * f.steps[PLATES] + LEVEL_HUL
 /// How many times as fast people run, throw crates and mend, and as long as one extinguisher lasts.
 pub fn Fit.running(f: Fit) -> f64 { 1.0 + 0.12 * f.part(RUNNING) }
 pub fn Fit.throwing(f: Fit) -> f64 { 1.0 + 0.25 * f.part(THROWING) }
-pub fn Fit.mending(f: Fit) -> u64 { 1 + f.steps[MENDING] }
+pub fn Fit.mending(f: Fit) -> u64 { 2 + f.steps[MENDING] }
 pub fn Fit.foam(f: Fit) -> u64 { 1 + f.steps[LONG_FOAM] }
 /// Whether the afterburner burns.
 pub fn Fit.is_dashing(f: Fit) -> bool { f.dash > DASH_LOAD - DASH }

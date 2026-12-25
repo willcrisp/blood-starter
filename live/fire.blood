@@ -18,7 +18,7 @@ const EMBER: u64 = 1
 /// From this size on it is more than an ember.
 const BLAZE: u64 = 25
 const FIRES: u64 = 12
-const BURNS_HULL: u64 = 4
+const BURNS_HULL: u64 = 3
 const EVERY_BURN: u64 = 20
 /// Near one that is no longer just an ember, breath runs out in `BURNT` seconds. Then someone lies there for `OUT` seconds, and comes to in the middle of the ship.
 const HOT_REACH: f64 = 1.9
@@ -39,8 +39,9 @@ const FOAM: f64 = 100.0
 const RACKED: f64 = 2.6
 const FILLS: u64 = 6
 
-/// Whether a fire can be there: on board, and not in a wall, a console or the stairs, where no foam would get to it.
+/// Whether a fire can be there: on board, and not in a wall, a console, the stairs, or a reactor and the corner behind it, where hardly any foam would get to it.
 priv fn can_burn(x: f64, y: f64) -> bool {
+    for c in REACTORS { if far_between(c, Spot { x, y }) < REACTOR_REACH || x < c.x && (y - DEEP / 2.0).abs() > (c.y - DEEP / 2.0).abs() { return false } }
     for w in WALLS { if x > w.x && x < w.x + w.wide && y > w.y && y < w.y + w.deep { return false } }
     for w in STEPS_UP { if x > w.x && x < w.x + w.wide && y > w.y && y < w.y + w.deep { return false } }
     is_aboard(x, y)
@@ -60,7 +61,7 @@ pub fn Space.ignite(mut s: Space, inside: Spot) {
     }
     let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
     // What is in the way there doesn't burn, but the floor next to it does.
-    for aside in [0.0f64, 2.0, -2.0, 4.0, -4.0] { if s.kindle(inside.x + aside, y, KINDLED) { return } }
+    for across in [y, DEEP / 2.0] { for aside in [0.0f64, 2.0, -2.0, 4.0, -4.0] { if s.kindle(inside.x + aside, across, KINDLED) { return } } }
 }
 
 /// Whether nobody can work at a post, because it burns.

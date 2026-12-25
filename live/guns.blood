@@ -85,7 +85,7 @@ const COMES_BACK: u64 = 8
 const LIGHTNING_DAMAGE: u64 = 140
 const LIGHTNING_LOAD: u64 = 1000
 const LIGHTNING_JUMPS: u64 = 3
-const LIGHTNING_REACH: f64 = 70.0
+const LIGHTNING_REACH: f64 = 80.0
 const LEAP: f64 = 24.0
 const SNAP: f64 = 0.5
 const LIGHTNING_HEAT: u64 = 8
@@ -115,7 +115,7 @@ const ASIDE: f64 = 1.570_796_326_794_896_6
 const BARREL: f64 = 4.0
 const SHELL: f64 = 62.0
 const SPREAD: f64 = 0.02
-const RANGE: u64 = 23
+const RANGE: u64 = 27
 /// Shooting makes a gun hotter. At `HOT` it is jammed until it is all cold again, which takes longer than when one stops before. It is sent as one byte.
 pub const HOT: u64 = 200
 const COOL: u64 = 3

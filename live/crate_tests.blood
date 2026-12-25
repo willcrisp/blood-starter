@@ -289,7 +289,7 @@ test "the crew: they run and mend faster, foam lasts longer, and with sprinklers
     s.hull = 500
     s.upgrade(MENDING, 1)
     quiet(mut s, 40)
-    assert s.hull == 540
+    assert s.hull == 560
     let wet = alone(Spot { x: 30.0, y: 11.0 })
     wet.upgrade(SPRINKLERS, 1)
     let _ = wet.kindle(20.0, 11.0, KINDLED)

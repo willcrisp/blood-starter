@@ -59,8 +59,8 @@ pub fn build_of(kind: Kind) -> Build {
         .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 9000, crates: 3 }
         .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 18_000, crates: 4 }
         .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 22_000, crates: 5 }
-        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 28_000, crates: 6 }
-        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 40_000, crates: 0 }
+        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 32_000, crates: 6 }
+        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 160_000, crates: 0 }
     }
 }
 
@@ -95,8 +95,11 @@ const HUNT: f64 = 420.0
 const HUNTS: f64 = 46.0
 const GUARD_HEALS: u64 = 100
 /// What one at a place takes at the start, and so much more every so many moments, for as long as nobody has woken it up.
-const GUARD: u64 = 3500
+const GUARD: u64 = 7000
 const GROWS_IN: u64 = 7200
+/// How many crates one at a place leaves, and how long after each of the timed ones comes the places that we have cleared get a new guard.
+const GUARD_CRATES: u64 = 1
+const RETURNS: u64 = 1800
 /// How much one can change its speed in a second, how fast it turns, and how fast it flies around us, all in units or radians a second. One that came at its time is always quicker than our engines.
 const BOSS_THRUST: f64 = 22.0
 const QUICKER: f64 = 1.6
@@ -104,8 +107,8 @@ const BOSS_TURN: f64 = 0.9
 const AROUND: f64 = 0.16
 /// How fast its shells are, what one does, less for those at places, moments until it shoots after it has seen us, and how long it burns when it is lost.
 const BOSS_SHELL: f64 = 28.0
-const BOSS_HURTS: u64 = 40
-const GUARD_HURTS: u64 = 25
+const BOSS_HURTS: u64 = 14
+const GUARD_HURTS: u64 = 14
 const PEACE: u64 = 120
 const BURNS: u64 = 60
 /// How much of a shell is left for one that is hit where it isn't warm.
@@ -121,7 +124,7 @@ const LANES: u64 = 6
 const APART: f64 = 17.0
 const SALVO: u64 = 4
 const LANE_SHELL: f64 = 45.0
-const LANE_HURTS: u64 = 35
+const LANE_HURTS: u64 = 16
 /// For so long before it aims, it comes to our side, and nearer.
 const COMES_ALONG: u64 = 90
 const ALONGSIDE: f64 = 82.0
@@ -130,7 +133,7 @@ const BEAM_LONG: f64 = 240.0
 const SWEEPS: f64 = 0.24
 const BEHIND_US: f64 = 1.1
 const BEAM_EVERY: u64 = 5
-const BEAM_HURTS: u64 = 12
+const BEAM_HURTS: u64 = 10
 /// Each sac of the nest lets out a tick every `HATCHES` moments, as long as there are fewer than `CROWD` around. They sit so far from its middle, and reach so far, before `Boss.size`. The same as in `web/bosses.js`.
 const HATCHES: u64 = 100
 const CROWD: u64 = 100
@@ -162,7 +165,7 @@ priv fn part_share(kind: Kind) -> u64 { if kind == .Leviathan { 16 } else { 8 } 
 priv fn breaks(kind: Kind) -> u64 { if kind == .Leviathan { 12 } else { 20 } }
 
 /// How long one of a kind gets ready for its big attack, and how long that goes on.
-priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (55, LANES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
+priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (80, LANES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
 
 /// Whether the maw has its mouth open.
 priv fn Boss.is_open(b: Boss) -> bool { b.kind == .Maw && b.act == 2 }
@@ -217,7 +220,17 @@ priv fn Space.schedule(mut s: Space, ship: Body) {
         for i in 0..PLACES_AROUND {
             let one = place_at(s.seed, i)
             let n = s.bosses.len()
-            s.bring(one.kind, false, one.home, s.for_crew(GUARD), 2)
+            s.bring(one.kind, false, one.home, s.for_crew(GUARD), GUARD_CRATES)
+            if s.bosses.len() > n { s.bosses[n].place = i + 1 }
+        }
+    }
+    if COMING.any({ at => s.time == at + RETURNS }) {
+        // Someone new settles wherever nobody is any more, but never where we can see it.
+        for i in 0..PLACES_AROUND {
+            let one = place_at(s.seed, i)
+            if s.bosses.any({ b => b.place == i + 1 }) || far_from(ship, one.home) < WAKE * 1.5 { continue }
+            let n = s.bosses.len()
+            s.bring(one.kind, false, one.home, s.for_crew(guard_at(s.time)), GUARD_CRATES)
             if s.bosses.len() > n { s.bosses[n].place = i + 1 }
         }
     }
@@ -396,7 +409,7 @@ priv fn Space.broadside(mut s: Space, ship: Body, b: Boss) {
     let from = Spot { x: b.x - y * aside, y: b.y + x * aside }
     let before = s.shells.len()
     s.throw_at(ship, from, Spot { x: from.x + x * 150.0, y: from.y + y * 150.0 }, LANE_SHELL, LANE_HURTS)
-    if s.shells.len() > before { s.shells[before].is_fiery = true }
+    if s.shells.len() > before { s.shells[before].is_fiery = n % 3 == 1 }
 }
 
 /// How far the beam of a sentinel gets, and where that is on our deck if it burns there.
@@ -519,7 +532,7 @@ priv fn Space.shoot_at_us(mut s: Space, ship: Body, mut b: Boss) {
     let build = b.build()
     // Mostly two soon after each other, at different places: getting out of the way of one can mean the other.
     b.volley = build.is_double && !b.volley
-    b.load = if b.volley { 10 } else { 130 }
+    b.load = if b.volley { 10 } else { 190 }
     let to = TARGETS[pick(s.seed + s.time, b.id, TARGETS.len())]
     let at = to_space(ship, to.x, to.y)
     let mouth = turned(build.mouth.x, build.mouth.y, b.angle)

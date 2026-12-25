@@ -1,0 +1,30 @@
+# The survival game for a playtest, next to the one that is live: another container, address and volume, so that neither knows of the other.
+# docs/hosting.md, "Trying a branch next to it". SURVIVAL_DOMAIN goes in .env there. Take it down again once the game is merged.
+services:
+  survival:
+    image: ghcr.io/willcrisp/blood-starter:survival
+    container_name: survival
+    restart: unless-stopped
+    labels:
+      # Arcane may put a new image in place by itself. docs/hosting.md, "Deploying by itself"
+      - com.getarcaneapp.arcane.updater=true
+      - traefik.enable=true
+      - traefik.docker.network=traefik-public
+      - traefik.http.routers.survival.entrypoints=websecure
+      - traefik.http.routers.survival.rule=Host(`${SURVIVAL_DOMAIN:?SURVIVAL_DOMAIN must be set}`)
+      - traefik.http.routers.survival.tls=true
+      - traefik.http.routers.survival.tls.certresolver=letsencrypt
+      - traefik.http.services.survival.loadbalancer.server.port=7777
+    # The runs that are going on, so that they survive an update
+    volumes:
+      - survival-data:/data
+    networks:
+      - traefik-public
+
+networks:
+  traefik-public:
+    external: true
+    name: traefik-public
+
+volumes:
+  survival-data:

@@ -84,7 +84,7 @@ test "the storm takes from the hull outside of the calm, more the deeper one is,
     for b in mut far.bodies { if b.id == SHIP { b.x = CALM + 300.0 } }
     quiet(mut near, 20)
     quiet(mut far, 20)
-    assert near.hull == HULL - 20 && far.hull < near.hull - 60 && near.score.lost == 20
+    assert near.hull == HULL - 20 && far.hull < near.hull - 30 && near.score.lost == 20
     assert storm_at(0) == CALM && storm_at(END) == CALM && storm_at(END + MINUTE) < CALM - 600.0 && storm_at(END * 2) == 0.0
     // Lost is lost, and then it is over.
     far.hull = 1
@@ -94,14 +94,14 @@ test "the storm takes from the hull outside of the calm, more the deeper one is,
 
 test "the repair station mends the hull, but never more than there can be" {
     let s = alone(REPAIR)
-    s.hull = HULL - 30
+    s.hull = HULL - 60
     quiet(mut s, 40)
-    assert s.hull == HULL - 10
+    assert s.hull == HULL - 20
     quiet(mut s, 100)
     assert s.hull == HULL
     s.fit.steps[PLATES] = 1
     quiet(mut s, 10)
-    assert s.hull == HULL + 5
+    assert s.hull == HULL + 10
 }
 
 test "small ones come all the time, more of them later, bite the hull, never get inside, and are always near enough to send" {
@@ -121,7 +121,7 @@ test "small ones come all the time, more of them later, bite the hull, never get
             assert !is_in_hull(Spot { x: at.x, y: DEEP / 2.0 + (at.y - DEEP / 2.0) * 1.001 })
         }
     }
-    assert most >= 8 && most <= 14 && s.hull < HULL && s.fires.len() == 0
+    assert most >= 3 && most <= 6 && s.hull < HULL && s.fires.len() == 0
     assert wanted_at(MINUTE * 20, 3) > wanted_at(MINUTE, 3) && wanted_at(MINUTE, 3) > wanted_at(MINUTE, 1) && wanted_at(END * 3, 16) == SMALLS
 }
 
@@ -261,7 +261,8 @@ test "what is sent comes out as it was, and the page guesses the same as the ser
         step(mut s)
         step(mut it)
     }
-    assert s.time == it.time && s.hull == it.hull && s.swarm.len() == it.swarm.len() && s.shells.len() == it.shells.len() && s.score.kills == it.score.kills
+    // One can bite a moment earlier there, as places are rounded.
+    assert s.time == it.time && std.num.max(s.hull, it.hull) - std.num.min(s.hull, it.hull) <= 4 && s.swarm.len() == it.swarm.len() && s.shells.len() == it.shells.len() && s.score.kills == it.score.kills
     // One that bites a moment earlier there is somewhere else for a while.
     let off: u64 = 0
     for i in 0..s.swarm.len() { if (s.swarm[i].x - it.swarm[i].x).abs() > 0.5 { off += 1 } }

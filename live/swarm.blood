@@ -26,7 +26,7 @@ pub struct Traits { pub hull: u64, pub flies: f64, pub pushes: f64, pub bite: u6
 pub fn traits_of(breed: Breed) -> Traits {
     match breed {
         .Tick => Traits { hull: 200, flies: 26.0, pushes: 45.0, bite: 2, reach: SMALL_REACH, worth: 1 }
-        .Mine => Traits { hull: 150, flies: 7.0, pushes: 6.0, bite: 30, reach: 3.4, worth: 1 }
+        .Mine => Traits { hull: 150, flies: 7.0, pushes: 6.0, bite: 18, reach: 3.4, worth: 1 }
         .Skiff => Traits { hull: 450, flies: 38.0, pushes: 60.0, bite: 9, reach: 5.0, worth: 3 }
         .Shieldback => Traits { hull: 900, flies: 15.0, pushes: 13.0, bite: 12, reach: 6.0, worth: 5 }
         .Clinger => Traits { hull: 800, flies: 24.0, pushes: 40.0, bite: 5, reach: 5.5, worth: 4 }
@@ -45,14 +45,15 @@ const COMES_AT: [Joins; 5] = [
     Joins { breed: .Mine, from: 3, often: 12, most: 4, more: 2 }, Joins { breed: .Skiff, from: 6, often: 7, most: 2, more: 4 }, Joins { breed: .Shieldback, from: 10, often: 6, most: 2, more: 3 }
     Joins { breed: .Clinger, from: 13, often: 5, most: 2, more: 5 }, Joins { breed: .Brood, from: 17, often: 3, most: 1, more: 6 }
 ]
-/// How many there are at the start, and how many more with each minute, for a crew of three. One comes every `EVERY` moments then, and later sooner, but never sooner than every `SOONEST`.
+/// How many there are at the start, how many more with each minute, and by how much that gets steeper: one more for each `STEEPENS` of the minutes squared. All for a crew of three. One comes every `EVERY` moments then, and later sooner, but never sooner than every `SOONEST`.
 const FEW: u64 = 6
-const MORE: u64 = 4
-const EVERY: u64 = 9
+const MORE: u64 = 2
+const STEEPENS: u64 = 30
+const EVERY: u64 = 16
 const SOONEST: u64 = 2
 /// How many of them a crew of one, of two and of three meets, in percent, and how many more there are for each after that.
-const ALONE: u64 = 50
-const EACH: u64 = 25
+const ALONE: u64 = 30
+const EACH: u64 = 35
 /// For so many moments, most of them come from the same side, and so far to each side of it, in radians.
 const FROM_ONE_SIDE: u64 = 240
 const ABREAST: f64 = 0.7
@@ -61,7 +62,7 @@ const COMES: f64 = 190.0
 const FORGETS: f64 = 420.0
 const FORGETS_MINE: f64 = 270.0
 /// For how many moments a tick keeps away after it has bitten. Larger ones do twice as long.
-const DIGESTS: u64 = 100
+const DIGESTS: u64 = 140
 /// How near to the hull a mine goes off, how far that reaches among the small ones, what it does there, and how much it shoves the ship.
 const TRIPS: f64 = 4.0
 const MINE_BURST: f64 = 16.0
@@ -88,12 +89,12 @@ const TORN: u64 = 3
 /// How many ticks are in a brood.
 const YOUNG: u64 = 8
 
-/// How much stronger they are after so many moments than at the start, in percent: their hulls, and what they take from us. Up to minute 30, hulls get about seven times as tough, a little faster than an average crew gets stronger.
+/// How much stronger they are after so many moments than at the start, in percent: their hulls, and what they take from us. Up to minute 30, hulls get about three and a half times as tough. There are also many more of them by then, and both together grow a little faster than an average crew does.
 pub fn toughness(time: u64) -> u64 {
     let m = std.num.min(time, END + 5 * MINUTE)
-    100 + 9 * m / MINUTE + 38 * (m / 60) * (m / 60) / 40_000
+    100 + 4 * m / MINUTE + 15 * (m / 60) * (m / 60) / 40_000
 }
-pub fn bite_at(breed: Breed, time: u64) -> u64 { traits_of(breed).bite * (100 + 2 * std.num.min(time, END) / MINUTE) / 100 }
+pub fn bite_at(breed: Breed, time: u64) -> u64 { traits_of(breed).bite * (100 + 1 * std.num.min(time, END) / MINUTE) / 100 }
 /// What one takes that comes now.
 pub fn hull_at(breed: Breed, time: u64) -> u64 { traits_of(breed).hull * toughness(time) / 100 }
 
@@ -179,7 +180,7 @@ pub fn Space.sweep_swarm(mut s: Space) {
 }
 
 /// How many there should be now, with so many people on board.
-priv fn wanted_at(time: u64, crew: u64) -> u64 { std.num.min((FEW + MORE * time / MINUTE) * (ALONE + EACH * (std.num.max(crew, 1) - 1)) / 100, SMALLS) }
+priv fn wanted_at(time: u64, crew: u64) -> u64 { std.num.min((FEW + MORE * time / MINUTE + (time / MINUTE) * (time / MINUTE) / STEEPENS) * (ALONE + EACH * (std.num.max(crew, 1) - 1)) / 100, SMALLS) }
 
 /// How many of one kind there may be now, besides ticks.
 priv fn most_of(kind: Joins, time: u64, crew: u64) -> u64 {
@@ -224,7 +225,7 @@ priv fn Space.breed_next(s: Space, crew: u64) -> Breed {
 /// The next one comes. For a while, most of them come from one side, and then from another. Mines lie ahead of where we fly.
 priv fn Space.breed(mut s: Space, ship: Body) {
     let crew = s.crew()
-    let every = std.num.max(EVERY - std.num.min(s.time / (4 * MINUTE), EVERY), SOONEST)
+    let every = std.num.max(EVERY - std.num.min(s.time / (2 * MINUTE), EVERY), SOONEST)
     if s.time % every != 0 || s.swarm.len() >= wanted_at(s.time, crew) { return }
     let breed = s.breed_next(crew)
     let any = pick(s.seed + s.time, 3, 628).to_f64() / 100.0

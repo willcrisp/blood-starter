@@ -22,8 +22,9 @@ const SHELLS: u64 = 250
 /// Moments that theirs still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
 const FLIES_ON: u64 = 20
 /// One hit in so many starts a fire (`Space.ignite`), and more of the fiery ones.
-const FIERY: u64 = 3
+const FIERY: u64 = 5
 const FIERIER: u64 = 2
+const SKIFF_FIERY: u64 = 4
 /// How much of its speed a shell that hits gives to our ship, and a round to a large one.
 const HIT: f64 = 0.04
 const ROUND_HIT: f64 = 0.004
@@ -74,7 +75,7 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
         } else if is_in_hull(at) {
             s.shells[i].left = 0
             let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
-            s.land(behind_hull(at), v, one.hurts, if one.is_big { 1 } else if one.is_fiery { FIERIER } else { FIERY })
+            s.land(behind_hull(at), v, one.hurts, if one.is_big { SKIFF_FIERY } else if one.is_fiery { FIERIER } else { FIERY })
         }
     }
     s.shells.retain { one => one.left > 0 }

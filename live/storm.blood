@@ -9,7 +9,7 @@ pub const CALM: f64 = 1200.0
 const CLOSES: f64 = 12.0
 /// What it takes from the hull in a moment, and one more for each so many units that one is in it.
 const TEARS: u64 = 1
-const DEEPER: f64 = 60.0
+const DEEPER: f64 = 120.0
 
 /// How far from the middle the storm begins, `time` moments after the start. The page gets it from here too.
 pub fn storm_at(time: u64) -> f64 {

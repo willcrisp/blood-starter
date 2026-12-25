@@ -21,10 +21,10 @@ const DRAWN: f64 = 16.0
 const COMES_IN: f64 = 46.0
 const TAKEN: f64 = 2.5
 /// What the first level takes, and how much more each one takes than the one before.
-const FIRST: u64 = 14
-const STEEPER: u64 = 7
+const FIRST: u64 = 12
+const STEEPER: u64 = 4
 /// What each level gives: percent of damage for every gun, and hull, which is there at once.
-pub const LEVEL_DAMAGE: u64 = 6
+pub const LEVEL_DAMAGE: u64 = 10
 pub const LEVEL_HULL: u64 = 25
 pub const LEVELS: u64 = 200
 

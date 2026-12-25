@@ -109,7 +109,7 @@ test "a nest lets out ticks that come at us" {
     let s = facing(.Nest, Spot { x: 0.0, y: -90.0 })
     s.time = 100
     let before = s.bred
-    for _i in 0..100u64 {
+    for _i in 0..200u64 {
         s.hull = HULL
         step(mut s)
     }
@@ -180,7 +180,7 @@ test "the leviathan closes in around us and presses, until one of its pieces bre
     assert s.bosses[0].act == 0 && s.bosses[0].ring > 100.0
 }
 
-test "each place on the map has a guard that sleeps, chases whoever comes near, can be outrun, heals at home, and leaves two crates" (random: u64) {
+test "each place on the map has a guard that sleeps, chases whoever comes near, can be outrun, heals at home, and leaves a crate" (random: u64) {
     let s = alone(SEAT)
     s.seed = random % 65_536
     says(mut s, REST)
@@ -219,7 +219,7 @@ test "each place on the map has a guard that sleeps, chases whoever comes near, 
     let made = s.made
     s.wound(k, 1_000_000)
     let _ = endure(mut s, BURNS)
-    assert s.made == made + 2 && s.over == 0 && !s.bosses.any({ b => b.place == k + 1 })
+    assert s.made == made + 1 && s.over == 0 && !s.bosses.any({ b => b.place == k + 1 })
 }
 
 test "a page knows all of the large ones as they are, in the middle of what they do" (random: u64) {

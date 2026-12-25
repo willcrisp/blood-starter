@@ -112,11 +112,11 @@ test "two that were brought back don't fight for a place" {
     for slot in RACK { assert s.bodies.any({ b => is_can(b.id) && far_from(b, slot) < 0.001 && b.breath == 1.0 }) }
 }
 
-test "one who repairs gains on two large fires, and not on four" {
-    for n in [2u64, 4] {
+test "one who repairs gains on two large fires, and not on seven" {
+    for n in [2u64, 7] {
         let s = alone(REPAIR)
         s.hull = 500
-        for i in 0..n { assert s.kindle(32.0 + i.to_f64() * 4.0, 15.0, FULL) }
+        for i in 0..n { assert s.kindle(30.0 + i.to_f64() * 4.0, 15.0, FULL) }
         quiet(mut s, 200)
         assert if n == 2 { s.hull > 500 } else { s.hull < 500 }
     }

@@ -50,13 +50,24 @@ Each of the timed ones has one big attack. `Boss.act` is 0 while it only shoots,
 | 20:00 | Maw | Pulls us in and bites | Burn away. A cannon shell in the open mouth hurts a lot and shuts it |
 | 25:00 | Leviathan | Lies around us and closes the ring | Break one of its glowing pieces, and it lets go for a while. Beating it wins |
 
-Six places are on the map (`place_at`, other ones in each run), each with one of these, smaller and without its big attack. It sleeps until we are `WAKE` near, gives up when we are `HUNT` far from its home, heals there, and leaves two crates. The longer it is left alone, the more it takes. A crew of one or two meets bosses with less hull (`Space.for_crew`).
+Six places are on the map (`place_at`, other ones in each run), each with one of these, smaller and without its big attack. It sleeps until we are `WAKE` near, gives up when we are `HUNT` far from its home, heals there, and leaves a crate. The longer it is left alone, the more it takes. A minute and a half after each of the timed ones has come, someone new settles at the places that are free, so that there is always somewhere to go. A crew of one or two meets bosses with less hull (`Space.for_crew`).
 
 `parts` are the sacs and the pieces. The leviathan is a ring: `x`, `y` is its head, `way` where on the ring that is, `ring` how wide. Everything else is counted from there, so ask `Boss.part_at`, `Boss.is_on` and `Space.far_to_boss`, never its `x` and `y`.
 
 ## How many small ones there can be
 
 At most `SMALLS`, 160. Each takes about 15 bytes in every message, so that is 2.4 KB, 20 times a second, for each page. Without a graphics card, a page of 1280 x 720 needs 3 ms of its own time for a frame with 160 of them, and draws 60 frames a second with up to 100, and 30 with 160. Nobody has measured it on a phone. More of them only makes sense if they also get easier to send.
+
+## How hard it is
+
+The numbers come from scripted crews of three that played whole runs, as fast as the computer can. Of 32 careful ones, 7 won, and half of them got past minute 18. With shakier hands, 1 of 16 won. Six minutes of a whole run are votes, in which the clock stands still.
+
+- The small ones: `FEW`, `MORE`, `STEEPENS`, `toughness` and `bite_at` in `live/swarm.blood`. Bites are what takes the most from the hull, so that is where to begin.
+- What we get: `FIRST`, `STEEPER` and `LEVEL_DAMAGE` in `live/scrap.blood`, and `GUARD_CRATES` in `live/bosses.blood`.
+- The large ones: `hull` in `build_of`, and `BOSS_HURTS`, `LANE_HURTS` and `BEAM_HURTS`.
+- On board: `MENDS` in `live/health.blood`, `BURNS_HULL` in `live/fire.blood`, `FIERY` and `SKIFF_FIERY` in `live/shells.blood`.
+
+A crew of one or two is not measured well: the script leaves one of the two guns empty, and never got further than minute 15.
 
 ## Adding a field
 
