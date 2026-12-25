@@ -69,6 +69,8 @@ Each family has a color of its own, and a shape that can be told from the others
 | Our shells | Bone, with a thin trail. Those of the main cannon are large and nearly white, with a warm glow |
 | Theirs | `#ff4258`, with a thicker trail. They always go off on the outside of the hull, where a ring closes in before. Inside, that starts a fire now and then. Nothing else ever gets in |
 | A boss | It keeps its distance, so that whoever shoots sees all of it with space around it. Its name and bar are at the top, and when it is off the screen, an arrow at the edge says where it is |
+| Its big attack | Announced for two seconds or so in `#ff4258`: thin dashed lines where shells will fly, a faint fan where a beam will sweep. A few words below its name say what helps, and nothing else does. The attack itself is ember and nearly white. What can be broken glows, and is dark and torn afterwards. While a boss lives, everyone sees a bit more of space |
+| A place on the map | Bone, with its name as long as somebody guards it, and a small pale dot afterwards |
 | A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember |
 | A hit | White for a moment, then a torn cloud of fire that cools to ember and dark smoke. It flies off, away from the hull, with sparks, and pieces of plates that tumble on into space. The ship gets one knock the other way. The hull stays black there for a while, and glows in its cracks at first. `web/damage.js` draws it, and all else that blows up |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |

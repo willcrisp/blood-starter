@@ -224,14 +224,12 @@ export function bosses(main, view, { halo }) {
     c.restore();
   }
 
-  /** Which way it turned in the last frames, to show where it will go. */
-  const turns = new Map();
+  /** The beam of a sentinel, and before it, where it will sweep. */
   function drawBeam({ id, x, y, angle, way, size, act, done, reach }, now) {
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)], [px, py] = [x + cos * EYE * size, y + sin * EYE * size];
     if (act === 1) {
       // Where it begins, and which way it will go: from there over us
       const us = Math.atan2(DEEP / 2 - y, WIDE / 2 - x), side = Math.sin(us - way) > 0 ? 1 : -1;
-      turns.set(id, side);
       c.save();
       c.translate(x, y);
       for (let i = 0; i < 14; i++) {
