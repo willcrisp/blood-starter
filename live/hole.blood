@@ -9,7 +9,7 @@ namespace live
 pub struct Hole { pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub hurts: u64, pub by: u64 = 0 }
 
 const HOLES: u64 = 8
-/// How many moments one is there. The same as `HOLE_LASTS` in `web/guns.js`.
+/// How many moments one is there. The same as `LASTS` in `web/hole.js`.
 pub const HOLE_LASTS: u64 = 60
 /// So far it pulls at the swarm, at shells, and at our ship, and so far around it, its end reaches.
 const HOLE_REACH: f64 = 62.0

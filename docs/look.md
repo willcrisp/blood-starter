@@ -122,6 +122,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 | `burst`, `dry` | The valve of an extinguisher opens, and it spits because it is empty, or only clicks |
 | `door` | A door slides |
 | `rail`, `bolt`, `boom`, `echo`, `hit` | A shot of the rail gun, a strike of lightning like that of a Tesla coil, the main cannon, a Gatling that stops, and something that hits the hull |
+| `blast`, `hole`, `collapse` | What the cannon shot goes off, and its black hole opens and falls in |
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
 | `built`, `held` | An upgrade was chosen, and the shields stopped a shell |
