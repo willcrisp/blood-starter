@@ -8,6 +8,7 @@ import { fires, glows } from "./fire.js";
 import { COLORS } from "./lobby.js";
 import { mission, SLOW, verdict } from "./mission.js";
 import { bolt, boom, built, burst, charged, door as slide, drop, dry, echo, held as stopped, hit, keep, play, power, rail, shell, shot, step, take } from "./sound.js";
+import { springs, spread } from "./spring.js";
 import { BELT as ROCKS, starMap } from "./starmap.js";
 import { swarm } from "./swarm.js";
 import { threat } from "./threat.js";
@@ -29,14 +30,14 @@ const CANNON = { x: 66, y: 11, stand: { x: 66, y: 11 }, barrel: 9 }, STAIRS = { 
 /** How many shots it has, and what we send to load before they are gone, `CANNON_SHOTS` and `RELOAD` there. */
 const SHOTS = 3, RELOAD = 1, canReload = ({ shots }) => shots > 0 && shots < SHOTS;
 const isOnStairs = ({ id, x, y }) => id < SHIP && x > STAIRS.x && x < STAIRS.x + STAIRS.wide && y > STAIRS.y && y < STAIRS.y + STAIRS.deep;
-/** What the screen shows for whoever steers: the whole ship, and more of what is ahead. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
+/** What everyone sees at the end: the whole ship, and more of what is ahead. Whoever steers sees much more than that, see `helmView`. The crew sees so much around them, `[wide, deep]`, and the camera goes along. */
 const BOTH = { left: -74, right: 214, top: -74, bottom: 92 }, AROUND = [44, 36], DECK = { left: -8, right: 158, top: -7, bottom: 29 };
 /** Whoever shoots sees far, but only what the gun points at: so many radians to each side. */
 const sightOf = ({ x, y, isUpper, barrel }) => (barrel ? { left: x - 88, right: x + 88, top: y - 76, bottom: y + 76 } : { left: x - 56, right: x + 56, top: isUpper ? -74 : DEEP - 4, bottom: isUpper ? 4 : DEEP + 74 }), ARC = 0.39, CANNON_ARC = 0.48;
 /** Where to stand for the star map, and its desk, which is in the picture. */
 const NAVIGATOR = { x: 87, y: 18.6 }, CONSOLE = { x: 87, y: 21.2 };
-/** The two reaches are `NEAR` and `GATE_REACH` in live/mission.blood. */
-const NEAR = 45, GATE_REACH = 90, CORES = 3, NOWHERE = 255;
+/** The three reaches are `NEAR`, `GATE_REACH` and `SEEN` in live/mission.blood. */
+const NEAR = 45, GATE_REACH = 90, SEEN = 400, CORES = 3, NOWHERE = 255;
 /** The Gate is the last of the places. Its three sockets are this far from its middle, the first one at the top. It wakes up as soon as there is a core for each of them on board. */
 const gateOf = ({ places }) => places.at(-1), isAwaited = ({ cores }) => cores >= CORES;
 const GATE_SOCKETS = [0, 1, 2].map((k) => -Math.PI / 2 + (k * Math.PI * 2) / CORES), GATE_RING = 60;
@@ -51,6 +52,8 @@ const SHIELD = { x: 80, long: 130, wide: 24 };
 /** At least so many pixels for one unit. On a phone that is more than the screen, and the camera goes along, but whoever
  * steers or shoots sees everything that is theirs to see. */
 const LEAST = 14;
+/** The same for whoever steers: the ship is still 100 pixels long. */
+const SMALLEST = 0.7;
 /** The people are small mechs, seen from above, that look to the right: `art/mech` makes them. For each color there is a sheet of bodies and one of legs, with 8 pictures in
  * a row, each `cell` pixels wide. So many pixels are a unit, which makes the shoulders as wide as the disc that bumps into things. `stride` is how far one gets with two steps, in units.
  * For each move: the first picture, and how many there are. */
@@ -328,6 +331,14 @@ export function hold(main, room, { leave }) {
   const sizes = new ResizeObserver(() => (isResized = true));
   sizes.observe(main);
   for (const { picture } of PICTURES) picture.decode().then(() => (isResized = true), () => {});
+  /** At the helm the ship is in the middle, and there is more around it the faster it flies. On a phone, it doesn't get smaller than one can see. */
+  const helmScale = (ship) => Math.min(wide, Math.max(SMALLEST, wide / spread(ship)));
+  const helmView = () => ({ left: WIDE / 2 - width / scale / 2, right: WIDE / 2 + width / scale / 2, top: DEEP / 2 - height / scale / 2, bottom: DEEP / 2 + height / scale / 2 });
+  /** The springs of that camera, how much of them counts, and how far the ship leans now, which everything on the screen does with it. */
+  const camera = springs();
+  let steers = 0, lean = 0;
+  /** How far the stars went by, in pixels of the screen. Counted up, because all of them would race past if the way from where the run began got larger with the zoom. */
+  let sky = null;
   const fit = (view) => Math.min(width / (view.right - view.left), height / (view.bottom - view.top));
   // Only just before a frame is drawn, because a canvas is empty after it gets a new size.
   function resize() {
@@ -432,8 +443,10 @@ export function hold(main, room, { leave }) {
     // The camera glides after us, and takes as long on every screen.
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1;
     // Everyone sees how it ends.
-    const gun = me && me === cannoneer ? CANNON : (GUNS[me ? gunners.indexOf(me) : -1] ?? null), built = gun && gun !== CANNON && space ? space.guns[GUNS.indexOf(gun)] : null, isNarrow = Boolean(gun) && !space?.over, isWide = Boolean(me && me === pilot) || space?.over > 0, view = isNarrow ? sightOf(gun) : isWide ? BOTH : DECK;
-    scale += ((isNarrow ? fit(sightOf(gun)) : isWide ? wide : base) - scale) * part;
+    const gun = me && me === cannoneer ? CANNON : (GUNS[me ? gunners.indexOf(me) : -1] ?? null), built = gun && gun !== CANNON && space ? space.guns[GUNS.indexOf(gun)] : null, isNarrow = Boolean(gun) && !space?.over, isHelm = Boolean(me && me === pilot && ship) && !space?.over, isWide = isHelm || space?.over > 0;
+    scale += ((isNarrow ? fit(sightOf(gun)) : isHelm ? helmScale(ship) : isWide ? wide : base) - scale) * part;
+    steers += ((isHelm ? 1 : 0) - steers) * part;
+    const view = isNarrow ? sightOf(gun) : isHelm ? helmView() : isWide ? BOTH : DECK;
     narrow += ((isNarrow ? 1 : 0) - narrow) * part;
     const to = [place(width, view.left, view.right, me?.x ?? WIDE / 2), place(height, view.top, view.bottom, me?.y ?? DEEP / 2)];
     left += (to[0] - left) * part;
@@ -497,30 +510,27 @@ export function hold(main, room, { leave }) {
     }
 
     if (space) bench.update(space, isBuilder && Boolean(me));
-    const ratio = devicePixelRatio;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
     if (!ship || !foe) return;
-    drawSky(ship, space.heading);
-    const [homeLeft, homeTop] = [left, top];
-    const [swingX, swingY] = harm.swing(now);
-    left += swingX;
-    top += swingY;
+    const [homeLeft, homeTop] = [left, top], [swingX, swingY] = harm.swing(now), hung = camera.move(ship, space.heading, seconds), much = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : steers;
+    left += swingX + hung.x * width * much;
+    top += swingY + hung.y * height * much;
+    lean = hung.lean * much;
+    // Many large pictures get very small out here, and would flicker.
+    c.imageSmoothingQuality = "high";
+    drawSky(ship, space.heading, [left - homeLeft, top - homeTop]);
     drawGlare(ship, space, now, false);
     if (isAwaited(space) && !space.over) drawBeacon(ship, space, now);
     burn(ship, space, seconds);
-    drawFlames(now, ratio);
+    drawFlames(now);
     drawPlaces(ship, space.heading, now);
     if (space.guard < NOWHERE) drawFoe(foe, space, now);
     if (space.swarm.length) pests.draw(space, onDeck(space.nests[space.nest], ship, space.heading), now);
-    c.setTransform(1, 0, 0, 1, 0, 0);
+    aboard();
     c.globalAlpha = space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1;
     const [whole] = sheets, isNear = scale > wide * 1.2;
-    for (const one of whole ? (isNear ? sheets : [whole]) : []) {
-      const zoom = (scale * ratio) / one.scale;
-      c.drawImage(one.canvas, (left + one.x * scale) * ratio, (top + one.y * scale) * ratio, one.canvas.width * zoom, one.canvas.height * zoom);
-    }
-    c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
+    for (const one of whole ? (isNear ? sheets : [whole]) : []) c.drawImage(one.canvas, one.x, one.y, one.canvas.width / one.scale, one.canvas.height / one.scale);
     c.globalAlpha = 1;
     harm.drawMarks(now);
     const known = new Map(room.people.map((one) => [one.id, one]));
@@ -582,6 +592,21 @@ export function hold(main, room, { leave }) {
     else if (isNavigator) drawMap(ship, foe, space, now);
   }
 
+  /** Where a place on the deck is on the screen, in pixels of the page. The ship leans around its middle. */
+  function onScreen(x, y) {
+    const [dx, dy, sin, cos] = [x - WIDE / 2, y - DEEP / 2, Math.sin(lean), Math.cos(lean)];
+    return [left + (WIDE / 2 + dx * cos - dy * sin) * scale, top + (DEEP / 2 + dx * sin + dy * cos) * scale];
+  }
+
+  /** From here on, draw in units of the deck. */
+  function aboard() {
+    const unit = devicePixelRatio * scale, [x, y] = onScreen(0, 0), [sin, cos] = [Math.sin(lean), Math.cos(lean)];
+    c.setTransform(unit * cos, unit * sin, -unit * sin, unit * cos, x * devicePixelRatio, y * devicePixelRatio);
+  }
+
+  /** How far one sees from the ship, in units: to the corners of the screen, also when the ship is not in the middle of it. */
+  const sees = () => Math.max(260, (Math.hypot(width, height) / scale) * 0.8 + 60);
+
   /** Where a place in space is on our deck, or would be if that went on. */
   function onDeck({ x, y }, ship, heading) {
     const [dx, dy, sin, cos] = [x - ship.x, y - ship.y, Math.sin(heading), Math.cos(heading)];
@@ -589,22 +614,25 @@ export function hold(main, room, { leave }) {
   }
 
   /** Stars go by as the ship flies, the near ones faster. */
-  function drawSky(ship, heading) {
+  function drawSky(ship, heading, [dx, dy]) {
     // Turned around the middle of the screen, so there have to be stars as far as its corners.
-    const ratio = devicePixelRatio, long = Math.hypot(canvas.width, canvas.height), unit = scale * ratio;
+    const ratio = devicePixelRatio, long = Math.hypot(canvas.width, canvas.height), unit = Math.sqrt(scale * Math.max(scale, wide)) * ratio, [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+    // They are far away, so they get closer together only half as much as the rest when one sees more. They go along with the camera like the rest, the deeper the less.
+    sky = sky ? { x: sky.x + (ship.x - sky.shipX) * unit, y: sky.y + (ship.y - sky.shipY) * unit, shipX: ship.x, shipY: ship.y } : { x: 0, y: 0, shipX: ship.x, shipY: ship.y };
+    const [asideX, asideY] = [(dx * cos - dy * sin) * ratio, (dx * sin + dy * cos) * ratio];
     c.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2);
-    c.rotate(-heading);
+    c.rotate(lean - heading);
     // The faster, the longer their trails, or one wouldn't see how fast it is.
     const wrap = (x, long) => ((x % long) + long) % long, trail = 0.03 + Math.min(Math.hypot(ship.vx, ship.vy), 150) * 0.0008;
     for (const { x, y, depth } of STARS) {
-      const size = depth * 2.4 * ratio, dx = ship.vx * depth * unit * trail, dy = ship.vy * depth * unit * trail;
-      const sx = wrap(x * long - ship.x * depth * unit, long) - long / 2, sy = wrap(y * long - ship.y * depth * unit, long) - long / 2;
+      const size = depth * 2.4 * ratio, longX = ship.vx * depth * unit * trail, longY = ship.vy * depth * unit * trail;
+      const sx = wrap(x * long - (sky.x - asideX) * depth, long) - long / 2, sy = wrap(y * long - (sky.y - asideY) * depth, long) - long / 2;
       c.strokeStyle = depth > 0.45 ? "#eadccb" : "#8a5a5e";
       c.lineWidth = size;
       c.lineCap = "round";
       c.beginPath();
       c.moveTo(sx, sy);
-      c.lineTo(sx + dx + 0.01, sy + dy);
+      c.lineTo(sx + longX + 0.01, sy + longY);
       c.stroke();
     }
   }
@@ -745,8 +773,8 @@ export function hold(main, room, { leave }) {
     }
   }
 
-  function drawFlames(now, ratio) {
-    c.setTransform(ratio * scale, 0, 0, ratio * scale, left * ratio, top * ratio);
+  function drawFlames(now) {
+    aboard();
     for (const one of ENGINES) drawPlume(one, Math.PI, burns.ahead, 12, now);
     for (const one of BRAKES) drawPlume(one, 0, burns.brakes, 7, now);
     // The first is aft, and the second at the bow.
@@ -998,7 +1026,7 @@ export function hold(main, room, { leave }) {
     }
     c.fillStyle = key ? "#f2f2f2" : "#a2a2a2";
     c.fillText(word, from + cap + 11, y + 1);
-    c.setTransform(devicePixelRatio * scale, 0, 0, devicePixelRatio * scale, left * devicePixelRatio, top * devicePixelRatio);
+    aboard();
   }
 
   /** How each gun is shown: its make, where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
@@ -1285,7 +1313,9 @@ export function hold(main, room, { leave }) {
       c.restore();
     };
     // What is lost burns out.
-    const gone = Math.max(0, 1 - Math.max(0, now - foeShown.lostAt - 1200) / 1600);
+    const burnt = Math.max(0, 1 - Math.max(0, now - foeShown.lostAt - 1200) / 1600);
+    // From the helm one sees further than to where the page knows of it, so it comes out of the dark there.
+    const gone = burnt * (kind === "gate" ? 1 : Math.max(0, Math.min(1, (SEEN - Math.hypot(x - WIDE / 2, y - DEEP / 2)) / 70)));
     if (kind === "wreck") {
       const left = Math.max(hull > 0 ? 1 : 0, Math.min(TICKS, Math.ceil(hull / TICK_HULL))), drunk = 1 - space.hull / HULL;
       for (let i = 0; i < left; i++) {
@@ -1301,7 +1331,7 @@ export function hold(main, room, { leave }) {
     if (foe.heat && hull > 0) {
       const [hx, hy, reach] = foe.heat.map((one) => (kind === "gate" ? one : one * far)), [gx, gy] = [x + hx * Math.cos(angle) - hy * Math.sin(angle), y + hx * Math.sin(angle) + hy * Math.cos(angle)], light = c.createRadialGradient(gx, gy, 0, gx, gy, reach * 2.6);
       ["#ff6a2c55", "#ff4a2622", "#ff4a2600"].forEach((color, i) => light.addColorStop(i / 2, color));
-      c.globalAlpha = (0.8 + 0.2 * Math.sin(now / 420)) * (1 - 0.8 * deep);
+      c.globalAlpha = (0.8 + 0.2 * Math.sin(now / 420)) * (1 - 0.8 * deep) * gone;
       c.fillStyle = light;
       c.fillRect(gx - reach * 2.6, gy - reach * 2.6, reach * 5.2, reach * 5.2);
       c.globalAlpha = 1;
@@ -1522,7 +1552,7 @@ export function hold(main, room, { leave }) {
 
   /** The light of the star that blew up, on its side of the sky. One always knows where it is, and it grows as the blast comes nearer. In there, it comes in from all sides. */
   function drawGlare(ship, space, now, isInside) {
-    const [sx, sy] = [space.star.x - ship.x, space.star.y - ship.y], far = Math.hypot(sx, sy) || 1, [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)], [dx, dy] = [(sx * cos + sy * sin) / far, (sy * cos - sx * sin) / far];
+    const [sx, sy] = [space.star.x - ship.x, space.star.y - ship.y], far = Math.hypot(sx, sy) || 1, [sin, cos] = [Math.sin(space.heading - lean), Math.cos(space.heading - lean)], [dx, dy] = [(sx * cos + sy * sin) / far, (sy * cos - sx * sin) / far];
     const gap = gapTo(space, ship), isStill = matchMedia("(prefers-reduced-motion: reduce)").matches, flicker = isStill ? 1 : 0.88 + 0.08 * Math.sin(now / 90) + 0.04 * Math.sin(now / 37);
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     if (isInside) {
@@ -1543,7 +1573,7 @@ export function hold(main, room, { leave }) {
 
   /** The places as large as they are, where they are from our deck, and the blast behind them. There is one warm light where there is something to get. */
   function drawPlaces(ship, heading, now) {
-    const space = room.space;
+    const space = room.space, far = Math.max(400, sees());
     c.save();
     // From here on in units of space, turned with the ship
     c.translate(WIDE / 2, DEEP / 2);
@@ -1574,14 +1604,14 @@ export function hold(main, room, { leave }) {
     };
     for (const { kind, x, y } of space.places) if (kind === "rocks") drawStones(x, y, ship);
     for (const it of space.nests) {
-      if (Math.hypot(it.x - ship.x, it.y - ship.y) > 260) continue;
+      if (Math.hypot(it.x - ship.x, it.y - ship.y) > sees()) continue;
       c.save();
       c.translate(it.x, it.y);
       pests.drawSalvage(it, gapTo(space, it) <= 0, now);
       c.restore();
     }
     space.places.forEach(({ x, y, kind, isDone, isFree }, i) => {
-      if (Math.hypot(x - ship.x, y - ship.y) > 260) return;
+      if (Math.hypot(x - ship.x, y - ship.y) > sees()) return;
       const isBurnt = gapTo(space, { x, y }) <= 0, isLit = !isDone && !isBurnt, isCargo = kind === "barge";
       c.save();
       c.translate(x, y);
@@ -1623,16 +1653,17 @@ export function hold(main, room, { leave }) {
       }
       c.restore();
     });
-    drawBlast(c, { ...space.star, reach: space.blast }, [ship.x - 400, ship.y - 400, ship.x + 400, ship.y + 400]);
+    drawBlast(c, { ...space.star, reach: space.blast }, [ship.x - far, ship.y - far, ship.x + far, ship.y + far]);
     c.restore();
   }
 
   /** The belt of stones around the rocks, as far as one can see it. It lies deeper than we fly, so it is darker, and nobody bumps into it. */
   function drawStones(x, y, ship) {
+    const far = sees();
     c.globalAlpha = 0.62;
     for (const stone of ROCKS) {
       const [sx, sy] = [x + stone.x, y + stone.y], one = STONES[stone.kind], { naturalWidth: w, naturalHeight: h } = one.picture;
-      if (!w || Math.hypot(sx - ship.x, sy - ship.y) > 260) continue;
+      if (!w || Math.hypot(sx - ship.x, sy - ship.y) > far) continue;
       one.small ??= shrink(one.picture, 0.2);
       const long = stone.size / Math.max(w, h), isSmall = stone.size * scale * devicePixelRatio < 110;
       c.save();
@@ -1709,7 +1740,7 @@ export function hold(main, room, { leave }) {
   /** The light of the Gate once it is awake, which everyone sees from anywhere: where it is, or at the edge of the screen on its side. The nearer, the brighter. */
   function drawBeacon(ship, space, now) {
     const gate = gateOf(space), [dx, dy] = [gate.x - ship.x, gate.y - ship.y], [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)], [mx, my] = [width / 2, height / 2];
-    const [x, y] = [left + (WIDE / 2 + dx * cos + dy * sin) * scale - mx, top + (DEEP / 2 - dx * sin + dy * cos) * scale - my], part = Math.min(1, mx / Math.max(1, Math.abs(x)), my / Math.max(1, Math.abs(y)));
+    const [px0, py0] = onScreen(WIDE / 2 + dx * cos + dy * sin, DEEP / 2 - dx * sin + dy * cos), [x, y] = [px0 - mx, py0 - my], part = Math.min(1, mx / Math.max(1, Math.abs(x)), my / Math.max(1, Math.abs(y)));
     // The further it comes onto the screen, the more its own light is enough.
     const fade = 1 - Math.max(0, Math.min(mx - Math.abs(x), my - Math.abs(y))) / (45 * scale);
     if (fade <= 0) return;

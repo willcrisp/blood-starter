@@ -180,6 +180,7 @@ What is outside of a plate's outline is cut off, so shadows and outlines don't s
 ## Moving
 
 - Cameras and zoom **glide**. They never snap.
+- **At the helm, the camera hangs on springs** (`web/spring.js`). When the engines or brakes fire, the ship gets ahead of it, then it swings out to where the ship really flies. In a turn, the ship leans into it. The faster it flies, the more of space one sees, up to about three times as much as the ship needs. With `prefers-reduced-motion`, only the zoom is left.
 - What moves is drawn on a canvas. Pictures that don't change are drawn once for each size, such as the sheet in `drawSheet`.
 - `prefers-reduced-motion` turns the page's own transitions off.
 - `W` goes up the screen and `S` down, however the world is turned.
