@@ -25,7 +25,7 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
     }
     r.start()
     r.space.load(2)
-    for v in mut pages { assert v.receive(encode<ToPage>(.Room { round: r.round, is_started: true, people: r.people.clone() }), 0.0) }
+    for v in mut pages { assert v.receive(encode<ToPage>(.Room { round: r.round, is_started: true, people: r.people.clone(), tally: .None }), 0.0) }
     // Where each page last drew everyone, and where it had itself at the end of each moment.
     let drawn: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]
     let places: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]

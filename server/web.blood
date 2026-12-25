@@ -1,4 +1,4 @@
-/// Plain HTTP: the page's files, `/health`, `/game/CODE`, and the start of a live connection.
+/// Plain HTTP: the page's files, `/health`, `/game/CODE`, `/best`, and the start of a live connection.
 namespace server
 
 pub struct File {
@@ -49,6 +49,8 @@ pub enum Ask {
     Live { key: str }
     /// Whether there is a run with this code, for who could come back to it.
     Game { code: str }
+    /// The best runs, for whoever wants to beat them.
+    Best
 }
 
 /// Whether a request comes from another site. Browsers say which site a page is from, and other programs don't.
@@ -99,6 +101,7 @@ pub fn ask(rx: [u8], head: http.RequestHead, files: Map<str, File>, mut out: std
         answer(mut out, 200, "ok\n", date)
         return .Answered
     }
+    if path == "/best" { return .Best }
     if path.starts_with("/game/") { return .Game { code: path.replace("/game/", "") } }
     if path == "/live" {
         let key = header(rx, head, "Sec-WebSocket-Key")
