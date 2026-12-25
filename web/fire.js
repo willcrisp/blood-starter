@@ -21,21 +21,21 @@ const DIES = 0.5, BLACK = 45;
 const FOLLOWS = 0.25;
 
 /** Always the same number from 0 to 1 for the same `n`. */
-const dice = (n) => {
+export const dice = (n) => {
   const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453;
   return x - Math.floor(x);
 };
-const smooth = (from, to, x) => {
+export const smooth = (from, to, x) => {
   const part = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return part * part * (3 - 2 * part);
 };
 /** Soft noise from 0 to 1. */
-function noise(x, y, own) {
+export function noise(x, y, own) {
   const [x0, y0] = [Math.floor(x), Math.floor(y)], [fx, fy] = [smooth(0, 1, x - x0), smooth(0, 1, y - y0)], at = (i, k) => dice((x0 + i) * 7.13 + (y0 + k) * 31.7 + own * 101.3);
   return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
 }
 /** A picture of which `paint(x, y)` gives each pixel as `[red, green, blue, alpha]`, all from 0 to 1. */
-function bake(wide, high, paint) {
+export function bake(wide, high, paint) {
   const canvas = el("canvas", { width: wide, height: high }), c = canvas.getContext("2d"), image = c.createImageData(wide, high);
   for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) image.data.set(paint((x + 0.5) / wide, (y + 0.5) / high).map((part) => part * 255), (y * wide + x) * 4);
   c.putImageData(image, 0, 0);
@@ -53,7 +53,7 @@ const tongues = Object.fromEntries(Object.entries(HEAT).map(([name, [root, tip]]
   return [...root.map((from, i) => from + (tip[i] - from) * smooth(0.1, 0.75, up)), inside];
 }))]));
 /** The black floor under a fire, and what still glows in its cracks. */
-const [soot, cracks] = [
+export const [soot, cracks] = [
   bake(96, 96, (x, y) => {
     const far = Math.hypot(x - 0.5, y - 0.5) * 2, edge = noise(x * 6, y * 6, 1) * 0.5 + noise(x * 15, y * 15, 2) * 0.25;
     return [0.02, 0.016, 0.02, 0.96 * smooth(0, 0.4, 1.15 - far - edge * 0.8)];

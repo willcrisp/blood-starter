@@ -64,11 +64,13 @@ Each family has a color of its own, and a shape that can be told from the others
 
 | | |
 |---|---|
+| Our hull | The bars in the corner. One that is lost is white, then ember, then gone |
 | Our shells | Bone, with a thin trail. Those of the main cannon are large and nearly white, with a warm glow |
 | Theirs | `#ff4258`, with a thicker trail. They always go off on the outside of the hull, where a ring closes in before. Inside, that makes a hole at the wall, or now and then a fire |
 | A guard | It keeps its distance, so that whoever shoots sees all of it with space around it. To get to our other side, it goes down first: smaller and darker until it is a dim shape, and only then below the hull. At full size and bright, it is next to us, and never comes at us. While it is down there, nothing hits it and it doesn't shoot |
 | A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember |
-| A hole | Black with a torn edge of ember |
+| A hit | White for a moment, then a torn cloud of fire that cools to ember and dark smoke. It flies off, away from the hull, with sparks, and pieces of plates that tumble on into space. The ship gets one knock the other way. The hull stays black there for a while, and glows in its cracks at first. `web/damage.js` draws it, and all else that blows up |
+| A hole | Black, in metal that is bent up, with a torn edge of ember that is nearly white when it is new. Dust and mist are drawn into it while there is air. Whoever patches it welds a plate over it, bit by bit, with sparks. The plate stays for a while |
 | No air | The room gets darker and frost grows in from the walls. It blinks when one can no longer breathe |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
 | Fire | Tongues of flame that lick up and away, whitest at their root, with sparks and thin dark smoke, and it lights the floor around it. It starts as a few embers, and creeps on to the floor next to it. Where it was, the floor stays black for a while, with cracks that still glow. Foam turns its smoke white |
