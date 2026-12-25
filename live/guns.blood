@@ -504,7 +504,7 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
         for i in 0..s.bosses.len() {
             if ![-1.0f64, -0.5, 0.0, 0.5, 1.0].any({ part => s.far_to_boss(i, ship, from, aim + part * puff.wide, puff.reach, 0.0) <= puff.reach }) { continue }
             s.wound(i, hurts)
-            s.bosses[i].woe.kindle(puff.hot, puff.most, 100)
+            s.bosses[i].woe.kindle(puff.hot, puff.most, 100, s.score.hand)
         }
         for i in 0..s.swarm.len() {
             let there = to_deck(ship, s.swarm[i].x, s.swarm[i].y)
@@ -512,14 +512,14 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
             let ahead = (there.x - from.x) * aim.cos() + (there.y - from.y) * aim.sin()
             // Its side counts too, not only its middle.
             if far >= puff.reach + SMALL_REACH || ahead < far * puff.wide.cos() - SMALL_REACH { continue }
-            s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar)
+            s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar, s.score.hand)
             s.hurt(i, hurts)
         }
     }
     if !gun.flame.is_full { return }
     for i in 0..s.swarm.len() {
         if far_from_hull(to_deck(ship, s.swarm[i].x, s.swarm[i].y)) > FURNACE { continue }
-        s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar)
+        s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar, s.score.hand)
         s.hurt(i, part_of(hurts, FURNACE_PART))
     }
 }

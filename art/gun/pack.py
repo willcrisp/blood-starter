@@ -7,7 +7,9 @@ W, H, N, SCALE = 672, 304, 8, 80
 small = lambda name: Image.open(f'{src}/{name}.png').convert('RGBa').resize((W, H), Image.LANCZOS).convert('RGBA')
 if sys.argv[3:]:
     for name in sys.argv[3:]:
-        W, H = (1176, 480) if name == 'cannon' else (672, 304) # The cannon has 60 pixels for a unit
+        # The cannon has 60 pixels for a unit, and those that have changed have a larger frame
+        W, H = (1176, 480) if name.startswith('cannon') else (896, 384) if name[-2:] in ('-1', '-2') else (672, 304)
+        name = name.replace('gatling', 'base')
         small(name).save(f'{out}/gun-{name}.webp', quality=92, method=6)
     sys.exit()
 small('base').save(f'{out}/gun-base.webp', quality=92, method=6)

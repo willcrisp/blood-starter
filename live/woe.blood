@@ -10,8 +10,10 @@ namespace live
 pub struct Woe {
     pub shock: u64 = 0, pub soft: u64 = 0, pub crack: u64 = 0, pub open: u64 = 0, pub stun: u64 = 0
     pub burn: u64 = 0, pub fires: u64 = 0, pub hot: u64 = 0, pub slow: u64 = 0, pub tar: u64 = 100
+    /// Whose flames they are, for the score, which pages don't hear.
+    pub by: u64 = 0
 }
-pub const NO_WOE: Woe = Woe { shock: 0, soft: 0, crack: 0, open: 0, stun: 0, burn: 0, fires: 0, hot: 0, slow: 0, tar: 100 }
+pub const NO_WOE: Woe = Woe { shock: 0, soft: 0, crack: 0, open: 0, stun: 0, burn: 0, fires: 0, hot: 0, slow: 0, tar: 100, by: 0 }
 
 /// Flames hurt once in so many moments, and last for so many after the last puff. Shocks and tar last so long.
 const SEARS: u64 = 10
@@ -27,7 +29,8 @@ pub fn Woe.weakness(w: Woe) -> u64 { 100 + (if w.shock > 0 { w.soft } else { 0 }
 pub fn Woe.speed(w: Woe) -> f64 { if w.stun > 0 { 0.0 } else if w.slow > 0 { w.tar.to_f64() / 100.0 } else { 1.0 } }
 
 /// One more flame on it, up to `most`, and all of them burn on.
-pub fn Woe.kindle(mut w: Woe, hot: u64, most: u64, tar: u64) {
+pub fn Woe.kindle(mut w: Woe, hot: u64, most: u64, tar: u64, by: u64) {
+    w.by = by
     if w.burn == 0 { w.fires = 0 }
     w.fires = std.num.max(w.fires, std.num.min(w.fires + 1, most))
     w.hot = std.num.min(std.num.max(if w.burn == 0 { 0 } else { w.hot }, hot), 60_000)
@@ -58,7 +61,10 @@ pub fn Space.suffer(mut s: Space) {
     for i in 0..s.swarm.len() {
         let one = s.swarm[i]
         if one.woe == NO_WOE { continue }
-        if one.woe.burn > 0 && one.hull > 0 && (s.time + one.id) % SEARS == 0 { s.hurt(i, one.woe.fires * one.woe.hot) }
+        if one.woe.burn > 0 && one.hull > 0 && (s.time + one.id) % SEARS == 0 {
+            s.score.hand = one.woe.by
+            s.hurt(i, one.woe.fires * one.woe.hot)
+        }
         s.swarm[i].woe.pass()
     }
     for i in 0..s.bosses.len() {
@@ -67,6 +73,7 @@ pub fn Space.suffer(mut s: Space) {
         if one.woe.burn > 0 && one.is_there() && (s.time + one.id) % SEARS == 0 { s.wound(i, one.woe.fires * one.woe.hot) }
         s.bosses[i].woe.pass()
     }
+    s.score.hand = 0
 }
 
 /// What comes of those who are lost in this moment, before they are forgotten: with a tempest, lightning goes on from whoever was shocked, and with wildfire, flames from whoever burned.
@@ -90,27 +97,29 @@ pub fn Space.aftermath(mut s: Space, ship: Body) {
             let one = s.swarm[i]
             if one.hull > 0 || is_done[i] { continue }
             is_done[i] = true
-            if spreads is .Some(k) { if one.woe.burn > 0 { s.spread_fire(k, one.x, one.y) } }
+            if spreads is .Some(k) { if one.woe.burn > 0 { s.spread_fire(k, one.x, one.y, one.woe.by) } }
             let .Some(k) = storm else { continue }
             if one.woe.shock == 0 || chains >= CHAINS { continue }
             chains += 1
             goes_on = true
             let gun = s.guns[k]
             let struck: Vec<u64> = []
+            s.score.hand = s.id_of(worker_at(s.bodies, GUNNERS[k]))
             let _ = s.chain(ship, bolt_of(gun, s.gun_strength(), 99), to_deck(ship, one.x, one.y), .None, mut struck)
         }
     }
+    s.score.hand = 0
 }
 
 /// Everyone near a place in space catches fire from it.
-priv fn Space.spread_fire(mut s: Space, k: u64, x: f64, y: f64) {
+priv fn Space.spread_fire(mut s: Space, k: u64, x: f64, y: f64, by: u64) {
     let gun = s.guns[k]
     let reach = WILDFIRE + WILDFIRE_MORE * gun.path().two.to_f64()
     let flame = flame_of(gun, s.gun_strength())
     for i in 0..s.swarm.len() {
         let one = s.swarm[i]
         if one.hull == 0 || (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) > reach * reach { continue }
-        s.swarm[i].woe.kindle(flame.hot, flame.most, flame.tar)
+        s.swarm[i].woe.kindle(flame.hot, flame.most, flame.tar, by)
     }
     s.flash(.Wildfire, x, y, reach)
 }

@@ -80,6 +80,32 @@ export function damage(c) {
       c.restore();
     },
 
+    /** Someone repairs at `desk`: sparks fly there and outside, where the hull was hit first, and that mark goes sooner. */
+    drawWeld(desk, now, seconds) {
+      if (marks[0]) marks[0].at -= seconds * 9000;
+      const time = isStill() ? 0 : now;
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.lineCap = "round";
+      for (const [{ x, y }, size, way] of [[desk, 1, 0], ...(marks[0] ? [[marks[0], 1.6, marks[0].y < 11 ? -Math.PI / 2 : Math.PI / 2]] : [])]) {
+        // It goes on and off, as whoever welds sets it down again and again.
+        const beat = isStill() ? 0.6 : smooth(0.15, 0.4, noise(time / 260, 3, x)) * (0.65 + 0.35 * dice(Math.floor(time / 40)));
+        put(glows.ember, x, y, 3.2 * size, 0.55 * beat);
+        put(glows.white, x, y, 0.85 * size, 1.3 * beat);
+        for (let i = 0; i < 12; i++) {
+          const turn = time / (260 + 240 * dice(i + x)) + i * 0.37, part = turn % 1, n = Math.floor(turn) * 3.3 + i * 7.9, to = way + (dice(n) + dice(n + 1) - 1) * 1.5, far = (0.2 + 2.6 * dice(n + 2) * slows(part, 2.5)) * size, tail = 0.35 * size * (1 - part);
+          c.globalAlpha = (1 - part) * Math.min(1, beat * 1.6);
+          c.strokeStyle = part < 0.35 ? "#fff0d0" : "#ff9a4a";
+          c.lineWidth = 0.07 * size;
+          c.beginPath();
+          c.moveTo(x + Math.cos(to) * far, y + Math.sin(to) * far);
+          c.lineTo(x + Math.cos(to) * (far + tail), y + Math.sin(to) * (far + tail));
+          c.stroke();
+        }
+      }
+      c.restore();
+    },
+
     /** Everything that blows up. A pixel is so large, which no spark is thinner than. */
     drawBlasts(now, pixel) {
       blasts = blasts.filter(({ at, size, isHull }) => now - at < (isHull ? FLIES : lasts(size)) * 1000);

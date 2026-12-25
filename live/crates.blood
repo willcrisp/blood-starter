@@ -26,6 +26,10 @@ pub fn Space.deliver(mut s: Space) {
         let found: Option<u64> = .None
         for b in s.bodies { if is_crate(b.id) && far_from(b, DROPS[k]) < DROPPED { found = .Some(b.id) } }
         let .Some(id) = found else { continue }
+        let crate = s.find(id)
+        let by: u64 = 0
+        for b in s.bodies { if by == 0 && grabs(b) && has_hold(b, crate) { by = b.id } }
+        s.credit(by, .Crate, 1)
         s.bodies.retain { b => b.id != id }
         s.opened += 1
         s.open(if k == 0 { .Ship } else if k == 1 { .Guns } else { .Crew })

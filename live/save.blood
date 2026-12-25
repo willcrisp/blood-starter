@@ -20,6 +20,8 @@ priv struct SavedRoom {
     /// How long it had been waiting for someone, in milliseconds.
     waited: u64
     crew: Vec<SavedGuest>
+    /// Who did something and left.
+    past: Vec<SavedGuest> = []
     space: Space
 }
 
@@ -32,7 +34,9 @@ pub fn Room.save(mut r: Room, now: u64) -> str {
     r.is_saved = true
     let crew: Vec<SavedGuest> = []
     for i in 0..r.people.len() { crew.push(SavedGuest { id: r.people[i].id, name: r.people[i].name.clone(), color: r.people[i].color, pass: r.guests[i].pass.clone() }) }
-    std.json.encode(SavedRoom { form: FORM, round: r.round, last_id: r.last_id, waited: if r.empty_at > 0 { now - r.empty_at } else { 0 }, crew: move crew, space: r.space.clone() })
+    let past: Vec<SavedGuest> = []
+    for one in r.past { past.push(SavedGuest { id: one.who.id, name: one.who.name.clone(), color: one.who.color, pass: one.pass.clone() }) }
+    std.json.encode(SavedRoom { form: FORM, round: r.round, last_id: r.last_id, waited: if r.empty_at > 0 { now - r.empty_at } else { 0 }, crew: move crew, past: move past, space: r.space.clone() })
 }
 
 /// The room as it was, with everyone away, or nothing if this version can't go on with it.
@@ -54,6 +58,7 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
         r.guests.push(Guest { id: one.id, pass: one.pass.clone(), gone_at: now, n: 0, early: ON_TIME, heard_at: 0 })
         if !r.space.bodies.any({ b => b.id == one.id }) { r.place(one.id) }
     }
+    for one in saved.past { if one.color.to_u64() < COLORS { r.past.push(Past { who: Person { id: one.id, name: one.name.clone(), color: one.color, is_here: false }, pass: one.pass.clone() }) } }
     // Everybody on board belongs to someone.
     let ids: Vec<u64> = []
     for one in saved.crew { ids.push(one.id) }

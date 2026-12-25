@@ -4,9 +4,9 @@
 /// It goes along as our ship did when it opened. No clock and no dice in here either.
 namespace live
 
-/// Where it is in space, how it moves, for how many more moments it is there, and what its end does, in hundredths of a hit.
+/// Where it is in space, how it moves, for how many more moments it is there, and what its end does, in hundredths of a hit. `by` is who shot it.
 @derive(Copy, std.Json)
-pub struct Hole { pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub hurts: u64 }
+pub struct Hole { pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub hurts: u64, pub by: u64 = 0 }
 
 const HOLES: u64 = 8
 /// How many moments one is there. The same as `HOLE_LASTS` in `web/guns.js`.
@@ -28,7 +28,7 @@ const TUGS: f64 = 0.22
 const GATHERS: f64 = 2.5
 
 pub fn Space.open_hole(mut s: Space, x: f64, y: f64, ship: Body, hurts: u64) {
-    if s.holes.len() < HOLES { s.holes.push(Hole { x, y, vx: ship.vx, vy: ship.vy, left: HOLE_LASTS, hurts }) }
+    if s.holes.len() < HOLES { s.holes.push(Hole { x, y, vx: ship.vx, vy: ship.vy, left: HOLE_LASTS, hurts, by: s.score.hand }) }
 }
 
 /// How much the speed of something loose at a place in space changes in this moment, such as of scrap. Nothing without a hole.
@@ -94,10 +94,12 @@ pub fn Space.move_holes(mut s: Space) {
     s.holes.retain { one => one.left > 0 }
     for one in ends {
         if one.left > 0 { continue }
+        s.score.hand = one.by
         s.splash(one.x, one.y, HOLE_BURST, one.hurts, NOBODY)
         for k in 0..s.bosses.len() { if s.is_near_boss(k, one.x, one.y, HOLE_BURST) { s.wound(k, one.hurts) } }
         s.flash(.Collapse, one.x, one.y, HOLE_BURST)
     }
+    s.score.hand = 0
 }
 
 priv fn push_holes(mut out: std.bytes.Bytes, s: Space) {

@@ -1,7 +1,7 @@
 // Crates, the three stations where they go, and the extinguishers with their foam. The rules are in `live/crates.blood` and `live/fire.blood`.
 
 import { isStill, load, turn } from "./paint.js";
-import { DEEP, DROPS, WIDE, isOpen, roomAt } from "./ship.js";
+import { DEEP, DROPS, RACK, WIDE, isOpen, roomAt } from "./ship.js";
 
 const CRATE_PICTURE = { picture: load("crate.webp"), wide: 2 }, CAN_PICTURE = { picture: load("extinguisher.webp"), wide: 2 };
 /** Foam: how fast it flies, how long, how long it lies on the floor, in seconds, and how much of it there is at most. */
@@ -29,6 +29,19 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
       c.textBaseline = "middle";
       c.fillStyle = isWanted ? "#fff" : "#a9a49a";
       c.fillText(name.toUpperCase(), ...at);
+    }
+  }
+
+  /** The free places in the rack. They call for whoever brings an extinguisher back. */
+  function drawRack(cans, isWanted) {
+    for (const { x, y } of RACK) {
+      if (cans.some((one) => Math.hypot(one.x - x, one.y - y) < 1)) continue;
+      c.fillStyle = "#050507a0";
+      c.beginPath();
+      c.arc(x, y, 0.85, 0, 7);
+      c.fill();
+      drawSign("spray", x, y, 1.05, isWanted ? "#fff" : "#eadccb60");
+      drawRing(x, y, 0.85, isWanted, isWanted);
     }
   }
 
@@ -73,7 +86,8 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
       c.stroke();
     };
     line("#0b0c0fa0", 1);
-    if (it.breath > 0) line(it.breath < 0.25 ? "#ff4258" : "#eef4f8", it.breath);
+    // Also an empty one shows that it is.
+    line(it.breath < 0.25 ? "#ff4258" : "#eef4f8", Math.max(0.05, it.breath));
   }
 
   /** Foam in the air and on the floor. It is only there to be seen, so each page has its own: `{ x, y, vx, vy, age, size, isDown }`. */
@@ -131,5 +145,5 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
     c.globalAlpha = 1;
   }
 
-  return { drawStations, drawCrate, drawCan, moveFoam, drawFloorFoam, drawFlyingFoam };
+  return { drawStations, drawRack, drawCrate, drawCan, moveFoam, drawFloorFoam, drawFlyingFoam };
 }

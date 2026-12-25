@@ -1,0 +1,123 @@
+/// Fire, the posts that it blocks, the extinguishers and their rack, and repair.
+namespace live
+
+test "a post that burns can't be worked, until foam has put it out" {
+    for post in [SEAT, REPAIR, GUNNERS[0], GUNNERS[1]] {
+        let s = alone(post)
+        s.hull = 500
+        quiet(mut s, 2)
+        assert worker_at(s.bodies, post) is .Some(_) && !s.is_burning(post)
+        // An ember is only a warning.
+        assert s.kindle(post.x, post.y, EMBER)
+        quiet(mut s, 2)
+        assert worker_at(s.bodies, post) is .Some(_)
+        s.fires[0].size = KINDLED
+        let before = s.guns[0].clone()
+        let hull = s.hull
+        let ship = s.find(SHIP)
+        for _i in 0..10u64 {
+            // Whatever they try
+            says(mut s, Push { x: 30, y: 0, grab: true, work: true, pick: 0 })
+            for b in mut s.bodies {
+                if b.id == 1 {
+                    b.x = post.x
+                    b.y = post.y
+                }
+            }
+            quiet(mut s, 1)
+            assert worker_at(s.bodies, post) is .None
+        }
+        assert s.shells.len() == 0 && s.guns[0].aim == before.aim && s.find(SHIP).spin == ship.spin && s.hull <= hull
+        s.fires = []
+        says(mut s, Push { x: 15, y: 15, grab: false, work: true, pick: 0 })
+        for b in mut s.bodies {
+            if b.id == 1 {
+                b.x = post.x
+                b.y = post.y
+                b.vx = 0.0
+                b.vy = 0.0
+            }
+        }
+        quiet(mut s, 1)
+        assert worker_at(s.bodies, post) is .Some(_)
+    }
+}
+
+test "wherever something hits, what it sets on fire can be reached, and near a post it is the post" (random: u64) {
+    let dice = std.rand.seeded(random)
+    for _i in 0..60u64 {
+        let s = Space.new(dice.below(1000))
+        s.time = dice.below(30_000)
+        let at = behind_hull(Spot { x: HULL_LEFT + dice.below(136).to_f64(), y: dice.below(40).to_f64() - 9.0 })
+        s.ignite(at)
+        assert s.fires.len() == 1
+        let one = Spot { x: s.fires[0].x, y: s.fires[0].y }
+        assert can_burn(one.x, one.y)
+        for post in [SEAT, GUNNERS[0], GUNNERS[1]] { if far_between(post, at) < CATCHES { assert s.is_burning(post) } }
+    }
+}
+
+test "a fire spreads slowly, and never into another room" {
+    let s = Space.new(5)
+    assert s.kindle(35.0, 15.0, KINDLED)
+    quiet(mut s, 600)
+    assert s.fires.len() <= 2
+    quiet(mut s, 3000)
+    assert s.fires.len() >= 3 && s.fires.len() <= FIRES
+    for one in s.fires { assert room_at(one.x, one.y) == 3 && can_burn(one.x, one.y) }
+}
+
+test "an empty extinguisher stays, and fills up once it is back in the rack" {
+    let s = Space.new(1)
+    s.bodies.push(resting(1, RACK[0].x, 4.6))
+    // It lies far away, and stays empty there.
+    for b in mut s.bodies {
+        if b.id == CAN {
+            b.x = 34.0
+            b.y = 14.0
+            b.breath = 0.0
+        }
+    }
+    quiet(mut s, 200)
+    assert s.find(CAN).breath == 0.0 && far_from(s.find(CAN), Spot { x: 34.0, y: 14.0 }) < 0.01
+    // The others hang where they are.
+    assert far_from(s.find(CAN + 1), RACK[1]) == 0.0 && s.find(CAN + 1).breath == 1.0
+    // Somebody brings it near.
+    for b in mut s.bodies {
+        if b.id == CAN {
+            b.x = RACK[0].x
+            b.y = 3.4
+        }
+    }
+    says(mut s, Push { x: 15, y: 15, grab: true, work: false, pick: 0 })
+    quiet(mut s, 40)
+    assert s.find(CAN).y > 2.5 && s.find(CAN).breath == 0.0
+    says(mut s, REST)
+    quiet(mut s, 40)
+    assert far_from(s.find(CAN), RACK[0]) < 0.001 && s.find(CAN).breath > 0.0 && s.find(CAN).breath < 0.2
+    quiet(mut s, 600)
+    assert s.find(CAN).breath == 1.0
+}
+
+test "two that were brought back don't fight for a place" {
+    let s = Space.new(1)
+    for b in mut s.bodies {
+        if is_can(b.id) {
+            b.x = 51.0 + (b.id - CAN).to_f64() * 1.1
+            b.y = 2.9
+            b.breath = 0.5
+        }
+    }
+    quiet(mut s, 500)
+    for slot in RACK { assert s.bodies.any({ b => is_can(b.id) && far_from(b, slot) < 0.001 && b.breath == 1.0 }) }
+}
+
+test "one who repairs gains on two large fires, and not on four" {
+    for n in [2u64, 4] {
+        let s = alone(REPAIR)
+        s.hull = 500
+        for i in 0..n { assert s.kindle(32.0 + i.to_f64() * 4.0, 15.0, FULL) }
+        quiet(mut s, 200)
+        assert if n == 2 { s.hull > 500 } else { s.hull < 500 }
+    }
+}

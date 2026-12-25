@@ -9,6 +9,8 @@ namespace live
 pub struct Shell {
     pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool
     pub gun: u64 = 0, pub crits: u64 = 0, pub jumps: u64 = 0, pub pierce: u64 = 0, pub last: u64 = NOBODY, pub burst: f64 = 0.0, pub is_last: bool = false
+    /// Who shot it, which pages don't hear.
+    pub by: u64 = 0
 }
 /// Everyone out there has a mark: small ones their number, and large ones `BOSS_MARK` and those after it. This one is nobody's.
 pub const NOBODY: u64 = 99_999
@@ -19,7 +21,7 @@ priv fn mark_of(one: Small) -> u64 { one.id }
 const SHELLS: u64 = 250
 /// Moments that theirs still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
 const FLIES_ON: u64 = 20
-/// One hit in so many starts a fire, along the hull or in the middle.
+/// One hit in so many starts a fire (`Space.ignite`).
 const FIERY: u64 = 3
 /// How much of its speed a shell that hits gives to our ship, and a round to a large one.
 const HIT: f64 = 0.04
@@ -34,7 +36,7 @@ pub fn Space.throw(mut s: Space, x: f64, y: f64, vx: f64, vy: f64, left: u64, is
 pub fn Space.fire(mut s: Space, shell: Shell) {
     s.shots += 1
     if s.shells.len() >= SHELLS { return }
-    s.shells.push(Shell { id: s.shots % 65_536, left: std.num.min(shell.left, 250), ..shell })
+    s.shells.push(Shell { id: s.shots % 65_536, left: std.num.min(shell.left, 250), by: s.score.hand, ..shell })
 }
 
 /// Someone throws a shell at a place in space that goes along with our ship, so fast as seen from there.
@@ -55,10 +57,12 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
         s.shells[i].left -= 1
         let one = s.shells[i]
         if one.is_ours {
+            s.score.hand = one.by
             if !s.is_hit(one) {
                 // What goes off does so at the end of its way, too.
                 if one.left == 0 && one.burst > 0.0 { s.go_off(ship, one, .None) }
             } else if one.burst > 0.0 && one.pierce == 0 || !s.goes_on(i) { s.shells[i].left = 0 }
+            s.score.hand = 0
             continue
         }
         // Where the ship is at the end of this moment, as the shell is there already.
@@ -154,8 +158,7 @@ priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64) {
     s.harm(hurts)
     s.shove(v.x * HIT, v.y * HIT)
     if pick(s.seed + s.time, 90, FIERY) > 0 { return }
-    let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
-    let _ = s.kindle(inside.x, y, KINDLED)
+    s.ignite(inside)
 }
 
 /// Our ship gets this much faster at once, as seen on board, and what is on board stays behind a little.
