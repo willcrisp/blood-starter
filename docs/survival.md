@@ -60,9 +60,9 @@ At most `SMALLS`, 160. Each takes about 15 bytes in every message, so that is 2.
 
 ## How hard it is
 
-The numbers come from scripted crews of three that played whole runs, as fast as the computer can. Of 32 careful ones, 7 won, and half of them got past minute 18. With shakier hands, 1 of 16 won. Six minutes of a whole run are votes, in which the clock stands still.
+The numbers come from scripted crews of three that played whole runs, as fast as the computer can. Of 32 careful ones, 11 won, and half of them got past minute 15. With shakier hands, 4 of 16 won. The same crews do a little worse in real browsers. About five minutes of a whole run are votes, in which the clock stands still.
 
-- The small ones: `FEW`, `MORE`, `STEEPENS`, `toughness` and `bite_at` in `live/swarm.blood`. Bites are what takes the most from the hull, so that is where to begin.
+- The small ones: `FEW`, `MORE`, `STEEPENS`, `DIGESTS`, `toughness` and `bite_at` in `live/swarm.blood`. Bites are what takes the most from the hull, so that is where to begin.
 - What we get: `FIRST`, `STEEPER` and `LEVEL_DAMAGE` in `live/scrap.blood`, and `GUARD_CRATES` in `live/bosses.blood`.
 - The large ones: `hull` in `build_of`, and `BOSS_HURTS`, `LANE_HURTS` and `BEAM_HURTS`.
 - On board: `MENDS` in `live/health.blood`, `BURNS_HULL` in `live/fire.blood`, `FIERY` and `SKIFF_FIERY` in `live/shells.blood`.

@@ -48,7 +48,7 @@ const COMES_AT: [Joins; 5] = [
 /// How many there are at the start, how many more with each minute, and by how much that gets steeper: one more for each `STEEPENS` of the minutes squared. All for a crew of three. One comes every `EVERY` moments then, and later sooner, but never sooner than every `SOONEST`.
 const FEW: u64 = 6
 const MORE: u64 = 2
-const STEEPENS: u64 = 30
+const STEEPENS: u64 = 36
 const EVERY: u64 = 16
 const SOONEST: u64 = 2
 /// How many of them a crew of one, of two and of three meets, in percent, and how many more there are for each after that.
@@ -62,7 +62,7 @@ const COMES: f64 = 190.0
 const FORGETS: f64 = 420.0
 const FORGETS_MINE: f64 = 270.0
 /// For how many moments a tick keeps away after it has bitten. Larger ones do twice as long.
-const DIGESTS: u64 = 140
+const DIGESTS: u64 = 180
 /// How near to the hull a mine goes off, how far that reaches among the small ones, what it does there, and how much it shoves the ship.
 const TRIPS: f64 = 4.0
 const MINE_BURST: f64 = 16.0
@@ -89,10 +89,10 @@ const TORN: u64 = 3
 /// How many ticks are in a brood.
 const YOUNG: u64 = 8
 
-/// How much stronger they are after so many moments than at the start, in percent: their hulls, and what they take from us. Up to minute 30, hulls get about three and a half times as tough. There are also many more of them by then, and both together grow a little faster than an average crew does.
+/// How much stronger they are after so many moments than at the start, in percent: their hulls, and what they take from us. Up to minute 30, hulls get about three times as tough. There are also many more of them by then, and both together grow a little faster than an average crew does.
 pub fn toughness(time: u64) -> u64 {
     let m = std.num.min(time, END + 5 * MINUTE)
-    100 + 4 * m / MINUTE + 15 * (m / 60) * (m / 60) / 40_000
+    100 + 4 * m / MINUTE + 12 * (m / 60) * (m / 60) / 40_000
 }
 pub fn bite_at(breed: Breed, time: u64) -> u64 { traits_of(breed).bite * (100 + 1 * std.num.min(time, END) / MINUTE) / 100 }
 /// What one takes that comes now.
