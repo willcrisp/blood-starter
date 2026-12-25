@@ -162,13 +162,6 @@ export function dry(on, at, loud, side, isNew) {
   puff(on, all, at + (isNew ? 0.7 : 0), { from: 2300, Q: 2.5, loud: 0.7, long: 0.03, attack: 0.001 });
 }
 
-/** A cell sits in its socket, and the power comes on, or it is out, and everything winds down. */
-export function power(on, at, loud, side, isOn) {
-  const long = isOn ? 0.5 : 0.7, all = spot(on, at, long + 0.05, loud * 0.18, side), [from, till] = isOn ? [165, 330] : [290, 82];
-  tone(on, all, at, { type: "triangle", from, till, loud: 0.8, long, attack: isOn ? 0.18 : 0.02 });
-  tone(on, all, at, { from: from * 2.01, till: till * 2.01, loud: 0.35, long, attack: isOn ? 0.25 : 0.02 });
-}
-
 /** One round leaves a Gatling. They come many times a second, so each is only a thump. */
 export function shot(on, at, loud, side) {
   // They melt into one roar, which goes on for as long as it shoots: `gatling` in `LOOPS`.
@@ -271,18 +264,12 @@ const LOOPS = {
     noise.connect(air);
     return [[...all, noise], 0.016];
   },
-  /** Air goes out through a hole. */
-  leak(on, to) {
-    const thin = new BiquadFilterNode(on, { type: "bandpass", frequency: 2600, Q: 1.6 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true });
-    noise.connect(thin).connect(to);
-    return [[noise], 0.15];
-  },
   fire(on, to) {
     const soft = new BiquadFilterNode(on, { type: "lowpass", frequency: 3400 }), pops = new AudioBufferSourceNode(on, { buffer: cracks(on), loop: true });
     pops.connect(soft).connect(to);
     return [[pops], 0.4];
   },
-  /** The blast of the star, once it is near: it comes through the hull, very low, and rolls. */
+  /** The storm, once it is near: it comes through the hull, very low, and rolls. */
   roar(on, to) {
     const deep = new BiquadFilterNode(on, { type: "lowpass", frequency: 130, Q: 0.4 }), roll = new GainNode(on, { gain: 0.7 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true, playbackRate: 0.6 });
     const waves = [0.23, 0.61].map((frequency) => new OscillatorNode(on, { frequency })), much = new GainNode(on, { gain: 0.16 });

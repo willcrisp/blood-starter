@@ -6,7 +6,13 @@
 //   room.push(1, 0)                        // to the right, until told otherwise
 //   for (const one of room.draw(time)) …   // in requestAnimationFrame, with the time that it says
 //
-// What happens in a room, and how pages stay together, is in the `live` folder, in Blood. This file only moves bytes.
+// What happens in a room, and how pages stay together, is in the `live` folder, in Blood. This file only moves bytes, and gives each area its part of the numbers to read.
+
+import { readBosses } from "./bosses.js";
+import { readCrates } from "./crates.js";
+import { readFires } from "./fire.js";
+import { readGuns, readShells } from "./guns.js";
+import { readSwarm } from "./swarm.js";
 
 let blood; // the WebAssembly module
 
@@ -43,11 +49,6 @@ export async function join(code, { name, pass, lag = 0 }) {
   return new Room(code, name, pass, lag);
 }
 
-/** The kinds of places, in the order of `number_of` in `live/view.blood`, and how many places there are. */
-const KINDS = ["wreck", "station", "raider", "rocks", "yard", "barge", "gate"], PLACES = 13;
-/** The same for `Flock` and `Does` in `live/swarm.blood`, and how much salvage there is. */
-const FLOCKS = ["ticks", "mines"], DOES = ["fly", "dive", "digest"], NESTS = 8;
-
 class Room {
   /** Everyone here, also you: `{ id, name, color, here }`. `here` is false while someone's connection is gone or their page is hidden. */
   people = [];
@@ -58,8 +59,8 @@ class Room {
   isStarted = false;
   /** Why you can't be here, or nothing. */
   sorry = "";
-  /** What everyone is here to do, in one line. The rules for it are in `live/mission.blood`. */
-  goal = "Bring 3 cores to the Gate";
+  /** What everyone is here to do, in one line. */
+  goal = "Survive the storm for 30 minutes";
   /** Called when any of those changed. */
   onchange = () => {};
 
@@ -107,37 +108,33 @@ class Room {
     });
   }
 
-  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to a cell that is near, and with `work` you steer, shoot or patch, whatever is there to do. `pick` is what we choose in the workshop (see web/workshop.js), or which way we spray, from 1 to `WAYS` in web/hold.js. */
+  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, or 1 at the cannon, to load it. */
   push(x, y, grab = false, work = false, pick = 0) {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ hull, foeHull, guard, isAwake, over, heading, seconds, star: { x, y }, blast, at, taken, opened, fit: { speed, turning, brakes, foam, shield, crates, made, up, charge }, guns: [{ aim, heat, isJammed, load, make, steps }], cannon: { aim, shots, load }, air: [one for each room], places: [{ x, y, kind, isDone, isFree, isKnown, isHard }], cores, trail: [{ x, y }], holes: [{ x, y, left }], fires: [{ x, y, size }], shells: [{ id, x, y,
-   * vx, vy, left, ours, isBig }], nests: [{ x, y, flock, isCleared, isKnown }], nest, isRoused, swarm: [{ id, x, y, vx, vy, hits, does }], sparks: [{ age, isRail, x, y, toX, toY }] }` (see `Space` in `live/battle.blood`, `Fit` in `live/fit.blood`, `Cannon` in `live/cannon.blood`, `Gun` and `Spark` in `live/guns.blood`, and `live/mission.blood` for the places). `guard` and `at` are places by their number, `cores` is how many are on board, `isHard` are the places with a tougher guard, `isAwake` says that the guard is after us, `taken` and `opened` go up to 1, `trail` is where the ship has been, and `blast` how far the blast has come from the `star`. */
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, shells, swarm, bosses, fires, made, opened, score }`. `over` counts the moments since the end, `still` is for how many more
+   * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. The rest is in the files that read it. */
   space = null;
 
-  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, angle, isUp, pick }]`, also the power cells and both ships. Call it for every frame, because it also
+  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, isUp, pick }]`, also what lies around on board, and the ship. Call it for every frame, because it also
    * moves them. `now` is when the frame shows, which `requestAnimationFrame` says. With `performance.now()`, everything would tremble. */
   draw(now) {
     const bytes = this.#take(blood.live_draw(this.#room, now)), n = new Float32Array(bytes.buffer), all = [];
     this.#post();
     if (!n.length) return all;
-    // The same order as in `View.draw`
-    const [hull, foeHull, guard, over, heading, seconds, starX, starY, blast, at, taken, opened, holes, fires, shells, isAwake, marks, swarm, nest, isRoused, sparks] = n;
-    let i = 21;
-    const next = (count, names) => Array.from({ length: count }, () => Object.fromEntries(names.map((name) => [name, n[i++]])));
-    this.space = { hull, foeHull, guard, isAwake: isAwake === 1, over, heading, seconds, star: { x: starX, y: starY }, blast, at, taken, opened, fit: next(1, ["speed", "turning", "brakes", "foam", "shield", "crates", "made", "up", "charge"])[0], guns: next(6, ["aim", "heat", "isJammed", "load", "make", "damage", "second", "third"]).map(({ aim, heat, isJammed, load, make, damage, second, third }) => ({ aim, heat, isJammed: isJammed === 1, load, make, steps: [damage, second, third] })), cannon: next(1, ["aim", "shots", "load"])[0], air: next(12, ["air"]).map(({ air }) => air) };
-    this.space.places = next(PLACES, ["x", "y", "kind", "isDone", "isFree", "isKnown", "isHard"]).map((one) => ({ ...one, kind: KINDS[one.kind], isDone: one.isDone === 1, isFree: one.isFree === 1, isKnown: one.isKnown === 1, isHard: one.isHard === 1 }));
-    this.space.cores = this.space.places.filter(({ kind, isDone }) => isDone && kind !== "yard" && kind !== "barge").length;
-    this.space.nests = next(NESTS, ["x", "y", "flock", "isCleared", "isKnown"]).map((one) => ({ ...one, flock: FLOCKS[one.flock], isCleared: one.isCleared === 1, isKnown: one.isKnown === 1 }));
-    this.space.trail = next(marks, ["x", "y"]);
-    this.space.holes = next(holes, ["x", "y", "left"]);
-    this.space.fires = next(fires, ["x", "y", "size"]);
-    this.space.shells = next(shells, ["id", "x", "y", "vx", "vy", "left", "ours", "isBig"]).map((one) => ({ ...one, isBig: one.isBig === 1 }));
-    this.space.swarm = next(swarm, ["id", "x", "y", "vx", "vy", "hits", "does"]).map((one) => ({ ...one, does: DOES[one.does] }));
-    Object.assign(this.space, { nest, isRoused: isRoused === 1 });
-    this.space.sparks = next(sparks, ["age", "isRail", "x", "y", "toX", "toY"]);
-    for (; i < n.length; i += 13) all.push({ id: n[i], x: n[i + 1], y: n[i + 2], vx: n[i + 3], vy: n[i + 4], px: n[i + 5], py: n[i + 6], grab: n[i + 7] === 1, work: n[i + 8] === 1, breath: n[i + 9], angle: n[i + 10], isUp: n[i + 11] === 1, pick: n[i + 12] });
+    let i = 0;
+    const next = () => n[i++];
+    // The same order as in `put_space` in live/sight.blood. JavaScript goes through this from the top, too.
+    this.space = {
+      seconds: next(), over: next(), still: next(), hull: next(), heading: next(), storm: next(),
+      fit: { engines: next(), shield: next(), hull: next(), up: next(), mostHull: next(), charge: next() },
+      ...readGuns(next),
+      shells: readShells(next), swarm: readSwarm(next), bosses: readBosses(next), fires: readFires(next),
+      ...readCrates(next),
+      score: { kills: next(), bosses: next(), lost: next() },
+    };
+    while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next() });
     return all;
   }
 

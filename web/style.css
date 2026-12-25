@@ -17,7 +17,7 @@
   --hot: #ff4a26;
   --hottest: #ffe2b8;
   --pale: #bfe9ff;
-  /* Only the blast of the star */
+  /* Only the storm */
   --blast: #dcb4ff;
   /* Steel, and the edge where its paint has gone. */
   --plate: linear-gradient(170deg, #2b2e36, #191b21 60%, #15161b);
@@ -124,14 +124,14 @@ main > * { z-index: 1; }
 .ending .shout { font-size: clamp(44px, 11vw, 120px); }
 .ending p { font-weight: 600; text-shadow: 0 1px 6px #000; }
 .ending p:empty { display: none; }
-/* Through the Gate, into the light, way faster than light */
+/* Out of the storm, into the light */
 .ending.won { background: radial-gradient(90vmax 60vmax at 88% 0, #ffe2b8, #ff4a2670 22%, #ff4a2618 48%, #0000 70%), var(--stars) 0 0 / 420px 420px, #060607; }
 .ending.won::before { content: ""; position: absolute; z-index: -2; inset: -60%; rotate: -24deg; background: linear-gradient(90deg, #0000, #ffe2b8b0, #0000) 0 13% / 38% 1px, linear-gradient(90deg, #0000, #fff8, #0000) 60% 31% / 30% 1px, linear-gradient(90deg, #0000, #ffa06990, #0000) 20% 47% / 44% 2px, linear-gradient(90deg, #0000, #ffe2b890, #0000) 80% 62% / 34% 1px, linear-gradient(90deg, #0000, #fff7, #0000) 35% 78% / 40% 1px; background-repeat: repeat-x; animation: streak 1.1s linear infinite; }
 .ending.won::after { content: ""; position: absolute; z-index: -1; inset: 60% 0 0; background: linear-gradient(#0000, #060607e0 60%); }
 .ending.won img { animation: leave 5s cubic-bezier(.3, 0, .8, .6) both; }
 @keyframes streak { to { background-position: -100vmax 13%, calc(60% - 100vmax) 31%, calc(20% - 100vmax) 47%, calc(80% - 100vmax) 62%, calc(35% - 100vmax) 78%; } }
 @keyframes leave { from { transform: translate(-62%, -42%) scale(1.1); } to { transform: translate(-32%, -72%) scale(.62); } }
-/* The star behind it, and the blast that goes over what is left */
+/* The storm that goes over what is left */
 .ending.lost { background: radial-gradient(95vmax 70vmax at 8% 0, #f0d6ff, #b45cffa0 16%, #6a1fb050 40%, #0000 72%), var(--stars) 0 0 / 420px 420px, #060607; }
 .ending.lost::after { content: ""; position: absolute; z-index: -1; inset: 55% 0 0; background: linear-gradient(#0000, #060607e0 60%); }
 .ending.lost img { width: min(max(80vw, 620px), 122dvh); filter: brightness(1.2); animation: sink 9s ease-out both; }
@@ -155,8 +155,8 @@ main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-a
 .leave { position: absolute; z-index: 1; top: 10px; left: 12px; }
 .hint { position: absolute; bottom: 12px; left: 0; right: 0; padding: 0 16px; color: #d8cfcf; font-size: 13px; text-align: center; text-shadow: 0 1px 3px #000; pointer-events: none; transition: opacity 1s; }
 .hint.gone { opacity: 0; }
-/* Below the compass and the line of the mission, where no thumb is */
-.touch .hint { top: 136px; bottom: auto; font-weight: 600; }
+/* Below what is at the top, where no thumb is */
+.touch .hint { top: 150px; bottom: auto; font-weight: 600; }
 
 /* The thumb controls: a stick that jumps to the finger, and one button for what is near. Only for fingers. */
 main:not(.touch) :is(.stick, .pad) { display: none; }
@@ -176,120 +176,34 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 /* On its side, there is no room above it */
 @media (max-height: 480px) { .pad { bottom: 40px; } .pad.away { right: 138px; bottom: 40px; } .pad.away:has(+ .use.gone) { right: 14px; } .pad.again { right: 224px; bottom: 40px; } .stick { translate: 92px calc(100dvh - 104px); } }
 
-/* The mission: what to do, large at the start, and then only the cores in a corner */
-.brief { position: absolute; top: 16%; left: 0; right: 0; padding: 56px 16px; background: linear-gradient(#0000, #050507d8 30% 70%, #0000); text-align: center; pointer-events: none; text-shadow: 0 2px 0 #000, 0 0 24px #000, 0 0 60px #000; transition: opacity .8s; }
-.brief b { display: block; color: var(--bone); font-size: clamp(34px, 7vw, 84px); text-wrap: balance; }
-.brief span { display: block; margin-top: 12px; color: var(--blast); font-size: clamp(15px, 1.8vw, 20px); font-weight: 600; }
-.brief.gone { opacity: 0; }
-.cores { position: absolute; top: 12px; right: 14px; display: flex; gap: 9px; pointer-events: none; }
-.cores i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#ffb066 calc(var(--full) * 1turn), #0b0c0f 0); box-shadow: inset 0 0 0 2px #6b6f78; }
-.cores i.full { background: radial-gradient(#ffe2b8, #ff6a2c 55%, #a3182c); box-shadow: 0 0 14px #ff6a2c; }
-/* Below the compass, in the middle, where everyone sees it */
-.now { position: absolute; top: 96px; left: 50%; translate: -50%; width: max-content; max-width: 92vw; padding: 3px 12px; background: linear-gradient(90deg, #d9431f calc(var(--full, 0) * 100%), #0000 0), #0b0c0fd0; font-size: 15px; font-weight: 600; pointer-events: none; }
-.now:empty { display: none; }
-/* Who is after us, for everyone on board. It is between the buttons and the cores, and below the compass for who steers */
-.threat { position: absolute; top: 8px; left: 50%; translate: -50%; width: min(440px, 100vw - 230px); pointer-events: none; transition: opacity .8s, transform .5s cubic-bezier(.2, .8, .3, 1.1); }
-.threat p { color: var(--bone); font: 21px/1.3 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
+/* At the top, for everyone: the time, what the ship still takes, and who is after us */
+.top { position: absolute; top: 8px; left: 50%; translate: -50%; display: grid; gap: 5px; width: min(440px, 100vw - 190px); pointer-events: none; }
+.top > b { font: 400 26px/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+.top > b.late { color: var(--blast); }
+/* The whole run, with a mark for each of the large ones */
+.line { position: relative; height: 3px; background: #3a3d47; }
+.line i { position: absolute; inset: 0 auto 0 0; background: var(--bone); }
+.line s { position: absolute; top: 50%; width: 9px; height: 9px; translate: -50% -50%; rotate: 45deg; background: #0b0c0f; box-shadow: inset 0 0 0 1.5px var(--bone); }
+.line s.past { background: var(--bone); }
+.line s.soon { background: var(--bright); box-shadow: 0 0 10px var(--bright); animation: soon .5s infinite alternate; }
+@keyframes soon { to { opacity: .35; } }
+.health { position: relative; height: 18px; margin-top: 3px; background: #0b0c0fe0; box-shadow: 0 0 0 1.5px #6b6f78, 0 2px 10px #000; }
+.health :is(i, em) { position: absolute; inset: 3px auto 3px 3px; max-width: calc(100% - 6px); }
+.health i { background: linear-gradient(#fff, #d8d0c2 45%, #a79f92); }
+.health em { background: var(--hot); transition: width .7s .25s; }
+.health.low i { background: linear-gradient(var(--bright), var(--red)); }
+.health.hit { animation: hit .3s; }
+@keyframes hit { from { transform: translateY(4px); box-shadow: 0 0 0 1.5px var(--hottest), 0 0 22px var(--hot); } }
+.threat { margin-top: 3px; transition: opacity .6s; }
+.threat p { color: var(--bone); font: 17px/1.3 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
+.threat p b { font-weight: 400; }
 .threat small { margin-left: 8px; color: var(--quiet); font: 600 11px "IBM Plex Mono", monospace; letter-spacing: 0; }
-.threat div { height: 12px; padding: 2px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; }
+.threat div { height: 9px; padding: 2px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; }
 .threat i { display: block; height: 100%; background: linear-gradient(var(--bright), var(--red)); transition: width .2s; }
-.threat.gone { opacity: 0; transform: translateY(-56px); }
-.steers .threat { top: 90px; }
-.steers:has(.threat:not(.gone)) .now { top: 142px; }
+.threat.gone { height: 0; margin: 0; overflow: hidden; opacity: 0; }
+/* The button for the map */
+main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
+.map[aria-pressed="true"] { background: var(--pale); }
+@media (max-width: 480px) { .top { width: calc(100vw - 176px); } main > :is(.map, .leave) { padding: 6px 12px; } }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
-
-/* The console in the workshop: the ship from above with its guns, and what can be built into the one that is chosen */
-.workshop { position: absolute; z-index: 1; top: 50%; left: 50%; translate: -50% -50%; grid-template-columns: 1.15fr 1fr; gap: 20px; width: min(920px, 100vw - 24px); padding: 18px 20px 20px; transition: opacity .15s, scale .15s; }
-.workshop.gone { visibility: hidden; opacity: 0; scale: .98; pointer-events: none; }
-.workshop > div { display: grid; align-content: start; gap: 10px; min-width: 0; }
-.workshop header { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
-.workshop h2 { font: 26px/1 Anton, Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
-.crates { display: flex; align-items: center; gap: 6px; color: var(--bone); font-weight: 600; }
-.crates i, .buy i { flex: none; width: 20px; height: 20px; background: linear-gradient(var(--hot) 0 0) 50% / 10px 2px no-repeat, #2b2e36; box-shadow: inset 0 0 0 3px var(--bone); }
-/* Screens are dark and pale, and so is this one */
-.chart { position: relative; background: url(ship.webp) no-repeat; box-shadow: inset 0 0 0 1px #3a3d47; background-color: #06080b; }
-.spot { --corner: 0px; position: absolute; display: grid; place-items: center; width: 46px; height: 46px; min-height: 0; padding: 0; background: none; clip-path: none; translate: -50% -50%; }
-.spot::before { inset: 0; clip-path: none; background: #0b0e13b0; box-shadow: inset 0 0 0 1px #6b7486; }
-.spot.chosen::before { background: #16304090; box-shadow: inset 0 0 0 2px var(--pale), 0 0 14px #7fc0ff80; }
-.spot:active:not(:disabled) { translate: -50% -50%; }
-.spot svg { width: 26px; fill: none; stroke: var(--bone); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-/* A gun points right in its picture, which has a lot of room around it. */
-.gun { display: block; aspect-ratio: 672 / 304; background-repeat: no-repeat; filter: brightness(1.7) contrast(1.05); }
-.spot .gun { --wide: 92px; position: absolute; top: 50%; left: 50%; width: var(--wide); margin: calc(var(--wide) * -.226) calc(var(--wide) * -.5); translate: 0 5px; rotate: -90deg; pointer-events: none; }
-.spot.lower .gun { translate: 0 -5px; rotate: 90deg; }
-.spot b { position: absolute; right: 3px; bottom: 1px; color: var(--hottest); font-size: 12px; line-height: 1.2; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-.spot.lower b { top: 1px; bottom: auto; }
-.makes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.make { --corner: 8px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 6px 2px 8px; overflow: hidden; }
-.make .gun { width: 112px; margin: 0 calc(50% - 64px); }
-.make b { color: var(--quiet); font-size: 13px; line-height: 1.2; white-space: nowrap; }
-.make.fitted::before { background: linear-gradient(0deg, var(--hot) 3px, #0000 0), var(--plate); }
-.make.fitted b { color: var(--ink); }
-.make.chosen, .bar.chosen { background: var(--pale); }
-.make.chosen::before, .bar.chosen::before { inset: 2px; }
-.about { min-height: 1.6em; color: #c9ccd4; font-size: 13px; text-align: center; }
-.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin: 0; background: #3a3d47; box-shadow: 0 0 0 1px #3a3d47; }
-.facts div { padding: 7px 10px 8px; background: #0b0d11; }
-.facts dt { color: var(--quiet); font-size: 12px; line-height: 1.3; }
-.facts dd { margin: 0; font: 21px/1.2 Anton, Impact, sans-serif; letter-spacing: .02em; white-space: nowrap; }
-.facts b { font-weight: 400; }
-.facts em { color: var(--hottest); font-style: normal; }
-.facts em::before { content: "›"; margin: 0 6px; color: var(--quiet); }
-.facts em.less { color: var(--bright); }
-.bars { display: grid; gap: 6px; }
-.bar { --corner: 8px; display: grid; grid-template-columns: 26px 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 12px; row-gap: 5px; width: 100%; min-height: 58px; padding: 7px 14px; text-align: left; }
-.bar svg { grid-row: 1 / 3; width: 26px; fill: none; stroke: var(--bone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.bar b { font-size: 15px; line-height: 1.2; }
-.bar span { font-size: 15px; line-height: 1.2; text-align: right; white-space: nowrap; }
-.bar .pips { grid-area: 2 / 2; display: flex; gap: 4px; }
-.bar .now-is { grid-area: 1 / 3; }
-.bar .next-is { grid-area: 2 / 3; min-height: 1.2em; color: var(--hottest); }
-.bar i { width: 30px; height: 8px; background: #08090b; box-shadow: inset 0 0 0 1px #4b4f5b; }
-.bar i.full { background: linear-gradient(var(--hottest), var(--hot)); box-shadow: 0 0 8px #ff4a2690; }
-.bar i.next { box-shadow: inset 0 0 0 1.5px var(--bone); }
-.buy { --fill: linear-gradient(170deg, #ff6a3c, #d9361a); display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; }
-.buy:disabled { --fill: var(--plate); }
-.buy kbd { padding: 0 8px; background: #0006; font: inherit; }
-/* Where there are thumbs, it leaves them room, and their button builds. */
-.touch .buy { display: none; }
-@media (max-width: 760px) {
-  .workshop { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
-  .workshop > div { gap: 6px; }
-  .spot { width: 44px; height: 44px; }
-  .spot .gun { --wide: 78px; }
-  .make { padding: 4px 2px 6px; }
-  .make .gun { width: 92px; margin: 0 calc(50% - 53px); }
-  .make b { font-size: 12px; }
-  .facts div { padding: 4px 8px 5px; }
-  .facts dd { font-size: 18px; }
-  .facts em::before { margin: 0 3px; }
-  .about { display: none; }
-  .bars { gap: 5px; }
-  .bar { min-height: 46px; padding: 3px 12px; row-gap: 2px; }
-}
-.touch .workshop { top: 60px; translate: -50% 0; }
-/* On a phone, the speaker lies over its corner, and Leave would be under it. */
-@media (max-width: 760px) and (min-height: 481px) { .touch .workshop header { padding-left: 46px; } }
-@media (max-height: 740px) { .touch:has(.workshop:not(.gone)) .pad { bottom: 40px; } .touch:has(.workshop:not(.gone)) .pad.away { right: 138px; bottom: 40px; } }
-@media (max-height: 480px) {
-  .workshop, .touch .workshop { top: 6px; translate: -50% 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; width: min(620px, 100vw - 290px); padding: 8px 10px 10px; }
-  .workshop > div { gap: 5px; }
-  .workshop h2 { font-size: 20px; }
-  .workshop header { min-height: 24px; }
-  .crates i { width: 16px; height: 16px; }
-  .spot { width: 36px; height: 40px; }
-  .spot .gun { --wide: 62px; }
-  .makes { grid-template-columns: 1fr 1fr; }
-  .make { padding: 2px 2px 4px; }
-  .make .gun { width: 88px; }
-  .about { display: none; }
-  .facts div { padding: 3px 6px 4px; }
-  .facts dt { font-size: 11px; white-space: nowrap; }
-  .facts dd { font-size: 16px; }
-  .facts em::before { margin: 0 2px; }
-  .bars { gap: 4px; }
-  .bar { min-height: 44px; padding: 3px 10px; column-gap: 8px; row-gap: 2px; }
-  .bar b, .bar span { font-size: 13px; }
-  .bar i { width: 22px; }
-}

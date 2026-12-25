@@ -1,4 +1,4 @@
-// Fires on board. How they grow and spread is in `live/battle.blood`, and here is only how they look. As in the flames of our engines, it is puffs that fly again and again, whitest where they come from.
+// Fires on board. How they grow and spread is in `live/fire.blood`, and here is only how they look. As in the flames of our engines, it is puffs that fly again and again, whitest where they come from.
 
 import { el } from "./kit.js";
 
@@ -63,6 +63,9 @@ export const [soot, cracks] = [
     return [0.95, 0.16 + 0.26 * hot, 0.06, 0.75 * smooth(0, 1, line) * smooth(0.35, 0.8, hot) * smooth(0, 0.6, 0.8 - far)];
   }),
 ];
+
+/** The numbers of the fires, in the order of `put_fires` in Blood. */
+export const readFires = (next) => Array.from({ length: next() }, () => ({ x: next(), y: next(), size: next() }));
 
 export function fires(c) {
   /** Each fire as it is drawn, also for a while after it is out: `{ x, y, size, black, own, age, foamed }`. `black` is how large it has been, and `age` how many seconds it is out. */

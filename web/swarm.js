@@ -1,66 +1,56 @@
-// The swarms of small ones, and the salvage that they sit around. What they do is in `live/swarm.blood`.
+// The small ones. What they do is in `live/swarm.blood`.
+//
+// A new kind is one more line in `BREEDS`, in the order of `Breed` in live/swarm.blood.
 
-const load = (src) => Object.assign(new Image(), { src });
-/** From straight above, with the front to the right: `art/npcs` makes them. So many pixels for a unit as large as they are here, and the pixel that they turn around.
+import { glows } from "./fire.js";
+import { load, turn } from "./paint.js";
+
+/** From straight above, with the front to the right: `art/npcs` makes them. So many pixels for a unit as large as they are here, the pixel that they turn around, and where their eyes are. `fed` lies over it while one digests.
  * They are as large as `SMALL_REACH` in live/swarm.blood, with their legs a bit further out. */
-const TICK = { picture: load("foe-tick.webp"), fed: load("foe-tick-fed.webp"), scale: 64, origin: [195.1, 214], eyes: [1.6, 0] }, MINE = { picture: load("foe-mine.webp"), scale: 72, origin: [210, 210] };
-const SALVAGE = { picture: load("salvage.webp"), scale: 20, origin: [163, 130.5], light: [-2.4, 0] };
-const turn = (from, to, part) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
+const BREEDS = [{ picture: load("foe-tick.webp"), fed: load("foe-tick-fed.webp"), scale: 64, origin: [195.1, 214], eyes: [1.6, 0] }];
 
-export function swarm(c) {
+/** The numbers of the small ones, in the order of `put_swarm` in Blood. `hull` is how much of it is left, up to 1. */
+export const readSwarm = (next) => Array.from({ length: next() }, () => ({ id: next(), breed: next(), x: next(), y: next(), vx: next(), vy: next(), hull: next(), isDigesting: next() === 1 }));
+
+/** `view` is what `hold.js` says about the screen. */
+export function swarm(view) {
+  const { c } = view;
   /** For each of them, which way it looks. */
   const looks = new Map();
   let last = 0;
-
-  function show({ scale, origin }, picture, alpha = 1) {
-    if (!picture.naturalWidth || alpha <= 0) return;
-    c.globalAlpha = alpha;
-    c.drawImage(picture, -origin[0] / scale, -origin[1] / scale, picture.naturalWidth / scale, picture.naturalHeight / scale);
-    c.globalAlpha = 1;
-  }
-
-  function glow(x, y, reach, colors) {
-    const light = c.createRadialGradient(x, y, 0, x, y, reach);
-    colors.forEach((color, i) => light.addColorStop(i / (colors.length - 1), color));
-    c.fillStyle = light;
-    c.fillRect(x - reach, y - reach, reach * 2, reach * 2);
-  }
+  /** A soft light, which is a picture, because there can be many of them. */
+  const glow = (picture, x, y, reach, strong) => {
+    c.globalAlpha = strong;
+    c.drawImage(picture, x - reach, y - reach, reach * 2, reach * 2);
+  };
 
   return {
-    /** All of them, on our deck. `salvage` is where on it theirs is. */
-    draw({ swarm, nest, nests, isRoused }, salvage, now) {
-      const part = 1 - Math.exp(-9 * Math.min(0.1, (now - last) / 1000)), isTick = nests[nest]?.flock === "ticks";
+    /** All of them, on our deck. */
+    draw({ swarm }, now) {
+      const part = 1 - Math.exp(-9 * Math.min(0.1, (now - last) / 1000)), far = view.scale < 4 ? 1.35 : 1;
       last = now;
-      for (const id of looks.keys()) if (!swarm.some((one) => one.id === id)) looks.delete(id);
-      for (const { id, x, y, vx, vy, does } of swarm) {
-        // They look where they fly, and at the warmth while they sit around it. Mines have no front, and turn slowly.
-        const to = !isTick ? now / 1400 + id : isRoused ? Math.atan2(vy, vx) : Math.atan2(salvage.y - y, salvage.x - x);
-        const look = looks.has(id) && isTick ? turn(looks.get(id), to, part) : to;
+      const here = new Set(swarm.map(({ id }) => id));
+      for (const id of looks.keys()) if (!here.has(id)) looks.delete(id);
+      for (const { id, breed, x, y, vx, vy, isDigesting } of swarm) {
+        // They look where they fly.
+        const to = Math.atan2(vy, vx), look = looks.has(id) ? turn(looks.get(id), to, part) : to, { picture, fed, scale, origin, eyes } = BREEDS[breed];
         looks.set(id, look);
+        const [px, py] = view.onScreen(x, y);
+        if (px < -40 || py < -40 || px > view.width + 40 || py > view.height + 40) continue;
         c.save();
         c.translate(x, y);
-        // One that comes at the hull blinks, because it is the one to shoot.
-        if (!isTick && does === "dive" && now % 300 < 170) glow(0, 0, 5.5, ["#ff6a2cb0", "#ff4a2640", "#ff4a2600"]);
         c.rotate(look);
+        // On a small screen, a bit larger than they are, or one would hardly see them
+        c.scale(far, far);
         // Their eyes, so that one sees them in the dark, or what they have drunk
-        if (!isTick) glow(0, 0, 2.6, ["#bfe9ff50", "#7fc0ff18", "#7fc0ff00"]);
-        else if (does !== "digest") glow(...TICK.eyes, 3.4, ["#bfe9ff60", "#7fc0ff1c", "#7fc0ff00"]);
+        if (!isDigesting) glow(glows.pale, ...eyes, 3.6, 0.48);
+        c.globalAlpha = 1;
         c.imageSmoothingQuality = "high";
-        show(isTick ? TICK : MINE, isTick ? TICK.picture : MINE.picture);
-        if (isTick && does === "digest") {
-          show(TICK, TICK.fed);
-          glow(-0.5, 0, 3.4, ["#ff6a2c80", "#ff4a2628", "#ff4a2600"]);
-        }
+        for (const one of isDigesting ? [picture, fed] : [picture]) if (one.naturalWidth) c.drawImage(one, -origin[0] / scale, -origin[1] / scale, one.naturalWidth / scale, one.naturalHeight / scale);
+        if (isDigesting) glow(glows.yellow, -0.5, 0, 3.4, 0.5);
         c.restore();
       }
-    },
-    /** Salvage, around 0, 0 in space, with the one warm light that says that there is something to get, as long as it is there. */
-    drawSalvage({ x, isCleared }, isBurnt, now) {
-      c.save();
-      c.rotate(x);
-      show(SALVAGE, SALVAGE.picture, isCleared ? 0.45 : 1);
-      if (!isCleared && !isBurnt) glow(...SALVAGE.light, 8 + Math.sin(now / 400), ["#ffe2b8", "#ff6a2c70", "#d9431f00"]);
-      c.restore();
+      c.globalAlpha = 1;
     },
   };
 }
