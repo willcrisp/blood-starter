@@ -8,7 +8,7 @@
 //
 // What happens in a room, and how pages stay together, is in the `live` folder, in Blood. This file only moves bytes, and gives each area its part of the numbers to read.
 
-import { readBosses } from "./bosses.js";
+import { readBosses, readPlaces } from "./bosses.js";
 import { readVote } from "./cards.js";
 import { readCrates } from "./crates.js";
 import { readFires } from "./fire.js";
@@ -117,7 +117,7 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, shells, swarm, scrap, level, part, scraps, bosses, fires, made, opened, vote, waves, score }`. `over` counts the moments since the end, `still` is for how many more
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, shells, swarm, scrap, level, part, scraps, bosses, places, fires, made, opened, vote, waves, score }`. `over` counts the moments since the end, `still` is for how many more
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. The rest is in the files that read it. */
   space = null;
 
@@ -135,7 +135,7 @@ class Room {
       // `steps` is how far each upgrade is, in the order of `UPGRADES` in web/upgrades.js.
       fit: { steps: Array.from({ length: 17 }, next), up: next(), mostHull: next(), dash: next(), charge: next(), isBurnt: next() === 1 },
       ...readGuns(next),
-      shells: readShells(next), swarm: readSwarm(next), ...readScrap(next), bosses: readBosses(next), fires: readFires(next),
+      shells: readShells(next), swarm: readSwarm(next), ...readScrap(next), bosses: readBosses(next), places: readPlaces(next), fires: readFires(next),
       ...readCrates(next),
       vote: readVote(next), waves: next(),
       score: { kills: next(), bosses: next(), lost: next() },

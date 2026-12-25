@@ -1,16 +1,17 @@
 /// Everything that flies and hits: rounds of our Gatlings, shells of our cannon, and what the large ones throw at us.
 namespace live
 
-/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. `by` is who shot it, which pages don't hear. Theirs takes `hurts` from our hull, and sets it on fire if it `is_big`, as those of skiffs do. It is gone after `left` moments if it doesn't hit.
+/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. `by` is who shot it, which pages don't hear. Theirs takes `hurts` from our hull, and an `is_fiery` one often starts a fire. One of theirs that `is_big`, as those of skiffs, always does. It is gone after `left` moments if it doesn't hit.
 @derive(Copy, std.Json)
-pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool, pub by: u64 = 0 }
+pub struct Shell { pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool, pub is_fiery: bool = false, pub by: u64 = 0 }
 
 /// At most so many at once. It is sent in one byte.
 const SHELLS: u64 = 250
 /// Moments that theirs still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
 const FLIES_ON: u64 = 20
-/// One hit in so many starts a fire (`Space.ignite`).
+/// One hit in so many starts a fire (`Space.ignite`), and more of the fiery ones.
 const FIERY: u64 = 3
+const FIERIER: u64 = 2
 /// How much of its speed a shell that hits gives to our ship, and a round to a large one.
 const HIT: f64 = 0.04
 const ROUND_HIT: f64 = 0.004
@@ -18,7 +19,7 @@ const ROUND_HIT: f64 = 0.004
 pub fn Space.throw(mut s: Space, x: f64, y: f64, vx: f64, vy: f64, left: u64, is_ours: bool, hurts: u64, is_big: bool) {
     s.shots += 1
     if s.shells.len() >= SHELLS { return }
-    s.shells.push(Shell { id: s.shots % 65_536, x, y, vx, vy, left: std.num.min(left, 250), is_ours, hurts, is_big, by: s.score.hand })
+    s.shells.push(Shell { id: s.shots % 65_536, x, y, vx, vy, left: std.num.min(left, 250), is_ours, hurts, is_big, is_fiery: false, by: s.score.hand })
 }
 
 /// Someone throws a shell at a place in space that goes along with our ship, so fast as seen from there.
@@ -52,7 +53,7 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
         } else if is_in_hull(at) {
             s.shells[i].left = 0
             let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
-            s.land(behind_hull(at), v, one.hurts, one.is_big)
+            s.land(behind_hull(at), v, one.hurts, if one.is_big { 1 } else if one.is_fiery { FIERIER } else { FIERY })
         }
     }
     s.shells.retain { one => one.left > 0 }
@@ -66,23 +67,13 @@ priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
     }
     for k in 0..s.bosses.len() {
         let b = s.bosses[k]
-        if !b.is_there() { continue }
-        let build = build_of(b.kind)
-        let at = turned(one.x - b.x, one.y - b.y, -b.angle)
-        let is_hot = (at.x - build.heat.x) * (at.x - build.heat.x) + (at.y - build.heat.y) * (at.y - build.heat.y) < build.hot * build.hot
-        let along = (at.x - build.mid) / build.long
-        if !is_hot && along * along + (at.y / build.deep) * (at.y / build.deep) > 1.0 { continue }
-        // One that is on its way to the warm spot goes on to there, over the plates. So it can be hit from both sides.
-        let v = turned(one.vx - b.vx, one.vy - b.vy, -b.angle)
-        let gx = build.heat.x - at.x
-        let gy = build.heat.y - at.y
-        let ahead = (gx * v.x + gy * v.y) / (v.x * v.x + v.y * v.y)
-        let missed = (gx * v.y - gy * v.x).abs() / (v.x * v.x + v.y * v.y).sqrt()
-        if !one.is_big && !is_hot && ahead > 0.0 && missed < build.hot { continue }
+        let how = b.struck(one.x, one.y, one.vx, one.vy, one.is_big)
+        if how == .Miss || how == .Passing { continue }
         if one.is_big {
             s.blow(one.x, one.y, one.hurts)
-            s.wound(k, one.hurts)
-        } else { s.wound(k, if is_hot { one.hurts } else { (one.hurts + ARMOR - 1) / ARMOR }) }
+            let more = if how == .Warm { s.choke(k) } else { 1 }
+            s.wound_at(k, one.x, one.y, one.hurts * more)
+        } else { s.wound_at(k, one.x, one.y, if how == .Warm { one.hurts } else { (one.hurts + ARMOR - 1) / ARMOR }) }
         s.bosses[k].vx += (one.vx - b.vx) * ROUND_HIT
         s.bosses[k].vy += (one.vy - b.vy) * ROUND_HIT
         return true
@@ -91,10 +82,10 @@ priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
 }
 
 /// One of theirs goes off on the hull, next to a place on the deck. Nothing comes through but, now and then, fire.
-priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64, is_hot: bool) {
+priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64, fiery: u64) {
     s.harm(hurts)
     s.shove(v.x * HIT, v.y * HIT)
-    if !is_hot && pick(s.seed + s.time, 90, FIERY) > 0 { return }
+    if pick(s.seed + s.time, 90, fiery) > 0 { return }
     s.ignite(inside)
 }
 
@@ -114,7 +105,7 @@ priv fn push_shells(mut out: std.bytes.Bytes, s: Space) {
         push_nn(mut out, one.id)
         for x in [one.x, one.y, one.vx, one.vy] { push_exact(mut out, x) }
         push_n(mut out, one.left)
-        push_n(mut out, (if one.is_ours { 1 } else { 0 }) + (if one.is_big { 2 } else { 0 }))
+        push_n(mut out, (if one.is_ours { 1 } else { 0 }) + (if one.is_big { 2 } else { 0 }) + (if one.is_fiery { 4 } else { 0 }))
         push_nn(mut out, one.hurts)
     }
 }
@@ -129,7 +120,7 @@ priv fn read_shells(bytes: [u8], mut at: u64, mut s: Space) {
         let vy = read_exact(bytes, mut at)
         let left = read_n(bytes, mut at)
         let is = read_n(bytes, mut at)
-        s.shells.push(Shell { id, x, y, vx, vy, left, is_ours: is % 2 == 1, hurts: read_nn(bytes, mut at), is_big: is / 2 % 2 == 1 })
+        s.shells.push(Shell { id, x, y, vx, vy, left, is_ours: is % 2 == 1, hurts: read_nn(bytes, mut at), is_big: is / 2 % 2 == 1, is_fiery: is / 4 % 2 == 1 })
     }
 }
 

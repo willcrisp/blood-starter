@@ -70,6 +70,10 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
 priv fn Space.fits(mut s: Space) -> bool {
     if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
     if s.swarm.len() > SMALLS || s.scraps.len() > SCRAPS || s.fit.level > LEVELS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
+    for b in s.bosses {
+        for x in [b.x, b.y, b.vx, b.vy, b.angle, b.way, b.ring, b.home.x, b.home.y] { if !is_sound(x) { return false } }
+        if b.act > 2 || b.left > 65_535 || b.place > PLACES_AROUND || b.kind == .Leviathan && b.ring < 1.0 { return false }
+    }
     for i in 0..UPGRADES { if s.fit.steps[i] > most_steps(i) { return false } }
     if s.fit.up > 255 || s.fit.charge > CHARGE || s.fit.dash > DASH_LOAD || s.waves > 255 || s.still > VOTING + READY || !s.vote.fits() { return false }
     for gun in s.guns { if !is_sound(gun.aim) || gun.steps[0] > STEPS || gun.steps[1] > STEPS || gun.steps[2] > STEPS { return false } }

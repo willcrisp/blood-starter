@@ -260,6 +260,7 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .threat small { margin-left: 8px; color: var(--quiet); font: 600 11px "IBM Plex Mono", monospace; letter-spacing: 0; }
 .threat div { height: 9px; padding: 2px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; }
 .threat i { display: block; height: 100%; background: linear-gradient(var(--bright), var(--red)); transition: width .2s; }
+.threat em { display: block; color: var(--hottest); font: 15px/1.5 Anton, Impact, sans-serif; letter-spacing: .05em; text-align: center; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
 .threat.gone { height: 0; margin: 0; overflow: hidden; opacity: 0; }
 /* The button for the map */
 main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
