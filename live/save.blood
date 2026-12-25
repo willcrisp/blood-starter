@@ -69,7 +69,7 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
 /// Whether this version can go on with it.
 priv fn Space.fits(mut s: Space) -> bool {
     if s.seed > 65_535 || s.guns.len() != GUNNERS.len() || s.hull > s.fit.most_hull() || s.cannon.shots > CANNON_SHOTS || s.cannon.load > CANNON_LOAD { return false }
-    if s.swarm.len() > SMALLS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
+    if s.swarm.len() > SMALLS || s.scraps.len() > SCRAPS || s.fit.level > LEVELS || s.bosses.len() > BOSSES || s.shells.len() > SHELLS || s.fires.len() > FIRES || !is_sound(s.cannon.aim) { return false }
     for b in s.bosses {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.way, b.ring, b.home.x, b.home.y] { if !is_sound(x) { return false } }
         if b.act > 2 || b.left > 65_535 || b.place > PLACES_AROUND || b.kind == .Leviathan && b.ring < 1.0 { return false }
@@ -106,13 +106,13 @@ impl std.Json for Gun {
 
 /// How good the ship is, as it is saved. What is new in a later version is at 0.
 @derive(std.Json)
-priv struct SavedFit { steps: Vec<u64>, up: u64, charge: u64, dash: u64 = 0, sipped: u64 = 0, is_burnt: bool = false }
+priv struct SavedFit { steps: Vec<u64>, up: u64, charge: u64, dash: u64 = 0, sipped: u64 = 0, is_burnt: bool = false, level: u64 = 0 }
 
 impl std.Json for Fit {
     fn to_json(x: Fit, mut out: [u8], mut at: u64) {
         let steps: Vec<u64> = []
         for i in 0..UPGRADES { steps.push(x.steps[i]) }
-        std.Json.to_json(SavedFit { steps: move steps, up: x.up, charge: x.charge, dash: x.dash, sipped: x.sipped, is_burnt: x.is_burnt }, mut out, mut at)
+        std.Json.to_json(SavedFit { steps: move steps, up: x.up, charge: x.charge, dash: x.dash, sipped: x.sipped, is_burnt: x.is_burnt, level: x.level }, mut out, mut at)
     }
     fn from_json(bytes: [u8], mut at: u64) -> Fit fails { std.json.Bad } { std.Json.from_json_at(bytes, mut at, 0)? }
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Fit fails { std.json.Bad } {
@@ -124,6 +124,7 @@ impl std.Json for Fit {
         fit.dash = one.dash
         fit.sipped = one.sipped
         fit.is_burnt = one.is_burnt
+        fit.level = one.level
         fit
     }
     fn absent() -> Fit fails { std.json.Bad } { fail std.json.Bad { at: 0, field: .None, expected: "how good the ship is", found: std.json.Token.Open } }
