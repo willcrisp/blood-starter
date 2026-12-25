@@ -192,6 +192,9 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .health i { background: linear-gradient(#fff, #d8d0c2 45%, #a79f92); }
 .health em { background: var(--hot); transition: width .7s .25s; }
 .health.low i { background: linear-gradient(var(--bright), var(--red)); }
+.health i::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 26px; max-width: 100%; opacity: 0; transition: opacity .3s; }
+.health.burning i::after { background: linear-gradient(90deg, transparent, var(--hot)); opacity: 1; animation: soon .45s infinite alternate; }
+.health.mending i::after { background: linear-gradient(90deg, transparent, #fff 70%); box-shadow: 3px 0 12px var(--hottest); opacity: 1; animation: none; }
 .health.hit { animation: hit .3s; }
 @keyframes hit { from { transform: translateY(4px); box-shadow: 0 0 0 1.5px var(--hottest), 0 0 22px var(--hot); } }
 .threat { margin-top: 3px; transition: opacity .6s; }

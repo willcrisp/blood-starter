@@ -7,7 +7,7 @@ A small, clean start for apps and games that several people are in at the same t
 
 **Outside,** there is no top speed: the ship gets faster while the engines burn, flies on when they don't, and turns quickly enough to dodge. The storm around it eats the hull. A swarm comes all the time, larger every minute, and at 5, 10, 15, 20 and 25 minutes someone large. Beating the last one, the leviathan, wins the run. The one bar at the top is what the ship still takes, and at 0 the run is lost.
 
-**The ship gets better during a run.** Beaten bosses leave crates, which come in through the airlock. Someone carries each to where it should help: the engine room for the ship, the workstation for the guns, or the helm for the crew. Shells start fires now and then, which burn away the hull until someone comes with an extinguisher.
+**The ship gets better during a run.** Beaten bosses leave crates, which come in through the airlock. Someone carries each to where it should help: the engine room for the ship, the workstation for the guns, or the helm for the crew. Shells start fires now and then, which burn away the hull, spread slowly, and keep everyone from a gun or the helm that burns, until someone comes with an extinguisher. Those fill up again in their rack.
 
 This is being built: [docs/survival.md](docs/survival.md) says what is there and what isn't yet.
 
