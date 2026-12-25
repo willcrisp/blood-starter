@@ -117,14 +117,6 @@ Only an image that passed the tests is ever published from `main`, so a red chec
 
 To go back, put an older image in `compose.yaml`. Each one is also published under the full id of its commit: `ghcr.io/OWNER/REPO:COMMIT`.
 
-## Trying a branch next to it
-
-`check.yml` also publishes the branch with the survival game, as `blood-starter:survival`. `compose.survival.yaml` runs that at an address of its own, with its own runs. The game that is live stays as it is.
-
-1. In Arcane, make a new project called `survival`, and paste `compose.survival.yaml` in.
-2. In its `.env`, write `SURVIVAL_DOMAIN=survival.example.com`, and save.
-3. Press **Up**. To stop it for good, press Down.
-
 ## When it doesn't work
 
 | What you see | What it is |

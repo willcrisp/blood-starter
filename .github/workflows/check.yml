@@ -1,6 +1,5 @@
 # Every push gets the quick tests. On main, the image is then published to GHCR, from where it goes live. The tests with real browsers take
 # minutes, so they only run when somebody starts them: full-test.yml.
-# The branch with the survival game is published too, as `survival` and never as `latest`, so that it can be tried next to the game that is live (compose.survival.yaml).
 name: Check
 
 on:
@@ -26,9 +25,7 @@ jobs:
 
   image:
     needs: quick
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-srwuol'
-    env:
-      TAG: ${{ github.ref == 'refs/heads/main' && 'latest' || 'survival' }}
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -40,16 +37,16 @@ jobs:
         with:
           context: .
           load: true
-          tags: ghcr.io/${{ github.repository }}:${{ env.TAG }}
+          tags: ghcr.io/${{ github.repository }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Try the image
-        run: tests/image.sh ghcr.io/${{ github.repository }}:${{ env.TAG }}
+        run: tests/image.sh ghcr.io/${{ github.repository }}:latest
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - run: |
-          docker tag ghcr.io/${{ github.repository }}:${{ env.TAG }} ghcr.io/${{ github.repository }}:${{ github.sha }}
+          docker tag ghcr.io/${{ github.repository }}:latest ghcr.io/${{ github.repository }}:${{ github.sha }}
           docker push --all-tags ghcr.io/${{ github.repository }}
