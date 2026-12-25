@@ -56,7 +56,11 @@ pub fn Space.nearest_small(s: Space, x: f64, y: f64, reach: f64) -> Option<u64> 
 }
 
 /// Takes damage from one of them. It stays in the list until `sweep_swarm`, at the end of the moment, so no index changes before.
-pub fn Space.hurt(mut s: Space, i: u64, damage: u64) { s.swarm[i].hull -= std.num.min(s.swarm[i].hull, damage) }
+pub fn Space.hurt(mut s: Space, i: u64, damage: u64) {
+    if s.swarm[i].hull == 0 { return }
+    s.swarm[i].hull -= std.num.min(s.swarm[i].hull, damage)
+    if s.swarm[i].hull == 0 { s.credit(s.score.hand, .Kill, 1) }
+}
 
 /// Forgets those that are lost. Call it once in each moment, after everything that hurts them.
 pub fn Space.sweep_swarm(mut s: Space) {

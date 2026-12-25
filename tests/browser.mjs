@@ -933,9 +933,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([32, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([33, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [32, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [33, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

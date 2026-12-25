@@ -23,4 +23,10 @@ pub fn Space.is_shielded(mut s: Space) -> bool {
     true
 }
 
-pub fn Space.repair(mut s: Space) { if s.time % MENDS == 0 && worker_at(s.bodies, REPAIR) is .Some(_) { s.mend(1) } }
+pub fn Space.repair(mut s: Space) {
+    if s.time % MENDS != 0 { return }
+    let .Some(i) = worker_at(s.bodies, REPAIR) else { return }
+    let before = s.hull
+    s.mend(1)
+    s.credit(s.bodies[i].id, .Mend, s.hull - before)
+}
