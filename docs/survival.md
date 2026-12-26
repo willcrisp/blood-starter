@@ -66,7 +66,7 @@ The numbers come from scripted crews of three that played whole runs, as fast as
 
 - The small ones: `FEW`, `MORE`, `STEEPENS`, `DIGESTS`, `toughness` and `bite_at` in `live/swarm.blood`. Bites are what takes the most from the hull, so that is where to begin.
 - What we get: `FIRST`, `STEEPER` and `LEVEL_DAMAGE` in `live/scrap.blood`, and `GUARD_CRATES` in `live/bosses.blood`. Also `BOOST_EVERY`, and what power-ups give, in `live/boosts.blood`. With them, a scripted crew that flies through them won 13 of 32 runs, and 9 of 32 without.
-- Relics, in `live/relics.blood`: with one given at minute 3, which is sooner than anyone gets it, the crew won about half of its runs, and a third without. `FLAK` counts the most: twice as much, and it wins nearly all of them.
+- Relics, in `live/relics.blood`: with one given at minute 3, which is sooner than anyone gets it, the crew won 6 to 8 of 12 runs, and 4 without. With storm glass it won 3, as it never goes into the storm on purpose. `FLAK` counts the most: at 160 the scrap gun won 12 of 16, at 110 it wins 8, and 5 without a relic.
 - The large ones: `hull` in `build_of`, and `BOSS_HURTS`, `LANE_HURTS` and `BEAM_HURTS`.
 - On board: `MENDS` in `live/health.blood`, `BURNS_HULL` in `live/fire.blood`, `FIERY` and `SKIFF_FIERY` in `live/shells.blood`.
 
