@@ -26,5 +26,5 @@ pub fn Space.depth_in_storm(s: Space, x: f64, y: f64) -> f64 { (x * x + y * y).s
 pub fn Space.weather(mut s: Space, ship: Body) {
     let deep = s.depth_in_storm(ship.x, ship.y)
     // Storm glass keeps every other moment of it out, and so does a pilot with storm legs.
-    if deep > 0.0 && s.time % (s.glass() * (if s.fit.pilot[WORMHOLE] >= STORM_LEGS { 2 } else { 1 })) == 0 { s.harm(TEARS + (deep / DEEPER).to_u64()) }
+    if deep > 0.0 && s.time % (s.glass() * (if knows(s.fit.pilot[WORMHOLE], STORM_LEGS) { 2 } else { 1 })) == 0 { s.harm(TEARS + (deep / DEEPER).to_u64()) }
 }

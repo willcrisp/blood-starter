@@ -174,6 +174,8 @@ const PULSE_FIRST: u64 = 400
 const PULSE_READY: u64 = 60
 const PULSE_FLIES: u64 = 30
 const PULSE_STEP: f64 = 6.0
+/// For how many moments its own pulse stuns it when an engineer sends it back.
+const STUNNED: u64 = 100
 
 /// How long one of a kind gets ready for its big attack, and how long that goes on.
 priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (80, LANES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
@@ -328,7 +330,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             s.shoot_at_us(ship, mut b)
         } else if b.is_awake {
             // While the sentinel turns with its beam and the maw sucks, they only drift on.
-            let drifts = b.act > 0 && (b.kind == .Sentinel || b.kind == .Maw) || b.is_charging()
+            let drifts = b.act > 0 && (b.kind == .Sentinel || b.kind == .Maw) || b.is_charging() || b.woe.stun > 0
             if !drifts { b.fly(b.station(ship, s.time), Spot { x: ship.vx, y: ship.vy }, if b.is_timed { quick * std.num.max(far_from(ship, Spot { x: b.x, y: b.y }) / GETS_AWAY, 1.0) } else { BOSS_THRUST }) }
             if b.act > 0 && b.kind == .Sentinel {
                 if b.act == 1 { b.look(b.way.cos(), b.way.sin()) }
@@ -385,6 +387,7 @@ pub fn Boss.is_resting(b: Boss) -> bool { !b.is_awake && !b.is_timed && b.hull =
 
 /// Its big attack: it waits, gets ready, and then does it.
 priv fn Space.attack(mut s: Space, ship: Body, mut b: Boss) {
+    if b.woe.stun > 0 { return }
     if b.kind == .Nest { return s.let_out(ship, b) }
     let (ready, lasts) = lasts_of(b.kind)
     if b.act == 0 {
@@ -446,6 +449,13 @@ priv fn Space.pulse(mut s: Space, ship: Body, mut b: Boss) {
     if b.pulse >= PULSE_FLIES || b.is_spent || (PULSE_FLIES - b.pulse).to_f64() * PULSE_STEP < far { return }
     b.is_spent = true
     s.blackout()
+    // Whoever feeds it back stuns it: it only drifts for a while.
+    if knows(s.engineers(REACTOR), FEEDBACK) {
+        b.act = 0
+        b.left = std.num.max(b.left, STUNNED)
+        b.woe.stun = STUNNED
+        b.woe.shock = STUNNED
+    }
 }
 
 priv fn Space.broadside(mut s: Space, ship: Body, b: Boss) {
@@ -517,7 +527,7 @@ priv fn Space.suck(mut s: Space, ship: Body, mut b: Boss) {
     let to = turned(x / far, y / far, -ship.angle)
     if !is_in_hull(jaws) { return s.shove(to.x * SUCKS * MOMENT, to.y * SUCKS * MOMENT) }
     // It lets go of what it can't swallow.
-    s.harm(BITES)
+    s.harm(s.bowed(BITES))
     s.shove(-to.x * SPITS, -to.y * SPITS)
     b.act = 0
     b.left = RESTS
@@ -543,7 +553,7 @@ priv fn Space.coil(mut s: Space, ship: Body, mut b: Boss, quick: f64) {
     b.vy = v.y + swims.y
     // What touches it is pressed, and pushed back in.
     if !EDGES.any({ at => b.is_on(to_space(ship, at.x, at.y)) }) { return }
-    if s.time % PRESS_EVERY == 0 { s.harm(PRESSES) }
+    if s.time % PRESS_EVERY == 0 { s.harm(s.bowed(PRESSES)) }
     let now = b.middle()
     let x = now.x - ship.x
     let y = now.y - ship.y
@@ -574,7 +584,7 @@ pub fn Boss.is_on(b: Boss, at: Spot) -> bool {
 /// It shoots at one place on board after another, and counts on us going on as we do now, so it misses when we don't.
 priv fn Space.shoot_at_us(mut s: Space, ship: Body, mut b: Boss) {
     // Nobody does two things at once, and a nest has something better to throw.
-    if b.act > 0 || b.is_timed && b.kind == .Nest { return }
+    if b.act > 0 || b.woe.stun > 0 || b.is_timed && b.kind == .Nest { return }
     b.load -= std.num.min(b.load, 1)
     if b.load > 0 { return }
     let build = b.build()

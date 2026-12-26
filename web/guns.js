@@ -17,7 +17,7 @@ export const MAKES = [
 ];
 export const GATLING = 0, RAIL = 1, LIGHTNING = 2, FLAMES = 3;
 /** What `pick` says at the cannon to load, and to hit the right moment while it loads, how far its shots go from its middle, and how far from the hull the flames go at full power, as in live/cannon.blood and live/guns.blood. */
-export const RELOAD = 1, CANNON_REACH = 99, FURNACE = 17;
+export const RELOAD = 1, FURNACE = 17;
 /** Whether R does something: loading early, or hitting the right moment, as long as that can still come. */
 export const canReload = ({ shots, mostShots, load, right }) => (shots > 0 ? shots < mostShots : load > right[1] && right[0] > 0);
 /** Whether the right moment is now. */
@@ -51,11 +51,11 @@ export const BOLT = 0, BEAM = 1, CRIT = 2, WILDFIRE = 3, COLLAPSE = 4, UNDERTOW 
 
 /** The numbers of the guns, in the order of `put_guns` and `put_cannon` in Blood. `next()` gives the next one. `load` is how much a rail gun has charged, up to 2 with a talent, and for the others 1 while they shoot. `reach` counts from the middle of the gun, `wide` is
  * how far flames go to each side, in radians, and `paths` has the steps of each make and its `grade`: 0, 1 once it has changed, 2 at full power. For the cannon, `load` is how much there is still to load, and `right` between which parts of
- * that the right moment is. */
+ * that the right moment is, `burst` how far around it a shell goes off, and its `reach` how far they fly. */
 export function readGuns(next) {
   const guns = GUNS.map(() => ({ aim: next(), heat: next(), isJammed: next() === 1, load: next(), make: next(), isChosen: next() === 1, reach: next(), wide: next(), stats: readStats(next), paths: MAKES.map(() => ({ steps: [next(), next(), next()], grade: next() })) }));
   const sparks = Array.from({ length: next() }, () => ({ time: next(), age: next(), kind: next(), x: next(), y: next(), toX: next(), toY: next(), size: next(), crits: next() }));
-  const cannon = { aim: next(), shots: next(), load: next(), right: [next(), next()], turns: next(), burst: next(), isMissed: next() === 1, isStrong: next() === 1, mostShots: next(), grade: next(), steps: [next(), next(), next(), next(), next()], stats: readStats(next) };
+  const cannon = { aim: next(), shots: next(), load: next(), right: [next(), next()], turns: next(), burst: next(), reach: next(), isMissed: next() === 1, isStrong: next() === 1, mostShots: next(), grade: next(), steps: [next(), next(), next(), next(), next()], stats: readStats(next) };
   return { guns, sparks, cannon };
 }
 export const readShells = (next) => Array.from({ length: next() }, () => ({ id: next(), x: next(), y: next(), vx: next(), vy: next(), left: next(), ours: next() === 1, isBig: next() === 1, crits: next(), burst: next(), isLast: next() === 1 }));
@@ -451,7 +451,7 @@ export function armory(view, { halo, jag }, { play, from }) {
 
   /** The cannon, from outside. Whoever is at it also sees its shots, and which way it still has to turn: to `wanted`. `roof` is how much one sees of it. */
   function drawCannon(cannon, { gunner, isMine, wanted, roof }, seconds, now) {
-    const { aim, shots, load, grade, burst, isStrong, isMissed, mostShots } = cannon, shown = cannonShown, { pictures, scale: zoom } = TURRET, picture = pictures[grade], { x, y, barrel } = CANNON, since = now - shown.shotAt;
+    const { aim, shots, load, grade, burst, reach, isStrong, isMissed, mostShots } = cannon, shown = cannonShown, { pictures, scale: zoom } = TURRET, picture = pictures[grade], { x, y, barrel } = CANNON, since = now - shown.shotAt;
     shown.aim = shown.aim === null ? aim : turn(shown.aim, aim, 1 - Math.exp(-25 * seconds));
     if (load === 0 && shown.load > 0) {
       if (isStrong) {
@@ -472,13 +472,13 @@ export function armory(view, { halo, jag }, { play, from }) {
     const alpha = Math.max(roof, 0.9 * Math.max(0, 1 - since / 300));
     c.save();
     c.translate(x, y);
-    if (gunner) drawAim(shown.aim, barrel + 1.5, CANNON_REACH, load > 0 ? 0.25 : 0, 0, !isMine);
+    if (gunner) drawAim(shown.aim, barrel + 1.5, reach, load > 0 ? 0.25 : 0, 0, !isMine);
     if (isMine) {
       // Around where a shot goes off, it hits everyone.
       c.lineWidth = thin(0.12);
       c.strokeStyle = "#eadccb38";
       c.beginPath();
-      c.arc(Math.cos(shown.aim) * CANNON_REACH, Math.sin(shown.aim) * CANNON_REACH, burst, 0, 7);
+      c.arc(Math.cos(shown.aim) * reach, Math.sin(shown.aim) * reach, burst, 0, 7);
       c.stroke();
       drawLoad(cannon, now);
       if (wanted !== null && Math.abs(turn(0, wanted - aim, 1)) > 0.03) {

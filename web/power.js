@@ -13,8 +13,8 @@ const SYSTEMS = [
   { name: "Engines", sign: "M20 6h-7l-3 6 3 6h7zM10 9l-7 3 7 3" },
   { name: "Shields", sign: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" },
 ];
-/** The most bars there can be, `OVERCHARGES` as `pick` says it, which branch of the engineer it is, and from which tier on they overcharge one system, and all. */
-const MOST = 7, OVERCHARGES = 65, BRANCH = 2, OVERCHARGED = 3, FULL_BURN = 5;
+/** The most bars there can be, `OVERCHARGES` as `pick` says it, which branch of the engineer it is, and the talents there to overcharge one system, and all, as bits: `MINI` and `CAP_LEFT`. */
+const MOST = 7, OVERCHARGES = 65, BRANCH = 2, OVERCHARGED = 8, FULL_BURN = 64;
 /** So long, in milliseconds, a choice is said, so that it can't get lost. */
 const SAYS = 300;
 /** How long the lights flicker after a pulse. */
@@ -75,7 +75,7 @@ export function power(main, room, c) {
     set[other] -= more;
     [wish, asked, saidAt] = [set, 0, performance.now()];
   }
-  const canOver = () => knows >= OVERCHARGED && now?.load >= 1;
+  const canOver = () => knows & OVERCHARGED && now?.load >= 1;
   function overcharge() {
     if (canOver()) [wish, asked, saidAt] = [null, OVERCHARGES + row, performance.now()];
   }
@@ -137,10 +137,10 @@ export function power(main, room, c) {
       });
       const { over, node } = panel;
       node.classList.toggle("dark", now.dark > 0);
-      over.hidden = knows < OVERCHARGED;
+      over.hidden = !(knows & OVERCHARGED);
       over.disabled = !canOver();
       over.firstChild.style.width = `${100 * now.load}%`;
-      const says = `Overcharge ${knows >= FULL_BURN ? "everything" : SYSTEMS[row].name.toLowerCase()}`;
+      const says = `Overcharge ${knows & FULL_BURN ? "everything" : SYSTEMS[row].name.toLowerCase()}`;
       if (over.lastChild.textContent !== says) over.lastChild.textContent = says;
     },
 

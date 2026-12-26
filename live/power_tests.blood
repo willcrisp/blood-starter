@@ -107,7 +107,7 @@ test "a sentinel announces its pulse, and whoever stays is hit" {
 }
 
 test "engineers bring a bar, move power at once, and overcharge" {
-    let knows = skilled(alone(POWER), .Engineer, REACTOR, 3)
+    let knows = skilled(alone(POWER), .Engineer, REACTOR, ROOT + LEFT + MINI)
     quiet(mut knows, 1)
     assert knows.power.set.sum() == BARS + 1
     says(mut knows, sets(0, 0))
@@ -121,7 +121,7 @@ test "engineers bring a bar, move power at once, and overcharge" {
     // It isn't ready again yet, and nobody else can.
     quiet(mut knows, 100)
     assert knows.power.over == 0
-    let all = skilled(alone(POWER), .Engineer, REACTOR, 5)
+    let all = skilled(alone(POWER), .Engineer, REACTOR, ALL_LEFT)
     says(mut all, Push { x: 15, y: 15, grab: false, work: true, pick: OVERCHARGES.to_u8() })
     quiet(mut all, 1)
     for i in 0..SYSTEMS { assert all.power.much(i) >= 200 }
@@ -132,7 +132,7 @@ test "engineers bring a bar, move power at once, and overcharge" {
 }
 
 test "when the engineer leaves, their bar is gone, and nothing breaks" {
-    let s = skilled(alone(POWER), .Engineer, REACTOR, 5)
+    let s = skilled(alone(POWER), .Engineer, REACTOR, ALL_LEFT)
     says(mut s, sets(7, 0))
     quiet(mut s, 1)
     s.blackout()
@@ -157,4 +157,40 @@ test "power is sent, and can be saved" {
     r.space = s
     let text = r.save(20_000)
     assert load_room(text, 5000) is .Some(_)
+}
+
+test "with thick cables a pulse takes two bars, and a battery brings them back sooner" {
+    let s = skilled(alone(POWER), .Engineer, REACTOR, ROOT + THICK_CABLES + OVERCHARGED + BATTERY)
+    says(mut s, sets(5, 1))
+    quiet(mut s, 1)
+    says(mut s, REST)
+    quiet(mut s, 260)
+    s.blackout()
+    // The one that has only one keeps it.
+    assert s.power.gone.sum() == 2 && s.power.set.engines == 1 && s.power.set.guns == 4 && s.power.dark == DARK / 2
+    quiet(mut s, DARK / 2 + 1)
+    assert s.power.gone.sum() == 0 && s.power.set.sum() == BARS + 1
+}
+
+test "a pulse that is fed back stuns whoever threw it" {
+    for has in [0u64, FEEDBACK] {
+        let s = skilled(alone(Spot { x: 30.0, y: 11.0 }), .Engineer, REACTOR, has)
+        says(mut s, REST)
+        s.bosses = []
+        s.bring(.Sentinel, true, Spot { x: 90.0, y: 0.0 }, 50_000, 0)
+        s.bosses[0].pulse = 80
+        s.bosses[0].load = 100
+        s.bosses[0].left = 250
+        let waited: u64 = 0
+        while waited < 150 && s.power.dark == 0 {
+            quiet(mut s, 1)
+            waited += 1
+        }
+        assert s.power.dark > 0 && (s.bosses[0].woe.stun > 0) == (has > 0)
+        let load = s.bosses[0].load
+        quiet(mut s, 20)
+        assert (s.bosses[0].load == load) == (has > 0)
+        quiet(mut s, 90)
+        assert s.bosses[0].woe.stun == 0
+    }
 }

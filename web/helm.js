@@ -7,20 +7,20 @@ import { DEEP, WIDE } from "./ship.js";
 const STEP_LEFT = 126, STEP_RIGHT = 127, JUMP = 130, MOST = 30, FINER = 5, FAR = 4500;
 /** And `JUMP_INSIDE`: how near to the storm it can end. */
 const INSIDE = 90;
-/** From which tier on the ship slips through what flies at it, the jets burn, and the wormhole and its undertow are there, as in Blood. */
-const SLIPS_BY = 3, BACKBLAST = 5, CAN_JUMP = 3, DRAGS_ALONG = 5;
+/** The talents with which the ship slips through what flies at it, has two sidesteps, and burns with its jets, and those for the wormhole and its undertow, as bits, as in Blood. */
+const SLIPS_BY = 8, TWICE = 16, BACKBLAST = 128, CAN_JUMP = 8, DRAGS_ALONG = 128, WHIP_ROUND = 64;
 /** The jets: where they are on the upper side, and how long their flames are, without and with `BACKBLAST`. */
 const JETS = [[-10, -9], [22, -3], [54, -3], [84, -1.2]], SHORT = 24, LONG = 66;
 /** How far the wormhole opens, in units, and how long it takes to close behind us and the light to fade, in milliseconds. */
 const WIDEST = 104, CLOSES = 750, LIGHT = 420;
 const PALE = "191 233 255";
 
-/** Its numbers, in the order of `put_helm` in Blood. `step` goes from 1 to 0 while the ship is thrown aside, and `opens` from 0 to 1 while the wormhole does. `next` and `night` are how far each is ready, up to 1. */
-export const readHelm = (next) => ({ helm: { thrusters: next(), wormhole: next(), engines: next(), steps: next(), next: next(), step: next(), isLeft: next() === 1, night: next(), opens: next(), isRamming: next() === 1, canDash: next() === 1 } });
+/** Its numbers, in the order of `put_helm` in Blood. `step` goes from 1 to 0 while the ship is thrown aside, and `opens` from 0 to 1 while the wormhole does. `next` and `night` are how far each is ready, up to 1. `again` is how much is left of the way back, from 1 to 0, and `back` where that goes. `whip` is how far the ship is from whipping around again. */
+export const readHelm = (next) => ({ helm: { thrusters: next(), wormhole: next(), engines: next(), steps: next(), next: next(), step: next(), isLeft: next() === 1, night: next(), opens: next(), isRamming: next() === 1, canDash: next() === 1, again: next(), back: { x: next(), y: next() }, whip: next(), isWhipping: next() === 1 } });
 
 export const pickOfStep = (isLeft) => (isLeft ? STEP_LEFT : STEP_RIGHT);
-export const hasJump = ({ helm }) => helm.wormhole >= CAN_JUMP;
-export const canJump = (space) => hasJump(space) && space.helm.night >= 1 && !space.over && !space.still;
+export const hasJump = ({ helm }) => (helm.wormhole & CAN_JUMP) > 0;
+export const canJump = (space) => hasJump(space) && (space.helm.night >= 1 || space.helm.again > 0) && !space.over && !space.still;
 /** Where the wormhole really goes when one points there: not into the storm. */
 export function calmAt({ x, y }, storm) {
   const part = Math.min(1, Math.max(0, storm - INSIDE) / Math.max(1, Math.hypot(x, y)));
@@ -34,7 +34,7 @@ export function pushOfJump({ x, y }) {
 
 export function helm(view, { drawSign }) {
   const { c } = view, middle = [WIDE / 2, DEEP / 2];
-  let was = null, arrivedAt = -Infinity, lag = 0, blaze = 0, side = 1, bow = 0;
+  let was = null, arrivedAt = -Infinity, blinkedAt = -Infinity, lag = 0, blaze = 0, side = 1, bow = 0;
 
   /** Stars of somewhere else that fall into the middle, drawn as short lines, the longer the nearer they are to the edge. */
   function drawDepth(reach, now, much) {
@@ -109,10 +109,12 @@ export function helm(view, { drawSign }) {
   return {
     /** Call it for every frame, before anything is drawn. Says how far the ship is ahead of the camera to its side, in units, as the sidestep would not be seen otherwise. */
     move(ship, { helm, heading }, seconds) {
-      const moved = was ? [ship.x - was.x, ship.y - was.y] : [0, 0], far = Math.hypot(...moved), isJump = was && far > 60;
+      const moved = was ? [ship.x - was.x, ship.y - was.y] : [0, 0], far = Math.hypot(...moved), isBlink = was && helm.step > 0 && far > 40, isJump = was && far > 60 && !isBlink;
       was = { x: ship.x, y: ship.y };
       if (isJump) arrivedAt = performance.now();
-      if (helm.step > 0 && !isJump) lag += (moved[1] * Math.cos(heading) - moved[0] * Math.sin(heading)) * 0.9;
+      // A blink is a small one, and only its mouth closes behind the ship.
+      if (isBlink) blinkedAt = performance.now();
+      if (helm.step > 0 && !isJump && !isBlink) lag += (moved[1] * Math.cos(heading) - moved[0] * Math.sin(heading)) * 0.9;
       lag *= Math.exp(-seconds * (helm.step > 0 ? 1.2 : 5));
       const isFirst = helm.step > 0.5;
       if (helm.step > 0) side = isFirst === helm.isLeft ? 1 : -1;
@@ -125,8 +127,9 @@ export function helm(view, { drawSign }) {
       const since = now - arrivedAt;
       if (helm.opens > 0) drawMouth(1 - (1 - helm.opens) ** 2.4, Math.min(1, helm.opens * 3), now);
       else if (since < CLOSES) drawMouth((1 - since / CLOSES) ** 1.6, 1, now);
-      if (blaze > 0.03) drawJets(side, blaze, helm.thrusters >= BACKBLAST, now);
-      if (helm.step > 0 && helm.thrusters >= SLIPS_BY) for (const part of [0.9, 0.6, 0.3]) {
+      if (now - blinkedAt < CLOSES) drawMouth(0.8 * (1 - (now - blinkedAt) / CLOSES) ** 1.6, 0.8, now);
+      if (blaze > 0.03) drawJets(side, blaze, (helm.thrusters & BACKBLAST) > 0, now);
+      if (helm.step > 0 && helm.thrusters & SLIPS_BY) for (const part of [0.9, 0.6, 0.3]) {
         c.save();
         c.translate(0, -lag * part);
         drawHull(0.34 * (1 - part) + 0.06);
@@ -166,14 +169,15 @@ export function helm(view, { drawSign }) {
     /** For whoever steers: a small sign for each thing that they can do, with its key, and a ring that fills up until it is ready. */
     drawSigns({ helm, fit }, dashLoad, isTouch) {
       const all = [];
-      if (helm.thrusters > 0) all.push({ kind: "step", key: "SPACE", part: helm.steps > 0 ? 1 : helm.next, count: helm.thrusters >= 4 ? helm.steps : 0 });
-      if (helm.wormhole >= CAN_JUMP) all.push({ kind: "jump", key: "M", part: helm.night });
+      if (helm.thrusters > 0) all.push({ kind: "step", key: "SPACE", part: helm.steps > 0 ? 1 : helm.next, count: helm.thrusters & TWICE ? helm.steps : 0 });
+      if (helm.wormhole & CAN_JUMP) all.push({ kind: "jump", key: "M", part: helm.again > 0 ? 1 : helm.night, runs: helm.again });
       if (helm.canDash) all.push({ kind: "dash", key: "CLICK", part: 1 - fit.dash / dashLoad });
+      if (helm.engines & WHIP_ROUND) all.push({ kind: "whip", key: "S", part: helm.whip, isLit: helm.isWhipping });
       // On a phone, the buttons say it, and only the wormhole has none.
       const shown = isTouch ? all.filter(({ kind }) => kind === "jump") : all, apart = 66;
       c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-      shown.forEach(({ kind, key, part, count }, i) => {
-        const x = view.width / 2 + (i - (shown.length - 1) / 2) * apart, y = view.height - (isTouch ? 40 : 84), isReady = part >= 1, color = isReady ? "#eadccb" : "#8b867c";
+      shown.forEach(({ kind, key, part, count, runs, isLit }, i) => {
+        const x = view.width / 2 + (i - (shown.length - 1) / 2) * apart, y = view.height - (isTouch ? 40 : 84), isReady = part >= 1, color = runs > 0 || isLit ? "#ffb070" : isReady ? "#eadccb" : "#8b867c";
         c.fillStyle = "#0b0c0fd0";
         c.beginPath();
         c.arc(x, y, 21, 0, 7);
@@ -183,7 +187,7 @@ export function helm(view, { drawSign }) {
         c.stroke();
         c.strokeStyle = color;
         c.beginPath();
-        c.arc(x, y, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, part)));
+        c.arc(x, y, 21, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, runs || part)));
         c.stroke();
         drawSign(kind, x, y, 24, color, 2);
         for (let k = 0; k < count; k++) {
@@ -208,7 +212,7 @@ export function helm(view, { drawSign }) {
 
 /** On the map, for whoever steers: where the wormhole would go, and as long as it isn't ready, how far it is. `on` says where a place in space is on the screen, and `one` how large a unit is. */
 export function drawTarget(c, { helm }, ship, to, on, one, now) {
-  const [x, y] = on(to), [sx, sy] = on(ship), isReady = helm.night >= 1, beat = isStill() ? 0 : Math.sin(now / 260), reach = 13 + beat;
+  const [x, y] = on(to), [sx, sy] = on(ship), isReady = helm.night >= 1 || helm.again > 0, beat = isStill() ? 0 : Math.sin(now / 260), reach = 13 + beat;
   c.save();
   c.strokeStyle = `rgb(${PALE} / ${isReady ? 0.95 : 0.35})`;
   c.lineWidth = 1.2;
@@ -226,10 +230,10 @@ export function drawTarget(c, { helm }, ship, to, on, one, now) {
   }
   c.lineWidth = 2;
   c.beginPath();
-  c.arc(x, y, reach, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, Math.min(1, helm.night)));
+  c.arc(x, y, reach, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, Math.min(1, helm.again || helm.night)));
   c.stroke();
   // What the undertow would drag along
-  if (isReady && helm.wormhole >= DRAGS_ALONG) {
+  if (isReady && helm.wormhole & DRAGS_ALONG) {
     c.strokeStyle = `rgb(${PALE} / 0.5)`;
     c.lineWidth = 1;
     c.beginPath();

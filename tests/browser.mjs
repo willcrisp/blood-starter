@@ -698,7 +698,7 @@ const tests = {
     await until("Bob to be there", () => isStarted(bob));
     await change([ann, bob], (space, who) => {
       space.swarm = [];
-      space.mates = [{ id: who("Ann").id, role: "Engineer", talents: { one: 0, two: 0, three: 5, four: 0 } }];
+      space.mates = [{ id: who("Ann").id, role: "Engineer", talents: { one: 0, two: 0, three: 91, four: 0, mixed: 0 } }];
       Object.assign(who("Ann"), { x: 10.8, y: 17.2 });
       Object.assign(who("Bob"), { x: 34, y: 18 });
     });
@@ -949,7 +949,7 @@ const tests = {
       Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 0, y: 0, angle: 0, spin: 0, vx: 0, vy: 0 });
       Object.assign(who("Ann"), { x: 69, y: 11 });
       Object.assign(space, { time: 60, swarm: [] });
-      space.mates = [{ id: who("Ann").id, role: "Pilot", talents: { one: 5, two: 3, three: 0, four: 0 } }];
+      space.mates = [{ id: who("Ann").id, role: "Pilot", talents: { one: 91, two: 11, three: 0, four: 0, mixed: 0 } }];
     });
     await ann.keyboard.press("KeyE");
     await until("Ann to steer", async () => (await places(bob)).Ann.work);
@@ -980,7 +980,7 @@ const tests = {
       Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 0, y: 0, angle: 0, spin: 0, vx: 0, vy: 0 });
       Object.assign(who("Ann"), { x: 69, y: 11 });
       Object.assign(space, { time: 60, swarm: [] });
-      space.mates = [{ id: who("Ann").id, role: "Pilot", talents: { one: 1, two: 3, three: 0, four: 0 } }];
+      space.mates = [{ id: who("Ann").id, role: "Pilot", talents: { one: 1, two: 11, three: 0, four: 0, mixed: 0 } }];
     });
     await page.keyboard.press("KeyE");
     await until("Ann to steer", async () => (await places(page)).Ann.work);
@@ -1062,10 +1062,10 @@ const tests = {
   async "a stoker keeps levels and talents, over a restart and on another device"() {
     const ann = await person("stoker", "Ann");
     const career = (page) => page.evaluate(() => room.stoker?.careers[2]);
-    await ann.evaluate(() => (room.pickRole(2), room.pickTalents(2, [1, 0, 0])));
+    await ann.evaluate(() => (room.pickRole(2), room.pickTalents(2, [1, 0, 0, 0, 0])));
     await until("her role", () => ann.evaluate(() => room.people[0].role === 2 && room.stoker.role === 2));
     // No points yet
-    assert.deepEqual((await career(ann)).talents, [0, 0, 0, 0]);
+    assert.deepEqual((await career(ann)).talents, [0, 0, 0, 0, 0]);
     assert.ok(!readdirSync(data).includes("stokers"));
     await begin(ann);
     await change([ann], (space) => {
@@ -1074,13 +1074,13 @@ const tests = {
       Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 1700, y: 0 });
     });
     await until("her levels", async () => (await career(ann)).level >= 3, 30_000);
-    await ann.evaluate(() => room.pickTalents(2, [0, 3, 0]));
-    await until("her talents", async () => (await career(ann)).talents[1] === 3);
+    await ann.evaluate(() => room.pickTalents(2, [0, 11, 0, 0, 0]));
+    await until("her talents", async () => (await career(ann)).talents[1] === 11);
     const { xp } = await career(ann);
     assert.equal(await stop("SIGKILL"), null);
     await start();
     await until("her to be back", () => ann.evaluate(() => room.online));
-    assert.deepEqual([(await career(ann)).xp, (await career(ann)).talents], [xp, [0, 3, 0, 0]]);
+    assert.deepEqual([(await career(ann)).xp, (await career(ann)).talents], [xp, [0, 11, 0, 0, 0]]);
 
     // Someone else has nothing of that, until they open her private link. The one who has got somewhere is asked.
     const phone = await person("stoker", "Phone");
@@ -1090,7 +1090,7 @@ const tests = {
     await until("the same stoker", () => phone.evaluate((xp) => window.room?.stoker?.careers[2].xp === xp, xp).catch(() => false));
     assert.ok(!phone.url().includes(key));
     // What one changes, the other sees.
-    await phone.evaluate(() => room.pickTalents(2, [0, 0, 0]));
+    await phone.evaluate(() => room.pickTalents(2, [0, 0, 0, 0, 0]));
     await until("Ann to see it", async () => (await career(ann)).talents[1] === 0);
     await ann.goto(`${SITE}/?name=Ann#stoker=${"b".repeat(24)}`);
     await ann.click("text=Keep mine");
@@ -1331,9 +1331,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([52, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([53, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [52, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [53, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

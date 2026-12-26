@@ -50,6 +50,7 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
     r.last_id = saved.last_id
     r.map = saved.space.map
     r.space = saved.space.clone()
+    for one in mut r.space.mates { one.talents = one.talents.now(one.role) }
     if !r.space.fits() { return .None }
     r.space.settle_guards()
     r.empty_at = if saved.waited < now { now - saved.waited } else { 1 }

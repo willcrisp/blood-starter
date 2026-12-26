@@ -236,7 +236,7 @@ test "the timed reload: right is loaded at once, and strong, wrong waits, and ho
             waits += 1
             assert waits < 150
         }
-        if !is_right { quiet(mut s, RIGHT + 2) }
+        if !is_right { quiet(mut s, RIGHT_MOMENT + 2) }
         says(mut s, asks(true))
         quiet(mut s, 6)
         assert s.cannon.is_strong == is_right && s.cannon.is_missed == !is_right && s.cannon.shots == (if is_right { CANNON_SHOTS } else { 0 })

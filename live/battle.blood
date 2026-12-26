@@ -121,6 +121,7 @@ pub fn step(mut s: Space) {
         s.repair()
         s.keep_fit()
         s.afterburn(ship)
+        s.scorch_behind(ship)
         s.use_relic(ship)
     }
     s.ram(ship)

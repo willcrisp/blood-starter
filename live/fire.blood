@@ -137,6 +137,7 @@ const HANGS: f64 = 8.0
 priv fn Space.is_taken(s: Space, slot: Spot, id: u64) -> bool { s.bodies.any({ b => is_can(b.id) && b.id != id && far_from(b, slot) < CAN_REACH }) }
 
 pub fn Space.burn(mut s: Space) {
+    s.stamp_out()
     s.fires.retain { one => one.size > 0 }
     for i in 0..s.fires.len() {
         let one = s.fires[i]

@@ -1,11 +1,12 @@
 /// What a pilot can do at the helm: the sidestep, the wormhole, and more out of the engines.
 namespace live
 
-/// A run with a pilot at the wheel, so deep in each branch, and nobody around.
-priv fn piloted(thrusters: u64, wormhole: u64, engines: u64) -> Space {
+/// A run with a pilot at the wheel who has so much of each branch, and nobody around.
+priv fn piloted(thrusters: u64, wormhole: u64, engines: u64) -> Space { mixed_pilot(thrusters, wormhole, engines, 0) }
+priv fn mixed_pilot(thrusters: u64, wormhole: u64, engines: u64, mixed: u64) -> Space {
     let s = Space.new(5)
     s.bodies.push(resting(1, SEAT.x, SEAT.y))
-    s.enlist(Mate { id: 1, role: .Pilot, talents: Talents { one: thrusters, two: wormhole, three: engines, four: 0 } })
+    s.enlist(Mate { id: 1, role: .Pilot, talents: Talents { one: thrusters, two: wormhole, three: engines, four: 0, mixed } })
     s.time = 400
     s
 }
@@ -46,10 +47,10 @@ test "the side jets throw the ship to one side, and it flies on as before" {
 }
 
 test "without the talent, in another role or away from the wheel, there is no sidestep and no wormhole" {
-    let none = piloted(0, 2, 5)
-    let gunner = piloted(5, 3, 0)
-    gunner.enlist(Mate { id: 1, role: .Gunner, talents: Talents { one: 5, two: 3, three: 0, four: 0 } })
-    let away = piloted(5, 3, 0)
+    let none = piloted(0, LEFT, 0)
+    let gunner = piloted(ALL_RIGHT, MINI, 0)
+    gunner.enlist(Mate { id: 1, role: .Gunner, talents: Talents { one: ALL_RIGHT, two: MINI, three: 0, four: 0, mixed: 0 } })
+    let away = piloted(ALL_RIGHT, MINI, 0)
     for b in mut away.bodies { if b.id == 1 { b.x = 50.0 } }
     for one in [none, gunner, away] {
         let s = one.clone()
@@ -62,8 +63,8 @@ test "without the talent, in another role or away from the wheel, there is no si
 }
 
 test "sidesteps get ready sooner, and then there are two in a row" {
-    for depth in [THRUSTERS + 1, QUICK, TWICE] {
-        let most: u64 = if depth == TWICE { 2 } else { 1 }
+    for depth in [ROOT, ROOT + QUICK, ROOT + QUICK + TWICE] {
+        let most: u64 = if knows(depth, TWICE) { 2 } else { 1 }
         let s = piloted(depth, 0, 0)
         let n: u64 = 0
         for i in 0..60u64 {
@@ -78,7 +79,7 @@ test "sidesteps get ready sooner, and then there are two in a row" {
             goes_on_alone(mut s, 1)
             more += 1
         }
-        assert more <= (if depth >= QUICK { STEP_LOAD_QUICK } else { STEP_LOAD })
+        assert more <= (if knows(depth, QUICK) { STEP_LOAD_QUICK } else { STEP_LOAD })
     }
 }
 
@@ -86,18 +87,18 @@ test "sidesteps get ready sooner, and then there are two in a row" {
 priv fn put_shell(mut s: Space) { s.throw(0.0, -60.0, 0.0, 90.0, 40, false, 50, false) }
 
 test "whoever slips aside isn't hit meanwhile" {
-    for depth in [SLIPS_BY - 1, SLIPS_BY] {
+    for depth in [ROOT + LEFT, ROOT + LEFT + SLIPS_BY] {
         let s = piloted(depth, 0, 0)
         put_shell(mut s)
         goes_on_alone(mut s, 7)
         helm_does(mut s, 15, 15, STEP_LEFT)
         goes_on_alone(mut s, 30)
-        assert (s.hull == HULL) == (depth >= SLIPS_BY)
+        assert (s.hull == HULL) == knows(depth, SLIPS_BY)
     }
 }
 
 test "the jets burn what is next to the ship, and throw it back" {
-    let s = piloted(BACKBLAST, 0, 0)
+    let s = piloted(ROOT + BACKBLAST, 0, 0)
     s.swarm = []
     s.spawn(.Tick, 0.0, 40.0, 0.0, 0.0, .Fly, 0)
     s.spawn(.Brood, 10.0, 45.0, 0.0, 0.0, .Fly, 0)
@@ -134,7 +135,7 @@ test "the wormhole takes the ship to a point on the map, as fast as before, and 
 }
 
 test "it never ends in the storm, and gets ready sooner" {
-    let s = piloted(0, SHORT_NIGHT, 0)
+    let s = piloted(0, CAN_JUMP + SHORT_NIGHT, 0)
     asks_for(mut s, JUMP_FAR, JUMP_FAR)
     goes_on_alone(mut s, JUMP_OPENS)
     let ship = s.find(SHIP)
@@ -145,7 +146,7 @@ test "it never ends in the storm, and gets ready sooner" {
 }
 
 test "the undertow drags along what is near, and tears it up" {
-    let s = piloted(0, DRAGS_ALONG, 0)
+    let s = piloted(0, CAN_JUMP + DRAGS_ALONG, 0)
     asks_for(mut s, 800.0, 0.0)
     goes_on_alone(mut s, JUMP_OPENS - 1)
     s.swarm = []
@@ -159,7 +160,7 @@ test "the undertow drags along what is near, and tears it up" {
 
 test "the engines push harder, turn faster and brake harder, and nobody who follows us gets faster" {
     let plain = piloted(0, 0, 0)
-    let good = piloted(0, 0, HARD_BRAKES)
+    let good = piloted(0, 0, HOT_ENGINES + NIMBLE + BURNER + HARD_BRAKES)
     helm_does(mut plain, 15, 15, 0)
     helm_does(mut good, 15, 15, 0)
     goes_on_alone(mut plain, 1)
@@ -179,7 +180,7 @@ test "the engines push harder, turn faster and brake harder, and nobody who foll
 
 test "at speed, the bow crushes what is in the way, also mines" {
     for i in 0..3u64 {
-        let depth = if i == 2 { RAM - 1 } else { RAM }
+        let depth = if i == 2 { 0 } else { RAM }
         let speed: f64 = if i == 1 { 20.0 } else { 60.0 }
         let s = piloted(0, 0, depth)
         for b in mut s.bodies { if b.id == SHIP { b.vx = speed } }
@@ -192,19 +193,147 @@ test "at speed, the bow crushes what is in the way, also mines" {
 }
 
 test "the page guesses a sidestep and a jump right, and a saved run goes on with them" {
-    let s = piloted(5, 3, 0)
+    let s = piloted(ALL_LEFT + ALL_RIGHT - ROOT - MINI, CAN_JUMP + COMES_BACK_HERE, WHIP_ROUND)
     for t in 0..70u64 {
         if t == 5 { helm_does(mut s, 18, 0, STEP_RIGHT) }
         if t == 25 { asks_for(mut s, -700.0, 300.0) }
         if t == 35 { helm_does(mut s, 15, 0, 0) }
+        if t == 60 { asks_for(mut s, 0.0, 0.0) }
         let bytes = std.bytes.Bytes.new()
         push_space(mut bytes, s)
         let .Some(it) = read_space(bytes, 0) else { assert false }
         for _i in 0..4u64 { step(mut it) }
         let ahead = s.clone()
         for _i in 0..4u64 { step(mut ahead) }
-        assert far_from(it.find(SHIP), Spot { x: ahead.find(SHIP).x, y: ahead.find(SHIP).y }) < 0.001 && it.helm.load == ahead.helm.load && it.helm.night == ahead.helm.night
+        assert far_from(it.find(SHIP), Spot { x: ahead.find(SHIP).x, y: ahead.find(SHIP).y }) < 0.001 && it.helm.load == ahead.helm.load && it.helm.night == ahead.helm.night && it.helm.again == ahead.helm.again && it.helm.opens == ahead.helm.opens && it.trails.len() == ahead.trails.len()
         step(mut s)
     }
     assert s.find(SHIP).x < -600.0 && s.has_sound_helm()
+}
+
+test "a long throw goes further, and a hot wake burns where the ship was" {
+    let s = piloted(ROOT + LONG_STEP + SLIPS_BY + HOT_WAKE, 0, 0)
+    helm_does(mut s, 15, 15, STEP_LEFT)
+    goes_on_alone(mut s, STEP + 1)
+    assert s.find(SHIP).y < -68.0 && s.find(SHIP).vy.abs() < 0.001 && s.trails.len() == WAKE_FLAMES
+    s.swarm = []
+    s.spawn(.Brood, 0.0, 0.0, 0.0, 0.0, .Fly, 0)
+    for _i in 0..6u64 { step(mut s) }
+    assert s.swarm.any({ one => one.breed == .Brood && one.woe.burn > 0 })
+}
+
+test "each shot that a dancer dodges brings the next sidestep nearer" {
+    let loads: Vec<u64> = []
+    for has in [ROOT + SLIPS_BY, ROOT + SLIPS_BY + DANCER] {
+        let s = piloted(has, 0, 0)
+        for i in 0..4u64 { s.throw(i.to_f64() * 8.0 - 16.0, -8.0, 0.0, 0.0, 60, false, 50, false) }
+        helm_does(mut s, 15, 15, STEP_LEFT)
+        goes_on_alone(mut s, STEP)
+        assert s.hull == HULL
+        loads.push(s.helm.load)
+    }
+    assert loads[1] + 30 < loads[0]
+}
+
+test "a blink is there at once, and shakes off what holds on to the hull" {
+    let s = mixed_pilot(ROOT + SLIPS_BY, 0, 0, 1 << BLINK)
+    for b in mut s.bodies { if b.id == SHIP { b.vx = 20.0 } }
+    s.swarm = []
+    s.spawn(.Clinger, 90.0, 0.0, 0.0, 0.0, .Hold, 20)
+    helm_does(mut s, 15, 15, STEP_LEFT)
+    step(mut s)
+    assert s.find(SHIP).y < -70.0 && !s.swarm.any({ one => one.does == .Hold }) && s.is_slipping()
+    goes_on_alone(mut s, STEP)
+    assert (s.find(SHIP).y + BLINKS).abs() < 0.001 && (s.find(SHIP).vx - 20.0).abs() < 0.001 && s.find(SHIP).vy.abs() < 0.001
+}
+
+test "far sight finds places from further away" {
+    let found: Vec<u64> = []
+    for has in [0u64, FAR_SIGHT] {
+        let s = piloted(0, has, 0)
+        let at = place_at(s.map, s.seed, 1).at
+        let far = (at.x * at.x + at.y * at.y).sqrt()
+        for b in mut s.bodies { if b.id == SHIP {
+            b.x = at.x * (far - RADAR - 300.0) / far
+            b.y = at.y * (far - RADAR - 300.0) / far
+        } }
+        helm_does(mut s, 15, 15, 0)
+        goes_on_alone(mut s, 2)
+        assert s.knows(1) == (has > 0) && s.trail.len() <= MOST_MARKS
+        found.push(s.trail.len())
+    }
+    assert found[1] > found[0]
+}
+
+test "a wide mouth takes scrap and power-ups along, and there is one way back" {
+    let s = piloted(0, CAN_JUMP + TAKES_ALONG + COMES_BACK_HERE, 0)
+    s.leave_scrap(0.0, 150.0, 7)
+    asks_for(mut s, 1500.0, 0.0)
+    goes_on_alone(mut s, JUMP_OPENS)
+    assert s.find(SHIP).x > 1400.0 && s.scraps[0].x > 1400.0 && s.can_return() && !s.can_jump()
+    helm_does(mut s, 15, 15, 0)
+    goes_on_alone(mut s, 60)
+    // It doesn't matter where they point.
+    asks_for(mut s, -900.0, 900.0)
+    goes_on_alone(mut s, JUMP_OPENS + 1)
+    assert s.find(SHIP).x.abs() < 0.001 && s.find(SHIP).y.abs() < 0.001 && !s.can_return()
+    // Too late
+    let late = piloted(0, CAN_JUMP + COMES_BACK_HERE, 0)
+    asks_for(mut late, 1500.0, 0.0)
+    goes_on_alone(mut late, JUMP_OPENS)
+    helm_does(mut late, 15, 15, 0)
+    goes_on_alone(mut late, WAY_BACK)
+    assert !late.can_return()
+}
+
+test "whoever comes out fast lands as a comet" {
+    for is_fast in [true, false] {
+        let s = mixed_pilot(0, CAN_JUMP, 0, 1 << COMET)
+        if is_fast { for b in mut s.bodies { if b.id == SHIP { b.vx = 60.0 } } }
+        asks_for(mut s, 800.0, 0.0)
+        goes_on_alone(mut s, JUMP_OPENS - 1)
+        s.swarm = []
+        s.spawn(.Tick, s.helm.to.x, s.helm.to.y + 70.0, 0.0, 0.0, .Fly, 0)
+        step(mut s)
+        assert (s.score.kills == 1) == is_fast
+    }
+}
+
+test "the engines burn what is behind them, and only while they push" {
+    for pushes in [true, false] {
+        let s = piloted(0, 0, SCORCH)
+        s.swarm = []
+        s.spawn(.Brood, HULL_LEFT - WIDE / 2.0 - 15.0, 0.0, 0.0, 0.0, .Fly, 0)
+        helm_does(mut s, 15, if pushes { 0 } else { 15 }, 0)
+        for _i in 0..6u64 { step(mut s) }
+        assert (s.swarm[0].woe.burn > 0) == pushes
+    }
+}
+
+test "whoever brakes at speed whips around, and the guns hit harder for a while" {
+    let s = piloted(0, 0, WHIP_ROUND)
+    for b in mut s.bodies { if b.id == SHIP { b.vx = 60.0 } }
+    let before = s.gun_strength()
+    helm_does(mut s, 15, 30, 0)
+    goes_on_alone(mut s, 1)
+    assert s.fit.is_whipping && s.gun_strength() == before * 3 / 2 && s.fit.turn() > piloted(0, 0, 0).fit.turn() * 1.5
+    goes_on_alone(mut s, WHIP)
+    assert !s.fit.is_whipping && s.gun_strength() == before
+    for b in mut s.bodies { if b.id == SHIP { b.vx = 60.0 } }
+    goes_on_alone(mut s, 5)
+    assert !s.fit.is_whipping
+}
+
+test "with a thick bow, a mine takes half as much" {
+    let lost: Vec<u64> = []
+    for has in [0u64, THICK_BOW] {
+        let s = piloted(0, 0, has)
+        helm_does(mut s, 15, 15, 0)
+        s.swarm = []
+        s.spawn(.Mine, 85.0, 0.0, 0.0, 0.0, .Fly, 0)
+        for b in mut s.bodies { if b.id == SHIP { b.vx = 30.0 } }
+        for _i in 0..40u64 { step(mut s) }
+        lost.push(HULL - s.hull)
+    }
+    assert lost[0] > 0 && lost[1] > 0 && lost[1] <= lost[0] / 2 + 1
 }
