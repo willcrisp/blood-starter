@@ -33,7 +33,7 @@ import { SIGNS, WORDS, thumbs } from "./use.js";
 // The same as in live/space.blood.
 const CAN = 65_100, CRATE = 65_200, CAN_REACH = 0.5, CRATE_REACH = 0.8, ARM = 0.5, SHIP = 64_000;
 /** How far foam goes, and in how many ways one can spray: `SPRAY_REACH` and `WAYS` in live/. */
-const SPRAY_REACH = 5, WAYS = 120;
+const SPRAY_REACH = 7, WAYS = 120;
 /** From which number on `pick` says which way someone looks with an extinguisher while they don't spray, and in how many steps: `LOOK` and `LOOKS` in live/space.blood. */
 const LOOK = 160, LOOKS = 60;
 /** What `pick` says to put a crate down, as in live/crates.blood. */
