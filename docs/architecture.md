@@ -74,7 +74,7 @@ Nobody is the host. The run is on the server, so it doesn't matter who drops out
 - **While everyone is away, the run stands still.** `Room.tick` only counts moments then, so that pages keep in step, and with no connection at all not even that.
   It goes on with the first one who is back. All places are kept meanwhile, and the 30 seconds of the others begin when that one is there.
 - **It waits for a day** (`KEPT`), and at most 1,000 runs do (`WAITING` in `server/main.blood`). A run that is over doesn't wait.
-- **Exit** takes only oneself out, to a lobby of one's own.
+- **Exit game** takes only oneself out, to a lobby of one's own. It is only in the menu (`web/menu.js`), so that nobody leaves by mistake. Esc closes the map or leaves a post first, and only then opens the menu.
 - **The way back.** The page keeps the code and the pass of its last run in `localStorage`. The lobby asks `/game/CODE` who is on board, which answers `{"names": ["Ann"]}`, or
   `null` when there is no such run, and offers Rejoin. A new tab with the link of that run is the same person again, if no other tab still is: each one holds a lock (`navigator.locks`) with
   the name of its pass.
