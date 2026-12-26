@@ -50,7 +50,7 @@ export function relics(view, main, { drawRing, onfound }) {
   let had = null, saidAt = -Infinity, saws = 0, turned = 0;
   return {
     /** The one that we have, at the top of the screen. Call it for every frame. */
-    update({ relic, over }, now) {
+    update({ relic, over }, now, isMapOpen) {
       if (relic !== had) {
         const one = RELICS[relic - 1];
         icon.classList.toggle("gone", !one);
@@ -66,7 +66,7 @@ export function relics(view, main, { drawRing, onfound }) {
         }
         had = relic;
       }
-      news.classList.toggle("gone", now - saidAt > SAID || over > 0 || !relic);
+      news.classList.toggle("gone", now - saidAt > SAID || over > 0 || !relic || isMapOpen);
     },
 
     /** The flames that the engines left, under everything else. */

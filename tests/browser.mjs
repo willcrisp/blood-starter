@@ -830,6 +830,34 @@ const tests = {
     await wait(300);
   },
 
+  async "power-ups: whoever steers flies through one, and everyone sees what the ship has, for as long as it works"() {
+    const [ann, bob] = [await person("drums", "Ann"), await person("drums", "Bob")];
+    await ann.click("text=Start");
+    await until("Bob to be on board", () => isStarted(bob));
+    await change([ann, bob], (space, who) => {
+      const ship = space.bodies.find(({ id }) => id === 64_000);
+      space.time = 60;
+      space.hull = 500;
+      Object.assign(ship, { angle: 0, spin: 0, vx: 0, vy: 0 });
+      Object.assign(who("Ann"), { x: 69, y: 11 });
+      space.boosts = ["Speed", "Damage", "Heal", "Magnet"].map((kind, i) => ({ id: 100 + i, kind, x: ship.x + 95 + (i % 2) * 12, y: ship.y - 6 + i * 4, left: 50 }));
+    });
+    const chips = (page) => page.evaluate(() => [...document.querySelectorAll(".lifts li:not(.gone)")].map((one) => one.textContent).join());
+    assert.equal(await chips(bob), "");
+    assert.equal((await run(bob)).boosts.length, 4);
+    await ann.keyboard.press("KeyE");
+    await until("Ann to steer", async () => (await places(bob)).Ann.work);
+    await ann.keyboard.down("KeyW");
+    // The ones that work for a while are all there at some moment, and the hull is patched.
+    for (const page of [ann, bob]) await until("all of them to show", async () => (await chips(page)) === "Speed,Damage,Repair,Magnet");
+    await ann.keyboard.up("KeyW");
+    const { boosts, hull, lifts } = await run(bob);
+    assert.ok(!boosts.some(({ id }) => id >= 100) && hull >= 600 && lifts[0] > 0 && lifts[1] > 0 && lifts[3] > 0, JSON.stringify([boosts, hull, lifts]));
+    // On the map, and at the edge of the screen
+    await ann.keyboard.press("KeyM");
+    await until("it to be over", async () => (await chips(ann)) === "", 20_000);
+  },
+
   async "a lost run and a won one end with a scoreboard, and go on the leaderboard, which a restart keeps"() {
     const ann = await person("ends", "Ann");
     const isEnding = async (isWon) => {
@@ -1111,9 +1139,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([40, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([41, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [40, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [41, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

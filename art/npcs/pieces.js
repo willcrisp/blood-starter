@@ -367,10 +367,22 @@ const scrap = (n) => () => {
   return [done(`scrap${n}`)];
 };
 
+// ---------------------------------------------------------------- the drum: a power-up. The game puts its sign on the dark lid, so nothing is in the middle, and the warm light comes out all around it
+function drum() {
+  reseed(911);
+  tube([0, 0, -0.5], [0, 0, 0.2], [[0, 1.5], [0.15, 1.66], [0.85, 1.66], [1, 1.55]], 'dark', 32);
+  tube([0, 0, 0.18], [0, 0, 0.26], [[0, 1.5], [1, 1.5]], 'hot', 40);
+  tube([0, 0, 0.2], [0, 0, 0.5], [[0, 1.16], [0.75, 1.16], [1, 1.08]], 'gun', 32);
+  // A thick ring around it, in pieces, with four clamps that hold the lid
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * 2 * PI, r = 1.86; block(world(cos(a) * r, sin(a) * r, -0.25, a), [[-0.24, -0.43], [0.24, -0.5], [0.24, 0.5], [-0.24, 0.43]], 0.55 + (i % 3) * 0.04, i % 3 === 0 ? 'red' : pick(['hull', 'bare', 'hull', 'rust']), 0.05); }
+  for (let i = 0; i < 4; i++) { const a = PI / 4 + (i / 4) * 2 * PI; block(world(cos(a) * 1.55, sin(a) * 1.55, 0.2, a), rect(1.0, 0.34, 0.05), 0.4, 'bone', 0.04); block(world(cos(a) * 1.98, sin(a) * 1.98, 0.2, a), rect(0.3, 0.6, 0.05), 0.36, 'dark', 0.04); }
+  return [done('drum')];
+}
+
 export const pieces = {
   raider: { make: raider, units: 75 }, sentinel: { make: sentinel, units: 50 }, leviathan: { make: leviathan, units: 200, split: true }, tick: { make: tick(false), units: 7 }, 'tick-fed': { make: tick(true), units: 7 },
   maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, nest: { make: nest(false), units: 26 }, 'nest-torn': { make: nest(true), units: 26 }, skiff: { make: skiff, units: 15 }, shieldback: { make: shieldback, units: 14 }, clinger: { make: clinger, units: 15 }, brood: { make: brood, units: 30 },
-  scrap1: { make: scrap(1), units: 3 }, scrap2: { make: scrap(2), units: 4 }, scrap3: { make: scrap(3), units: 5.5 }, pod: { make: pod, units: 18 },
+  scrap1: { make: scrap(1), units: 3 }, scrap2: { make: scrap(2), units: 4 }, scrap3: { make: scrap(3), units: 5.5 }, pod: { make: pod, units: 18 }, drum: { make: drum, units: 9 },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`relic${n}`, { make: relic(n), units: 9 }])),
 };
 /** The leviathan along a bent line, for pictures. */

@@ -1,0 +1,132 @@
+/// Power-ups: warm drums of the old fleet that float in the calm, one after another, never far from the ship. Whoever steers flies through one, and the whole ship has it at once: for a while the engines push twice as hard, or the guns do twice as much, or all the
+/// scrap around comes in, or the hull is patched there and then. They don't come to us as scrap does, so somebody has to go there.
+///
+/// How long each one still works is in `Fit` (`fast`, `hot`, `pull`), next to everything else that says how good the ship is. Like all of `step`, this has no clock and no dice.
+namespace live
+
+@derive(Copy, Eq, std.Json)
+pub enum Lift { Speed, Damage, Heal, Magnet }
+
+/// One in space, and for how many more seconds it is there. `id` counts all that ever came.
+@derive(Copy, std.Json)
+pub struct Boost { pub id: u64, pub kind: Lift, pub x: f64, pub y: f64, pub left: u64 }
+
+/// One comes every so many moments, and stays for so many seconds, so there are never more than two or three. `BOOSTS` is for runs from a disk.
+pub const BOOST_EVERY: u64 = 640
+const BOOST_LASTS: u64 = 60
+pub const BOOSTS: u64 = 4
+/// How far from us one turns up, at least, and how much more that can be. When the ship is fast, it is where it will be in `BOOST_AHEAD` seconds, and never this near to the storm.
+const BOOST_FAR: f64 = 130.0
+const BOOST_FURTHER: u64 = 90
+const BOOST_AHEAD: f64 = 3.0
+const BOOST_INSIDE: f64 = 120.0
+/// How near to the hull is near enough.
+const BOOST_REACH: f64 = 7.0
+/// For how many moments each one works. The page is told how much of that is left, and not how long it is.
+pub const FAST_FOR: u64 = 200
+pub const HOT_FOR: u64 = 240
+pub const PULL_FOR: u64 = 160
+/// How many times as hard the engines push meanwhile, how many times as much the guns do, and how many more units away and how many times as fast scrap comes in. And how much of the whole hull is patched, in percent.
+pub const FASTER: f64 = 2.0
+pub const HOTTER: u64 = 2
+pub const PULLS_FROM: f64 = 220.0
+pub const PULLS_FASTER: f64 = 2.5
+const PATCHES: u64 = 15
+
+/// Which one comes as number `n`: each four of them are all four kinds, in some order.
+pub fn lift_of(seed: u64, n: u64) -> Lift {
+    let first = pick(seed, 900 + n / 4, 4)
+    let step = if pick(seed, 1900 + n / 4, 2) == 0 { 1 } else { 3 }
+    lift_at((first + n % 4 * step) % 4)
+}
+priv fn lift_at(i: u64) -> Lift { match i { 0 => .Speed, 1 => .Damage, 2 => .Heal, _ => .Magnet } }
+priv fn number_of_lift(kind: Lift) -> u64 { match kind { .Speed => 0, .Damage => 1, .Heal => 2, .Magnet => 3 } }
+
+/// The next one turns up. It is somewhere to go, so not right in front of the bow, but when we are fast, it isn't behind us either.
+priv fn Space.float_boost(mut s: Space, ship: Body) {
+    if s.time % BOOST_EVERY != 0 || s.boosts.len() >= BOOSTS { return }
+    let n = s.time / BOOST_EVERY
+    let way = pick(s.seed, 2900 + n, 628).to_f64() / 100.0
+    if ship.vx * ship.vx + ship.vy * ship.vy > 100.0 { way = ship.vy.atan2(ship.vx) + (pick(s.seed, 2900 + n, 200).to_f64() / 100.0 - 1.0) * 1.1 }
+    let far = BOOST_FAR + pick(s.seed, 3900 + n, BOOST_FURTHER).to_f64()
+    let x = ship.x + ship.vx * BOOST_AHEAD + way.cos() * far
+    let y = ship.y + ship.vy * BOOST_AHEAD + way.sin() * far
+    // Nobody should have to go into the storm for one.
+    let most = std.num.max(storm_at(s.time) - BOOST_INSIDE, 0.0)
+    let part = std.num.min(1.0, most / std.num.max((x * x + y * y).sqrt(), 1.0))
+    s.boosts.push(Boost { id: n % 65_536, kind: lift_of(s.seed, n), x: x * part, y: y * part, left: BOOST_LASTS })
+}
+
+/// We have it.
+pub fn Space.lift(mut s: Space, kind: Lift) {
+    match kind {
+        .Speed => { s.fit.fast = FAST_FOR }
+        .Damage => { s.fit.hot = HOT_FOR }
+        .Heal => { s.mend(s.fit.most_hull() * PATCHES / 100) }
+        .Magnet => { s.fit.pull = PULL_FOR }
+    }
+}
+
+/// Moves all of it on by one moment: what we have runs out, the next one comes, and what the hull touches is ours.
+pub fn Space.catch_boosts(mut s: Space, ship: Body) {
+    s.fit.fast -= std.num.min(s.fit.fast, 1)
+    s.fit.hot -= std.num.min(s.fit.hot, 1)
+    s.fit.pull -= std.num.min(s.fit.pull, 1)
+    let is_fight = s.hull > 0 && s.over == 0
+    if is_fight { s.float_boost(ship) }
+    for i in 0..s.boosts.len() {
+        let one = s.boosts[i]
+        let v = s.tug(one.x, one.y)
+        one.x += v.x * MOMENT
+        one.y += v.y * MOMENT
+        if s.time % 20 == 0 { one.left -= std.num.min(one.left, 1) }
+        if is_fight && is_near_hull(to_deck(ship, one.x, one.y), BOOST_REACH) {
+            one.left = 0
+            s.lift(one.kind)
+        }
+        s.boosts[i] = one
+    }
+    s.boosts.retain { one => one.left > 0 }
+}
+
+/// Whether what a saved run says about them can be.
+pub fn Space.has_sound_boosts(s: Space) -> bool {
+    s.boosts.len() <= BOOSTS && s.fit.fast <= FAST_FOR && s.fit.hot <= HOT_FOR && s.fit.pull <= PULL_FOR && !s.boosts.any({ one => one.id > 65_535 || one.left > BOOST_LASTS || !is_sound(one.x) || !is_sound(one.y) })
+}
+
+priv fn push_boosts(mut out: std.bytes.Bytes, s: Space) {
+    for n in [s.fit.fast, s.fit.hot, s.fit.pull, s.boosts.len()] { push_n(mut out, n) }
+    for one in s.boosts {
+        push_nn(mut out, one.id)
+        push_n(mut out, number_of_lift(one.kind))
+        push_part(mut out, one.x, OUT_THERE)
+        push_part(mut out, one.y, OUT_THERE)
+        push_n(mut out, one.left)
+    }
+}
+priv fn read_boosts(bytes: [u8], mut at: u64, mut s: Space) {
+    s.fit.fast = read_n(bytes, mut at)
+    s.fit.hot = read_n(bytes, mut at)
+    s.fit.pull = read_n(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let id = read_nn(bytes, mut at)
+        let kind = lift_at(read_n(bytes, mut at))
+        let x = read_part(bytes, mut at, OUT_THERE)
+        let y = read_part(bytes, mut at, OUT_THERE)
+        s.boosts.push(Boost { id, kind, x, y, left: read_n(bytes, mut at) })
+    }
+}
+/// The page gets how much is left of each that works, from 1 to 0, and where each one in space is, for the map too.
+priv fn put_boosts(mut out: std.bytes.Bytes, s: Space, f: Frame) {
+    put(mut out, s.fit.fast.to_f64() / FAST_FOR.to_f64())
+    put(mut out, s.fit.hot.to_f64() / HOT_FOR.to_f64())
+    put(mut out, s.fit.pull.to_f64() / PULL_FOR.to_f64())
+    put_n(mut out, s.boosts.len())
+    for one in s.boosts {
+        put_n(mut out, one.id)
+        put_n(mut out, number_of_lift(one.kind))
+        let v = s.tug(one.x, one.y)
+        put_flying(mut out, f, one.x, one.y, v.x, v.y)
+        for x in [one.left.to_f64(), one.x, one.y] { put(mut out, x) }
+    }
+}

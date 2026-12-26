@@ -1,0 +1,145 @@
+/// Power-ups: when they come and where, what each one does, and that it is over again.
+namespace live
+
+/// A run with nobody around, where the ship lies still, `time` moments after the start.
+priv fn drifting(time: u64) -> Space {
+    let s = Space.new(5)
+    s.bodies.push(resting(1, SEAT.x, SEAT.y))
+    s.time = time
+    s
+}
+
+/// Lets time go by without anyone who comes for us.
+priv fn lets_go(mut s: Space, moments: u64) {
+    for _i in 0..moments {
+        s.swarm = []
+        step(mut s)
+    }
+}
+
+/// One right where the ship is.
+priv fn put_boost(mut s: Space, kind: Lift) {
+    let ship = s.find(SHIP)
+    s.boosts = [Boost { id: 9, kind, x: ship.x, y: ship.y, left: 30 }]
+}
+
+test "a power-up comes now and then, near enough to fly to, out of the storm, and goes away again" (random: u64) {
+    let s = Space.new(random % 65_536)
+    // Anywhere in the calm, as fast as one likes
+    let way = pick(s.seed, 1, 628).to_f64() / 100.0
+    let far = pick(s.seed, 2, 1440).to_f64()
+    for b in mut s.bodies {
+        if b.id != SHIP { continue }
+        b.x = way.cos() * far
+        b.y = way.sin() * far
+        b.vx = pick(s.seed, 3, 60).to_f64() - 30.0
+    }
+    let ship = s.find(SHIP)
+    s.time = BOOST_EVERY * (1 + random % 50) - 1
+    lets_go(mut s, 1)
+    assert s.boosts.len() == 1
+    let one = s.boosts[0]
+    assert depth_in_storm(one.x, one.y, s.time) < 0.0 - BOOST_INSIDE + 1.0
+    let away = far_from(ship, Spot { x: one.x, y: one.y })
+    assert away < 400.0 && (far > 1000.0 || away > 60.0)
+    // It stays there, and nobody waits for it forever.
+    for b in mut s.bodies {
+        b.x = 0.0
+        b.vx = 0.0
+        if b.id == SHIP { b.x = if one.x > 0.0 { -700.0 } else { 700.0 } }
+    }
+    lets_go(mut s, 100)
+    assert s.boosts[0].x == one.x && s.boosts[0].y == one.y
+    lets_go(mut s, BOOST_LASTS * 20)
+    assert !s.boosts.any({ it => it.id == one.id }) && s.boosts.len() <= BOOSTS
+}
+
+test "each four power-ups are all four kinds" (random: u64) {
+    let seed = random % 65_536
+    for block in 0..20u64 {
+        for kind in [Lift.Speed, .Damage, .Heal, .Magnet] {
+            let n: u64 = 0
+            for i in 0..4u64 { if lift_of(seed, block * 4 + i) == kind { n += 1 } }
+            assert n == 1
+        }
+    }
+}
+
+test "speed: the engines and the brakes push twice as hard for a while, and nobody who follows us gets faster" {
+    let s = drifting(20)
+    let slow = s.clone()
+    put_boost(mut s, .Speed)
+    lets_go(mut s, 1)
+    assert s.boosts.len() == 0 && s.fit.fast == FAST_FOR && s.fit.thrust() == THRUST * FASTER && s.fit.engines() == THRUST
+    lets_go(mut slow, 1)
+    for b in mut s.bodies { if b.id == 1 { b.push = Push { x: 15, y: 0, grab: false, work: true, pick: 0 } } }
+    for b in mut slow.bodies { if b.id == 1 { b.push = Push { x: 15, y: 0, grab: false, work: true, pick: 0 } } }
+    lets_go(mut s, 100)
+    lets_go(mut slow, 100)
+    assert s.find(SHIP).vx > slow.find(SHIP).vx * 1.9
+    lets_go(mut s, FAST_FOR)
+    assert s.fit.fast == 0 && s.fit.thrust() == THRUST
+}
+
+test "damage: all guns do twice as much for a while, also after some levels" {
+    let s = drifting(20)
+    s.score.scrap = scrap_for(3)
+    s.fit.level = 3
+    let before = s.gun_strength()
+    put_boost(mut s, .Damage)
+    lets_go(mut s, 1)
+    assert s.gun_strength() == before * HOTTER
+    lets_go(mut s, HOT_FOR)
+    assert s.gun_strength() == before
+}
+
+test "a heal patches a part of the hull at once, but never more than there can be" {
+    let s = drifting(20)
+    s.hull = 500
+    put_boost(mut s, .Heal)
+    lets_go(mut s, 1)
+    assert s.hull == 500 + HULL * PATCHES / 100
+    s.hull = HULL - 1
+    put_boost(mut s, .Heal)
+    lets_go(mut s, 1)
+    assert s.hull == HULL
+    // A ship that is lost gets nothing any more.
+    s.hull = 0
+    put_boost(mut s, .Heal)
+    lets_go(mut s, 3)
+    assert s.hull == 0 && s.boosts.len() == 1
+}
+
+test "the magnet brings in all the scrap around, from much further away" {
+    let s = drifting(20)
+    s.leave_scrap(0.0, 200.0, 5)
+    s.leave_scrap(-150.0, -120.0, 5)
+    s.leave_scrap(0.0, 600.0, 5)
+    lets_go(mut s, 40)
+    assert s.scraps.len() == 3
+    put_boost(mut s, .Magnet)
+    lets_go(mut s, PULL_FOR)
+    assert s.scraps.len() == 1 && s.score.scrap == 10
+}
+
+test "while the crew votes, what works doesn't run out, and it is still there after the server was replaced" {
+    let s = drifting(20)
+    for kind in [Lift.Speed, .Damage, .Magnet] { s.lift(kind) }
+    s.still = 30
+    for _i in 0..30u64 { step(mut s) }
+    assert s.fit.fast == FAST_FOR && s.fit.hot == HOT_FOR && s.fit.pull == PULL_FOR
+    let r = Room.new()
+    let _ = r.join("Ann", "a")
+    r.start()
+    put_boost(mut s, .Heal)
+    r.space.boosts = s.boosts.clone()
+    r.space.fit = s.fit
+    let text = r.save(5)
+    let .Some(it) = load_room(text, 5) else { assert false }
+    assert it.space.boosts.len() == 1 && it.space.boosts[0].kind == .Heal && it.space.fit.hot == HOT_FOR
+    // A run from before there were any goes on, and one that can't be doesn't.
+    let old = text.replace(",\"fast\":$FAST_FOR,\"hot\":$HOT_FOR,\"pull\":$PULL_FOR", "")
+    assert old.len() < text.len() && load_room(old, 5) is .Some(_)
+    r.space.fit.hot = HOT_FOR + 1
+    assert load_room(r.save(5), 5) is .None
+}

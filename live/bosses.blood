@@ -294,7 +294,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
     s.schedule(ship)
     let crates: u64 = 0
     // One that is always there would never let us go.
-    let quick = std.num.max(BOSS_THRUST, s.fit.thrust() * QUICKER)
+    let quick = std.num.max(BOSS_THRUST, s.fit.engines() * QUICKER)
     for k in 0..s.bosses.len() {
         let b = s.bosses[k]
         if b.is_awake && b.hull > 0 { b.seen += 1 }

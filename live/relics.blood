@@ -42,7 +42,7 @@ const SAWS: f64 = 0.4
 const SAW_REACH: f64 = 8.0
 const SAW_HURTS: u64 = 22
 /// Scrap gun: each piece that comes on board flies out again as a shell: what it does, how fast and far it goes, and how many can wait for someone to shoot at.
-const FLAK: u64 = 250
+const FLAK: u64 = 110
 const FLAK_SHELL: f64 = 75.0
 const FLAK_REACH: f64 = 105.0
 const FLAK_MOST: u64 = 60

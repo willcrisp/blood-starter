@@ -253,6 +253,14 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .level span { flex: 1; height: 5px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #4a4e57; }
 .level i { display: block; height: 100%; background: linear-gradient(90deg, #c8401c, #ffb070); transition: width .25s; }
 .level.up { animation: level .7s; }
+/* The power-ups that the ship has now, below everything else up there. Each line is how long it still works */
+.lifts { order: 9; display: flex; gap: 6px; justify-content: center; margin: 1px 0 0; padding: 0; list-style: none; }
+.lifts li { position: relative; display: flex; gap: 5px; align-items: center; padding: 3px 9px 6px 6px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; color: var(--hottest); font: 400 14px/1 Anton, Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; animation: level .7s; }
+.lifts li.gone { display: none; }
+/* On a phone, the sign has to do */
+@media (max-width: 480px) { .lifts li { padding: 4px 9px 7px; } .lifts span { position: absolute; opacity: 0; } .lifts svg { width: 20px; height: 20px; } }
+.lifts svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.lifts i { position: absolute; inset: auto auto 0 0; height: 3px; background: linear-gradient(90deg, #c8401c, #ffb070); }
 @keyframes level { from { filter: brightness(2.6); transform: scale(1.05); } }
 /* The relic that the ship has, at the end of the bar, and for a moment what it does, when it has just been found */
 .level .relic { width: 34px; height: 34px; margin: -3px -2px -12px 2px; pointer-events: auto; }

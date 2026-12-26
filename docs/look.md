@@ -20,7 +20,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 |---|---|---|
 | Warm | `#ff4a26`, to `#ffe2b8` when it is hottest | Heat: reactors, engine flames, hot barrels, fire, the bellies of animals that have fed |
 | Pale | `#bfe9ff`, `#7fc0ff` | What looks: visors, screens, a sentinel's eye, an animal's eyes |
-| Violet | `#a84aff`, to `#ffffff` at its edge | The storm, and nothing else |
+| Violet | `#a84aff`, to `#ffffff` at its edge | The storm, and the one relic that has caught some of it |
 | Window | `#ffd9a0` | Tiny windows, in short rows. They say how large a ship is. Only where there are people |
 
 - **More heat is whiter, never larger.** Dull red, then ember, then nearly white. The same for a gun and a fire.
@@ -131,6 +131,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 | `blast`, `hole`, `collapse` | What the cannon shot goes off, and its black hole opens and falls in |
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
+| `lift` | The ship flew through a power-up |
 | `built`, `held` | An upgrade was chosen, and the shields stopped a shell |
 | `cards`, `tick`, `toss`, `wave` | Three cards come out of a crate, a vote or one of the last seconds, someone throws a crate, and the shields break with a shockwave |
 | `hum`, `engine`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust`, `weld` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the storm once it is near, the engines as they burn, and someone who repairs |
