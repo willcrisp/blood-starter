@@ -905,6 +905,44 @@ const tests = {
     assert.deepEqual(await best(), [[true, true], [false, false]]);
   },
 
+  async "a stoker keeps levels and talents, over a restart and on another device"() {
+    const ann = await person("stoker", "Ann");
+    const career = (page) => page.evaluate(() => room.stoker?.careers[2]);
+    await ann.evaluate(() => (room.pickRole(2), room.pickTalents(2, [1, 0, 0])));
+    await until("her role", () => ann.evaluate(() => room.people[0].role === 2 && room.stoker.role === 2));
+    // No points yet
+    assert.deepEqual((await career(ann)).talents, [0, 0, 0, 0]);
+    assert.ok(!readdirSync(data).includes("stokers"));
+    await ann.evaluate(() => room.start());
+    await change([ann], (space) => {
+      Object.assign(space, { time: 3000, hull: 1 });
+      space.score.kills = 6000;
+      Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 1700, y: 0 });
+    });
+    await until("her levels", async () => (await career(ann)).level >= 3, 30_000);
+    await ann.evaluate(() => room.pickTalents(2, [0, 3, 0]));
+    await until("her talents", async () => (await career(ann)).talents[1] === 3);
+    const { xp } = await career(ann);
+    assert.equal(await stop("SIGKILL"), null);
+    await start();
+    await until("her to be back", () => ann.evaluate(() => room.online));
+    assert.deepEqual([(await career(ann)).xp, (await career(ann)).talents], [xp, [0, 3, 0, 0]]);
+
+    // Someone else has nothing of that, until they open her private link. The one who has got somewhere is asked.
+    const phone = await person("stoker", "Phone");
+    assert.equal((await career(phone)).xp, 0);
+    const key = await ann.evaluate(() => localStorage.getItem("stoker of Ann"));
+    await phone.goto(`${SITE}/?name=Phone#stoker=${key}`);
+    await until("the same stoker", () => phone.evaluate((xp) => window.room?.stoker?.careers[2].xp === xp, xp).catch(() => false));
+    assert.ok(!phone.url().includes(key));
+    // What one changes, the other sees.
+    await phone.evaluate(() => room.pickTalents(2, [0, 0, 0]));
+    await until("Ann to see it", async () => (await career(ann)).talents[1] === 0);
+    await ann.goto(`${SITE}/?name=Ann#stoker=${"b".repeat(24)}`);
+    await ann.click("text=Keep mine");
+    await until("still hers", () => ann.evaluate((xp) => window.room?.stoker?.careers[2].xp === xp, xp).catch(() => false));
+  },
+
   async "a door slides open for whoever comes, once, and is heard"() {
     const ann = await person("doors", "Ann");
     await ann.click("text=Start");
