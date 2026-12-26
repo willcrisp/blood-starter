@@ -74,3 +74,12 @@ It counts while they are at the helm. The numbers are at the top of `live/helm.b
 - The wormhole never ends in the storm. It leaves behind everyone who is after us, but what holds on to the hull comes along, and bosses follow. It is also a way out of the leviathan's ring.
 - On a phone, a finger on the map points, and the jump begins when it goes up.
 - The jets and the wormhole are asked for with `Push.pick`, and the point on the map goes in `x` and `y` of the same push, in steps of 19 units.
+
+## The gunner's and the engineer's talents
+
+`live/talents.blood` has all their numbers, and `web/talents.js` the words. Nobody has balanced them yet.
+
+- **A gunner's** count while they are at a gun at the side that is the make of the branch. `Space.tuned` gives that gun with their steps on it, for one moment, and the gun itself stays as the crates made it. So talents never bring a gun closer to its change or to full power.
+- **The first crate at the workstation** always offers the make that a gunner on board has gone deepest into (`Space.is_wanted`).
+- **An engineer's** count at the cannon, at the repair station, and with an extinguisher in hand. Living hull, Last weld and Fireproof work wherever they are on board.
+- What had to be remembered is in the gun (`over`, `is_ready`, `strikes`), in the cannon (`window`), and in `Space.weld`.

@@ -1,0 +1,198 @@
+/// What the talents of the gunner and of the engineer change, each next to the same without it.
+namespace live
+
+/// The one from `alone` or `at_gun`, with a role and so many tiers of one of its branches.
+priv fn skilled(s: Space, role: Role, branch: u64, depth: u64) -> Space {
+    let all: [u64; 4] = [0, 0, 0, 0]
+    all[branch] = depth
+    let it = s.clone()
+    it.enlist(Mate { id: 1, role, talents: Talents { one: all[0], two: all[1], three: all[2], four: all[3] } })
+    it
+}
+/// How much the ones in front of the gun have lost.
+priv fn lost(s: Space, of: u64) -> u64 {
+    let n: u64 = 0
+    for one in s.swarm { n += of - one.hull }
+    n
+}
+
+test "talents only help at the make of their branch, and whoever plays that role" {
+    let s = at_gun(.Gatling, NO_GUN_PATH)
+    assert s.tuned(0).stats == s.guns[0].stats && s.tuned(0).far == 100
+    let knows = skilled(s, .Gunner, 0, 5)
+    assert knows.gunner(0) == 5 && knows.gunner(1) == 0 && knows.tuned(0).stats.damage == 1 && knows.tuned(0).gatling.three == 1 && knows.tuned(0).path().steps() == 0
+    knows.guns[0].mount(.Rail)
+    assert knows.gunner(0) == 0
+    assert skilled(s, .Engineer, 0, 5).gunner(0) == 0
+}
+
+test "each make gets better with its branch" {
+    for i in 0..4u64 {
+        let make = make_of(i)
+        let s = at_gun(make, NO_GUN_PATH)
+        crowd(mut s, [Spot { x: 12.0, y: 0.0 }, Spot { x: 16.0, y: 1.0 }, Spot { x: 20.0, y: -1.0 }, Spot { x: 24.0, y: 1.0 }, Spot { x: 28.0, y: 0.0 }], MANY)
+        let before: u64 = 0
+        for depth in [0u64, 2, 5] {
+            let it = skilled(s, .Gunner, i, depth)
+            holds(mut it, SHOOTS, 200)
+            let now = lost(it, MANY)
+            // The last tiers of the flames help others, and not against one that doesn't die.
+            assert now > before || make == .Flame && depth == 5 && now == before
+            before = now
+            assert it.guns[0].path() == NO_GUN_PATH && it.guns[0].stats == NO_STATS && it.guns[0].far == 100
+        }
+    }
+}
+
+test "a Gatling stays cold for longer, shoots at once, and gets faster with each kill" {
+    let plain = at_gun(.Gatling, NO_GUN_PATH)
+    let cold = skilled(plain, .Gunner, 0, 2)
+    holds(mut plain, SHOOTS, 60)
+    holds(mut cold, SHOOTS, 60)
+    assert cold.guns[0].heat > 0 && cold.guns[0].heat <= plain.guns[0].heat / 2 + 5
+    let first = skilled(at_gun(.Gatling, NO_GUN_PATH), .Gunner, 0, 4)
+    says(mut first, SHOOTS)
+    for _i in 0..3u64 { step(mut first) }
+    assert first.shots > 0
+    let kills = skilled(at_gun(.Gatling, NO_GUN_PATH), .Gunner, 0, 5)
+    crowd(mut kills, [Spot { x: 8.0, y: 0.0 }], 10)
+    holds(mut kills, SHOOTS, 12)
+    assert kills.swarm.len() == 0 && kills.guns[0].frenzy > 0
+}
+
+test "a rail gun holds twice as much, and three kills make the next shot ready" {
+    let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, 5)
+    says(mut s, SHOOTS)
+    for _i in 0..150u64 { step(mut s) }
+    assert s.guns[0].load == RAIL_CHARGE * 2
+    crowd(mut s, [Spot { x: 12.0, y: 0.0 }, Spot { x: 16.0, y: 0.0 }, Spot { x: 20.0, y: 0.0 }], 10)
+    says(mut s, WORKS)
+    step(mut s)
+    assert s.guns[0].over == 200 && s.guns[0].is_ready
+    for _i in 0..30u64 { step(mut s) }
+    says(mut s, SHOOTS)
+    step(mut s)
+    assert s.guns[0].load >= RAIL_CHARGE && !s.guns[0].is_ready
+    // Without it, a full one is full.
+    let plain = at_gun(.Rail, NO_GUN_PATH)
+    says(mut plain, SHOOTS)
+    for _i in 0..150u64 { step(mut plain) }
+    assert plain.guns[0].load == RAIL_CHARGE
+}
+
+test "the tenth strike of lightning goes to all that are near, also behind the ship" {
+    for depth in [4u64, 5] {
+        let s = skilled(at_gun(.Lightning, NO_GUN_PATH), .Gunner, 2, depth)
+        // The first is before the gun, and the other on the other side of the ship.
+        crowd(mut s, [Spot { x: 12.0, y: 0.0 }, Spot { x: -50.0, y: 0.0 }], MANY)
+        holds(mut s, SHOOTS, 130)
+        assert (left_of(s, 1) < MANY) == (depth == 5)
+    }
+}
+
+test "shells burn up in the flames" {
+    for depth in [2u64, 3] {
+        let s = skilled(at_gun(.Flame, NO_GUN_PATH), .Gunner, 3, depth)
+        let ship = s.find(SHIP)
+        let at = to_space(ship, PIVOTS[0].x, PIVOTS[0].y - 25.0)
+        s.throw(at.x, at.y, ship.vx, ship.vy, 200, false, 50, false)
+        says(mut s, SHOOTS)
+        for _i in 0..20u64 { step(mut s) }
+        assert s.shells.any({ one => !one.is_ours }) == (depth < 3)
+    }
+}
+
+test "a crate always offers what the gunner is best at" (random: u64) {
+    let rand = std.rand.seeded(random)
+    let s = Space.new(rand.next() % 65_536)
+    let make = rand.next() % 4
+    let one = resting(1, 20.0, 10.0)
+    s.bodies.push(one)
+    let knows = skilled(s, .Gunner, make, 1 + rand.next() % 5)
+    let cards = knows.gun_cards(rand.next() % 50)
+    assert cards.len() == 3 && cards.contains(make * 100 + MOUNT_CARD)
+}
+
+/// An engineer at the cannon.
+priv fn engineer(depth: u64) -> Space { skilled(at_cannon(), .Engineer, BIG_GUN, depth) }
+
+test "the cannon turns and loads faster, its right moment is longer, and after a perfect reload it shoots two shells" {
+    let plain = engineer(0)
+    let good = engineer(5)
+    assert good.cannon_turns() > plain.cannon_turns() * 1.4
+    for depth in [0u64, 5] {
+        let s = engineer(depth)
+        says(mut s, SHOOTS)
+        while s.cannon.shots > 0 { step(mut s) }
+        assert s.cannon.long == (if depth == 5 { CANNON_LOAD * 100 / 130 } else { CANNON_LOAD }) && s.cannon.window == (if depth == 5 { RIGHT * 2 } else { RIGHT })
+        s.cannon.fill(true)
+        s.shells = []
+        step(mut s)
+        assert s.shells.len() == (if depth == 5 { 2 } else { 1 })
+    }
+}
+
+test "shells of an engineer burst into small ones" {
+    for depth in [2u64, 3] {
+        let s = engineer(depth)
+        s.go_off(s.find(SHIP), Shell { id: 0, x: 500.0, y: 0.0, vx: 0.0, vy: 0.0, left: 0, is_ours: true, hurts: 1600, is_big: true, gun: 3, burst: BURST }, .None, 1)
+        assert s.shells.len() == (if depth == 3 { CLUSTER } else { 0 })
+    }
+}
+
+test "an engineer repairs faster, takes less, makes shields, and brings the hull back once" {
+    let plain = alone(REPAIR)
+    let good = skilled(plain, .Engineer, MENDER, 2)
+    plain.hull = 500
+    good.hull = 500
+    quiet(mut plain, 40)
+    quiet(mut good, 40)
+    assert plain.hull == 540 && good.hull == 560
+    good.harm(100)
+    assert good.hull == 485
+    let welds = skilled(alone(REPAIR), .Engineer, MENDER, 4)
+    quiet(mut welds, 500)
+    assert welds.fit.up == 2
+    // Not at the station
+    let last = skilled(alone(Spot { x: 30.0, y: 11.0 }), .Engineer, MENDER, 5)
+    says(mut last, REST)
+    last.hull = 240
+    quiet(mut last, 1)
+    assert last.hull >= 500 && last.weld > 0
+    last.hull = 240
+    quiet(mut last, 20)
+    assert last.hull >= 243 && last.hull < 250
+}
+
+test "an engineer puts out fires faster, gets something for it, and doesn't burn" {
+    for depth in [0u64, 5] {
+        let s = skilled(alone(Spot { x: 30.0, y: 11.0 }), .Engineer, FIRE_CREW, depth)
+        s.hull = 500
+        says(mut s, REST)
+        s.put_out(depth, 1)
+        assert s.hull == (if depth == 5 { 560 } else { 500 }) && (s.fit.hot > 0) == (depth == 5)
+        assert s.kindle(30.0, 11.0, FULL)
+        quiet(mut s, 100)
+        assert (s.find(1).breath < 0.0) == (depth == 0)
+    }
+}
+
+test "what talents change is sent, and a run with it can be saved" {
+    let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, 5)
+    s.guns[0].over = 180
+    s.guns[0].is_ready = true
+    s.guns[0].strikes = 7
+    s.guns[0].load = RAIL_CHARGE + 900
+    s.cannon.window = RIGHT * 2
+    s.weld = 3000
+    let out = std.bytes.Bytes.new()
+    push_space(mut out, s)
+    let .Some(it) = read_space(out.view_of(), 0) else { assert false; return }
+    assert it.guns[0].over == 180 && it.guns[0].is_ready && it.guns[0].strikes == 7 && it.guns[0].load == s.guns[0].load && it.cannon.window == RIGHT * 2 && it.weld == 3000 && it.gunner(0) == 5
+    let r = Room.new()
+    let _ = r.join("Ann", "a")
+    r.start()
+    r.space = s
+    let text = r.save(20_000)
+    assert load_room(text, 5000) is .Some(_)
+}
