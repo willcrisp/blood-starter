@@ -26,9 +26,9 @@ const WAITING: u64 = 1000
 const STOP: u64 = 9_223_372_036_854_775_809
 
 @derive(Copy)
-priv enum Stage { Request, Live, Closing }
+pub enum Stage { Request, Live, Closing }
 
-priv struct Client {
+pub struct Client {
     stage: Stage
     inbox: std.bytes.Bytes
     outbox: std.bytes.Bytes
@@ -41,9 +41,11 @@ priv struct Client {
     room: str
     id: u64
     heard_at: u64
+    /// The secret of their stoker, or nothing.
+    key: str
 }
 
-priv struct Server {
+pub struct Server {
     clients: Map<i32, Client>
     /// Lobbies are only in memory. Runs are also saved in `data`, now and then and when the server stops, so that they go on after a restart.
     rooms: Map<str, live.Room>
@@ -69,7 +71,7 @@ priv fn frame(message: live.ToPage) -> std.bytes.Bytes {
     out
 }
 
-priv fn Client.push(mut c: Client, bytes: std.bytes.Bytes) {
+pub fn Client.push(mut c: Client, bytes: std.bytes.Bytes) {
     if c.stage is .Closing { return }
     if c.outbox.len() > BEHIND {
         c.outbox.clear()
@@ -89,7 +91,7 @@ priv fn Client.dismiss(mut c: Client, why: str) {
 priv fn Server.share(mut s: Server) {
     let news: Vec<(str, std.bytes.Bytes)> = []
     s.rooms.for_each_mut { code, mut room =>
-        if room.is_new { news.push((code.clone(), frame(.Room { round: room.round, is_started: room.is_started, people: room.people.clone(), tally: room.tally.clone() }))) }
+        if room.is_new { news.push((code.clone(), frame(.Room { round: room.round, is_started: room.is_started, people: room.people.clone(), tally: room.tally.clone(), map: room.map, most_maps: room.most_maps() }))) }
         room.is_new = false
     }
     if news.len() == 0 { return }
@@ -171,10 +173,13 @@ const BEST: str = "best_runs.json"
 /// A run is over. If it is one of the best, it goes on the board, and its crew hears its place together with the scoreboard.
 priv fn Server.count(mut s: Server, code: str) needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } {
     let tally: Option<live.Tally> = .None
+    let earned: Vec<live.Earned> = []
     let _ = s.rooms.modify(code.clone(), { mut r =>
         r.is_told = true
+        earned = std.mem.replace(mut r.earned, [])
         tally = r.tally.clone()
     })
+    for one in earned { s.keep(one.key, one.stoker) }
     let .Some(it) = tally else { return }
     let place = s.board.add(it, (std.num.max(std.sys.Clock.wall().ns, 0) / 1_000_000_000).to_u64())
     if place == 0 { return }
@@ -244,6 +249,7 @@ priv fn Server.load(mut s: Server, now: u64) needs { std.sys.Fs, std.sys.Stdio }
         let .Some(it) = move text else { continue }
         match live.load_room(it, now) {
             .Some(room) => {
+                for key in room.keys() { room.know(key, s.read_stoker(key)) }
                 s.rooms.insert(code, move room)
                 n += 1
             }
@@ -254,11 +260,13 @@ priv fn Server.load(mut s: Server, now: u64) needs { std.sys.Fs, std.sys.Stdio }
 }
 
 /// Lets someone into a room, and makes it if they are the first.
-priv fn Server.join(mut s: Server, mut c: Client, room: str, name: str, pass: str) -> bool {
+priv fn Server.join(mut s: Server, mut c: Client, room: str, name: str, pass: str, key: str) -> bool needs { std.sys.Fs, std.sys.Stdio } {
     if c.id > 0 || !live.is_room(room) { return false }
     if !s.rooms.contains(room) { s.rooms.insert(room.clone(), live.Room.new()) }
+    let key = if live.is_key(key) { key.clone() } else { "" }
+    let stoker = s.stoker(key)
     let id: u64 = 0
-    let _ = s.rooms.modify(room.clone(), { mut r => id = r.join(name, pass) ?? 0 })
+    let _ = s.rooms.modify(room.clone(), { mut r => id = r.enter(name, pass, key, stoker) ?? 0 })
     if id == 0 {
         c.dismiss("This room is full.")
         return true
@@ -273,11 +281,13 @@ priv fn Server.join(mut s: Server, mut c: Client, room: str, name: str, pass: st
     c.room = room.clone()
     c.id = id
     c.push(frame(.Welcome(id)))
+    c.key = key.clone()
+    c.push(frame(.You(move stoker)))
     true
 }
 
 /// Handles one message from a page. Returns false if it makes no sense.
-priv fn Server.message(mut s: Server, mut c: Client, bytes: [u8]) -> bool {
+priv fn Server.message(mut s: Server, mut c: Client, bytes: [u8]) -> bool needs { std.sys.Fs, std.sys.Stdio } {
     let read: Option<live.ToServer> = live.decode(bytes)
     let .Some(message) = read else {
         // From another version, probably. Whatever we say has ours in front, so the page gets the new one.
@@ -286,7 +296,7 @@ priv fn Server.message(mut s: Server, mut c: Client, bytes: [u8]) -> bool {
     }
     let id = c.id
     match message {
-        .Hello { room, name, pass } => return s.join(mut c, room, name, pass)
+        .Hello { room, name, pass, key } => return s.join(mut c, room, name, pass, key)
         .Rename(name) => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.rename(id, name) }) }
         .Start => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.start() }) }
         .Leave => {
@@ -295,6 +305,18 @@ priv fn Server.message(mut s: Server, mut c: Client, bytes: [u8]) -> bool {
         }
         .Push { round, n, at, x, y, grab, work, pick } => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.push(id, round, n, at, live.Push { x, y, grab, work, pick }) }) }
         .Ping => c.push(frame(.Pong))
+        .Role(role) => {
+            let is_changed = false
+            let _ = s.rooms.modify(c.room.clone(), { mut r => is_changed = r.pick_role(id, role) })
+            if is_changed { s.keep_mine(mut c) }
+        }
+        .Talents { role, talents } => {
+            let is_changed = false
+            let _ = s.rooms.modify(c.room.clone(), { mut r => is_changed = r.pick_talents(id, role, talents) })
+            if is_changed { s.keep_mine(mut c) }
+        }
+        .Map(map) => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.pick_map(map) }) }
+        .Ready(is_ready) => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.set_ready(id, is_ready) }) }
     }
     true
 }
@@ -329,7 +351,7 @@ priv fn Server.request(mut s: Server, mut c: Client) needs { std.sys.Clock, std.
 }
 
 /// Reads the WebSocket messages that arrived. Returns false when the connection should end.
-priv fn Server.messages(mut s: Server, mut c: Client) -> bool {
+priv fn Server.messages(mut s: Server, mut c: Client) -> bool needs { std.sys.Fs, std.sys.Stdio } {
     let at: u64 = 0
     let is_fine = loop {
         match http.ws_decode_frame(c.inbox.view_range(at, c.inbox.len()), live.MESSAGE_BYTES) {
@@ -386,13 +408,13 @@ priv fn Server.accept(mut s: Server, mut poll: std.sys.Poller, listener: std.os.
         }
         s.clients.insert(fd, Client {
             stage: .Request, inbox: std.bytes.Bytes.new(), outbox: std.bytes.Bytes.new(), scanned: 0
-            pieces: std.bytes.Bytes.new(), in_pieces: false, room: "", id: 0, heard_at: now_ms()
+            pieces: std.bytes.Bytes.new(), in_pieces: false, room: "", id: 0, heard_at: now_ms(), key: ""
         })
     }
 }
 
 /// Reads what one client sent. Returns false when it is gone.
-priv fn Server.read(mut s: Server, fd: i32, mut c: Client) -> bool needs { std.sys.Clock, std.sys.Fs, std.sys.Net } {
+priv fn Server.read(mut s: Server, fd: i32, mut c: Client) -> bool needs { std.sys.Clock, std.sys.Fs, std.sys.Net, std.sys.Stdio } {
     let socket = std.os.from_raw(fd)
     let got = try std.sys.Net.recv_upto(socket, mut c.inbox, 65_536)
     let _ = std.os.into_raw(move socket)

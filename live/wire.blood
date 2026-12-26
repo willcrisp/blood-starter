@@ -5,7 +5,7 @@
 /// still open from before reload themselves instead of misreading.
 namespace live
 
-pub const VERSION: u8 = 41
+pub const VERSION: u8 = 42
 
 /// The most bytes one message to the server may take.
 pub const MESSAGE_BYTES: u64 = 4096
@@ -13,8 +13,8 @@ pub const MESSAGE_BYTES: u64 = 4096
 @derive(bind.Pack, Eq, Show)
 pub enum ToServer {
     /// The first message: which room, our name, and a secret of this tab. With the same `pass` we get our place back after
-    /// losing the connection.
-    Hello { room: str, name: str, pass: str }
+    /// losing the connection. `key` is the secret of our stoker (`stoker.blood`), which is the same in each tab and on each day.
+    Hello { room: str, name: str, pass: str, key: str }
     Rename(str)
     /// Everyone goes from the lobby to the holding screen.
     Start
@@ -24,6 +24,11 @@ pub enum ToServer {
     Push { round: u64, n: u64, at: u64, x: u8, y: u8, grab: bool, work: bool, pick: u8 }
     /// Keeps the connection open, and tells the page that it still works.
     Ping
+    /// In the lobby: which role we play, our talents in a role, which map everyone plays, and whether we are ready.
+    Role(Role)
+    Talents { role: Role, talents: Talents }
+    Map(u64)
+    Ready(bool)
 }
 
 @derive(bind.Pack, Eq, Show)
@@ -31,12 +36,15 @@ pub enum ToPage {
     /// We are in, with this number.
     Welcome(u64)
     /// Everything about the room but where people are. Sent to everyone whenever any of it changes. In the lobby after a run, `tally` says how that went.
-    Room { round: u64, is_started: bool, people: Vec<Person>, tally: Option<Tally> }
+    /// `map` is the one that is chosen, and `most_maps` the highest that this crew can choose.
+    Room { round: u64, is_started: bool, people: Vec<Person>, tally: Option<Tally>, map: u64, most_maps: u64 }
     /// Where everyone is, 20 times a second. `Room.sight` writes it and `View.see` reads it.
     Sight(Vec<u8>)
     Pong
     /// We can't be here, for this reason. The page doesn't try again by itself.
     Sorry(str)
+    /// Our own stoker, when we come in and whenever something about it changed.
+    You(Stoker)
 }
 
 /// The place of `Sight` in `ToPage`.
@@ -50,6 +58,14 @@ pub struct Person {
     pub color: u8
     /// False while their connection is gone or their page is hidden, and they may still come back.
     pub is_here: bool
+    /// The role that they play, how far they are in it, and their talents there. In a run, those stay as they were at its start.
+    pub role: Role
+    pub level: u64
+    pub talents: Talents
+    /// The highest map that they have opened.
+    pub maps: u64
+    /// In the lobby.
+    pub is_ready: bool
 }
 
 /// Packs a `Sight` in front of its bytes, without copying them into a message first.
