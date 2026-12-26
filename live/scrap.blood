@@ -64,11 +64,12 @@ priv fn Space.drawn(s: Space, ship: Body, one: Scrap) -> Spot {
     let tug = s.tug(one.x, one.y)
     if s.hull == 0 { return Spot { x: 0.0, y: 0.0 } }
     let deck = to_deck(ship, one.x, one.y)
-    if !is_near_hull(deck, DRAWN * s.fit.scrap_reach()) { return tug }
+    if !is_near_hull(deck, DRAWN * s.fit.scrap_reach() + (if s.fit.pull > 0 { PULLS_FROM } else { 0.0 })) { return tug }
     let x = std.num.clamp(deck.x, HULL_LEFT + 6.0, HULL_RIGHT - 6.0) - deck.x
     let y = DEEP / 2.0 - deck.y
     let far = std.num.max((x * x + y * y).sqrt(), 0.001)
-    let v = turned(x / far * COMES_IN, y / far * COMES_IN, ship.angle)
+    let fast = COMES_IN * (if s.fit.pull > 0 { PULLS_FASTER } else { 1.0 })
+    let v = turned(x / far * fast, y / far * fast, ship.angle)
     Spot { x: v.x + ship.vx + tug.x, y: v.y + ship.vy + tug.y }
 }
 

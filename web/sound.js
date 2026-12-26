@@ -255,6 +255,14 @@ export function built(on, at, loud, side) {
   for (const [after, from] of [[0.2, 220], [0.3, 330]]) tone(on, all, at + after, { type: "triangle", from, loud: 0.5, long: 0.5, attack: 0.01 });
 }
 
+/** The ship flew through a power-up: its lid bursts, and what was in there runs warm through the pipes, higher and higher. */
+export function lift(on, at, loud, side) {
+  const all = spot(on, at, 1, loud * 0.4, side);
+  puff(on, all, at, { from: 900, till: 300, Q: 1, loud: 0.9, long: 0.14 });
+  puff(on, all, at + 0.05, { from: 400, till: 2600, Q: 1.5, loud: 0.35, long: 0.5, attack: 0.15 });
+  for (const [after, from] of [[0.04, 262], [0.12, 392], [0.2, 523]]) tone(on, all, at + after, { type: "triangle", from, till: from * 1.01, loud: 0.45, long: 0.55, attack: 0.01 });
+}
+
 /** Cards come out of a crate: its lid springs open, and three plates slide out, one after another. */
 export function cards(on, at, loud, side) {
   const all = spot(on, at, 0.9, loud * 0.4, side);

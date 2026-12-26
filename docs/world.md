@@ -38,6 +38,8 @@ They are brave, clumsy and in each other's way. Their frames are painted by hand
 
 **The cannon** is in a turret of its own, with a small room in it at the top of the stairs. It was made to open up battlecruisers.
 
+**Power-ups** are fuel drums that the old fleet lost when the star blew up. They are still warm, so they glow, and each has its sign on the lid: speed, damage, repair, magnet.
+
 **Crates** are what the large ones leave behind: plates and coils of the same old fleet. What is made of them holds for one run. The guns: *Gatling, rail gun, lightning, flames*.
 
 ## Who else is out there
@@ -70,7 +72,7 @@ There is a wreck, a station, a yard, a barge, some rocks and a raider's camp (`w
 
 There are few, and they are plain. Say what to do, in as few words as a shout across a loud room.
 
-- Use: *hull, gun, cannon, helm, crate, scrap, shields, the storm*.
+- Use: *hull, gun, cannon, helm, crate, scrap, power-up, shields, the storm*.
 - What to do is one line: **Survive the storm for 30 minutes**.
 - Endings are one line too: **You're through** or **Burnt out**.
 - No ranks, no dates, no lore to read, no made-up units, and nothing that sounds like a manual.
