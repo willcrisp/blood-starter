@@ -245,7 +245,8 @@ const tests = {
     const cleo = await person(code, "Cleo");
     await until("Cleo to be there", async () => (await cleo.isVisible("main > canvas")) && "Cleo" in (await places(ann)));
     // Who leaves only leaves alone, and finds the way back in the lobby.
-    await cleo.click("text=Exit");
+    await cleo.click("text=Menu");
+    await cleo.click("text=Exit game");
     await until("Cleo to be in a lobby of her own", () => cleo.isVisible(".lobby"));
     assert.notEqual(new URL(cleo.url()).hash, `#${code}`);
     await until("the others to be without her", async () => (await names(ann)) === "Ann,<b>Bob</b>");
@@ -261,6 +262,40 @@ const tests = {
     // She isn't asked for a name again.
     await ann.goto(`${SITE}/?again#other`);
     await until("Ann to be in another room", () => ann.evaluate(() => window.room?.name === "Ann"));
+  },
+
+  async "Esc leaves the helm and the map first, then opens the menu, and never the game"() {
+    const ann = await person("escape", "Ann");
+    await ann.click("text=Start");
+    await until("Ann to be there", async () => "Ann" in (await places(ann)));
+    const works = async () => (await places(ann)).Ann.work, isMenu = () => ann.isVisible(".menu"), esc = () => ann.keyboard.press("Escape");
+    await toHelm(ann);
+    await ann.keyboard.press("KeyE");
+    await until("Ann to steer", works);
+    await ann.keyboard.press("KeyM");
+    await esc();
+    assert.equal(await ann.getAttribute("main > .map", "aria-pressed"), "false");
+    assert.ok((await works()) && !(await isMenu()), "The map and the helm went at once");
+    await esc();
+    await until("Ann to leave the helm", async () => !(await works()));
+    assert.equal(await isMenu(), false);
+    await esc();
+    assert.equal(await isMenu(), true);
+    if (process.env.SHOT) await ann.screenshot({ path: process.env.SHOT });
+    // Keys do nothing behind it.
+    await ann.keyboard.press("KeyE");
+    await wait(300);
+    assert.ok(!(await works()) && (await isMenu()));
+    await esc();
+    assert.equal(await isMenu(), false);
+    // The button opens it from the helm too, and Enter goes on with the game.
+    await ann.keyboard.press("KeyE");
+    await until("Ann to steer again", works);
+    await ann.click("text=Menu");
+    assert.equal(await isMenu(), true);
+    await ann.keyboard.press("Enter");
+    assert.equal(await isMenu(), false);
+    assert.ok((await works()) && (await isStarted(ann)));
   },
 
   async "the crew in the lobby, and both endings, on a phone too"() {

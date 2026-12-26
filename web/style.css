@@ -262,6 +262,11 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .threat i { display: block; height: 100%; background: linear-gradient(var(--bright), var(--red)); transition: width .2s; }
 .threat em { display: block; color: var(--hottest); font: 15px/1.5 Anton, Impact, sans-serif; letter-spacing: .05em; text-align: center; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
 .threat.gone { height: 0; margin: 0; overflow: hidden; opacity: 0; }
+/* The menu, over everything else in a run */
+.menu { position: absolute; z-index: 3; inset: 0; display: grid; place-items: center; padding: 20px; background: #060607c0; animation: appear .16s; }
+.menu .panel { width: min(100%, 300px); }
+.menu p { color: var(--quiet); font-size: 13px; text-align: center; }
+
 /* The button for the map */
 /* The workstation: both guns at the sides, and what each could be. The ship can still be seen above it. */
 .bench { position: absolute; z-index: 1; bottom: 40px; left: 50%; display: grid; gap: 10px; width: min(860px, calc(100% - 24px)); padding: 14px 18px 12px; translate: -50%; animation: appear .16s; }

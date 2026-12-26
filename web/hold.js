@@ -14,6 +14,7 @@ import { BLAST, COLLAPSE, BEAM, HEARS as LOUD, RAIL, RELOAD, armory, canReload, 
 import { holes } from "./hole.js";
 import { el } from "./kit.js";
 import { map as chart } from "./map.js";
+import { menu } from "./menu.js";
 import { brush, isStill, turn } from "./paint.js";
 import { isDashing, powers } from "./powers.js";
 import { scrap, scrapMarks } from "./scrap.js";
@@ -51,13 +52,13 @@ const WAIT = 300;
 const SAID = 220;
 
 export function hold(main, room, { leave }) {
-  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map." });
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. Escape leaves where you are, and then opens the menu." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, E to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", bench: "Change what a gun is. Nothing is lost", blocked: "It burns. Get an extinguisher", refill: "Empty. It fills up in the rack" };
+  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", bench: "Change what a gun is. Nothing is lost", blocked: "It burns. Get an extinguisher", refill: "Empty. It fills up in the rack" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   const mapButton = el("button", { class: "map", ariaPressed: "false", onclick: () => openMap() }, "Map");
-  main.append(canvas, el("button", { class: "leave", title: "The others play on, and you can come back", onclick: leave }, "Exit"), mapButton, hint);
+  main.append(canvas, el("button", { class: "leave", onclick: () => pause.open() }, "Menu"), mapButton, hint);
   /** How it ended, once it has. The pictures have to be here by then. */
   let end = null;
   prepare();
@@ -76,6 +77,9 @@ export function hold(main, room, { leave }) {
 
   /** The cards from a crate. */
   const deal = cards(main, room, { onopen: () => play(cardsOut, 0.9), onchoose: () => play(built, 1), ontick: (left) => play(tick, 0.7, 0, left === 1) });
+
+  /** The only way out of the game. Nothing that was held goes on behind it. */
+  const pause = menu(main, { onopen: letGo, onclose: () => canvas.focus({ preventScroll: true }), onexit: leave });
 
   // ---- Pushing ----
 
@@ -190,9 +194,28 @@ export function hold(main, room, { leave }) {
     }
     return pickOf(way);
   }
+  function letGo() {
+    held.clear();
+    isClicked = thumb.isDown = isSpraying = false;
+    thumb.release();
+  }
+  /** Esc goes one step back: out of the menu, the map, or the post we are at. With none of them left, it opens the menu. */
+  function back() {
+    if (pause.isOpen) pause.close();
+    else if (isMapOpen) openMap(false);
+    else if (job) job = null;
+    else if (!end) pause.open();
+  }
   const listeners = new AbortController(), listen = (target, type, listener) => target.addEventListener(type, listener, { signal: listeners.signal });
   listen(window, "keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === "Escape") {
+      event.preventDefault();
+      // Held down, it must not go through all of them at once.
+      return void (event.repeat || back());
+    }
+    // The keys are for the menu then.
+    if (pause.isOpen) return;
     if (event.code in KEYS || event.code === "KeyE") thumb.isTouch = false;
     if (event.code in KEYS) {
       held.add(event.code);
@@ -207,7 +230,6 @@ export function hold(main, room, { leave }) {
       else use(offer?.kind ?? "take");
     } else if (deal.isOpen && /^(Digit|Numpad)[1-3]$/.test(event.code)) deal.pick(Number(event.code.at(-1)));
     else if (event.code === "KeyM") event.repeat || openMap();
-    else if (event.code === "Escape" && isMapOpen) openMap(false);
     else if (event.code === "KeyR" && myGun === CANNON) reload();
     // Space does nothing, and must not press a button of the page either.
     else if (event.code !== "Space") return;
@@ -215,11 +237,7 @@ export function hold(main, room, { leave }) {
   });
   listen(window, "keyup", (event) => held.delete(event.code));
   // Keys that go up while another window has them are never heard of.
-  listen(window, "blur", () => {
-    held.clear();
-    isClicked = thumb.isDown = isSpraying = false;
-    thumb.release();
-  });
+  listen(window, "blur", letGo);
   /** A second mouse button comes as a move, so every event says anew whether the left one is down. */
   function click({ buttons }) {
     const isDown = (buttons & 1) === 1;
@@ -522,7 +540,10 @@ export function hold(main, room, { leave }) {
       if (isMapOpen) chartRoom.draw(ship, space, marksOf(space), now);
     }
     [view.left, view.top] = home;
-    if (space.over > ENDING && !end) main.append((end = ending({ isWon: space.hull > 0, line: verdict(space) })));
+    if (space.over > ENDING && !end) {
+      pause.close();
+      main.append((end = ending({ isWon: space.hull > 0, line: verdict(space) })));
+    }
   }
 
   /** Everything on the map but our ship and the storm. Whoever has more of it adds it here. */
