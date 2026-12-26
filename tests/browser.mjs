@@ -481,8 +481,13 @@ const tests = {
     await ann.keyboard.press("KeyE");
     await go(ann, 47, 7);
     await until("Bob to see it come along", async () => (await thing(bob, CAN)).y > 4);
-    assert.equal(await left(bob), 1, "foam is gone before anyone sprayed");
     const { width, height } = ann.viewportSize();
+    // Ann looks to where the mouse is, and Bob sees that, long before she sprays: `LOOK` and `LOOKS` in live/space.blood.
+    for (const [x, y, way] of [[-250, 0, 30], [0, -250, 45], [0, 250, 15]]) {
+      await ann.mouse.move(width / 2 + x, height / 2 + y);
+      await until("Bob to see where she looks", async () => Math.abs((await places(bob)).Ann.pick - 160 - way) <= 5);
+    }
+    assert.equal(await left(bob), 1, "foam is gone before anyone sprayed");
     await ann.mouse.move(width / 2 + 150, height / 2);
     await ann.mouse.down();
     await until("Bob to see it spray", async () => (await left(bob)) < 0.8);
@@ -1320,9 +1325,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([46, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([48, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [46, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [48, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

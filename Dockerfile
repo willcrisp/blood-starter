@@ -11,7 +11,7 @@ RUN apt-get update \
  && ln -s /usr/bin/clang-19 /usr/local/bin/clang \
  && ln -s /usr/bin/ld.lld-19 /usr/local/bin/ld.lld
 ARG BLOOD_VERSION=0.0.19
-RUN curl -fsSL -o /tmp/install.sh "https://github.com/anomalyco/blood/raw/v${BLOOD_VERSION}/tools/install/install.sh" \
+RUN curl -fsSL --retry 5 -o /tmp/install.sh "https://github.com/anomalyco/blood/raw/v${BLOOD_VERSION}/tools/install/install.sh" \
  && sh /tmp/install.sh --version "${BLOOD_VERSION}"
 # So that it runs on any 64-bit PC. Without this, Blood builds for Intel Haswell, AMD Zen, or newer.
 ENV BLOOD_CPU=generic

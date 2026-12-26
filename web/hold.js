@@ -34,6 +34,8 @@ import { SIGNS, WORDS, thumbs } from "./use.js";
 const CAN = 65_100, CRATE = 65_200, CAN_REACH = 0.5, CRATE_REACH = 0.8, ARM = 0.5, SHIP = 64_000;
 /** How far foam goes, and in how many ways one can spray: `SPRAY_REACH` and `WAYS` in live/. */
 const SPRAY_REACH = 5, WAYS = 120;
+/** From which number on `pick` says which way someone looks with an extinguisher while they don't spray, and in how many steps: `LOOK` and `LOOKS` in live/space.blood. */
+const LOOK = 160, LOOKS = 60;
 /** What `pick` says to put a crate down, as in live/crates.blood. */
 const PUT_DOWN = 124;
 const isCrate = ({ id }) => id >= CRATE, isCan = ({ id }) => id >= CAN && id < CRATE, reachOf = (it) => (isCrate(it) ? CRATE_REACH : CAN_REACH);
@@ -91,7 +93,7 @@ export function hold(main, room, { leave }) {
   // `job` is what we are at, until it is done or we leave. What E took stays in our hands (`isGripped`) until E lets go or it is lost: `gripAt` is when we last had it. Left click grabs while it is down.
   const held = new Set();
   let mouse = null, myGun = null, isClicked = false, isGripped = false, gripAt = 0, takenAt = 0, isMapOpen = false;
-  // With an extinguisher in our hands (`can`), left click sprays to where the mouse is (`pointer`). On a phone, it is the button, and foam goes to the nearest fire, or else to where we ran last (`facing`).
+  // With an extinguisher in our hands (`can`), we look to where the mouse is (`pointer`), and left click sprays there. On a phone, it is the button, and foam goes to the nearest fire, or else to where we ran last (`facing`).
   let can = null, isSpraying = false, isThrown = false, pointer = null, facing = 0;
   let job = null, offer = null;
   function openMap(isOpen = !isMapOpen) {
@@ -161,15 +163,20 @@ export function hold(main, room, { leave }) {
   }
   /** Whether a finger is on the map, to choose a place there. It counts when the finger goes up. */
   let isAiming = false;
+  /** Which way the mouse is from us, or null without one. */
+  const wayToMouse = () => (!thumb.isTouch && pointer && me ? Math.atan2((pointer[1] - view.top) / view.scale - me.y, (pointer[0] - view.left) / view.scale - me.x) : null);
   /** Which way a crate would go: to the mouse, and with a finger, to whoever or whatever station is about where we run. */
   function wayToThrow() {
-    if (!thumb.isTouch && pointer) return Math.atan2((pointer[1] - view.top) / view.scale - me.y, (pointer[0] - view.left) / view.scale - me.x);
+    const mouseWay = wayToMouse();
+    if (mouseWay !== null) return mouseWay;
     const off = ({ x, y }) => Math.abs(turn(0, Math.atan2(y - me.y, x - me.x) - facing, 1)), far = ({ x, y }) => Math.hypot(x - me.x, y - me.y);
     const to = [...mates, ...DROPS].filter((one) => off(one) < 0.5 && far(one) < 20 && isOpen(me, one)).sort((a, b) => off(a) - off(b))[0];
     return to ? Math.atan2(to.y - me.y, to.x - me.x) : facing;
   }
+  /** A way as one of so many steps around, from 0. */
+  const stepOf = (way, steps) => ((Math.round((way / (Math.PI * 2)) * steps) % steps) + steps) % steps;
   /** One of the `WAYS`, as `pick` says it. */
-  const pickOf = (way) => (((Math.round((way / (Math.PI * 2)) * WAYS) % WAYS) + WAYS) % WAYS) + 1;
+  const pickOf = (way) => stepOf(way, WAYS) + 1;
   function fling() {
     if (!me?.load) return;
     toDo.delete("throw");
@@ -211,19 +218,21 @@ export function hold(main, room, { leave }) {
     if (wishAt && pick === wish) [x, y] = wishAt;
     room.push(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), isClicked || isGripped || shootTo !== null || Boolean((myGun || lastPost === "steer") && job && thumb.isDown && (isTrigger || myGun !== CANNON)), job !== null, pick);
   }
-  /** Everything that is said with `pick`: our vote, which way we spray, and what we wished for a moment ago. */
+  /** Everything that is said with `pick`: our vote, which way we spray or look with an extinguisher, and what we wished for a moment ago. */
   function pickNow() {
     if (deal.isOpen) return deal.vote;
     if (isSpraying && can && !job) return sprayWay();
     if (workbench.pick) return workbench.pick;
     if (switches.pick) return switches.pick;
-    return performance.now() - wishedAt < SAID ? wish : 0;
+    if (performance.now() - wishedAt < SAID) return wish;
+    const way = can && !job ? wayToMouse() : null;
+    return way === null ? 0 : LOOK + stepOf(way, LOOKS);
   }
   /** Which way we spray, as `pick` in live/space.blood says it. */
   function sprayWay() {
-    let way = facing;
-    if (!thumb.isTouch && pointer) way = Math.atan2((pointer[1] - view.top) / view.scale - me.y, (pointer[0] - view.left) / view.scale - me.x);
-    else {
+    let way = wayToMouse();
+    if (way === null) {
+      way = facing;
       const far = (fire) => Math.hypot(fire.x - me.x, fire.y - me.y), fire = room.space.fires.filter((fire) => far(fire) < SPRAY_REACH && isOpen(me, fire)).sort((a, b) => far(a) - far(b))[0];
       if (fire) way = Math.atan2(fire.y - me.y, fire.x - me.x);
     }
@@ -508,6 +517,13 @@ export function hold(main, room, { leave }) {
       const all = heldBy(one).filter(isCan), it = all.find(({ breath }) => breath > 0) ?? all[0];
       return it ? { it, way: ((one.pick - 1) / WAYS) * Math.PI * 2, isFull: it.breath > 0 } : null;
     };
+    /** The extinguisher that someone points somewhere, whether they spray or not, and which way. Our own goes by the mouse itself, which is sooner and finer than what `pick` says. */
+    const aimOf = (one) => {
+      const nozzle = nozzleOf(one), it = nozzle?.it ?? (one.work ? null : heldBy(one).find(isCan));
+      if (!it) return null;
+      const way = (one === me ? wayToMouse() : null) ?? nozzle?.way ?? (one.pick >= LOOK && one.pick < LOOK + LOOKS ? ((one.pick - LOOK) / LOOKS) * Math.PI * 2 : null);
+      return way === null ? null : { it, way };
+    };
     /** Where there is something to do, and who does it already. */
     const posts = [{ kind: "steer", stand: SEAT, by: pilot }, { kind: "repair", stand: REPAIR, by: mender }, { kind: "bench", stand: DROPS[1], by: smith }, { kind: "power", stand: POWER, by: stoker }, { kind: "cannon", stand: CANNON.stand, by: cannoneer, isUp: true }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, by: gunners[i] }))].map((one) => ({ isUp: false, ...one, x: one.stand.x, y: one.stand.y, isBurning: !one.isUp && isBurning(space.fires, one.stand) }));
     myGun = me && (me === cannoneer ? CANNON : (GUNS[gunners.indexOf(me)] ?? null));
@@ -576,11 +592,11 @@ export function hold(main, room, { leave }) {
     for (const one of loose) if (one.isFree) drawReady(one, offer?.kind === "take" && offer.at.id === one.id);
     for (const one of loose) if (isCrate(one)) hands.moveCrate(one, people.find((who) => heldBy(who).includes(one)), crew.wayOf, now, seconds);
     if (me?.load && !thumb.isTouch && !space.still) hands.drawAim(me, landing(me, wayToThrow(), space.fit));
-    for (const one of loose) isCrate(one) ? one.isFree && hands.drawCrate(one, now) : hands.drawCan(one, people.find((who) => heldBy(who).includes(one)), nozzleOf, seconds, now);
+    for (const one of loose) isCrate(one) ? one.isFree && hands.drawCrate(one, now) : hands.drawCan(one, people.find((who) => heldBy(who).includes(one)), aimOf, seconds, now);
     /** Someone, as much as one `sees` of them. */
     const drawOne = (one, sees = 1) => {
-      const thing = heldBy(one)[0], nozzle = nozzleOf(one), aimed = GUNS[gunners.indexOf(one)], ahead = (way, far) => ({ x: one.x + Math.cos(way) * far, y: one.y + Math.sin(way) * far });
-      const [does, to] = one === pilot ? ["hold", WHEEL] : one === cannoneer ? ["hold", ahead(space.cannon.aim, 9)] : aimed ? ["hold", aimed] : one === mender ? ["work", REPAIR_DESK] : one === smith ? ["work", { x: DROPS[1].x, y: DROPS[1].y + 2 }] : one === stoker ? ["work", POWER_DESK] : nozzle ? ["carry", ahead(nozzle.way, 3)] : thing ? ["carry", isCrate(thing) ? null : thing] : [];
+      const thing = heldBy(one)[0], aim = aimOf(one), aimed = GUNS[gunners.indexOf(one)], ahead = (way, far) => ({ x: one.x + Math.cos(way) * far, y: one.y + Math.sin(way) * far });
+      const [does, to] = one === pilot ? ["hold", WHEEL] : one === cannoneer ? ["hold", ahead(space.cannon.aim, 9)] : aimed ? ["hold", aimed] : one === mender ? ["work", REPAIR_DESK] : one === smith ? ["work", { x: DROPS[1].x, y: DROPS[1].y + 2 }] : one === stoker ? ["work", POWER_DESK] : aim ? ["carry", ahead(aim.way, 3)] : thing ? ["carry", isCrate(thing) ? null : thing] : [];
       crew.drawRunner(one, known.get(one.id), seconds, does, to, sees);
     };
     const here = people.filter((one) => known.has(one.id));

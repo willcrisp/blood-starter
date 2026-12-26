@@ -122,23 +122,22 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
     c.globalAlpha = 1;
   }
 
-  /** How far each extinguisher is swung to the front of who sprays with it, from 0 to 1, and which way. Only the picture is: in the rules it still hangs in their hands. */
+  /** How far each extinguisher is swung to the front of who points it somewhere, from 0 to 1, which way, and how far that is from where it really is. Only the picture is: in the rules it still hangs in their hands. */
   const swings = new Map();
   /** A fire extinguisher, with its hose to the right. A thin line around it shows how much foam is left, once some is gone or while someone has it. */
-  function drawCan(it, holder, nozzleOf, seconds, now) {
-    const picture = CAN_PICTURE.picture, wide = CAN_PICTURE.wide, nozzle = holder && nozzleOf(holder), swing = swings.get(it.id) ?? { part: 0, way: 0 };
+  function drawCan(it, holder, aimOf, seconds, now) {
+    const picture = CAN_PICTURE.picture, wide = CAN_PICTURE.wide, aim = holder && aimOf(holder), swing = swings.get(it.id) ?? { part: 0, way: 0, x: 0, y: 0 };
     swings.set(it.id, swing);
-    const isOut = nozzle?.it === it;
-    if (isOut) swing.way = swing.part < 0.05 ? nozzle.way : turn(swing.way, nozzle.way, 1 - Math.exp(-20 * seconds));
+    const isOut = aim?.it === it;
+    if (isOut) swing.way = swing.part < 0.05 ? aim.way : turn(swing.way, aim.way, 1 - Math.exp(-20 * seconds));
     swing.part += ((isOut ? 1 : 0) - swing.part) * (1 - Math.exp(-16 * seconds));
-    if (!holder) swing.part = 0;
     if (!picture.naturalWidth) return;
     let { x, y } = it, angle = holder ? Math.atan2(y - holder.y, x - holder.x) : y < 2.2 && x > 48 && x < 55.5 ? Math.PI / 2 : -0.6;
-    if (holder) {
-      x += (holder.x + Math.cos(swing.way) * 1.5 - x) * swing.part;
-      y += (holder.y + Math.sin(swing.way) * 1.5 - y) * swing.part;
-      angle = turn(angle, swing.way, swing.part);
-    }
+    // Let go, it glides from there to where it lies.
+    if (holder) [swing.x, swing.y] = [holder.x + Math.cos(swing.way) * 1.5 - x, holder.y + Math.sin(swing.way) * 1.5 - y];
+    x += swing.x * swing.part;
+    y += swing.y * swing.part;
+    angle = turn(angle, swing.way, swing.part);
     c.save();
     c.translate(x, y);
     c.rotate(angle);
