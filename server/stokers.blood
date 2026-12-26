@@ -1,0 +1,57 @@
+/// What players keep between runs, on the disk: a small file for each stoker, in the folder `stokers` of `data`. What is in it, and what it means, is in `live/stoker.blood`.
+///
+/// Each room has a copy of the stokers that are in it. Whenever one changes, `Server.keep` writes its file and tells all rooms and pages that have it, so all copies are always the same.
+namespace server
+
+const STOKERS: str = "stokers"
+
+/// The file isn't named after the key itself, so that a list of the files doesn't give anything away.
+pub fn Server.stoker_path(s: Server, key: str) -> str {
+    let name = std.bytes.Bytes.new()
+    for b in std.crypto.sha256(std.bytes.of_str(key)) { name.push_hex(b.to_u64(), 2, .Lower) }
+    std.path.join(std.path.join(s.data, STOKERS), "${name.to_str() ?? "x"}.json")
+}
+
+/// What the disk has about a stoker, or a new one.
+pub fn Server.read_stoker(s: Server, key: str) -> live.Stoker needs { std.sys.Fs, std.sys.Stdio } {
+    if s.data == "" || key == "" { return live.Stoker.new() }
+    let path = s.stoker_path(key)
+    let text: Option<str> = (try std.sys.Fs.read_text(path)).ok()
+    let .Some(it) = move text else { return live.Stoker.new() }
+    if live.read_stoker(it) is .Some(stoker) { return move stoker }
+    log("The file of a stoker makes no sense. It is kept with .old after its name")
+    let _ = try std.sys.Fs.copy_file(path, "$path.old")
+    live.Stoker.new()
+}
+
+/// A stoker as it is now: someone may be playing with it in another tab or on another device.
+pub fn Server.stoker(s: Server, key: str) -> live.Stoker needs { std.sys.Fs, std.sys.Stdio } {
+    let found: Option<live.Stoker> = .None
+    if key != "" { s.rooms.for_each { _, room => if found is .None { found = room.stoker_with(key) } } }
+    if found is .Some(it) { return it.clone() }
+    s.read_stoker(key)
+}
+
+/// It changed. Everyone who has it hears of it.
+pub fn Server.keep(mut s: Server, key: str, stoker: live.Stoker) needs { std.sys.Fs, std.sys.Stdio } {
+    s.rooms.for_each_mut { _, mut room => room.know(key, stoker) }
+    let news = frame(.You(stoker.clone()))
+    s.clients.for_each_mut { _, mut c => if key != "" && c.key == key { c.push(news) } }
+    if s.data == "" || key == "" || stoker.is_new() { return }
+    let written = try {
+        std.sys.Fs.make_dir_all(std.path.join(s.data, STOKERS))?
+        std.sys.Fs.write_atomic(s.stoker_path(key), stoker.text())?
+        true
+    } catch { _ => false }
+    if !written { log("Can't save a stoker") }
+}
+
+/// The one who asked is out of the list of clients meanwhile, so they hear of it by themselves.
+pub fn Server.keep_mine(mut s: Server, mut c: Client) needs { std.sys.Fs, std.sys.Stdio } {
+    let id = c.id
+    let mine: Option<live.Stoker> = .None
+    let _ = s.rooms.modify(c.room.clone(), { mut r => mine = r.stoker_of(id) })
+    let .Some(it) = mine else { return }
+    c.push(frame(.You(it.clone())))
+    s.keep(c.key, it)
+}

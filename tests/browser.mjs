@@ -860,13 +860,17 @@ const tests = {
 
   async "a lost run and a won one end with a scoreboard, and go on the leaderboard, which a restart keeps"() {
     const ann = await person("ends", "Ann");
-    const isEnding = async (isWon) => {
+    const isEnding = async (isWon, points, sum) => {
       await until("the ending", () => ann.isVisible(`.ending.${isWon ? "won" : "lost"}`));
       assert.match(await ann.textContent(".ending p"), /^\d+:\d\d · \d+ kills? · \d+ boss(es)?$/);
       if (process.env.SHOT) await ann.screenshot({ path: process.env.SHOT.replace(".", isWon ? "-won." : "-lost.") });
       // The scoreboard stays until she goes on.
       await until("the scoreboard", () => ann.isVisible(`.tally.${isWon ? "won" : "lost"}`));
       assert.equal(await ann.textContent(".tally tbody th"), "Ann");
+      for (const [where, what] of [[".tally .points", points], [".tally .sum", sum]]) {
+        const text = await ann.textContent(where);
+        assert.ok(what instanceof RegExp ? what.test(text) : what === text, text);
+      }
       await ann.click("text=Leaderboard");
       await until("her run on it", () => ann.isVisible(".best-runs .ours"));
       if (process.env.SHOT) await ann.screenshot({ path: process.env.SHOT.replace(".", "-best.") });
@@ -878,10 +882,12 @@ const tests = {
     await change([ann], (space) => {
       Object.assign(space, { time: 3000, hull: 1 });
       // Without any points, a run doesn't count.
-      space.score.scrap = 7;
+      Object.assign(space.score, { kills: 7, extra: 3 });
       Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 1700, y: 0 });
     });
-    await isEnding(false);
+    // The multiplier breaks, and only what the kills gave is left.
+    await until("the multiplier to be lost", () => ann.isVisible(".times.lost"));
+    await isEnding(false, "70 points", "x1.3 lost with the ship");
     await ann.click("text=Start");
     // The last one, nearly beaten, right in front of the gun
     await change([ann], (space) => (space.time = 29_995));
@@ -892,12 +898,16 @@ const tests = {
       Object.assign(ship, { vx: 0, vy: 0, angle: 0, spin: 0 });
       Object.assign(who("Ann"), { x: 42, y: 18.5 });
       space.swarm = [];
+      Object.assign(space.score, { kills: 1000, extra: 5 });
     });
+    assert.deepEqual([await ann.textContent(".earned"), await ann.textContent(".times strong")], ["10,000", "x1.5"]);
     await ann.keyboard.press("KeyE");
     await ann.mouse.move(450, 660);
     await ann.mouse.down();
     await until("it to be beaten", async () => (await run(ann))?.over > 0, 30_000);
-    await isEnding(true);
+    await until("the multiplier to go into the points", () => ann.isVisible(".times.won"));
+    // The leviathan gave 0.2 more. Others may be shot meanwhile.
+    await isEnding(true, /^1[78],\d{3} points$/, /^10,\d{3} x1\.7$/);
     const best = async () => JSON.parse((await get("/best")).body).runs.filter(({ crew }) => crew[0] === "Ann").map((run) => [run.is_won, run.points > 1000]);
     assert.deepEqual(await best(), [[true, true], [false, false]]);
     assert.equal(await stop("SIGTERM"), 0);
@@ -1139,9 +1149,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([42, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([43, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [42, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [43, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
