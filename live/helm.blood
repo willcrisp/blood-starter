@@ -2,7 +2,7 @@
 /// `docs/progress.md` has the talents of all roles.
 ///
 /// `Fit.pilot` is what whoever steers now has of `THRUSTERS`, `WORMHOLE` and `ENGINES`, and then of the mixed talents, worked out anew in each moment (`Space.man_helm`), so everyone else asks there: `knows(s.fit.pilot[ENGINES], RAM)`. It is 0 with nobody there, or somebody of another role.
-/// What they do is in `Push.pick`: `STEP_LEFT`, `STEP_RIGHT`, or a point for the wormhole (`jump_to`). No clock and no dice in here either.
+/// What they do is in `Push.pick`: `STEP_LEFT`, `STEP_RIGHT`, or a point for the wormhole (`jump_to`). Everyone who steers can also turn the autobrake on and off, with `BRAKE_ON` and `BRAKE_OFF`. No clock and no dice in here either.
 namespace live
 
 /// How `pick` asks for a sidestep, and for the wormhole. For that one, `x` and `y` of the push say which of 31 columns and rows of the map it is, and `pick` which of 5 by 5 parts of that. The same as in `web/helm.js`.
@@ -11,6 +11,11 @@ pub const STEP_RIGHT: u8 = 127
 pub const JUMP: u8 = 130
 const FINER: u64 = 5
 pub const LAST_JUMP: u8 = 154
+/// The autobrake on and off. Two of them, so that it doesn't matter how often one arrives. The same as in `web/helm.js`.
+pub const BRAKE_ON: u8 = 155
+pub const BRAKE_OFF: u8 = 156
+/// A push ahead or back of no more than this counts as none for it, as a thumb that only turns the ship is never quite level.
+const COASTS: u8 = 3
 /// So far from the middle of space the wormhole can be asked to go, and it never ends nearer to the storm than `JUMP_INSIDE`.
 const JUMP_FAR: f64 = 4500.0
 const JUMP_INSIDE: f64 = 90.0
@@ -105,9 +110,11 @@ pub struct Helm {
     pub is_back: bool = false
     /// Moments until the ship can whip around again.
     pub whip: u64 = 0
+    /// Whether the autobrake is on. It belongs to the ship, so it goes on when nobody is at the wheel.
+    pub is_auto: bool = false
 }
 
-pub fn Helm.new() -> Helm { Helm { load: 0, step: 0, way: 0.0, is_asked: false, night: 0, opens: 0, to: Spot { x: 0.0, y: 0.0 }, again: 0, back: Spot { x: 0.0, y: 0.0 }, is_back: false, whip: 0 } }
+pub fn Helm.new() -> Helm { Helm { load: 0, step: 0, way: 0.0, is_asked: false, night: 0, opens: 0, to: Spot { x: 0.0, y: 0.0 }, again: 0, back: Spot { x: 0.0, y: 0.0 }, is_back: false, whip: 0, is_auto: false } }
 
 pub fn is_jump(push: Push) -> bool { push.pick >= JUMP && push.pick <= LAST_JUMP }
 /// The point in space that a push asks for.
@@ -178,6 +185,11 @@ pub fn Space.man_helm(mut s: Space) {
     }
     if is_fight && knows(s.fit.pilot[ENGINES], WHIP_ROUND) && s.helm.whip == 0 && !is_jump(push) && push.y >= 24 && s.find(SHIP).speed_ahead() > WHIPS_FROM { s.helm.whip = WHIP_LOAD }
     s.fit.is_whipping = s.helm.whip > WHIP_LOAD - WHIP
+    if push.pick == BRAKE_ON { s.helm.is_auto = true }
+    if push.pick == BRAKE_OFF { s.helm.is_auto = false }
+    // It waits for whoever pushes, and for a sidestep and the afterburner, or it would take away what they give.
+    let coasts = is_jump(push) || push.y >= 15 - COASTS && push.y <= 15 + COASTS
+    s.fit.is_stopping = is_fight && s.helm.is_auto && coasts && s.helm.step == 0 && !s.fit.is_dashing()
     if s.helm.opens > 0 {
         s.helm.opens -= 1
         if s.helm.opens == 0 && is_fight { s.go_through() }
@@ -351,7 +363,7 @@ pub fn Space.has_sound_helm(s: Space) -> bool {
 
 priv fn push_helm(mut out: std.bytes.Bytes, s: Space) {
     push_nn(mut out, s.helm.load)
-    push_n(mut out, s.helm.step + (if s.helm.is_asked { 128 } else { 0 }))
+    push_n(mut out, s.helm.step + (if s.helm.is_auto { 64 } else { 0 }) + (if s.helm.is_asked { 128 } else { 0 }))
     push_nn(mut out, s.helm.night)
     push_n(mut out, s.helm.opens + (if s.helm.is_back { 128 } else { 0 }))
     push_n(mut out, s.helm.again)
@@ -366,7 +378,8 @@ priv fn push_helm(mut out: std.bytes.Bytes, s: Space) {
 priv fn read_helm(bytes: [u8], mut at: u64, mut s: Space) {
     s.helm.load = read_nn(bytes, mut at)
     let step = read_n(bytes, mut at)
-    s.helm.step = step % 128
+    s.helm.step = step % 64
+    s.helm.is_auto = step / 64 % 2 == 1
     s.helm.is_asked = step >= 128
     s.helm.night = read_nn(bytes, mut at)
     let opens = read_n(bytes, mut at)
@@ -385,7 +398,7 @@ priv fn read_helm(bytes: [u8], mut at: u64, mut s: Space) {
     }
     for i in 0..4u64 { s.fit.pilot[i] = read_n(bytes, mut at) }
 }
-/// What the one at the helm has of each branch and of the mixed ones, how many sidesteps are ready and how far the next one is, the one that goes on (from 1 to 0, and whether it goes to the left), how far the wormhole is, from 0 to 1, and how far it is open, whether the bow rams, whether the afterburner is there, how much is left of the way back, from 1 to 0, and where that goes, how far the ship is from whipping around again, and whether it does so now.
+/// What the one at the helm has of each branch and of the mixed ones, how many sidesteps are ready and how far the next one is, the one that goes on (from 1 to 0, and whether it goes to the left), how far the wormhole is, from 0 to 1, and how far it is open, whether the bow rams, whether the afterburner is there, how much is left of the way back, from 1 to 0, and where that goes, how far the ship is from whipping around again, whether it does so now, whether the autobrake is on, and whether it slows the ship down now.
 priv fn put_helm(mut out: std.bytes.Bytes, s: Space, f: Frame) {
     for i in 0..MIXED { put_n(mut out, s.fit.pilot[i]) }
     let one = s.fit.step_load()
@@ -403,4 +416,6 @@ priv fn put_helm(mut out: std.bytes.Bytes, s: Space, f: Frame) {
     put(mut out, s.helm.back.y)
     put(mut out, 1.0 - s.helm.whip.to_f64() / WHIP_LOAD.to_f64())
     put_flag(mut out, s.fit.is_whipping)
+    put_flag(mut out, s.helm.is_auto)
+    put_flag(mut out, s.fit.is_stopping)
 }

@@ -84,6 +84,7 @@ Each family has a color of its own, and a shape that can be told from the others
 | Power | Three small rows of bars below the ship's level, in ember, for guns, engines and shields. One that is on its way is dull, one that a pulse took is a red outline, and the sign of a system without any blinks in red. An overcharged one is nearly white. The console in the engine room shows the same |
 | A pulse | Red rings fall in on whoever is about to throw it, and a dashed one says how far it will get. Then one torn, pale ring goes out, as lightning is pale. When it goes through the ship, the lights on board jerk, and small bolts run over the hull |
 | Repair | White-hot sparks at the station in the engine room, and outside at the oldest mark on the hull, which goes sooner. The end of the bar is white meanwhile |
+| The autobrake | Flames on the side that the ship flies to, small at the end. Its sign at the wheel is lit, with a full ring, while it is on |
 | A sidestep | The jets on one side flare in ember, and then those across as it stops. At the wheel, one sees the ship slide over the screen. When nothing can hit it meanwhile, it leaves faint pictures of itself behind |
 | The wormhole | Pale, as it is a thing to look through, and never violet. A torn ring opens around the ship, with stars in it that fall to the middle, then the screen lights up, and the ring closes at the other end. On the map, a small pale ring says where it would go |
 | The bow that rams | A thin arc of white heat in front of it |

@@ -149,11 +149,13 @@ export function ship(view, { halo }, { play, from }) {
   }
 
   /** How much each of the engines burns, from 0 to 1. A flame starts at once, but it takes a moment until it is as large as it gets. */
-  const burns = { ahead: 0, brakes: 0, left: 0, right: 0, rush: 0 };
+  const burns = { ahead: 0, brakes: 0, left: 0, right: 0, up: 0, down: 0, rush: 0 };
   function burn({ px, py, vx, vy }, space, seconds) {
     // `px` is how it is turned, and `py` how it is slowed down. Nothing brakes it out there, so while it only flies on, there is no more than a small light in the engines.
-    const speed = Math.hypot(vx, vy);
-    const wanted = space.hull === 0 || space.power.systems[1].at < 1 ? {} : { ahead: Math.max(-py, Math.min(1, speed / 4) * 0.06), brakes: py, left: -px, right: px, rush: space.lifts[0] > 0 ? 1 : 0 };
+    const speed = Math.hypot(vx, vy), [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)];
+    // The autobrake burns against the way the ship flies, less and less as it comes to rest. `up` and `down` are the sides of the hull that those flames come out of.
+    const [along, aside] = space.helm.isStopping ? [vx * cos + vy * sin, vy * cos - vx * sin].map((v) => v / Math.max(2, speed)) : [py, 0];
+    const wanted = space.hull === 0 || space.power.systems[1].at < 1 ? {} : { ahead: Math.max(-along, Math.min(1, speed / 4) * 0.06), brakes: along, left: -px, right: px, up: -aside, down: aside, rush: space.lifts[0] > 0 ? 1 : 0 };
     for (const name of Object.keys(burns)) {
       const to = Math.max(0, wanted[name] ?? 0);
       burns[name] += (to - burns[name]) * (1 - Math.exp(-seconds / (name === "ahead" ? (to > burns[name] ? 0.4 : 0.55) : 0.12)));
@@ -168,8 +170,8 @@ export function ship(view, { halo }, { play, from }) {
     for (const one of BRAKES) drawPlume(one, 0, burns.brakes, 7 * more, now);
     // The first is aft, and the second at the bow.
     SIDES.forEach((one, i) => {
-      drawPlume(one, -Math.PI / 2, i ? burns.right : burns.left, 5, now);
-      drawPlume([one[0], DEEP - one[1], one[2]], Math.PI / 2, i ? burns.left : burns.right, 5, now);
+      drawPlume(one, -Math.PI / 2, Math.max(burns.up, i ? burns.right : burns.left), 5, now);
+      drawPlume([one[0], DEEP - one[1], one[2]], Math.PI / 2, Math.max(burns.down, i ? burns.left : burns.right), 5, now);
     });
   }
 

@@ -982,6 +982,41 @@ const tests = {
     assert.ok(Math.hypot(hers.x - his.x, hers.y - his.y) < 0.5 && (await run(ann)).helm.night < 0.5, JSON.stringify({ hers, his }));
   },
 
+  async "the autobrake: X stops the ship for everyone, also when nobody steers, and X again lets it drift"() {
+    const [ann, bob] = [await person("autobrake", "Ann", "&lag=40"), await person("autobrake", "Bob")];
+    await begin(ann);
+    await until("Bob to be on board", () => isStarted(bob));
+    const fly = () => change([ann, bob], (space, who) => {
+      Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 0, y: 0, angle: 0, spin: 0, vx: 12, vy: 9 });
+      Object.assign(who("Ann"), { x: 69, y: 11 });
+      Object.assign(space, { time: 60, swarm: [] });
+    });
+    const speed = async (page) => { const { vx, vy } = await thing(page, 64_000); return Math.hypot(vx, vy); };
+    await fly();
+    await ann.keyboard.press("KeyE");
+    await until("Ann to steer", async () => (await places(bob)).Ann.work);
+    await wait(500);
+    assert.ok(Math.abs((await speed(bob)) - 15) < 0.1, "it slowed down by itself");
+    await ann.keyboard.press("KeyX");
+    await until("the autobrake to be on", async () => (await run(bob)).helm.isAuto);
+    // It goes on without her.
+    await ann.keyboard.press("KeyE");
+    for (const page of [ann, bob]) await until("the ship to stand still", async () => (await speed(page)) < 0.01);
+    await ann.keyboard.press("KeyE");
+    await until("Ann to steer again", async () => (await places(bob)).Ann.work);
+    await ann.keyboard.down("KeyW");
+    await until("the ship to fly", async () => (await speed(bob)) > 8);
+    await ann.keyboard.press("KeyX");
+    await until("the autobrake to be off", async () => !(await run(bob)).helm.isAuto);
+    await ann.keyboard.up("KeyW");
+    // Until his page has glided to the right speed. In the time after that, the brakes would take 5 of it.
+    await wait(800);
+    const before = await speed(bob);
+    await wait(500);
+    const after = await speed(bob);
+    assert.ok(before > 8 && Math.abs(after - before) < 0.5, `it went from ${before} to ${after}`);
+  },
+
   async "a phone with a pilot: a button throws the ship aside, and a finger on the map opens the wormhole"() {
     const { page, finger } = await phone("pads");
     await change([page], (space, who) => {
@@ -1339,9 +1374,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([53, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([54, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [53, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [54, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

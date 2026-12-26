@@ -3,8 +3,8 @@
 import { isStill } from "./paint.js";
 import { DEEP, WIDE } from "./ship.js";
 
-/** What `pick` says for each, how many columns and rows of the map a push can name, how many parts each of those has, and how far from the middle of space that goes: `STEP_LEFT`, `STEP_RIGHT`, `JUMP`, `MOST`, `FINER` and `JUMP_FAR` in Blood. */
-const STEP_LEFT = 126, STEP_RIGHT = 127, JUMP = 130, MOST = 30, FINER = 5, FAR = 4500;
+/** What `pick` says for each, how many columns and rows of the map a push can name, how many parts each of those has, and how far from the middle of space that goes: `STEP_LEFT`, `STEP_RIGHT`, `BRAKE_ON`, `BRAKE_OFF`, `JUMP`, `MOST`, `FINER` and `JUMP_FAR` in Blood. */
+const STEP_LEFT = 126, STEP_RIGHT = 127, BRAKE_ON = 155, BRAKE_OFF = 156, JUMP = 130, MOST = 30, FINER = 5, FAR = 4500;
 /** And `JUMP_INSIDE`: how near to the storm it can end. */
 const INSIDE = 90;
 /** The talents with which the ship slips through what flies at it, has two sidesteps, and burns with its jets, and those for the wormhole and its undertow, as bits, as in Blood. */
@@ -15,10 +15,11 @@ const JETS = [[-10, -9], [22, -3], [54, -3], [84, -1.2]], SHORT = 24, LONG = 66;
 const WIDEST = 104, CLOSES = 750, LIGHT = 420;
 const PALE = "191 233 255";
 
-/** Its numbers, in the order of `put_helm` in Blood. `step` goes from 1 to 0 while the ship is thrown aside, and `opens` from 0 to 1 while the wormhole does. `next` and `night` are how far each is ready, up to 1. `again` is how much is left of the way back, from 1 to 0, and `back` where that goes. `whip` is how far the ship is from whipping around again. */
-export const readHelm = (next) => ({ helm: { thrusters: next(), wormhole: next(), engines: next(), steps: next(), next: next(), step: next(), isLeft: next() === 1, night: next(), opens: next(), isRamming: next() === 1, canDash: next() === 1, again: next(), back: { x: next(), y: next() }, whip: next(), isWhipping: next() === 1 } });
+/** Its numbers, in the order of `put_helm` in Blood. `step` goes from 1 to 0 while the ship is thrown aside, and `opens` from 0 to 1 while the wormhole does. `next` and `night` are how far each is ready, up to 1. `again` is how much is left of the way back, from 1 to 0, and `back` where that goes. `whip` is how far the ship is from whipping around again. `isAuto` is whether the autobrake is on, and `isStopping` whether it works now. */
+export const readHelm = (next) => ({ helm: { thrusters: next(), wormhole: next(), engines: next(), steps: next(), next: next(), step: next(), isLeft: next() === 1, night: next(), opens: next(), isRamming: next() === 1, canDash: next() === 1, again: next(), back: { x: next(), y: next() }, whip: next(), isWhipping: next() === 1, isAuto: next() === 1, isStopping: next() === 1 } });
 
 export const pickOfStep = (isLeft) => (isLeft ? STEP_LEFT : STEP_RIGHT);
+export const pickOfBrake = (isOn) => (isOn ? BRAKE_ON : BRAKE_OFF);
 export const hasJump = ({ helm }) => (helm.wormhole & CAN_JUMP) > 0;
 export const canJump = (space) => hasJump(space) && (space.helm.night >= 1 || space.helm.again > 0) && !space.over && !space.still;
 /** Where the wormhole really goes when one points there: not into the storm. */
@@ -168,7 +169,7 @@ export function helm(view, { drawSign }) {
     },
     /** For whoever steers: a small sign for each thing that they can do, with its key, and a ring that fills up until it is ready. */
     drawSigns({ helm, fit }, dashLoad, isTouch) {
-      const all = [];
+      const all = [{ kind: "brake", key: "X", part: helm.isAuto ? 1 : 0, isLit: helm.isAuto }];
       if (helm.thrusters > 0) all.push({ kind: "step", key: "SPACE", part: helm.steps > 0 ? 1 : helm.next, count: helm.thrusters & TWICE ? helm.steps : 0 });
       if (helm.wormhole & CAN_JUMP) all.push({ kind: "jump", key: "M", part: helm.again > 0 ? 1 : helm.night, runs: helm.again });
       if (helm.canDash) all.push({ kind: "dash", key: "CLICK", part: 1 - fit.dash / dashLoad });
@@ -178,7 +179,7 @@ export function helm(view, { drawSign }) {
       c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
       shown.forEach(({ kind, key, part, count, runs, isLit }, i) => {
         const x = view.width / 2 + (i - (shown.length - 1) / 2) * apart, y = view.height - (isTouch ? 40 : 84), isReady = part >= 1, color = runs > 0 || isLit ? "#ffb070" : isReady ? "#eadccb" : "#8b867c";
-        c.fillStyle = "#0b0c0fd0";
+        c.fillStyle = kind === "brake" && isLit ? "#6b2a14e0" : "#0b0c0fd0";
         c.beginPath();
         c.arc(x, y, 21, 0, 7);
         c.fill();
