@@ -12,7 +12,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 - **Warm light burns, pale light looks, violet light ends it all.** There are no other kinds of light.
 - **Everything came from the same yard,** or grew in the same dark. A new thing should look as if it could be bolted to an old one, or have bitten it.
 - **Few words.** No titles, descriptions or explanations over the game. One hint, that goes away once you have done it.
-- **The game has the whole screen.** What lies over it is small. At the top, for everyone: the time, a line with a mark for each boss, what the ship still takes, and below it the name and bar of who is after it.
+- **The game has the whole screen.** What lies over it is small. At the top, for everyone: the time, with the points and the multiplier next to it, a line with a mark for each boss, what the ship still takes, and below it the name and bar of who is after it.
 
 ## Light
 
@@ -74,6 +74,7 @@ Each family has a color of its own, and a shape that can be told from the others
 | A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember. Skiffs are ochre splinters that never stop. A shieldback pushes a grey wall ahead of it, and only its back glows. Clingers are pale and all hooks, and hang at the bow and the stern. The brood is a large sack of glowing eggs |
 | Scrap | Bent pieces of plates in a warm glow, larger the more there is. It lies still until the ship is near, and then rushes in. It fills a thin ember bar below the one in bone, with the ship's level next to it |
 | A hit | White for a moment, then a torn cloud of fire that cools to ember and dark smoke. It flies off, away from the hull, with sparks, and pieces of plates that tumble on into space. The ship gets one knock the other way. The hull stays black there for a while, and glows in its cracks at first. `web/damage.js` draws it, and all else that blows up |
+| The multiplier | Quiet at 1, then ember, and whiter the higher it is. It jumps when a boss is beaten, and trembles while the hull is low. When the run is won, it goes into the points. With the ship, it breaks into pieces that fall. `web/score.js` draws it |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
 | Fire | Tongues of flame that lick up and away, whitest at their root, with sparks and thin dark smoke, and it lights the floor around it. It starts as a few embers, and creeps on to the floor next to it. Where it was, the floor stays black for a while, with cracks that still glow. Foam turns its smoke white |
 | A post that burns | Its ring is gone, and a flame in ember blinks there. Whoever is at a post and sees the ship from far away gets that flame for one fire in each room. The end of the ship's bar glows and blinks as long as anything burns |
@@ -170,7 +171,7 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `.back` | The way back to a run that is still there, above the crew in the lobby. While it shows, Rejoin is the warm button, and Start isn't |
 | `.ships` | The two ships in the lobby, from above and as large as they are next to each other. The one that flies has an edge in bone, and the one that isn't there yet lies in the dark and says so |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
-| `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
+| `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, how the multiplier made them or was lost, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
 | `.talents` in `web/talents.js` | The talent trees: a plate for each branch, with what it is about at its top, and five tiers on one wire. The small capstone is a diamond, the capstone the largest. What is picked glows, as if the points ran down the wire as heat, a bright edge is what can be picked next, and what the points don't reach is dim |
 | `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. The lobby's button for it has the points to beat |
 | `--stars` | A few stars, as a background |

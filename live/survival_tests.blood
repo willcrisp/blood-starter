@@ -336,13 +336,14 @@ test "whoever shoots, carries, repairs and puts out a fire gets the credit for i
     s.credit(0, .Kill, 5)
     s.credit(SHIP, .Kill, 5)
     assert s.score.deeds.len() == 2
-    // The faster a boss is beaten, the more it is worth, and a mini boss is worth half.
+    // Kills give points, and bosses only raise what they are worth, for whoever wins.
     let score = Score.new()
-    score.beat(true, 0)
-    assert score.points() == 2 * BOSS_POINTS
-    score.beat(true, SLOW * 9)
-    score.beat(false, SLOW)
-    assert score.bosses == 3 && score.points() == 3 * BOSS_POINTS + BOSS_POINTS / 2
+    score.beat(true)
+    score.beat(false)
+    assert score.bosses == 2 && score.times() == 13 && score.points() == 0
+    score.kills = 7
+    score.scrap = 50
+    assert score.points() == 70 && score.worth(true) == 91 && score.worth(false) == 70
 }
 
 test "a run ends with a scoreboard of everyone who did something, also who left, and who comes back goes on counting" {
@@ -353,12 +354,13 @@ test "a run ends with a scoreboard of everyone who did something, also who left,
     r.start()
     // One that was saved before anyone counted
     let text = r.save(5)
-    let old = text.replace(",\"scrap\":0,\"prizes\":0,\"hand\":0,\"deeds\":[]", "").replace("\"past\":[],", "")
-    assert old.len() + 50 < text.len() && load_room(old, 5) is .Some(_)
+    let old = text.replace(",\"scrap\":0,\"extra\":0,\"hand\":0,\"deeds\":[]", "").replace("\"past\":[],", "")
+    assert old.len() + 45 < text.len() && load_room(old, 5) is .Some(_)
     r.space.credit(1, .Kill, 3)
     r.space.credit(2, .Kill, 7)
     r.space.score.kills = 10
     r.space.score.scrap = 4
+    r.space.score.extra = 3
     r.leave(2)
     r.leave(3)
     // Bob is who he was. Cleo did nothing, so she is someone new.
@@ -375,7 +377,7 @@ test "a run ends with a scoreboard of everyone who did something, also who left,
         r.tick()
     }
     let .Some(t) = r.tally else { assert false }
-    assert !r.is_started && !r.is_told && !t.is_won && t.seconds == 60 && t.points == 10 * KILL_POINTS + 4 * SCRAP_POINTS
+    assert !r.is_started && !r.is_told && !t.is_won && t.seconds == 60 && t.points == 10 * KILL_POINTS && t.plain == t.points && t.times == 13
     assert t.lines.len() == 4 && t.lines[0].kills == 3 && t.lines[3].name == "Bobby" && t.lines[3].kills == 7 && t.lines[3].crates == 1
     r.start()
     assert r.tally is .None
@@ -383,7 +385,7 @@ test "a run ends with a scoreboard of everyone who did something, also who left,
 
 test "the board keeps the best runs, the best first" {
     let b = Board.new()
-    let t = Tally { is_won: false, seconds: 9, points: 0, kills: 1, bosses: 0, scrap: 0, place: 0, lines: [Line { name: "Ann \"A\"", color: 0, kills: 1, crates: 0, mended: 0, doused: 0 }] }
+    let t = Tally { is_won: false, seconds: 9, points: 0, plain: 0, times: 10, kills: 1, bosses: 0, scrap: 0, place: 0, lines: [Line { name: "Ann \"A\"", color: 0, kills: 1, crates: 0, mended: 0, doused: 0 }] }
     assert b.add(t, 1) == 0 && b.runs.len() == 0
     t.points = 50
     assert b.add(t, 1) == 1
@@ -400,4 +402,7 @@ test "the board keeps the best runs, the best first" {
     assert b.runs.len() == RUNS && b.add(t, 5) == 0
     let .Some(it) = read_board(b.text()) else { assert false }
     assert it.runs.len() == RUNS && it.runs[0].points == 99 + RUNS && it.runs[0].crew[0] == "Ann \"A\"" && read_board("{") is .None
+    // From before there was a multiplier: one that was lost with many points for its bosses, and one that was won
+    let .Some(old) = read_board("{\"runs\":[{\"points\":9000,\"seconds\":9,\"is_won\":false,\"kills\":100,\"bosses\":4,\"scrap\":3,\"crew\":[\"Ann\"],\"at\":1},{\"points\":8000,\"seconds\":9,\"is_won\":true,\"kills\":100,\"bosses\":7,\"scrap\":3,\"crew\":[\"Bob\"],\"at\":2}]}") else { assert false }
+    assert old.runs[0].crew[0] == "Bob" && old.runs[0].points == 2200 && old.runs[0].times == 22 && old.runs[1].points == 1000 && old.runs[1].times == 18
 }

@@ -128,6 +128,9 @@ main > * { z-index: 1; }
 .tally.lost { --ending: url(lost.webp); }
 .points { color: var(--bone); font-weight: 600; }
 .points b { font: 400 clamp(34px, 7vw, 56px)/1 Anton, Impact, sans-serif; letter-spacing: .02em; }
+.sum { color: var(--quiet); font: 400 22px/1.2 Anton, Impact, sans-serif; letter-spacing: .04em; }
+.sum b { color: var(--hottest); font-weight: 400; }
+.sum s { color: var(--hot); }
 .place { color: var(--hottest); font-weight: 600; }
 .tally .panel, .best-runs .panel { width: min(100%, 680px); padding: clamp(14px, 3vw, 24px); }
 .tally dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; text-align: center; }
@@ -228,8 +231,24 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 
 /* At the top, for everyone: the time, what the ship still takes, and who is after us */
 .top { position: absolute; top: 8px; left: 50%; translate: -50%; display: grid; gap: 5px; width: min(440px, 100vw - 190px); pointer-events: none; }
-.top > b { font: 400 26px/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
-.top > b.late { color: var(--blast); }
+/* Points on one side of the time, and on the other what a win makes of them, which gets hotter the more it is */
+.head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: end; }
+.head > span { font: 400 19px/1.15 Anton, Impact, sans-serif; letter-spacing: .04em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+.times { --heat: 0; position: relative; justify-self: end; color: var(--quiet); }
+.times.any { color: color-mix(in oklab, #ffe2b8 calc(var(--heat) * 100%), #ff5a30); }
+.times strong { display: inline-block; font-weight: 400; transform-origin: 100% 50%; }
+.times em { position: absolute; top: 0; right: 100%; margin-right: 8px; color: var(--hottest); font-style: normal; opacity: 0; }
+.times.up strong { animation: raised 1s cubic-bezier(.2, .8, .3, 1); }
+.times.up em { animation: extra 3s; }
+.times.risk strong { animation: risk .22s infinite linear; }
+.times.won strong { animation: raised 1.3s infinite; }
+.times.lost strong { opacity: 0; }
+.times i { position: absolute; inset: 0; font-style: normal; }
+@keyframes raised { from { transform: scale(2.1); filter: brightness(2.4); text-shadow: 0 0 22px var(--hot); } }
+@keyframes extra { from, 18% { opacity: 0; transform: translateX(-16px); } 30%, 75% { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(22px); } }
+@keyframes risk { 25% { transform: translate(-1px, 1px) rotate(-2deg); } 75% { transform: translate(1px, -1px) rotate(2deg); } }
+.head b { font: 400 26px/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+.head b.late { color: var(--blast); }
 /* The whole run, with a mark for each of the large ones */
 .line { position: relative; height: 3px; background: #3a3d47; }
 .line i { position: absolute; inset: 0 auto 0 0; background: var(--bone); }
@@ -275,6 +294,7 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .threat { margin-top: 3px; transition: opacity .6s; }
 .threat p { color: var(--bone); font: 17px/1.3 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
 .threat p b { font-weight: 400; }
+.threat strong { margin-left: 8px; color: var(--hottest); font-weight: 400; }
 .threat small { margin-left: 8px; color: var(--quiet); font: 600 11px "IBM Plex Mono", monospace; letter-spacing: 0; }
 .threat div { height: 9px; padding: 2px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; }
 .threat i { display: block; height: 100%; background: linear-gradient(var(--bright), var(--red)); transition: width .2s; }
@@ -309,7 +329,7 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 
 main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
 .map[aria-pressed="true"] { background: var(--pale); }
-@media (max-width: 480px) { .top { width: calc(100vw - 176px); } main > :is(.map, .leave) { padding: 6px 12px; } }
+@media (max-width: 480px) { .top { width: calc(100vw - 176px); } .head { gap: 6px; } .head > span { font-size: 15px; line-height: 1.4; } main > :is(.map, .leave) { padding: 6px 12px; } }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
 

@@ -19,7 +19,7 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 | Part | Files | What is in there |
 |---|---|---|
 | The stoker | `live/stoker.blood`, `server/stokers.blood`, `web/stoker.js` | `Role`, `Talents`, `Career`, `Stoker`: XP, levels, what may be picked, saving, the key, and the link to another device. All shared fields in `Space`, `Person` and the messages. |
-| Points and multiplier | `live/score.blood`, `web/clock.js` | `Score.points`, the multiplier, `LEVEL_POINTS` (how much XP a level takes, in `live/stoker.blood`) |
+| Points and multiplier | `live/score.blood`, `web/score.js` | `Score.points`, the multiplier, `LEVEL_POINTS` (how much XP a level takes, in `live/stoker.blood`) |
 | Lobby, maps | `web/lobby.js`, `live/maps.blood`, `live/board.blood` | Role, map and ready, how a map is harder, a leaderboard for each |
 | Talent trees | `web/talents.js`, `live/talents.blood` | The screen, the words, and what the gunner's and the engineer's do |
 | Pilot | `live/helm.blood`, `web/helm.js` | Sidestep, wormhole, engines |

@@ -64,7 +64,7 @@ class Room {
   isStarted = false;
   /** Why you can't be here, or nothing. */
   sorry = "";
-  /** In the lobby after a run, how it went: `{ isWon, seconds, points, kills, bosses, scrap, place, lines: [{ name, color, kills, crates, mended, doused }] }`, and else null. `place` is where it is among the best runs, or 0. */
+  /** In the lobby after a run, how it went: `{ isWon, seconds, points, plain, times, kills, bosses, scrap, place, lines: [{ name, color, kills, crates, mended, doused }] }`, and else null. `points` are `plain` ones for kills, `times` as many in tenths if it was won. `place` is where it is among the best runs, or 0. */
   tally = null;
   /** Which map is chosen, from 1, and the highest one that this crew can choose. */
   map = 1;
@@ -170,7 +170,7 @@ class Room {
       vote: readVote(next), waves: next(),
       trail: Array.from({ length: next() }, () => ({ x: next(), y: next() })),
       ...readRelics(next),
-      score: { kills: next(), bosses: next(), lost: next() },
+      score: { kills: next(), bosses: next(), lost: next(), points: next(), times: next() },
     };
     while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next(), load: next() });
     return all;
