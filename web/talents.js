@@ -43,7 +43,7 @@ const ROLES = [
       ["Frenzy", "Each kill makes it faster, up to 2.5 times", "M3 7h9v10H3zM12 8.5h9M12 12h9M12 15.5h9M5.5 17v3.5M9.5 17v3.5"],
     ] },
     { name: "Rail gun", picture: "url(gun-rail-2.webp) 50% 50% / 100% 100%", tiers: [
-      ["Quick charge", "Charges 25% faster", "M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.5z"],
+      ["Quick charge", "Charges 30% faster", "M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.5z"],
       ["Wide bore", "A 50% wider shot", "M2 7h20M2 17h20M12 10v4M8 12h13"],
       ["Overcharge", "Hold on once it is full, for up to double damage", "M3 20h4v-4h4v-4h4V8h4V4M15 4h4v4"],
       ["Dead aim", "Double damage to weak spots", "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 1v6M12 17v6M1 12h6M17 12h6"],
@@ -54,7 +54,7 @@ const ROLES = [
       ["Branches", "Jumps to two more enemies", "M3 12h6l4-7h8M9 12h12M9 12l4 7h8"],
       ["Paralysis", "Whoever is struck can't move for half a second", "M5 5h14v14H5zM9 9v6M12 9v6M15 9v6"],
       ["Cold coils", "Gets hot half as fast", "M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"],
-      ["Thunderclap", "Every tenth strike hits everyone near the ship", "M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19M13 9l-2.5 3.5h3L11 15.5"],
+      ["Thunderclap", "Every tenth strike hits the whole swarm near the ship", "M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19M13 9l-2.5 3.5h3L11 15.5"],
     ] },
     { name: "Flames", picture: "url(gun-flame-2.webp) 50% 50% / 100% 100%", tiers: [
       ["Long tongue", "Flames go 25% further", "M3 12c5-6 9 5 18 0M16 8l5 4-5 4"],
@@ -77,7 +77,7 @@ const ROLES = [
       ["Braced", "While you repair, the hull takes a quarter less", "M4 4v16M20 4v16M4 6l16 12M4 18L20 6"],
       ["Living hull", "The hull heals 3 each second, wherever you are", "M12 21C6 16 3 13 3 9a4.5 4.5 0 0 1 9-1.5A4.5 4.5 0 0 1 21 9c0 4-3 7-9 12zM12 9.5v6M9 12.5h6"],
       ["Overweld", "Repairing a whole hull makes shields, up to two", "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 8v7M8.5 11.5h7"],
-      ["Last weld", "Below a quarter, half the hull comes back. Once every three minutes", "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9zM12 12.5v5M9.5 15h5"],
+      ["Last weld", "Below a quarter, the hull comes back to half. Once every three minutes", "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9zM12 12.5v5M9.5 15h5"],
     ] },
     { name: "Fire crew", picture: "url(extinguisher.webp) 50% 50% / auto 84%", tiers: [
       ["Strong foam", "Puts fires out twice as fast", "M3 12h5M8 8l12-4M8 12h13M8 16l12 4"],

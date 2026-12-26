@@ -110,10 +110,11 @@ pub fn Space.enlist(mut s: Space, mate: Mate) {
 }
 
 /// Whether it makes sense, for a run that was saved.
-pub fn Space.fits_mates(s: Space) -> bool { s.map >= 1 && s.map <= MAPS && s.mates.len() <= PEOPLE && !s.mates.any({ one => one.id > 65_535 || !one.talents.fits(one.role, MOST_LEVEL) }) }
+pub fn Space.fits_mates(s: Space) -> bool { s.map >= 1 && s.map <= MAPS && s.mates.len() <= PEOPLE && s.weld <= WELD_AGAIN && !s.mates.any({ one => one.id > 65_535 || !one.talents.fits(one.role, MOST_LEVEL) }) }
 
 priv fn push_mates(mut out: std.bytes.Bytes, s: Space) {
     push_n(mut out, s.map)
+    push_nn(mut out, s.weld)
     push_n(mut out, s.mates.len())
     for one in s.mates {
         push_nn(mut out, one.id)
@@ -125,6 +126,7 @@ priv fn push_mates(mut out: std.bytes.Bytes, s: Space) {
 }
 priv fn read_mates(bytes: [u8], mut at: u64, mut s: Space) {
     s.map = read_n(bytes, mut at)
+    s.weld = read_nn(bytes, mut at)
     for _i in 0..read_n(bytes, mut at) {
         let id = read_nn(bytes, mut at)
         let role = role_of(read_n(bytes, mut at))

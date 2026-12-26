@@ -47,7 +47,7 @@ const readStats = (next) => Object.fromEntries(STATS.map((name) => [name, next()
 /** What a spark is, in the order of `Flash` in live/guns.blood. */
 export const BOLT = 0, BEAM = 1, CRIT = 2, WILDFIRE = 3, COLLAPSE = 4, UNDERTOW = 5, BLAST = 6;
 
-/** The numbers of the guns, in the order of `put_guns` and `put_cannon` in Blood. `next()` gives the next one. `load` is how much a rail gun has charged, and for the others 1 while they shoot. `reach` counts from the middle of the gun, `wide` is
+/** The numbers of the guns, in the order of `put_guns` and `put_cannon` in Blood. `next()` gives the next one. `load` is how much a rail gun has charged, up to 2 with a talent, and for the others 1 while they shoot. `reach` counts from the middle of the gun, `wide` is
  * how far flames go to each side, in radians, and `paths` has the steps of each make and its `grade`: 0, 1 once it has changed, 2 at full power. For the cannon, `load` is how much there is still to load, and `right` between which parts of
  * that the right moment is. */
 export function readGuns(next) {
@@ -125,8 +125,9 @@ export function armory(view, { halo, jag }, { play, from }) {
     shown.spin += ((isTurning ? 170 : 0) - shown.spin) * (1 - Math.exp(-(isTurning ? 8 : 2) * seconds));
     // With more than 3 pictures at once, they would seem to turn the other way.
     shown.turned += Math.min(3, shown.spin * seconds);
-    const full = make === RAIL ? Math.min(1, load) : 0, isRoaring = isTurning && load === 1;
-    if (full === 1 && wasLoad < 1 && shown.make === make) play(charged, ...from(gun, 6));
+    // With a talent, a rail gun can be charged twice over.
+    const full = make === RAIL ? Math.min(1, load) : 0, over = make === RAIL ? Math.max(0, load - 1) : 0, isRoaring = isTurning && load === 1;
+    if (((full === 1 && wasLoad < 1) || (over === 1 && wasLoad < 2)) && shown.make === make) play(charged, ...from(gun, 6));
     if (shown.isRoaring && !isRoaring) play(echo, ...from(gun, HEARS.gun));
     Object.assign(shown, { heat, load, make, isRoaring, charge: full, isBurning: pulls && make === FLAMES });
     drawFlame(gun, shown, reach - BARREL, flares * 2, seconds, now);
@@ -142,7 +143,7 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.imageSmoothingQuality = "high";
     const picture = BODIES[make][grade], [wide, deep] = [picture.naturalWidth / SCALE, picture.naturalHeight / SCALE], kick = make === RAIL ? 0.35 * Math.max(0, 1 - (now - shown.shotAt) / 260) : 0;
     if (wide) c.drawImage(picture, -wide / 2 - kick, -deep / 2, wide, deep);
-    if (make) (make === RAIL ? glowRail : make === LIGHTNING ? glowCoil : glowNozzle)(make === RAIL ? full : pulls ? 1 : 0, heat, now);
+    if (make) (make === RAIL ? glowRail : make === LIGHTNING ? glowCoil : glowNozzle)(make === RAIL ? full : pulls ? 1 : 0, heat, now, over);
     else for (const [y, size] of PAIRS[grade]) {
       const at = Math.floor(shown.turned) % 8, high = (TURNS.deep / SCALE) * size;
       for (const [picture, strong] of [[TURNS.barrels, 1], [TURNS.hot, isJammed && now % 400 < 200 ? heat * 0.45 : Math.max(heat, isRoaring && grade === 2 ? 0.35 : 0)]]) {
@@ -172,12 +173,12 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.globalAlpha = 1;
   }
 
-  /** Between the rails: the more it is charged, the whiter and longer, and when it is full, it trembles. After a shot they are red for a moment. */
-  function glowRail(full, heat, now) {
+  /** Between the rails: the more it is charged, the whiter and longer, and when it is full, it trembles. Charged `over` that, up to 1, it gets wide and spits sparks. After a shot they are red for a moment. */
+  function glowRail(full, heat, now, over) {
     const strong = Math.max(full, heat * 0.5);
     if (strong < 0.02) return;
     c.globalCompositeOperation = "lighter";
-    const long = 0.4 + 3.3 * Math.max(full, heat > 0.02 ? 1 : 0), light = c.createLinearGradient(0.4, 0, 0.4 + long, 0), high = 0.16 + (full === 1 ? 0.08 * Math.sin(now / 24) : 0);
+    const long = 0.4 + 3.3 * Math.max(full, heat > 0.02 ? 1 : 0), light = c.createLinearGradient(0.4, 0, 0.4 + long, 0), high = 0.16 + (full === 1 ? 0.08 * Math.sin(now / 24) : 0) + 0.3 * over;
     light.addColorStop(0, "#ff4a2600");
     light.addColorStop(0.5, full > 0.6 ? "#ffb05a" : "#ff4a26");
     light.addColorStop(1, full > 0.9 ? "#fff" : "#ffe2b8");
@@ -188,6 +189,13 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.fillRect(0.4, -high * 3, long, high * 6);
     // The four coils behind it
     for (const [x, y] of [[-1.29, -0.34], [-0.56, -0.34], [-1.29, 0.34], [-0.56, 0.34]]) halo(x, y, 0.5, full > 0.9 ? "#ffe2b8" : "#ff6a2c", strong);
+    if (over > 0) {
+      halo(3.6, 0, 0.6 + 1.6 * over, "#ffe2b8", 0.9 * over);
+      c.strokeStyle = "#fff";
+      c.lineWidth = 0.06;
+      c.globalAlpha = over;
+      for (const x of [0.8, 2, 3.2]) if (Math.random() < 0.6) jag(x, -0.5, x + 0.5, 0.5, 0.25);
+    }
     c.globalCompositeOperation = "source-over";
     c.globalAlpha = 1;
   }
