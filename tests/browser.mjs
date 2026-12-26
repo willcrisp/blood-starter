@@ -794,9 +794,9 @@ const tests = {
     await ann.keyboard.press("Digit1");
     await until("Bob to see her vote", async () => (await bob.locator(".card").first().textContent()).includes("Ann"));
     assert.equal((await run(bob)).vote.chosen, 0);
+    assert.equal((await run(bob)).seconds, seconds);
     await bob.locator(".card").first().click();
     await until("it to be chosen, for both", async () => (await run(ann)).vote.chosen === 1 && (await run(bob)).vote.chosen === 1);
-    assert.equal((await run(bob)).seconds, seconds);
     await until("it to go on", async () => (await run(ann)).seconds > seconds && !(await ann.locator(".cards").count()));
     // One hears it charge for as long as the button is down, and then the shot.
     await go(bob, 42, 18.5);
@@ -1331,9 +1331,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([51, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([52, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [51, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [52, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

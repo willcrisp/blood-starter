@@ -267,6 +267,6 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
         let at = where_shown(b, v.shown[i], passed)
         let x = (b.push.x.to_f64() - 15.0) / 15.0
         let y = (b.push.y.to_f64() - 15.0) / 15.0
-        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath, if b.is_up { 1.0 } else { 0.0 }, b.push.pick.to_f64(), b.load.to_f64()] { put(mut out, x) }
+        for x in [b.id.to_f64(), at.x, at.y, b.vx + v.shown[i].drift.v.x, b.vy + v.shown[i].drift.v.y, x, y, if b.push.grab { 1.0 } else { 0.0 }, if b.push.work { 1.0 } else { 0.0 }, b.breath, if b.is_up { 1.0 } else { 0.0 }, b.push.pick.to_f64(), b.load.to_f64(), b.can.to_f64()] { put(mut out, x) }
     }
 }

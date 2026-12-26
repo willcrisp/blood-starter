@@ -82,7 +82,7 @@ pub fn Space.spray(mut s: Space) {
         let me = s.bodies[i]
         if !sprays(me) { continue }
         let can: Option<u64> = .None
-        for k in 0..s.bodies.len() { if can.is_none() && is_can(s.bodies[k].id) && s.bodies[k].breath > 0.0 && has_hold(me, s.bodies[k]) { can = .Some(k) } }
+        for k in 0..s.bodies.len() { if s.bodies[k].breath > 0.0 && has_can(me, s.bodies[k]) { can = .Some(k) } }
         let .Some(k) = can else { continue }
         // Always a whole hundredth, as it is sent. With more foam in it, it only goes down every other moment, or less often.
         if s.time % s.fit.foam() == 0 { s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM }
@@ -113,7 +113,7 @@ priv fn Space.refill(mut s: Space) {
         let found: Option<u64> = .None
         for i in 0..s.bodies.len() {
             let b = s.bodies[i]
-            if !is_can(b.id) || far_from(b, slot) >= best || RACK.any({ other => far_from(b, other) < far_from(b, slot) && !s.is_taken(other, b.id) }) || s.bodies.any({ who => grabs(who) && has_hold(who, b) }) { continue }
+            if !is_can(b.id) || far_from(b, slot) >= best || RACK.any({ other => far_from(b, other) < far_from(b, slot) && !s.is_taken(other, b.id) }) || s.bodies.any({ who => has_can(who, b) }) { continue }
             best = far_from(b, slot)
             found = .Some(i)
         }

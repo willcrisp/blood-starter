@@ -109,6 +109,7 @@ priv fn push_bodies(mut out: std.bytes.Bytes, s: Space) {
         push_push(mut out, b.push, b.is_up)
         push_n(mut out, (b.breath * 100.0 + 100.0).round().to_u64())
         push_n(mut out, b.load)
+        push_n(mut out, b.can)
     }
 }
 
@@ -145,6 +146,7 @@ priv fn read_bodies(bytes: [u8], mut at: u64, mut s: Space) {
         b.is_up = push.1
         b.breath = (read_n(bytes, mut at).to_f64() - 100.0) / 100.0
         b.load = read_n(bytes, mut at)
+        b.can = read_n(bytes, mut at)
         s.bodies.push(b)
     }
     s.bodies.push(ship)

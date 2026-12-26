@@ -95,6 +95,8 @@ pub struct Body {
     pub spin: f64
     /// For people: which crate is on their shoulder, counted from 1, or 0. For crates: for how many more moments they fly. See `crates.blood`.
     pub load: u64 = 0
+    /// For people: which extinguisher is in their hands, counted from 1, or 0. See `grip`.
+    pub can: u64 = 0
 }
 
 /// The same arrow after a turn by `angle`.
@@ -155,8 +157,31 @@ priv fn go(mut b: Body, is_busy: bool, fit: Fit, seconds: f64) {
     b.vy += dy * share
 }
 
-/// Someone holds on to something that is loose, for `seconds`. Nothing remembers who holds it: whoever grabs and is near enough does, also several at once.
-/// So it is lost as soon as it is torn out of their reach, by somebody who bumps into them or by a blast. Walls can't do that: see `keep`.
+/// Who has which extinguisher in their hands: never more than one. Whoever grabs with free hands gets the nearest that they reach, and keeps that one, whatever else they walk past, until they let go or it is
+/// torn out of their reach. Two can hold the same one. Before the rack takes back what nobody holds (`refill`).
+pub fn grip(mut all: Vec<Body>) {
+    let busy = at_posts(all)
+    for i in 0..all.len() {
+        let me = all[i]
+        if me.id >= SHIP { continue }
+        if !grabs(me) || busy.any({ who => who == i }) {
+            all[i].can = 0
+            continue
+        }
+        if all.any({ it => has_can(me, it) }) { continue }
+        all[i].can = 0
+        let best = REACH + CAN_REACH + ARM
+        for k in 0..all.len() {
+            let it = all[k]
+            if !is_can(it.id) || !has_hold(me, it) || far_apart(me, it) > best { continue }
+            best = far_apart(me, it)
+            all[i].can = it.id - CAN + 1
+        }
+    }
+}
+
+/// Someone holds on to an extinguisher, for `seconds`.
+/// It is lost as soon as it is torn out of their reach, by somebody who bumps into them or by a blast. Walls can't do that: see `keep`.
 priv fn hold(mut all: Vec<Body>, who: u64, it: u64, seconds: f64) {
     let x = all[it].x - all[who].x
     let y = all[it].y - all[who].y
@@ -178,12 +203,15 @@ priv fn hold(mut all: Vec<Body>, who: u64, it: u64, seconds: f64) {
     all[it].vy -= fy * part / weight
 }
 
-/// Whether someone has it in their hands: near enough, and not knocked away.
+/// Whether hands can hold it: near enough, and not knocked away.
 priv fn has_hold(who: Body, it: Body) -> bool {
     let dvx = it.vx - who.vx
     let dvy = it.vy - who.vy
     far_apart(who, it) <= REACH + reach_of(it) + ARM && dvx * dvx + dvy * dvy <= SLIP * SLIP
 }
+
+/// Whether this extinguisher is in someone's hands now.
+priv fn has_can(who: Body, it: Body) -> bool { is_can(it.id) && it.id + 1 == CAN + who.can && grabs(who) && has_hold(who, it) }
 
 /// Whether `keep` has nothing left to do, or hardly anything.
 priv fn is_kept(who: Body, it: Body) -> bool {
@@ -385,7 +413,7 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     }
     for i in 0..all.len() {
         if !is_can(all[i].id) { continue }
-        for k in 0..all.len() { if grabs(all[k]) && !busy.any({ who => who == k }) { hold(mut all, k, i, seconds) } }
+        for k in 0..all.len() { if has_can(all[k], all[i]) { hold(mut all, k, i, seconds) } }
     }
 }
 
@@ -404,11 +432,9 @@ pub fn run(mut all: Vec<Body>, fit: Fit) {
         for b in all { above.push(is_ship(b.id) || is_flying(b) || is_crate(b.id) && is_carried(all, b.id)) }
         for i in 0..all.len() { for k in i + 1..all.len() { if !above[i] && !above[k] && !is_past(all[i], all[k]) { meet(mut all, i, k) } } }
         // Who holds what, before the walls get in the way.
-        let busy = at_posts(all)
         let held: Vec<(u64, u64)> = []
         for i in 0..all.len() {
-            if !grabs(all[i]) || busy.any({ who => who == i }) { continue }
-            for k in 0..all.len() { if is_can(all[k].id) && has_hold(all[i], all[k]) { held.push((i, k)) } }
+            for k in 0..all.len() { if has_can(all[i], all[k]) { held.push((i, k)) } }
         }
         for b in mut all { if !is_ship(b.id) { stay(mut b) } }
         for _k in 0..KEEPS {

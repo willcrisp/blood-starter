@@ -107,7 +107,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 
 **A crate is on a shoulder**, beside the head, so that one still sees who it is. Whoever has it sees a thin dashed line to where it would land. In the air it is larger, turns, and its shadow falls further away.
 
-**The vote** is three dark steel cards with a sign, a name and one line. The picture behind them stands still and gets darker. Who voted for what is on that card with a name and a dot in their color, a bar gets shorter for the time, and what won stays for 3, 2, 1. A card worth twice as much has a warm border and ×2, and the last one of a path glows red.
+**The vote** is three dark steel cards with a sign, a name and one line. The picture behind them stands still and gets darker. Who voted for what is on that card with a name and a dot in their color, a bar gets shorter for the time, and what won grows for a blink before it goes on. A card worth twice as much has a warm border and ×2, and the last one of a path glows red.
 
 ## The map
 

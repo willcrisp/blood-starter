@@ -1,12 +1,12 @@
 /// What comes out of a crate: three cards, and the whole crew votes on them. Everything else stands still meanwhile, also the clock (`Space.still`).
 ///
 /// Everyone votes with `Push.pick`, and can change their mind until the last one has voted, or until the time is up. Most votes win. Between those with the same number, and when nobody has voted, it is chance.
-/// Whoever lost their connection doesn't count: the room says `GONE` for them. Then there are three seconds in which everyone sees what it was, and gets ready.
+/// Whoever lost their connection doesn't count: the room says `GONE` for them. Then it goes on at once: the cards only stay for long enough to see which one it was.
 namespace live
 
-/// How long there is to vote, and to get ready after that, in moments. Together, that is what `Space.still` counts down.
+/// How long there is to vote, and to see what was chosen, in moments. Together, that is what `Space.still` counts down.
 pub const VOTING: u64 = 400
-pub const READY: u64 = 60
+pub const READY: u64 = 8
 /// `Push.pick` for the first card is one more than this. All ways to spray are below.
 pub const VOTES: u64 = 120
 pub const CARDS: u64 = 3
