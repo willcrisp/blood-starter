@@ -197,7 +197,7 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
         let turn = wanted(s.bodies[i].push).x * TURN * MOMENT
         gun.aim = std.num.clamp(gun.aim + (if k < UPPER_GUNS { turn } else { -turn }), outward(k) - ASIDE, outward(k) + ASIDE)
         is_manned = true
-        pulls = s.bodies[i].push.grab && !gun.is_jammed
+        pulls = s.bodies[i].push.grab && !gun.is_jammed && s.power.is_on(AT_GUNS)
     }
     let shoots: u64 = 0
     let depth = s.gunner(k)
@@ -225,7 +225,7 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
                 gun.is_ready = false
                 gun.load = std.num.min(gun.load + rate, if depth >= 3 { RAIL_CHARGE * OVERCHARGE / 100 } else { RAIL_CHARGE })
             } else {
-                if is_manned && gun.load >= RAIL_CHARGE {
+                if is_manned && s.power.is_on(AT_GUNS) && gun.load >= RAIL_CHARGE {
                     shoots = 1
                     gun.over = gun.load * 100 / RAIL_CHARGE
                     gun.heat = HOT
@@ -290,8 +290,8 @@ pub fn Space.work_bench(mut s: Space) {
     s.guns[(pick - 1) / 4].mount(make_of((pick - 1) % 4))
 }
 
-/// How much all our guns do, in percent: more with each level of the ship, and twice as much with a power-up, or in the storm with the storm glass.
-pub fn Space.gun_strength(s: Space) -> u64 { (100 + LEVEL_DAMAGE * s.fit.level) * (if s.fit.hot > 0 { HOTTER } else { 1 }) * s.glass() }
+/// How much all our guns do, in percent: more with each level of the ship, and twice as much with a power-up, or in the storm with the storm glass, and as much as the power says that they have. What still does something without any, such as a flame that burns already, does as much as with one bar.
+pub fn Space.gun_strength(s: Space) -> u64 { (100 + LEVEL_DAMAGE * s.fit.level) * (if s.fit.hot > 0 { HOTTER } else { 1 }) * s.glass() * std.num.max(s.power.much(AT_GUNS), 75) / 100 }
 
 /// The end of a gun's barrel, counted from our corner.
 priv fn muzzle(k: u64, aim: f64) -> Spot { Spot { x: PIVOTS[k].x + aim.cos() * BARREL, y: PIVOTS[k].y + aim.sin() * BARREL } }

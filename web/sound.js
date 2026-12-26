@@ -303,6 +303,15 @@ export function wave(on, at, loud, side) {
   puff(on, all, at, { type: "lowpass", from: 2200, till: 160, loud: 0.7, long: 0.9, attack: 0.03 });
 }
 
+/** A pulse goes through the ship: a crack, everything that hums runs down, and a relay falls. */
+export function unplug(on, at, loud, side) {
+  const all = spot(on, at, 1.9, loud * 0.6, side);
+  puff(on, all, at, { from: 3200, till: 700, Q: 1.2, loud: 0.8, long: 0.12, attack: 0.002 });
+  tone(on, all, at + 0.03, { type: "triangle", from: 240, till: 28, loud: 0.8, long: 1.5 });
+  tone(on, all, at + 0.03, { from: 121, till: 24, loud: 0.7, long: 1.6 });
+  puff(on, all, at + 1.35, { from: 900, Q: 2, loud: 0.5, long: 0.05 });
+}
+
 /** The shields took a shell: a deep, soft thud outside, with no steel in it. */
 export function held(on, at, loud, side) {
   const all = spot(on, at, 0.6, loud * 0.7, side);

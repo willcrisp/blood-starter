@@ -15,7 +15,7 @@ pub const WORMHOLE: u64 = 1
 pub const ENGINES: u64 = 2
 pub const BIG_GUN: u64 = 0
 pub const MENDER: u64 = 1
-pub const FIRE_CREW: u64 = 2
+pub const REACTOR: u64 = 2
 /// The most branches that a role has.
 pub const BRANCHES: u64 = 4
 pub fn branches_of(role: Role) -> u64 { if role == .Gunner { 4 } else { 3 } }

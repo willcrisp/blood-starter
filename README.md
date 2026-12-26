@@ -62,7 +62,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/` | The rules. No sockets, clocks or files, so all of it can be tested. |
 | `live/battle.blood` | `Space`, which is everything in a run, and `step`, which is the whole game in one place. **Read it first.** |
 | `live/space.blood`, `live/ship.blood` | What moves on board and how the ship flies, and where its rooms and posts are |
-| `live/storm.blood`, `health.blood`, `guns.blood`, `cannon.blood`, `shells.blood`, `swarm.blood`, `boosts.blood`, `bosses.blood`, `relics.blood`, `fire.blood`, `crates.blood`, `vote.blood`, `fit.blood`, `powers.blood`, `gun_cards.blood`, `score.blood` | One part of the game each |
+| `live/storm.blood`, `health.blood`, `guns.blood`, `cannon.blood`, `shells.blood`, `swarm.blood`, `boosts.blood`, `bosses.blood`, `relics.blood`, `power.blood`, `fire.blood`, `crates.blood`, `vote.blood`, `fit.blood`, `powers.blood`, `gun_cards.blood`, `score.blood` | One part of the game each |
 | `live/sight.blood` | How all of that is packed, 20 times a second |
 | `live/beat.blood` | The timing that makes movement feel good. It knows nothing about your game. |
 | `live/room.blood`, `live/view.blood` | A room on the server, and what one page knows of it |

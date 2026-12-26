@@ -42,6 +42,9 @@ pub struct Boss {
     pub place: u64 = 0
     /// For how many moments it has been after us. Only scripts that measure how hard it is ask for this.
     pub seen: u64 = 0
+    /// Moments until its next pulse is over (`Space.pulse`), and whether that one has gone through us already.
+    pub pulse: u64 = 0
+    pub is_spent: bool = false
     /// What our guns did to it (`woe.blood`)
     pub woe: Woe = NO_WOE
 }
@@ -164,6 +167,14 @@ const SHOVES: f64 = 16.0
 priv fn part_share(kind: Kind) -> u64 { if kind == .Leviathan { 16 } else { 8 } }
 priv fn breaks(kind: Kind) -> u64 { if kind == .Leviathan { 12 } else { 20 } }
 
+/// Sentinel, nest and leviathan also throw a pulse that takes power from the ship: every so many moments, and the first one so long after they came. It gets ready for `PULSE_READY`, while they stop following and do nothing else, and then a ring goes out from them
+/// for `PULSE_FLIES`, by `PULSE_STEP` in each. So whoever flies on gets away from the first two, and shields or a well timed slip help against all.
+pub const PULSE_EVERY: u64 = 900
+const PULSE_FIRST: u64 = 400
+const PULSE_READY: u64 = 60
+const PULSE_FLIES: u64 = 30
+const PULSE_STEP: f64 = 6.0
+
 /// How long one of a kind gets ready for its big attack, and how long that goes on.
 priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (80, LANES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
 
@@ -207,7 +218,7 @@ pub fn Space.bring(mut s: Space, kind: Kind, is_timed: bool, at: Spot, hull: u64
     let ship = s.find(SHIP)
     let b = Boss {
         id: s.brought % 256, kind, is_timed, x: at.x, y: at.y, vx: if is_timed { ship.vx } else { 0.0 }, vy: if is_timed { ship.vy } else { 0.0 }, angle: 0.0, hull, most: hull
-        load: PEACE, volley: false, is_awake: is_timed, burns: 0, home: at, crates, act: 0, left: RESTS, way: 0.0, is_left: false, ring: 0.0, parts: NO_PARTS, place: 0
+        load: PEACE, volley: false, is_awake: is_timed, burns: 0, home: at, crates, act: 0, left: RESTS, way: 0.0, is_left: false, ring: 0.0, parts: NO_PARTS, place: 0, pulse: PULSE_FIRST
     }
     if is_timed && (kind == .Nest || kind == .Leviathan) { for i in 0..PARTS_OF_BOSS { b.parts.set(i, std.num.max(hull / part_share(kind), 1)) } }
     if kind == .Leviathan {
@@ -312,11 +323,12 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             }
         } else if b.kind == .Leviathan {
             s.coil(ship, mut b, quick)
+            s.pulse(ship, mut b)
             s.attack(ship, mut b)
             s.shoot_at_us(ship, mut b)
         } else if b.is_awake {
             // While the sentinel turns with its beam and the maw sucks, they only drift on.
-            let drifts = b.act > 0 && (b.kind == .Sentinel || b.kind == .Maw)
+            let drifts = b.act > 0 && (b.kind == .Sentinel || b.kind == .Maw) || b.is_charging()
             if !drifts { b.fly(b.station(ship, s.time), Spot { x: ship.vx, y: ship.vy }, if b.is_timed { quick * std.num.max(far_from(ship, Spot { x: b.x, y: b.y }) / GETS_AWAY, 1.0) } else { BOSS_THRUST }) }
             if b.act > 0 && b.kind == .Sentinel {
                 if b.act == 1 { b.look(b.way.cos(), b.way.sin()) }
@@ -329,6 +341,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
                 }
                 if far_from(ship, b.home) > HUNT { b.is_awake = false }
             }
+            s.pulse(ship, mut b)
             s.shoot_at_us(ship, mut b)
         } else { s.rest(ship, mut b) }
         if b.kind != .Leviathan || b.hull == 0 {
@@ -375,6 +388,7 @@ priv fn Space.attack(mut s: Space, ship: Body, mut b: Boss) {
     if b.kind == .Nest { return s.let_out(ship, b) }
     let (ready, lasts) = lasts_of(b.kind)
     if b.act == 0 {
+        if b.is_charging() { return }
         if b.left > 1 {
             b.left -= 1
             return
@@ -413,6 +427,25 @@ priv fn Space.attack(mut s: Space, ship: Body, mut b: Boss) {
         b.act = 0
         b.left = RESTS
     }
+}
+
+/// Whether it gets ready for a pulse.
+priv fn Boss.is_charging(b: Boss) -> bool { b.has_pulse() && b.pulse > PULSE_FLIES && b.pulse <= PULSE_FLIES + PULSE_READY }
+priv fn Boss.has_pulse(b: Boss) -> bool { b.is_timed && (b.kind == .Sentinel || b.kind == .Nest || b.kind == .Leviathan) }
+
+/// Its pulse: it waits, gets ready, and then the ring goes out.
+priv fn Space.pulse(mut s: Space, ship: Body, mut b: Boss) {
+    if !b.has_pulse() { return }
+    if b.pulse == 0 { b.pulse = PULSE_EVERY }
+    let far = far_from(ship, Spot { x: b.x, y: b.y })
+    if b.pulse == PULSE_FLIES + PULSE_READY + 1 {
+        if b.act > 0 || far > NEAR { return }
+        b.is_spent = false
+    }
+    b.pulse -= 1
+    if b.pulse >= PULSE_FLIES || b.is_spent || (PULSE_FLIES - b.pulse).to_f64() * PULSE_STEP < far { return }
+    b.is_spent = true
+    s.blackout()
 }
 
 priv fn Space.broadside(mut s: Space, ship: Body, b: Boss) {
@@ -689,13 +722,14 @@ priv fn push_bosses(mut out: std.bytes.Bytes, s: Space) {
         let is_resting = b.is_resting()
         push_n(mut out, b.id)
         push_n(mut out, number_of(b.kind))
-        push_n(mut out, (if b.is_timed { 1 } else { 0 }) + (if b.volley { 2 } else { 0 }) + (if b.is_awake { 4 } else { 0 }) + (if b.is_left { 8 } else { 0 }) + (if is_resting { 16 } else { 0 }))
+        push_n(mut out, (if b.is_timed { 1 } else { 0 }) + (if b.volley { 2 } else { 0 }) + (if b.is_awake { 4 } else { 0 }) + (if b.is_left { 8 } else { 0 }) + (if is_resting { 16 } else { 0 }) + (if b.is_spent { 32 } else { 0 }))
         push_n(mut out, b.crates)
         push_n(mut out, b.place)
         push_exact(mut out, b.home.x)
         push_exact(mut out, b.home.y)
         out.push_u32_le(b.most.to_u32())
         push_nn(mut out, b.left)
+        push_nn(mut out, b.pulse)
         // Most of them lie at their places all the time, and that is all there is to say about them.
         if is_resting { continue }
         for n in [b.load, b.burns, b.act] { push_n(mut out, n) }
@@ -723,9 +757,10 @@ priv fn read_bosses(bytes: [u8], mut at: u64, mut s: Space) {
         let home = Spot { x: home_x, y: read_exact(bytes, mut at) }
         let most = read_long(bytes, mut at)
         let left = read_nn(bytes, mut at)
+        let pulse = read_nn(bytes, mut at)
         let b = Boss {
             id, kind, is_timed: is % 2 == 1, x: home.x, y: home.y, vx: 0.0, vy: 0.0, angle: 0.0, hull: most, most, load: PEACE, volley: is / 2 % 2 == 1, is_awake: is / 4 % 2 == 1, burns: 0, home, crates
-            act: 0, left, way: 0.0, is_left: is / 8 % 2 == 1, ring: 0.0, parts: NO_PARTS, place
+            act: 0, left, way: 0.0, is_left: is / 8 % 2 == 1, ring: 0.0, parts: NO_PARTS, place, pulse, is_spent: is / 32 % 2 == 1
         }
         if is / 16 % 2 == 0 {
             b.load = read_n(bytes, mut at)
@@ -769,6 +804,10 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put(mut out, b.way - f.ship.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
         put(mut out, if is_ring { b.ring - widens * f.early } else if b.act == 2 && b.kind == .Sentinel { b.beam(s, f.ship).0 } else { 0.0 })
         for i in 0..PARTS_OF_BOSS { put(mut out, b.parts.left(i).to_f64() / std.num.max(b.most / part_share(b.kind), 1).to_f64()) }
+        // How far it is with getting ready for a pulse, from 0 to 1, and how far the ring is
+        let left = b.pulse.to_f64() + f.early / MOMENT
+        put(mut out, if b.is_charging() && b.hull > 0 { std.num.clamp(1.0 - (left - PULSE_FLIES.to_f64()) / PULSE_READY.to_f64(), 0.01, 1.0) } else { 0.0 })
+        put(mut out, if b.has_pulse() && b.pulse < PULSE_FLIES && b.pulse > 0 && b.hull > 0 { std.num.max((PULSE_FLIES.to_f64() - left) * PULSE_STEP, 0.0) } else { 0.0 })
         put_woe(mut out, b.woe)
     }
     put_n(mut out, PLACES_AROUND)

@@ -164,19 +164,6 @@ test "an engineer repairs faster, takes less, makes shields, and brings the hull
     assert last.hull >= 243 && last.hull < 250
 }
 
-test "an engineer puts out fires faster, gets something for it, and doesn't burn" {
-    for depth in [0u64, 5] {
-        let s = skilled(alone(Spot { x: 30.0, y: 11.0 }), .Engineer, FIRE_CREW, depth)
-        s.hull = 500
-        says(mut s, REST)
-        s.put_out(depth, 1)
-        assert s.hull == (if depth == 5 { 560 } else { 500 }) && (s.fit.hot > 0) == (depth == 5)
-        assert s.kindle(30.0, 11.0, FULL)
-        quiet(mut s, 100)
-        assert (s.find(1).breath < 0.0) == (depth == 0)
-    }
-}
-
 test "what talents change is sent, and a run with it can be saved" {
     let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, 5)
     s.guns[0].over = 180
