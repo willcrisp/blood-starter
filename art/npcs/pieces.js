@@ -379,11 +379,49 @@ function drum() {
   return [done('drum')];
 }
 
+/** What the saw ring puts around the ship, cut from the side as one sees it from above: a chain with hooked teeth, and the arms that hold it. A link is 2 long from one pair of pins to the next, ahead is x, and out is y. */
+const bone8 = (x, r, waist) => [[-x, -r], [-x * 0.35, -waist], [x * 0.35, -waist], [x, -r], [x + r * 0.7, -r * 0.7], [x + r, 0], [x + r * 0.7, r * 0.7], [x, r], [x * 0.35, waist], [-x * 0.35, waist], [-x, r], [-x - r * 0.7, r * 0.7], [-x - r, 0], [-x - r * 0.7, -r * 0.7]];
+const link = (paint) => () => {
+  reseed(931);
+  // The inner plate to the next link lies deeper, and is dark
+  block(world(1, 0, -0.12), bone8(0.5, 0.34, 0.25), 0.16, 'dark', 0.04);
+  block(world(0, 0, 0.06), bone8(0.5, 0.46, 0.33), 0.2, paint, 0.06);
+  block(world(0, 0, 0.26), rect(0.34, 0.2, 0.05), 0.04, 'pit', 0.01);
+  for (const x of [-0.5, 0.5]) { tube([x, 0, 0.1], [x, 0, 0.36], [[0, 0.24], [0.7, 0.24], [1, 0.17]], 'gun', 14, 'bare'); block(world(x, 0, 0.36, 0.4 + x), rect(0.2, 0.05), 0.012, 'pit', 0.002); }
+  return [done('link')];
+};
+/** A hook that leans the way it runs, ground bright along its back. The hot one is only the glowing edge. */
+const sawtooth = (isHot) => () => {
+  reseed(941);
+  const hook = [[-0.78, 0], [0.62, 0], [0.7, 0.42], [0.62, 0.78], [0.98, 1.62], [0.42, 1.36], [-0.12, 0.96], [-0.56, 0.5]];
+  if (!isHot) {
+    block(world(0, 0, -0.1), hook, 0.2, 'mirror', 0.13);
+    block(world(0.02, 0.3, 0.08), [[-0.52, -0.3], [0.5, -0.3], [0.54, 0.1], [0.3, 0.42], [-0.02, 0.36], [-0.4, 0.06]], 0.08, 'dark', 0.03);
+    return [done('tooth')];
+  }
+  const back = [[0.62, 0.78], [0.98, 1.62], [0.42, 1.36], [-0.12, 0.96], [-0.56, 0.5]], thin = [[0.62, 0.86], [0.98, 1.62], [0.46, 1.27], [-0.02, 0.88], [-0.44, 0.47]];
+  for (let i = 1; i < 4; i++) block(world(0, 0, 0), [back[i], back[i + 1], thin[i + 1], thin[i]], 0.05, i === 1 ? 'hottest' : i === 2 ? 'hot' : 'ember', 0.004);
+  block(world(0, 0, 0), [back[0], back[1], [0.8, 1.42], [0.52, 0.84]], 0.05, 'hot', 0.004);
+  return [done('hot')];
+};
+/** From the clamp on the hull, at 0, to the roller under the chain, at 4. */
+function sawarm() {
+  reseed(951);
+  block(world(0, 0, 0), [[-0.8, -0.6], [0.3, -0.85], [0.75, -0.5], [0.75, 0.5], [0.3, 0.85], [-0.8, 0.6]], 0.34, 'red', 0.07);
+  for (const [x, y] of [[-0.5, -0.32], [-0.5, 0.32], [0.3, -0.55], [0.3, 0.55]]) tube([x, y, 0.3], [x, y, 0.42], [[0, 0.11], [1, 0.09]], 'gun', 8);
+  tube([0.1, 0, 0.42], [2.3, 0, 0.42], [[0, 0.34], [0.08, 0.38], [0.92, 0.38], [1, 0.3]], 'dark', 14); tube([2.2, 0, 0.42], [3.8, 0, 0.42], [[0, 0.19], [1, 0.19]], 'mirror', 12);
+  for (const x of [0.7, 1.9]) tube([x - 0.1, 0, 0.42], [x + 0.1, 0, 0.42], [[0, 0.43], [1, 0.43]], 'bone', 14);
+  block(world(3.8, 0, 0.2), rect(0.5, 1.5, 0.16), 0.3, 'hull', 0.06);
+  for (const y of [-0.5, 0.5]) tube([4, y, 0.2], [4, y, 0.62], [[0, 0.3], [0.8, 0.3], [1, 0.22]], 'gun', 14, 'bare');
+  return [done('arm')];
+}
+
 export const pieces = {
   raider: { make: raider, units: 75 }, sentinel: { make: sentinel, units: 50 }, leviathan: { make: leviathan, units: 200, split: true }, tick: { make: tick(false), units: 7 }, 'tick-fed': { make: tick(true), units: 7 },
   maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, nest: { make: nest(false), units: 26 }, 'nest-torn': { make: nest(true), units: 26 }, skiff: { make: skiff, units: 15 }, shieldback: { make: shieldback, units: 14 }, clinger: { make: clinger, units: 15 }, brood: { make: brood, units: 30 },
   scrap1: { make: scrap(1), units: 3 }, scrap2: { make: scrap(2), units: 4 }, scrap3: { make: scrap(3), units: 5.5 }, pod: { make: pod, units: 18 }, drum: { make: drum, units: 9 },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`relic${n}`, { make: relic(n), units: 9 }])),
+  sawlink: { make: link('hull'), units: 6.2 }, sawlinkred: { make: link('red'), units: 6.2 }, sawtooth: { make: sawtooth(false), units: 3.6 }, sawtoothhot: { make: sawtooth(true), units: 3.2 }, sawarm: { make: sawarm, units: 9 },
 };
 /** The leviathan along a bent line, for pictures. */
 export function pose(parts, { n = 9, amp = 0.32, phase = 0 } = {}) {

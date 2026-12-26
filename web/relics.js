@@ -3,6 +3,7 @@
 import { glows } from "./fire.js";
 import { el } from "./kit.js";
 import { isStill, load } from "./paint.js";
+import { saws } from "./saws.js";
 import { DEEP, WIDE } from "./ship.js";
 import { VIOLET, gapTo } from "./storm.js";
 
@@ -15,7 +16,7 @@ const RELICS = [
   { name: "Scrap gun", line: "Scrap we pick up is shot at the swarm" },
   { name: "Storm glass", line: "In the storm, our guns do twice as much" },
 ].map((one, i) => ({ ...one, src: `relic-${i + 1}.webp`, picture: load(`relic-${i + 1}.webp`) }));
-const STORM_GLASS = 6;
+const SAW = 4, STORM_GLASS = 6;
 /** How large one is out there, in units, from how far away one can read what it is, and from how far an arrow at the edge of the screen points at it. */
 const SIZE = 13, READ = 150, POINTED = 600;
 /** So long, in milliseconds, what the ship has just found is said. */
@@ -30,14 +31,14 @@ export const readRelics = (next) => ({
 
 export const relicMarks = ({ relics }) => relics.map(({ what, at }) => ({ ...at, name: RELICS[what - 1].name, color: "#ffb070", size: 6, isUrgent: false }));
 
-/** All around the hull and a bit away from it, as `[x, y, way out]`, so far apart that a tooth fits. */
+/** All around the hull and a bit away from it, as `[x, y]`, for the light of the storm glass. */
 const RIM = (() => {
   const off = 4.5, corners = [[-33, -20], [12, -20], [12, -14], [80, -14], [103, -4], [103, 4], [80, 14], [12, 14], [12, 20], [-33, 20]].map(([x, y]) => [x + (x < 0 ? -off : x > 100 ? off : 0), DEEP / 2 + y + Math.sign(y) * off]);
   const all = [], step = 3.6;
   let left = 0;
   corners.forEach(([x, y], i) => {
     const [toX, toY] = corners[(i + 1) % corners.length], long = Math.hypot(toX - x, toY - y);
-    for (; left < long; left += step) all.push([x + ((toX - x) * left) / long, y + ((toY - y) * left) / long, Math.atan2(toY - y, toX - x) - Math.PI / 2]);
+    for (; left < long; left += step) all.push([x + ((toX - x) * left) / long, y + ((toY - y) * left) / long]);
     left -= long;
   });
   return all;
@@ -47,7 +48,8 @@ export function relics(view, main, { drawRing, onfound }) {
   const { c } = view, icon = el("img", { class: "relic gone", alt: "" }), picture = el("img", { alt: "" }), name = el("b", {}), line = el("span", {}), news = el("section", { class: "found gone", role: "status" }, picture, el("p", {}, name, line));
   main.querySelector(".top .level").append(icon);
   main.querySelector(".top").append(news);
-  let had = null, saidAt = -Infinity, saws = 0, turned = 0;
+  const drawSaws = saws(view);
+  let had = null, saidAt = -Infinity;
   return {
     /** The one that we have, at the top of the screen. Call it for every frame. */
     update({ relic, over }, now, isMapOpen) {
@@ -87,34 +89,8 @@ export function relics(view, main, { drawRing, onfound }) {
     },
 
     /** What the one that we have does around the hull: saws while the ship spins, and a light in the storm. */
-    drawAround({ relic, isSawing, storm, over }, ship, now, seconds) {
-      saws += ((isSawing ? 1 : 0) - saws) * (1 - Math.exp(-seconds * 9));
-      if (saws > 0.02) {
-        if (!isStill()) turned = (turned + seconds * 9) % 1;
-        c.save();
-        c.globalAlpha = saws;
-        c.lineJoin = "round";
-        c.beginPath();
-        RIM.forEach(([x, y], i) => c[i ? "lineTo" : "moveTo"](x, y));
-        c.closePath();
-        c.strokeStyle = "#ff6a2c50";
-        c.lineWidth = 3.4;
-        c.stroke();
-        c.strokeStyle = "#8b929c";
-        c.lineWidth = Math.max(0.7, 1.2 / view.scale);
-        c.stroke();
-        c.fillStyle = "#dfe6ec";
-        c.beginPath();
-        RIM.forEach(([x, y, way], i) => {
-          // Each goes on to where the next one is, and leans that way.
-          const [toX, toY] = RIM[(i + 1) % RIM.length], at = [x + (toX - x) * turned, y + (toY - y) * turned], out = 3.2 * saws, [cos, sin] = [Math.cos(way), Math.sin(way)];
-          c.moveTo(at[0] + sin * 1.5, at[1] - cos * 1.5);
-          c.lineTo(at[0] + cos * out - sin * 1.6, at[1] + sin * out + cos * 1.6);
-          c.lineTo(at[0] - sin * 0.9, at[1] + cos * 0.9);
-        });
-        c.fill();
-        c.restore();
-      }
+    drawAround({ relic, isSawing, swarm, storm, over }, ship, now, seconds) {
+      if (relic === SAW) drawSaws({ isSawing, swarm }, now, seconds);
       if (relic === STORM_GLASS && !over && gapTo(storm, ship) < 0) {
         const beat = isStill() ? 0 : 0.12 * Math.sin(now / 260);
         c.save();

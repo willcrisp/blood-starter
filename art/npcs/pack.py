@@ -2,7 +2,7 @@
 import glob, json, os, sys
 from PIL import Image
 IN = sys.argv[1] + '/'; D = sys.argv[2] + '/'; L = {}
-FAMILY={'raider':'raiders','sentinel':'sentinels','mine':'sentinels','shieldback':'sentinels','skiff':'raiders','scrap1':'places','scrap2':'places','scrap3':'places','asteroid1':'rocks','asteroid2':'rocks','asteroid3':'rocks','pod':'places','drum':'places',**{f'relic{n}':'places' for n in range(1,7)}}
+FAMILY={'raider':'raiders','sentinel':'sentinels','mine':'sentinels','shieldback':'sentinels','skiff':'raiders','scrap1':'places','scrap2':'places','scrap3':'places','asteroid1':'rocks','asteroid2':'rocks','asteroid3':'rocks','pod':'places','drum':'places',**{f'relic{n}':'places' for n in range(1,7)},**{n:'places' for n in ('sawlink','sawlinkred','sawtooth','sawtoothhot','sawarm')}}
 # in the model's own measure, y up: turned into deck units with y down below
 SPOTS={'raider':{'heat':(-5.45,2.45,1.1),'core':(-3.75,0,.5),'muzzles':[(2.8,.05),(4.3,2.2),(6.8,-1.4)],'flames':[(-8.5,2.45,.75),(-6.65,-.42,.34),(-6.65,.42,.34)]},
  'sentinel':{'heat':(-2.1,0,.95),'eye':(.12,0,.44),'muzzles':[(3.95,0)]},'mine':{'eye':(0,0,.25)},'tick':{'mouth':(2.8,0)},'tick-fed':{'heat':(-.5,0,1.0),'mouth':(2.8,0)},'maw':{'heat':(0,0,.7)},'maw-asleep':{},'leviathan':{}}
