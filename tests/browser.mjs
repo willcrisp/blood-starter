@@ -213,6 +213,7 @@ const tests = {
   async "joining a lobby by its code"() {
     const ann = await person("codeone", "Ann"), bob = await person("codetwo", "Bob");
     const box = bob.getByPlaceholder("Have a code?");
+    await bob.click("text=Invite");
     await box.fill("no/code");
     await box.press("Enter");
     assert.equal(new URL(bob.url()).hash, "#codetwo");
@@ -224,6 +225,7 @@ const tests = {
     await sees(bob, "Ann,Bob");
     await sees(ann, "Ann,Bob");
     // And a whole link
+    await bob.click("text=Invite");
     await bob.getByPlaceholder("Have a code?").fill(`${SITE}/#codethree`);
     await bob.click('text="Join"');
     await sees(bob, "Bob");
@@ -241,7 +243,7 @@ const tests = {
     assert.match(code, /^[a-z]{6}$/);
     const bob = await person(code, "Ann");
     await until("both to see each other", async () => (await names(ann)) === "Ann,Ann 2" && (await names(bob)) === "Ann,Ann 2");
-    await bob.click("text=Change name");
+    await bob.click("[title='Change name']");
     await bob.fill("#name", "<b>Bob</b>");
     await bob.keyboard.press("Enter");
     await until("the new name", async () => (await ann.locator(".crew .name").allTextContents()).join() === "Ann,<b>Bob</b>");
@@ -308,7 +310,7 @@ const tests = {
     const ann = await person("gate", "Ann"), bob = await person("gate", "Bob");
     await ann.click(".picks button:has-text('Pilot')");
     await until("Bob to see her role", async () => /Pilot 0/.test(await bob.textContent(".crew")));
-    assert.equal(await ann.isDisabled("text=The Minefield"), true);
+    assert.equal(await ann.isDisabled("[aria-label^='The Minefield']"), true);
     await ann.click("button.ready");
     await until("Bob to see that she is ready", () => bob.isVisible(".crew .ready"));
     assert.equal(await bob.textContent(".waits"), "Everyone waits for you");
