@@ -458,7 +458,7 @@ pub fn Room.place(mut r: Room, id: u64) {
 /// Someone pushes differently from moment `at` on. It waits for that moment, so that it happens in the same one as on their page.
 pub fn Room.push(mut r: Room, id: u64, round: u64, n: u64, at: u64, push: Push) {
     let i = r.find(id) ?? return
-    if !r.is_started || round != r.round || n <= r.guests[i].n || push.x > MOST || push.y > MOST || push.pick > LAST_JUMP { return }
+    if !r.is_started || round != r.round || n <= r.guests[i].n || push.x > MOST || push.y > MOST || push.pick >= LOOK + LOOKS { return }
     r.guests[i].n = n
     r.guests[i].early = r.orders.take(id, at, push)
     r.guests[i].heard_at = r.orders.at

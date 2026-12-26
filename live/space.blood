@@ -70,6 +70,10 @@ pub const REST: Push = Push { x: 15, y: 15, grab: false, work: false, pick: 0 }
 pub const MOST: u8 = 30
 /// So many ways there are to spray: `pick` is 1 to the right, and then goes around clockwise.
 pub const WAYS: u64 = 120
+/// With an extinguisher in their hands, whoever doesn't spray says which way they look with it: `pick` is `LOOK` to the right, and then goes around clockwise in `LOOKS` steps. It is only there to be seen, and no rule goes by it.
+/// The same as in `web/hold.js`.
+pub const LOOK: u8 = 160
+pub const LOOKS: u8 = 60
 
 @derive(Copy, std.Json)
 pub struct Body {
