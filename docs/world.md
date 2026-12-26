@@ -76,6 +76,7 @@ There are few, and they are plain. Say what to do, in as few words as a shout ac
 
 - Use: *hull, gun, cannon, helm, crate, scrap, power-up, relic, shields, the storm*.
 - What to do is one line: **Survive the storm for 30 minutes**.
+- The maps: *The Calm, The Minefield, Raider Country, The Narrows, Feeding Time*.
 - Endings are one line too: **You're through** or **Burnt out**.
 - No ranks, no dates, no lore to read, no made-up units, and nothing that sounds like a manual.
 - Whoever is not a real person says `NPC`.

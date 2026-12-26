@@ -53,6 +53,7 @@ button:focus-visible::before { inset: 2px; }
 main { position: relative; display: grid; place-items: center; height: 100dvh; overflow: hidden; background: radial-gradient(900px 520px at 70% 0, #7d0f3c18, #0000), var(--black); }
 /* Around the game, the ship lies in the dark and waits. */
 main:not(:has(canvas)) { align-content: safe space-between; gap: 14px; overflow: auto; padding: clamp(14px, 4dvh, 44px) 20px clamp(14px, 6dvh, 60px); background: var(--stars) 0 0 / 420px 420px, linear-gradient(#0c0d11, #060607); }
+main:not(:has(canvas)):has(.lobby) { padding-block: clamp(10px, 2.2dvh, 30px); }
 main:not(:has(canvas))::before { content: ""; position: fixed; z-index: 0; inset: 0; background: url(ember.webp) 50% 44% / max(92vw, 760px) auto no-repeat; animation: drift 40s ease-in-out infinite alternate; pointer-events: none; }
 /* Behind the crew it is only a shape in the dark, so that they stand out. */
 main:not(:has(canvas))::after { content: ""; position: fixed; z-index: 0; inset: 0; background: linear-gradient(#06060788, #06060700 30%, #06060700 60%, #060607 95%); pointer-events: none; transition: background-color .8s; }
@@ -78,7 +79,8 @@ main > * { z-index: 1; }
 
 /* The name of the game, above the name and the lobby */
 .title { width: min(86%, 440px, 60dvh); color: var(--bone); font: clamp(12px, 2.6vw, 17px)/1.2 Anton, Impact, sans-serif; letter-spacing: .3em; text-indent: .3em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 8px #000; }
-.title:has(+ .lobby) { width: min(70%, 300px, 40dvh); font-size: clamp(10px, 2.2vw, 13px); }
+.title:has(+ .lobby) { width: min(50%, 200px, 24dvh); font-size: 0; }
+.title:has(+ .lobby) img { margin: 0; }
 .title img { display: block; width: 100%; height: auto; margin-bottom: 10px; filter: drop-shadow(0 12px 24px #000c); }
 
 /* A plate with something to read or do */
@@ -86,40 +88,75 @@ main > * { z-index: 1; }
 .panel label { font-weight: 600; }
 .panel input { flex: 1; min-width: 0; }
 
-/* The lobby: everyone who is here, side by side, and below them how others get in, and Start */
-.lobby { display: grid; justify-items: center; gap: clamp(12px, 2.5dvh, 24px); width: 100%; }
-.lobby .goal { font-weight: 600; text-align: center; text-shadow: 0 1px 6px #000; }
-.lobby .goal:empty { display: none; }
-.crew { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 6px clamp(4px, 1.5vw, 24px); width: min(100%, 1120px); margin: 0; padding: 0; list-style: none; }
-.crew li { display: grid; justify-items: center; width: var(--wide); animation: arrive .5s cubic-bezier(.2, .8, .3, 1.1); }
+/* The lobby: the map, everyone who is here with their role, and what we pick. Below that, how others get in, and the ship. */
+.lobby { display: grid; justify-items: center; gap: clamp(10px, 2dvh, 20px); width: min(100%, 1120px); }
+.maps { display: grid; gap: 8px; width: 100%; }
+.maps .goal { font-weight: 600; text-align: center; text-shadow: 0 1px 6px #000; }
+.maps .choices { display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(5px, 1vw, 12px); }
+.maps button { display: grid; min-width: 0; padding: 2px 2px 5px; color: var(--quiet); font: 400 clamp(13px, 1.7vw, 18px)/1.3 Anton, Impact, sans-serif; letter-spacing: .03em; text-align: center; }
+.maps b { padding: 3px 4px 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.maps .on { color: var(--bone); background: var(--bone); }
+.maps :disabled { color: #8a8d96; filter: brightness(.8); }
+/* The calm, seen from far above, with the storm around it */
+.sky { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 8; clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px); background: radial-gradient(ellipse 100% 100% at 50% 50%, #0000 calc(var(--calm) * .92), #a84aff38 calc(var(--calm) * .98), #f0dcff var(--calm), #a84aff calc(var(--calm) * 1.07), #5b1f94 calc(var(--calm) * 1.35), #12071c), var(--stars) 0 0 / 160px 160px, #060609; }
+.sky img { position: absolute; translate: -50% -50%; height: auto; }
+.maps button:not(.on, :disabled) .sky { opacity: .75; }
+.maps :disabled .sky { filter: grayscale(.85) brightness(.4); }
+.maps :disabled::after { content: ""; position: absolute; top: calc(50% - 26px); left: 50%; width: 28px; height: 32px; translate: -50%; background: linear-gradient(#a2a2a2, #a2a2a2) 0 100% / 100% 60% no-repeat, radial-gradient(circle at 50% 13px, #0000 6px, #a2a2a2 7px 10px, #0000 11px) 0 0 / 100% 14px no-repeat; }
+
+.crew { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 6px clamp(4px, 1.5vw, 24px); width: 100%; margin: 0; padding: 0; list-style: none; }
+.crew li { display: grid; grid-template-columns: 100%; justify-items: center; width: var(--wide); line-height: 1.4; text-shadow: 0 1px 4px #000, 0 0 10px #000; animation: arrive .5s cubic-bezier(.2, .8, .3, 1.1); }
 /* So that all of them fit: smaller the more there are */
 .crew { --wide: clamp(104px, 15vw, 150px); }
 .crew:has(li:nth-child(5)) { --wide: clamp(80px, 11vw, 128px); }
 .crew:has(li:nth-child(9)) { --wide: clamp(60px, 9vw, 112px); }
-.crew i { width: 88%; aspect-ratio: 218 / 251; background: radial-gradient(50% 9% at 50% 94%, #000c, #0000), url(crew.webp) calc(var(--color) * 100% / 7) 0 / 800% 100%; }
-.crew span { max-width: 100%; padding: 0 4px; overflow: hidden; font-weight: 600; text-overflow: ellipsis; text-shadow: 0 1px 4px #000, 0 0 10px #000; white-space: nowrap; }
+.crew i { position: relative; width: 82%; aspect-ratio: 218 / 251; background: radial-gradient(50% 9% at 50% 94%, #000c, #0000), url(crew.webp) calc(var(--color) * 100% / 7) 0 / 800% 100%; }
+.crew .name { max-width: 100%; padding: 0 4px; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.role { max-width: 100%; color: var(--quiet); font-size: 13px; text-align: center; white-space: nowrap; }
+.role svg { width: 16px; margin-right: 5px; vertical-align: -3px; }
+.role small { display: block; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+:is(.role, .picks) svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Whoever is ready has a warm light, and a check mark next to their name */
+.crew .ready i { filter: drop-shadow(0 0 10px #ff4a26a0); }
+.crew .ready .name { color: var(--hottest); }
+.crew .ready .name::before { content: "✓ "; }
+.lobby .link { justify-self: center; min-height: 26px; padding: 0 6px; font-size: 12px; white-space: nowrap; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-40px); } }
-.lobby .panel { width: min(100%, 460px); padding: 18px 20px 20px; }
+
+.lobby .panel { width: min(100%, 460px); gap: 10px; padding: 14px 18px 14px; }
 .lobby .back { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
 .back p { min-width: 0; line-height: 1.4; }
 .back b, .back span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .back span { color: var(--quiet); font-size: 13px; white-space: nowrap; }
-/* It takes the room of the goal, which one knows by then, and some of the crew's */
-.lobby:has(.back:not([hidden])) { .goal { display: none; } .crew { --wide: clamp(60px, 9vw, 104px); } }
-.lobby h2 { text-align: center; letter-spacing: .06em; }
-.lobby div.row button { flex: 1; }
+.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.picks button { display: grid; justify-items: center; padding: 8px 4px 7px; color: var(--quiet); line-height: 1.3; }
+.picks svg { width: 26px; }
+.picks b { font: 400 17px/1.3 Anton, Impact, sans-serif; letter-spacing: .03em; }
+.picks span { font-size: 12px; font-weight: 400; }
+.picks [aria-pressed="true"] { color: var(--bone); background: var(--bone); --fill: linear-gradient(170deg, #40434d, #23262d 60%, #1b1d23); }
+:is(.tree, .best) { display: flex; align-items: center; justify-content: space-between; }
+:is(.tree, .best) span { color: var(--quiet); font-weight: 400; }
+.tree.some span { color: var(--hottest); font-weight: 600; }
+.lobby .ready:is(button) { min-height: 48px; font: 400 22px/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.waits { overflow: hidden; color: var(--quiet); font-size: 13px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.waits:empty { display: none; }
+.lobby .more { gap: 8px; padding-bottom: 8px; }
+.lobby .aside { display: grid; gap: 10px; width: min(100%, 460px); }
+.invite { align-items: center; }
+.lobby h2 { flex: 1; font-size: 32px; letter-spacing: .06em; }
+
+/* The way back to a run takes the room of what one knows by then */
+.lobby:has(.back:not([hidden])) { gap: 10px; .back { padding-block: 9px; } :is(.goal, .ships) { display: none; } .crew { --wide: clamp(60px, 9vw, 104px); } }
 
 /* The two ships, as large as they are next to each other. What isn't there yet lies in the dark. */
-.ships { display: flex; justify-content: center; gap: clamp(8px, 2vw, 16px); width: min(100%, 620px); margin: 0; padding: 0; list-style: none; }
-.ships li { flex: 1; min-width: 0; display: grid; grid-template-rows: clamp(48px, 9dvh, 84px) auto; justify-items: center; align-items: center; padding: 6px 12px 8px; line-height: 1.3; text-align: center; background: linear-gradient(#0c0d11d0, #060607d0); box-shadow: inset 0 0 0 1px #3a3d47; }
+.ships { display: flex; justify-content: center; gap: clamp(8px, 2vw, 16px); width: 100%; margin: 0; padding: 0; list-style: none; }
+.ships li { flex: 1; min-width: 0; display: grid; grid-template-rows: clamp(36px, 7dvh, 70px) auto; justify-items: center; align-items: center; padding: 6px 12px 8px; line-height: 1.3; text-align: center; background: linear-gradient(#0c0d11d0, #060607d0); box-shadow: inset 0 0 0 1px #3a3d47; }
 .ships li[aria-current] { box-shadow: inset 0 0 0 2px var(--bone); }
 .ships img { width: 100%; height: auto; }
 .ships li[aria-current] img { width: 54%; }
 .ships .later { color: var(--quiet); }
 .ships .later img { filter: brightness(.6) saturate(.5); }
 .ships span { font-size: 13px; }
-.best { display: flex; align-items: center; justify-content: space-between; }
-.best span { color: var(--quiet); font-weight: 400; }
 
 /* The scoreboard, over the picture of how it ended, and the leaderboard */
 .tally, .best-runs { display: grid; justify-items: center; gap: 10px; width: 100%; margin: auto; }
@@ -132,6 +169,11 @@ main > * { z-index: 1; }
 .sum b { color: var(--hottest); font-weight: 400; }
 .sum s { color: var(--hot); }
 .place { color: var(--hottest); font-weight: 600; }
+.opened { padding: 4px 16px; background: #0b0c0fe0; box-shadow: inset 0 0 0 1.5px var(--bone); }
+.opened b { color: var(--bone); font: 400 20px/1.3 Anton, Impact, sans-serif; letter-spacing: .03em; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { flex: 1 1 auto; min-height: 38px; padding: 4px 10px; color: var(--quiet); font: 400 15px/1.2 Anton, Impact, sans-serif; letter-spacing: .03em; white-space: nowrap; }
+.tabs [aria-pressed="true"] { color: var(--bone); background: var(--bone); }
 .tally .panel, .best-runs .panel { width: min(100%, 680px); padding: clamp(14px, 3vw, 24px); }
 .tally dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; text-align: center; }
 .tally dl div { display: flex; flex-direction: column-reverse; }
@@ -147,7 +189,7 @@ tbody th { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 .tally tbody th { color: var(--color); }
 .tally td { color: var(--quiet); }
 .tally .most { color: var(--hottest); font-weight: 600; }
-.best-runs .runs { max-height: 62dvh; overflow: auto; }
+.best-runs .runs { height: 52dvh; overflow: auto; }
 .best-runs :is(th:nth-child(2), td:first-child, th:first-child) { text-align: left; }
 .best-runs td:first-child { color: var(--quiet); }
 .best-runs td:last-child { color: var(--bone); font-weight: 600; }
@@ -155,20 +197,40 @@ tbody th { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 .best-runs .ours { background: #ffe2b81c; box-shadow: inset 3px 0 var(--hottest); }
 @media (max-width: 480px) { :is(th, td) { padding: 6px 4px; font-size: 13px; } thead th { font-size: 11px; } }
 
-/* With room at the sides, the plate is next to the ships and the crew */
+/* With room at the sides, what we pick is next to the crew */
 @media (min-width: 820px), (max-height: 480px) and (min-width: 600px) {
-  .lobby { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); align-items: center; gap: clamp(8px, 2.5dvh, 24px) clamp(14px, 4vw, 48px); width: min(100%, 1120px); }
-  .lobby :is(.goal, .back) { grid-column: 1 / -1; justify-self: center; }
-  .lobby .panel:not(.back) { grid-area: 2 / 2 / span 2; }
-  .lobby :is(.ships, .crew) { grid-column: 1; }
+  .lobby { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); align-items: center; column-gap: clamp(14px, 4vw, 48px); }
+  .lobby :is(.maps, .back) { grid-column: 1 / -1; justify-self: center; }
+  .lobby .panel:not(.back) { grid-column: 2; }
+  .lobby :is(.aside, .crew) { grid-column: 1; }
+  .lobby .crew { grid-row: 3; }
+  .lobby .panel:not(.back, .more) { grid-row: 3; }
+  .lobby :is(.aside, .more) { grid-row: 4; }
+  .lobby .aside { width: 100%; }
+  .crew { --wide: clamp(104px, 13vw, 150px); }
 }
-/* On a phone, Start has to be there without scrolling */
-@media (max-width: 480px) { .title:has(+ .lobby) { width: min(56%, 34dvh); } .lobby { gap: 10px; } .ships li { grid-template-rows: 36px auto; padding: 4px 8px 6px; } .crew { --wide: 96px; } .lobby .panel { gap: 10px; padding: 12px 18px 16px; } .lobby h2 { font-size: 36px; } }
+/* On a phone, the maps go off to the side, and what we pick has to be there without scrolling */
+@media (max-width: 600px) {
+  .title:has(+ .lobby) { width: min(44%, 22dvh); }
+  .maps .choices { display: flex; margin: 0 -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+  .maps button { flex: none; width: 124px; font-size: 14px; }
+  .crew { --wide: 100px; }
+  .crew i { width: 62%; }
+  .lobby .panel { padding: 12px 14px 14px; }
+  .picks button { padding: 5px 2px; }
+}
 /* A phone on its side */
 @media (max-height: 480px) and (min-width: 600px) {
-  .title:has(+ .lobby) { width: 90px; font-size: 0; }
-  .title img { margin: 0; }
+  .title:has(+ .lobby) { display: none; }
+  .lobby .maps { padding-left: 52px; }
+  .maps .sky { aspect-ratio: 16 / 5; }
+  .maps { gap: 2px; }
   .crew { --wide: clamp(56px, 11vw, 96px) !important; }
+  .crew i { width: 56%; }
+  .lobby { gap: 6px; }
+  .lobby .panel { gap: 6px; padding: 8px 14px; }
+  :is(.picks, .role) svg { display: none; }
+  .picks button { padding: 2px; }
 }
 
 /* How it ended, over the game */

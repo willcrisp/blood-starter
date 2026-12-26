@@ -1,0 +1,110 @@
+/// The maps: each harder than the last, with something of its own, and all of it the same on the page.
+namespace live
+
+test "each map is harder than the one before" {
+    for map in 2..=MAPS {
+        let before = twist_of(map - 1)
+        let it = twist_of(map)
+        assert it.tough > before.tough && it.bosses > before.bosses && it.hurts > before.hurts && it.many >= before.many
+        let s = Space.new(5)
+        s.map = map
+        s.harm(100)
+        assert s.hull == HULL - it.hurts
+        assert hull_at(map, .Tick, MINUTE) > hull_at(map - 1, .Tick, MINUTE)
+    }
+    assert !is_map(0) && is_map(1) && is_map(MAPS) && !is_map(MAPS + 1)
+}
+
+test "what hurts less than one point still counts on a harder map" {
+    let s = Space.new(5)
+    s.map = 2
+    for _i in 0..100u64 {
+        s.time += 1
+        s.harm(1)
+    }
+    assert s.hull == HULL - twist_of(2).hurts
+}
+
+test "every place is out of the storm on every map, and far enough from the others" (random: u64) {
+    for map in 1..=MAPS {
+        for i in 0..PLACES_AROUND {
+            let one = place_at(map, random % 65_521, i)
+            assert (one.home.x * one.home.x + one.home.y * one.home.y).sqrt() < storm_at(map, 0) - 100.0
+            for k in 0..i { assert far_from(resting(1, one.home.x, one.home.y), place_at(map, random % 65_521, k).home) > WAKE * 1.5 }
+        }
+    }
+}
+
+test "each map has kinds that come sooner" {
+    // Of the first map, and of the one where they come sooner, after so many minutes
+    for one in [(2u64, Breed.Mine, 1u64), (3u64, Breed.Skiff, 4u64), (5u64, Breed.Brood, 9u64)] {
+        for map in [1u64, one.0] {
+            let s = Space.new(5)
+            s.map = map
+            for i in 0..3u64 { s.bodies.push(resting(i + 1, 30.0 + 3.0 * i.to_f64(), 11.0)) }
+            let is_seen = false
+            s.time = one.2 * MINUTE
+            for _i in 0..2 * MINUTE - 1 {
+                s.hull = HULL
+                step(mut s)
+                if s.time % 2 == 0 && s.swarm.len() > 5 { let _ = s.swarm.remove(0) ?? return }
+                if s.swarm.any({ it => it.breed == one.1 }) { is_seen = true }
+            }
+            assert is_seen == (map != 1)
+        }
+    }
+}
+
+test "a run starts with the last one who is ready, and any change means everyone has to be ready anew" {
+    let r = Room.new()
+    let ann = r.join("Ann", "a") ?? 0
+    let bob = r.join("Bob", "b") ?? 0
+    r.set_ready(ann, true)
+    assert !r.is_started
+    let _ = r.pick_role(ann, .Pilot)
+    r.set_ready(bob, true)
+    // Ann has changed her role since
+    assert !r.is_started && !r.people[0].is_ready && r.people[1].is_ready
+    r.set_ready(ann, true)
+    assert r.is_started && r.space.map == 1
+    // Nobody is taken along because someone else has left
+    let q = Room.new()
+    ann = q.join("Ann", "a") ?? 0
+    bob = q.join("Bob", "b") ?? 0
+    q.set_ready(ann, true)
+    q.lose(bob, 5)
+    assert !q.is_started && !q.people[0].is_ready
+    q.set_ready(ann, true)
+    assert q.is_started
+}
+
+test "a win opens the next map, which is chosen then, and a loss doesn't" {
+    for is_won in [true, false] {
+        let r = Room.new()
+        let ann = r.join("Ann", "a") ?? 0
+        r.set_ready(ann, true)
+        r.space.time = 500
+        r.space.over = 1
+        if !is_won { r.space.hull = 0 }
+        r.back()
+        let .Some(tally) = r.tally.clone() else { return }
+        let next: u64 = if is_won { 2 } else { 1 }
+        assert tally.map == 1 && tally.opened == (if is_won { 2 } else { 0 }) && r.map == next && r.most_maps() == next && !r.people[0].is_ready
+    }
+}
+
+test "each map has a board of its own" {
+    let b = Board.new()
+    let t = Tally { is_won: false, seconds: 9, points: 100, kills: 1, bosses: 0, scrap: 0, plain: 0, times: 10, place: 0, map: 1, opened: 0, lines: [] }
+    for i in 0..RUNS {
+        t.points = 100 + i
+        assert b.add(t, i) == 1
+    }
+    t.points = 50
+    assert b.add(t, 90) == 0
+    t.map = 2
+    assert b.add(t, 91) == 1 && b.runs.len() == RUNS + 1
+    t.map = 1
+    t.points = 500
+    assert b.add(t, 92) == 1 && b.runs.len() == RUNS + 1 && b.runs.any({ one => one.map == 2 })
+}

@@ -124,8 +124,8 @@ test "saw ring: whoever is near is cut while the ship spins, and only then" {
     let _ = s.swarm.len()
     says(mut s, Push { x: 30, y: 15, grab: false, work: true, pick: 0 })
     for _i in 0..5u64 { step(mut s) }
-    let far = s.swarm.filter({ who => who.breed == .Brood && who.hull == hull_at(.Brood, 1) }).len()
-    let cut = s.swarm.filter({ who => who.breed == .Brood && who.hull < hull_at(.Brood, 1) }).len()
+    let far = s.swarm.filter({ who => who.breed == .Brood && who.hull == hull_at(1, .Brood, 1) }).len()
+    let cut = s.swarm.filter({ who => who.breed == .Brood && who.hull < hull_at(1, .Brood, 1) }).len()
     assert far == 1 && cut == 1
 }
 

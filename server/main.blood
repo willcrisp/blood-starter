@@ -298,7 +298,6 @@ priv fn Server.message(mut s: Server, mut c: Client, bytes: [u8]) -> bool needs 
     match message {
         .Hello { room, name, pass, key } => return s.join(mut c, room, name, pass, key)
         .Rename(name) => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.rename(id, name) }) }
-        .Start => { let _ = s.rooms.modify(c.room.clone(), { mut r => r.start() }) }
         .Leave => {
             let _ = s.rooms.modify(c.room.clone(), { mut r => r.leave(id) })
             return false

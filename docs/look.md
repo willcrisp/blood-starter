@@ -172,13 +172,15 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `.panel` | A plate with something to read or do. `--corner` says how much of its corners is cut off |
 | `button`, `button.main`, `button.link` | A button, the warm one, and one that hardly shows. One `.main` on a screen |
 | `.shout` | Large letters in worn paint. The filter is slow, so never on something that moves |
-| `.crew` | Everyone in the lobby, as their mech with their name below. Who is new drops in |
-| `.back` | The way back to a run that is still there, above the crew in the lobby. While it shows, Rejoin is the warm button, and Start isn't |
+| `.maps` | The five maps, each as the calm seen from far above with who makes it hard, and the storm around it. The chosen one has an edge in bone, and one that nobody here has opened is gray with a lock. One line below says what is different there |
+| `.crew` | Everyone in the lobby, as their mech with their name, role, level and best branch below. Who is new drops in, and who is ready has a warm light and a check mark |
+| `.picks` | Our three roles, each with the sign of its post and our level |
+| `.back` | The way back to a run that is still there, above the maps in the lobby. While it shows, Rejoin is the warm button, and Ready isn't |
 | `.ships` | The two ships in the lobby, from above and as large as they are next to each other. The one that flies has an edge in bone, and the one that isn't there yet lies in the dark and says so |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
 | `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, how the multiplier made them or was lost, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
 | `.talents` in `web/talents.js` | The talent trees: a plate for each branch, with what it is about at its top, and five tiers on one wire. The small capstone is a diamond, the capstone the largest. What is picked glows, as if the points ran down the wire as heat, a bright edge is what can be picked next, and what the points don't reach is dim |
-| `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. The lobby's button for it has the points to beat |
+| `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. Each map has its own. The lobby's button for it has the points to beat on the chosen one |
 | `--stars` | A few stars, as a background |
 
 What is outside of a plate's outline is cut off, so shadows and outlines don't show there. The focus is a pale edge instead.

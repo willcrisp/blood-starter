@@ -95,8 +95,8 @@ pub fn toughness(time: u64) -> u64 {
     100 + 4 * m / MINUTE + 12 * (m / 60) * (m / 60) / 40_000
 }
 pub fn bite_at(breed: Breed, time: u64) -> u64 { traits_of(breed).bite * (100 + 1 * std.num.min(time, END) / MINUTE) / 100 }
-/// What one takes that comes now.
-pub fn hull_at(breed: Breed, time: u64) -> u64 { traits_of(breed).hull * toughness(time) / 100 }
+/// What one takes that comes at that time.
+pub fn hull_at(map: u64, breed: Breed, time: u64) -> u64 { traits_of(breed).hull * toughness(time) / 100 * twist_of(map).tough / 100 }
 
 /// A number below `below`, always the same for one seed and `n`. There are no dice in `step`, so whatever has to look like chance uses this.
 pub fn pick(seed: u64, n: u64, below: u64) -> u64 {
@@ -179,8 +179,8 @@ pub fn Space.sweep_swarm(mut s: Space) {
     }
 }
 
-/// How many there should be now, with so many people on board.
-priv fn wanted_at(time: u64, crew: u64) -> u64 { std.num.min((FEW + MORE * time / MINUTE + (time / MINUTE) * (time / MINUTE) / STEEPENS) * (ALONE + EACH * (std.num.max(crew, 1) - 1)) / 100, SMALLS) }
+/// How many there should be now on a map, with so many people on board.
+priv fn wanted_at(map: u64, time: u64, crew: u64) -> u64 { std.num.min((FEW + MORE * time / MINUTE + (time / MINUTE) * (time / MINUTE) / STEEPENS) * (ALONE + EACH * (std.num.max(crew, 1) - 1)) / 100 * twist_of(map).many / 100, SMALLS) }
 
 /// How many of one kind there may be now, besides ticks.
 priv fn most_of(kind: Joins, time: u64, crew: u64) -> u64 {
@@ -193,7 +193,7 @@ priv fn most_of(kind: Joins, time: u64, crew: u64) -> u64 {
 pub fn Space.spawn(mut s: Space, breed: Breed, x: f64, y: f64, vx: f64, vy: f64, does: Does, left: u64) {
     if s.swarm.len() >= SMALLS { return }
     let ship = s.find(SHIP)
-    s.swarm.push(Small { id: s.bred % 65_536, breed, x, y, vx, vy, hull: hull_at(breed, s.time), does, left, angle: if breed == .Shieldback { (ship.y - y).atan2(ship.x - x) } else { 0.0 } })
+    s.swarm.push(Small { id: s.bred % 65_536, breed, x, y, vx, vy, hull: hull_at(s.map, breed, s.time), does, left, angle: if breed == .Shieldback { (ship.y - y).atan2(ship.x - x) } else { 0.0 } })
     s.bred = (s.bred + 1) % 65_536
 }
 
@@ -209,7 +209,8 @@ pub fn Space.hatch(mut s: Space, breed: Breed, x: f64, y: f64, n: u64) {
 /// The kind that comes next: one of those that have joined, if there aren't enough of it yet, and else a tick.
 priv fn Space.breed_next(s: Space, crew: u64) -> Breed {
     let dice = pick(s.seed + s.time, 5, 100)
-    for kind in COMES_AT {
+    for one in COMES_AT {
+        let kind = twisted(s.map, one)
         if s.time < kind.from * MINUTE { continue }
         if dice >= kind.often {
             dice -= kind.often
@@ -226,7 +227,7 @@ priv fn Space.breed_next(s: Space, crew: u64) -> Breed {
 priv fn Space.breed(mut s: Space, ship: Body) {
     let crew = s.crew()
     let every = std.num.max(EVERY - std.num.min(s.time / (2 * MINUTE), EVERY), SOONEST)
-    if s.time % every != 0 || s.swarm.len() >= wanted_at(s.time, crew) { return }
+    if s.time % every != 0 || s.swarm.len() >= wanted_at(s.map, s.time, crew) { return }
     let breed = s.breed_next(crew)
     let any = pick(s.seed + s.time, 3, 628).to_f64() / 100.0
     let side = pick(s.seed + s.time / FROM_ONE_SIDE, 4, 628).to_f64() / 100.0 + (pick(s.seed + s.time, 6, 200).to_f64() / 100.0 - 1.0) * ABREAST
@@ -444,7 +445,7 @@ priv fn put_swarm(mut out: std.bytes.Bytes, s: Space, f: Frame) {
             let at = holds_at(one.id)
             for x in [at.x, at.y, if at.x > WIDE / 2.0 { -1.0 } else { 1.0 }, 0.0] { put(mut out, x) }
         } else { put_flying(mut out, f, one.x, one.y, one.vx, one.vy) }
-        put(mut out, std.num.min(one.hull.to_f64() / hull_at(one.breed, s.time).to_f64(), 1.0))
+        put(mut out, std.num.min(one.hull.to_f64() / hull_at(s.map, one.breed, s.time).to_f64(), 1.0))
         put_n(mut out, number_of_does(one.does))
         put(mut out, one.angle - f.ship.angle)
         put_woe(mut out, one.woe)

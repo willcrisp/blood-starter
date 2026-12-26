@@ -6,37 +6,44 @@ namespace live
 pub struct Line { pub name: str, pub color: u8, pub kills: u64, pub crates: u64, pub mended: u64, pub doused: u64 }
 
 /// `points` is what the run is worth: `plain` ones for its kills, and if it was won, `times` as many, in tenths. A lost run also has the `times` that it would have got.
-/// `place` is where the run is among the best ones, from 1, or 0 if it isn't.
+/// `place` is where the run is among the best ones on its map, from 1, or 0 if it isn't.
 @derive(bind.Pack, Eq, Show, std.Json)
 pub struct Tally {
     pub is_won: bool, pub seconds: u64, pub points: u64, pub plain: u64, pub times: u64, pub kills: u64, pub bosses: u64, pub scrap: u64, pub place: u64
+    /// The map it was on, and the one that this run has opened for someone, or 0.
+    pub map: u64, pub opened: u64
     pub lines: Vec<Line>
 }
 
 /// One of the best runs. `at` is when it ended, in seconds since 1970. `times` is 0 for one from before there was a multiplier.
 @derive(std.Json)
-pub struct Best { pub points: u64, pub times: u64 = 0, pub seconds: u64, pub is_won: bool, pub kills: u64, pub bosses: u64, pub scrap: u64, pub crew: Vec<str>, pub at: u64 }
+pub struct Best { pub points: u64, pub times: u64 = 0, pub seconds: u64, pub is_won: bool, pub kills: u64, pub bosses: u64, pub scrap: u64, pub crew: Vec<str>, pub at: u64, pub map: u64 = 1 }
 
-/// The best one first.
+/// All maps together, the best one first.
 @derive(std.Json)
 pub struct Board { pub runs: Vec<Best> }
 
-/// How many are kept.
+/// How many are kept for each map.
 pub const RUNS: u64 = 50
 
 pub fn Board.new() -> Board { Board { runs: [] } }
 
-/// Puts a run where it belongs, and returns its place, or 0 if there are enough better ones. Of two that are as good, the older one stays ahead.
+/// Puts a run where it belongs, and returns its place on its map, or 0 if there are enough better ones. Of two that are as good, the older one stays ahead.
 pub fn Board.add(mut b: Board, t: Tally, at: u64) -> u64 {
     if t.points == 0 { return 0 }
     let place: u64 = 1
-    for one in b.runs { if one.points >= t.points { place += 1 } }
+    for one in b.runs { if one.map == t.map && one.points >= t.points { place += 1 } }
     if place > RUNS { return 0 }
     let crew: Vec<str> = []
     for one in t.lines { crew.push(one.name.clone()) }
-    b.runs.push(Best { points: t.points, times: t.times, seconds: t.seconds, is_won: t.is_won, kills: t.kills, bosses: t.bosses, scrap: t.scrap, crew: move crew, at })
+    b.runs.push(Best { points: t.points, times: t.times, seconds: t.seconds, is_won: t.is_won, kills: t.kills, bosses: t.bosses, scrap: t.scrap, crew: move crew, at, map: t.map })
     b.sort()
-    while b.runs.len() > RUNS { let _ = b.runs.pop() ?? break }
+    // The last one on this map goes, if that is one too many.
+    let n: u64 = 0
+    b.runs.retain { one =>
+        if one.map == t.map { n += 1 }
+        one.map != t.map || n <= RUNS
+    }
     place
 }
 

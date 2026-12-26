@@ -13,7 +13,7 @@ const MARK_FAR: f64 = 127.0
 
 /// Remembers what the radar reaches from where the ship is.
 pub fn Space.look(mut s: Space, ship: Body) {
-    for i in 0..PLACES_AROUND { if !s.knows(i) && far_from(ship, place_at(s.seed, i).at) < RADAR { s.known += bit_of(i) } }
+    for i in 0..PLACES_AROUND { if !s.knows(i) && far_from(ship, place_at(s.map, s.seed, i).at) < RADAR { s.known += bit_of(i) } }
     let x = (ship.x / MARK_STEP).round()
     let y = (ship.y / MARK_STEP).round()
     // The map ends there.

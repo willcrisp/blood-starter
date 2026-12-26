@@ -198,7 +198,11 @@ priv fn Room.remove(mut r: Room, id: u64) {
     r.guests.retain { g => g.id != id }
     r.space.bodies.retain { b => b.id != id }
     r.space.mates.retain { one => one.id != id }
-    r.map = std.num.min(r.map, r.most_maps())
+    if !r.is_started {
+        // Whoever is left may want another map now, so nothing starts by itself.
+        r.map = std.num.min(r.map, r.most_maps())
+        for p in mut r.people { p.is_ready = false }
+    }
     r.orders.forget(id)
     r.is_new = true
 }
@@ -282,7 +286,7 @@ priv fn Room.sum_up(r: Room) -> Tally {
         lines.push(Line { name: one.name.clone(), color: one.color, kills: did.kills, crates: did.crates, mended: did.mended, doused: did.doused })
     }
     let is_won = r.space.hull > 0
-    Tally { is_won, seconds: (r.space.time - std.num.min(r.space.over, r.space.time)) / (1000 / MOMENT_MS.to_u64()), points: score.worth(is_won), plain: score.points(), times: score.times(), kills: score.kills, bosses: score.bosses, scrap: score.scrap, place: 0, lines: move lines }
+    Tally { is_won, seconds: (r.space.time - std.num.min(r.space.over, r.space.time)) / (1000 / MOMENT_MS.to_u64()), points: score.worth(is_won), plain: score.points(), times: score.times(), kills: score.kills, bosses: score.bosses, scrap: score.scrap, place: 0, map: r.space.map, opened: 0, lines: move lines }
 }
 
 /// Everyone goes back to the lobby.
@@ -290,7 +294,11 @@ pub fn Room.back(mut r: Room) {
     if !r.is_started { return }
     if r.space.over > 0 {
         let tally = r.sum_up()
+        let most = r.most_maps()
         r.reward(tally.points, tally.is_won)
+        // On to the next one, but whoever wants can go back.
+        if tally.is_won { r.map = std.num.min(r.map + 1, r.most_maps()) }
+        if r.most_maps() > most { tally.opened = r.most_maps() }
         r.tally = .Some(move tally)
         r.is_told = false
     }
@@ -375,7 +383,11 @@ pub fn Room.set_ready(mut r: Room, id: u64, is_ready: bool) {
     if r.is_started || r.people[i].is_ready == is_ready { return }
     r.people[i].is_ready = is_ready
     r.is_new = true
+    r.start_if_ready()
 }
+
+/// The gate: the run starts with the last one who is ready.
+priv fn Room.start_if_ready(mut r: Room) { if r.people.len() > 0 && !r.people.any({ p => !p.is_ready }) { r.start() } }
 
 /// What the server has about a stoker, which may have changed in another room or on another device.
 pub fn Room.know(mut r: Room, key: str, stoker: Stoker) {

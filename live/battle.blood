@@ -56,7 +56,7 @@ pub struct Space {
     pub flak: u64 = 0
     /// The sidestep and the wormhole of whoever steers.
     pub helm: Helm = Helm.new()
-    /// Which map it is, and who plays which role with which talents (`stoker.blood`).
+    /// Which map it is (`maps.blood`), and who plays which role with which talents (`stoker.blood`).
     pub map: u64 = 1
     pub mates: Vec<Mate> = []
     /// Moments until the hull can come back once more when it is nearly gone (`talents.blood`).

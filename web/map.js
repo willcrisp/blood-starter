@@ -15,8 +15,8 @@ const RADAR = 400;
 const VAGUE = 130, CLEARING = 0.35;
 /** So many milliseconds the radar takes to go round, and the ring around something new to fade. */
 const ROUND = 7000, NEWS = 2600;
-/** From where the storm is said to close in: a bit nearer than `CALM` in live/storm.blood. */
-const CLOSER = 1430;
+/** When the storm begins to close in, in seconds: `END` in live/storm.blood. */
+const CLOSES = 1800;
 const PALE = "191 233 255";
 
 function diceOf(seed) {
@@ -153,7 +153,7 @@ export function map(view, { onPage, drawPanel, say }) {
     },
     /** Call it for every frame while it is open, with where we are and what else there is. `target` is where whoever steers points with the wormhole, or null. */
     draw(ship, space, marks, now, target = null) {
-      const { heading, storm, trail } = space, { width, height } = view, { size, reach, x, y, one } = frame(), on = (at) => [x + at.x * one, y + at.y * one], still = isStill();
+      const { seconds, heading, storm, trail } = space, { width, height } = view, { size, reach, x, y, one } = frame(), on = (at) => [x + at.x * one, y + at.y * one], still = isStill();
       onPage();
       c.fillStyle = "#050507b0";
       c.fillRect(0, 0, width, height);
@@ -234,7 +234,7 @@ export function map(view, { onPage, drawPanel, say }) {
       c.stroke();
       c.fill();
       c.restore();
-      if (storm < CLOSER) say("THE STORM CLOSES IN", x, y - size / 2 + 24, letters * 1.2, `rgb(${VIOLET})`);
+      if (seconds > CLOSES) say("THE STORM CLOSES IN", x, y - size / 2 + 24, letters * 1.2, `rgb(${VIOLET})`);
     },
   };
 }

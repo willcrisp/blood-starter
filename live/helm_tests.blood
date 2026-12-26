@@ -106,7 +106,7 @@ test "the jets burn what is next to the ship, and throw it back" {
     for _i in 0..4u64 { step(mut s) }
     assert s.score.kills == 1 && s.deed_of(1) is .Some(_)
     let .Some(k) = s.nearest_small(10.0, 60.0, 40.0) else { assert false }
-    assert s.swarm[k].hull < hull_at(.Brood, s.time) && s.swarm[k].y - s.find(SHIP).y > 55.0
+    assert s.swarm[k].hull < hull_at(s.map, .Brood, s.time) && s.swarm[k].y - s.find(SHIP).y > 55.0
 }
 
 test "the wormhole takes the ship to a point on the map, as fast as before, and leaves behind what is after us" (random: u64) {
@@ -124,7 +124,7 @@ test "the wormhole takes the ship to a point on the map, as fast as before, and 
     // It is asked for in steps of about 20 units.
     let ship = s.find(SHIP)
     let to = s.calm_at(Spot { x, y })
-    assert far_from(ship, to) < 17.0 && ship.vy == 12.0 && depth_in_storm(ship.x, ship.y, s.time) < 0.0 - JUMP_INSIDE + 2.0
+    assert far_from(ship, to) < 17.0 && ship.vy == 12.0 && s.depth_in_storm(ship.x, ship.y) < 0.0 - JUMP_INSIDE + 2.0
     if far_from(ship, Spot { x: 0.0, y: 0.0 }) > 600.0 { assert !s.swarm.any({ one => one.breed == .Brood }) }
     assert s.swarm.any({ one => one.breed == .Clinger })
     // And not again for a good while
@@ -138,7 +138,7 @@ test "it never ends in the storm, and gets ready sooner" {
     asks_for(mut s, 1500.0, 1500.0)
     goes_on_alone(mut s, JUMP_OPENS)
     let ship = s.find(SHIP)
-    assert ship.x > 500.0 && depth_in_storm(ship.x, ship.y, s.time) < 0.0 - JUMP_INSIDE + 1.0
+    assert ship.x > 500.0 && s.depth_in_storm(ship.x, ship.y) < 0.0 - JUMP_INSIDE + 1.0
     helm_does(mut s, 15, 15, 0)
     goes_on_alone(mut s, JUMP_LOAD_SHORT - JUMP_OPENS + 1)
     assert s.can_jump()

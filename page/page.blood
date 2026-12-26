@@ -44,7 +44,6 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
     let name = read(name)
     let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.rename(name) })
 }
-@export("live_start") pub fn live_start(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.start() }) }
 /// What we pick in the lobby, by number, as `docs/progress.md` counts them.
 @export("live_role") pub fn live_role(h: u64, role: u32) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.pick_role(role.to_u64()) }) }
 @export("live_talents") pub fn live_talents(h: u64, role: u32, one: u32, two: u32, three: u32, four: u32) {

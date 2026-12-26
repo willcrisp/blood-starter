@@ -39,7 +39,7 @@ test "a power-up comes now and then, near enough to fly to, out of the storm, an
     lets_go(mut s, 1)
     assert s.boosts.len() == 1
     let one = s.boosts[0]
-    assert depth_in_storm(one.x, one.y, s.time) < 0.0 - BOOST_INSIDE + 1.0
+    assert s.depth_in_storm(one.x, one.y) < 0.0 - BOOST_INSIDE + 1.0
     let away = far_from(ship, Spot { x: one.x, y: one.y })
     assert away < 400.0 && (far > 1000.0 || away > 60.0)
     // It stays there, and nobody waits for it forever.

@@ -65,15 +65,13 @@ class Room {
   isStarted = false;
   /** Why you can't be here, or nothing. */
   sorry = "";
-  /** In the lobby after a run, how it went: `{ isWon, seconds, points, plain, times, kills, bosses, scrap, place, lines: [{ name, color, kills, crates, mended, doused }] }`, and else null. `points` are `plain` ones for kills, `times` as many in tenths if it was won. `place` is where it is among the best runs, or 0. */
+  /** In the lobby after a run, how it went: `{ isWon, seconds, points, plain, times, kills, bosses, scrap, place, map, opened, lines: [{ name, color, kills, crates, mended, doused }] }`, and else null. `points` are `plain` ones for kills, `times` as many in tenths if it was won. `place` is where it is among the best runs on that map, or 0, and `opened` the map that it has opened, or 0. */
   tally = null;
   /** Which map is chosen, from 1, and the highest one that this crew can choose. */
   map = 1;
   mostMaps = 1;
   /** What you keep between runs: `{ role, maps, careers: [{ xp, level, left, next, talents }] }`, with a career for each role. `left` is how many points aren't used, and `next` how far it is to the next level, from 0 to 1. */
   stoker = null;
-  /** What everyone is here to do, in one line. */
-  goal = "Survive the storm for 30 minutes";
   /** Called when any of those changed. */
   onchange = () => {};
 
@@ -102,12 +100,6 @@ class Room {
 
   rename(name) {
     lend([encoder.encode(name)], (...args) => blood.live_rename(this.#room, ...args));
-    this.#work();
-  }
-
-  /** Takes everyone to the holding screen. */
-  start() {
-    blood.live_start(this.#room);
     this.#work();
   }
 

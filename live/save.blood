@@ -48,6 +48,7 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
     r.is_started = true
     r.round = saved.round
     r.last_id = saved.last_id
+    r.map = saved.space.map
     r.space = saved.space.clone()
     if !r.space.fits() { return .None }
     r.space.settle_guards()

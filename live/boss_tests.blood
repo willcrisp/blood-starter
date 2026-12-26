@@ -187,9 +187,9 @@ test "each place on the map has a guard that sleeps, chases whoever comes near, 
     quiet(mut s, 3)
     assert s.bosses.len() == PLACES_AROUND
     for i in 0..PLACES_AROUND {
-        let one = place_at(s.seed, i)
+        let one = place_at(s.map, s.seed, i)
         assert (one.at.x * one.at.x + one.at.y * one.at.y).sqrt() < CALM - 200.0 && !s.bosses[i].is_awake && s.bosses[i].place == i + 1
-        for k in 0..i { assert far_from(resting(1, one.home.x, one.home.y), place_at(s.seed, k).home) > WAKE * 1.5 }
+        for k in 0..i { assert far_from(resting(1, one.home.x, one.home.y), place_at(s.map, s.seed, k).home) > WAKE * 1.5 }
     }
     let k = random % PLACES_AROUND
     let home = s.bosses[k].home
@@ -227,7 +227,7 @@ test "each place on the map has a guard that sleeps, chases whoever comes near, 
 test "a page knows all of the large ones as they are, in the middle of what they do" (random: u64) {
     let kind = kind_at(random % 5)
     let s = facing(kind, Spot { x: 60.0, y: -90.0 })
-    for i in 0..PLACES_AROUND { s.bring(.Raider, false, place_at(s.seed, i).home, 3000, 2) }
+    for i in 0..PLACES_AROUND { s.bring(.Raider, false, place_at(s.map, s.seed, i).home, 3000, 2) }
     says(mut s, Push { x: (random / 7 % 31).to_u8(), y: (random / 300 % 31).to_u8(), grab: false, work: true, pick: 0 })
     let _ = endure(mut s, random / 9 % 200)
     let bytes = std.bytes.Bytes.new()

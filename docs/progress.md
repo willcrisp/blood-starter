@@ -12,7 +12,7 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 - **Points**: every kill gives some, for the whole crew. Each boss and mini boss that is beaten raises a multiplier, which everyone sees at the top. It only counts when the run is won: with the ship, it is lost. What is left at the end is the score for the leaderboard and also the experience (XP) that everyone gets, in the role that they played.
 - **A good win is about 3 levels, and a loss that got far about 1**, so that a lot can be tried. Later, it gets slower.
 - **Maps**: who wins one opens the next, harder one, for everyone on board. A crew can play each map that *any one* of them has opened. Each has a leaderboard of its own.
-- **Before a run**, everyone meets in the lobby: who is here, with which role, whether they are ready, and which map it is. It starts when all are ready.
+- **Before a run**, everyone meets in the lobby: who is here, with which role, whether they are ready, and which map it is. It starts when all are ready. Whoever changes something isn't ready any more, and after a new map or when someone leaves, nobody is. Alone, the button says Start.
 
 ## Who owns what
 
