@@ -50,7 +50,7 @@ test "each kind joins at its minute, there are never too many, and a small crew 
                 if i % 4 == 0 && s.swarm.len() > 5 { let _ = s.swarm.remove(i * 7 % s.swarm.len()) ?? return }
                 step(mut s)
                 for one in s.swarm { if !seen.contains(one.breed) { seen.push(one.breed) } }
-                assert s.swarm.len() <= wanted_at(s.time, crew) + YOUNG
+                assert s.swarm.len() <= wanted_at(s.map, s.time, crew) + YOUNG
                 for kind in COMES_AT { assert count_of(s, kind.breed) <= most_of(kind, s.time, crew) }
             }
             for kind in COMES_AT { if minute < kind.from { assert !seen.contains(kind.breed) } }
@@ -59,7 +59,7 @@ test "each kind joins at its minute, there are never too many, and a small crew 
         }
     }
     assert least[0] < least[1] && least[1] < least[2]
-    assert hull_at(.Tick, 0) == 200 && hull_at(.Tick, MINUTE * 15) > 350 && hull_at(.Brood, END * 9) < 65_536
+    assert hull_at(1, .Tick, 0) == 200 && hull_at(1, .Tick, MINUTE * 15) > 350 && hull_at(1, .Brood, END * 9) < 65_536
 }
 
 test "a mine drifts, takes from the hull unless shields hold, and blows up others when it is shot" {

@@ -71,7 +71,7 @@ pub fn read_space(bytes: [u8], at: u64) -> Option<Space> {
 
 /// What the page draws, in the order in which `web/live.js` reads it.
 pub fn put_space(mut out: std.bytes.Bytes, s: Space, f: Frame, passed: f64) {
-    for x in [s.time.to_f64() * MOMENT, s.over.to_f64(), s.still.to_f64() * MOMENT, s.hull.to_f64(), f.ship.angle, storm_at(s.time)] { put(mut out, x) }
+    for x in [s.time.to_f64() * MOMENT, s.over.to_f64(), s.still.to_f64() * MOMENT, s.hull.to_f64(), f.ship.angle, storm_at(s.map, s.time)] { put(mut out, x) }
     put_fit(mut out, s)
     put_helm(mut out, s, f)
     put_guns(mut out, s, passed)

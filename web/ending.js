@@ -2,6 +2,7 @@
 
 import { count, el } from "./kit.js";
 import { COLORS } from "./lobby.js";
+import { mapName } from "./maps.js";
 import { clockOf } from "./paint.js";
 import { timesOf } from "./score.js";
 
@@ -36,7 +37,7 @@ function crewOf(lines) {
 
 /** The screen after a run that we were in. */
 export function scoreboard(main, room, { tally, openBest, close }) {
-  const { isWon, seconds, points, plain, times, kills, bosses, scrap, place, lines } = tally;
+  const { isWon, seconds, points, plain, times, kills, bosses, scrap, place, map, opened, lines } = tally;
   const fact = (value, name) => el("div", {}, el("dt", {}, name), el("dd", {}, value));
   const button = el("button", { class: "main", onclick: close }, "To the lobby");
   main.append(el("section", { class: `tally ${isWon ? "won" : "lost"}` },
@@ -44,7 +45,8 @@ export function scoreboard(main, room, { tally, openBest, close }) {
     // What the multiplier did, or would have done
     el("p", { class: "sum", hidden: times <= 10 }, ...(isWon ? [`${count(plain)} `, el("b", {}, timesOf(times))] : [el("s", {}, timesOf(times)), " lost with the ship"])),
     el("p", { class: "points" }, el("b", {}, count(points)), " points"),
-    el("p", { class: "place", hidden: !place }, place === 1 ? "The best run on this server" : `Number ${place} on this server`),
+    el("p", { class: "place", hidden: !place }, `${place === 1 ? "The best run" : `Number ${place}`} on ${mapName(map)}`),
+    el("p", { class: "opened", hidden: !opened }, "New map: ", el("b", {}, mapName(opened))),
     el("div", { class: "panel" },
       el("dl", {}, fact(clockOf(seconds), "Survived"), fact(count(kills), "Kills"), fact(count(bosses), "Bosses"), fact(count(scrap), "Scrap")),
       crewOf(lines),

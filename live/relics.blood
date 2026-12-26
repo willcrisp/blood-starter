@@ -190,7 +190,7 @@ pub fn Space.use_relic(mut s: Space, ship: Body) {
 pub fn Space.glass(s: Space) -> u64 {
     if !s.bears(STORM_GLASS) { return 1 }
     let ship = s.find(SHIP)
-    if depth_in_storm(ship.x, ship.y, s.time) > 0.0 { GLASS } else { 1 }
+    if s.depth_in_storm(ship.x, ship.y) > 0.0 { GLASS } else { 1 }
 }
 
 /// Whether nothing of it is out of hand, for a run that was saved.

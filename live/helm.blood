@@ -133,7 +133,7 @@ pub fn Space.man_helm(mut s: Space) {
 
 /// The same place, or the nearest one that isn't too close to the storm.
 pub fn Space.calm_at(s: Space, at: Spot) -> Spot {
-    let most = std.num.max(storm_at(s.time) - JUMP_INSIDE, 0.0)
+    let most = std.num.max(storm_at(s.map, s.time) - JUMP_INSIDE, 0.0)
     let part = std.num.min(1.0, most / std.num.max((at.x * at.x + at.y * at.y).sqrt(), 1.0))
     Spot { x: at.x * part, y: at.y * part }
 }

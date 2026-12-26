@@ -85,7 +85,7 @@ test "the storm takes from the hull outside of the calm, more the deeper one is,
     quiet(mut near, 20)
     quiet(mut far, 20)
     assert near.hull == HULL - 20 && far.hull < near.hull - 30 && near.score.lost == 20
-    assert storm_at(0) == CALM && storm_at(END) == CALM && storm_at(END + MINUTE) < CALM - 600.0 && storm_at(END * 2) == 0.0
+    assert storm_at(1, 0) == CALM && storm_at(1, END) == CALM && storm_at(1, END + MINUTE) < CALM - 600.0 && storm_at(1, END * 2) == 0.0
     // Lost is lost, and then it is over.
     far.hull = 1
     quiet(mut far, 3)
@@ -122,7 +122,7 @@ test "small ones come all the time, more of them later, bite the hull, never get
         }
     }
     assert most >= 3 && most <= 6 && s.hull < HULL && s.fires.len() == 0
-    assert wanted_at(MINUTE * 20, 3) > wanted_at(MINUTE, 3) && wanted_at(MINUTE, 3) > wanted_at(MINUTE, 1) && wanted_at(END * 3, 16) == SMALLS
+    assert wanted_at(1, MINUTE * 20, 3) > wanted_at(1, MINUTE, 3) && wanted_at(1, MINUTE, 3) > wanted_at(1, MINUTE, 1) && wanted_at(1, END * 3, 16) == SMALLS
 }
 
 test "a side gun: it turns flat to both sides, shoots, hits what comes, gets too hot, and cools down" {
@@ -385,7 +385,7 @@ test "a run ends with a scoreboard of everyone who did something, also who left,
 
 test "the board keeps the best runs, the best first" {
     let b = Board.new()
-    let t = Tally { is_won: false, seconds: 9, points: 0, plain: 0, times: 10, kills: 1, bosses: 0, scrap: 0, place: 0, lines: [Line { name: "Ann \"A\"", color: 0, kills: 1, crates: 0, mended: 0, doused: 0 }] }
+    let t = Tally { is_won: false, seconds: 9, points: 0, plain: 0, times: 10, kills: 1, bosses: 0, scrap: 0, place: 0, map: 1, opened: 0, lines: [Line { name: "Ann \"A\"", color: 0, kills: 1, crates: 0, mended: 0, doused: 0 }] }
     assert b.add(t, 1) == 0 && b.runs.len() == 0
     t.points = 50
     assert b.add(t, 1) == 1

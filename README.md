@@ -32,7 +32,7 @@ you a slow connection, with 80 ms more each way: `http://127.0.0.1:7777/?name=An
 ## What you get
 
 - **Joining by link or code.** The six letters after the `#` are the room, and the lobby has a box to type them in. A name is asked for once, and nobody signs in.
-- **A lobby.** Anyone can press Start, and that takes everyone along. Who comes later goes right in.
+- **A lobby.** Everyone sees who is there, and with which role and talents. Anyone can choose the map. The run starts with the last one who is ready, and who comes later goes right in.
 - **Movement that feels good.** You move at once, bump into others where they really are, and nothing jumps when a guess was wrong.
 - **Coming back.** A run goes on when someone drops out, and they can always come back to it: by themselves after a reload or a lost connection, with the link, or with Rejoin in the lobby. When everyone is gone, it stands still, and waits for a day.
 - **One world.** Old warships in the dark, chipped red paint, and warm light where something is alive.

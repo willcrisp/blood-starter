@@ -142,7 +142,6 @@ pub fn View.rename(mut v: View, name: str) {
     if v.online { v.say(.Rename(name.clone())) }
 }
 
-pub fn View.start(mut v: View) { if v.online { v.say(.Start) } }
 /// In the lobby. The server says what became of it.
 pub fn View.pick_role(mut v: View, role: u64) { if v.online && role < ROLES { v.say(.Role(role_of(role))) } }
 pub fn View.pick_talents(mut v: View, role: u64, talents: Talents) { if v.online && role < ROLES { v.say(.Talents { role: role_of(role), talents }) } }

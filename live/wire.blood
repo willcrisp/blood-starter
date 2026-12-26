@@ -5,7 +5,7 @@
 /// still open from before reload themselves instead of misreading.
 namespace live
 
-pub const VERSION: u8 = 44
+pub const VERSION: u8 = 46
 
 /// The most bytes one message to the server may take.
 pub const MESSAGE_BYTES: u64 = 4096
@@ -16,15 +16,13 @@ pub enum ToServer {
     /// losing the connection. `key` is the secret of our stoker (`stoker.blood`), which is the same in each tab and on each day.
     Hello { room: str, name: str, pass: str, key: str }
     Rename(str)
-    /// Everyone goes from the lobby to the holding screen.
-    Start
     /// Only we go, and the others play on. The server hangs up.
     Leave
     /// How we push from moment `at` on (see `space.blood`). `n` counts what we do in this `round`.
     Push { round: u64, n: u64, at: u64, x: u8, y: u8, grab: bool, work: bool, pick: u8 }
     /// Keeps the connection open, and tells the page that it still works.
     Ping
-    /// In the lobby: which role we play, our talents in a role, which map everyone plays, and whether we are ready.
+    /// In the lobby: which role we play, our talents in a role, which map everyone plays, and whether we are ready. The run starts with the last one who is.
     Role(Role)
     Talents { role: Role, talents: Talents }
     Map(u64)

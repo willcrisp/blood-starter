@@ -36,7 +36,6 @@ test "a role and its talents count for the whole run" {
     // Bob may play what Ann has opened.
     assert r.map == 2 && r.most_maps() == 2
     r.set_ready(1, true)
-    r.set_ready(2, true)
     r.pick_map(1)
     assert r.map == 1 && !r.people.any({ p => p.is_ready })
     r.pick_map(3)
