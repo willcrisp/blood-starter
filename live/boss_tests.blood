@@ -55,9 +55,9 @@ test "the broadside of the raider hits all along our side, and mostly misses who
         let s = facing(.Raider, Spot { x: 0.0, y: -138.0 })
         // A quarter of a circle
         says(mut s, Push { x: if k == 0 { 15 } else { 30 }, y: 15, grab: false, work: true, pick: 0 })
-        hurt[k] = endure(mut s, 52)
+        hurt[k] = endure(mut s, 33)
         says(mut s, REST)
-        hurt[k] += endure(mut s, 88)
+        hurt[k] += endure(mut s, 107)
         assert s.bosses[0].act == 0
     }
     assert hurt[0] >= LANES * LANE_HURTS && hurt[1] <= 3 * LANE_HURTS + 5

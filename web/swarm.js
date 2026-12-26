@@ -59,7 +59,7 @@ export function swarm(view, paint) {
   return {
     /** All of them, on our deck. */
     draw({ swarm }, now) {
-      const part = 1 - Math.exp(-9 * Math.min(0.1, (now - last) / 1000)), far = view.scale < 4 ? 1.35 : 1, sin = Math.sin(view.lean), cos = Math.cos(view.lean);
+      const part = 1 - Math.exp(-9 * Math.min(0.1, (now - last) / 1000)), far = view.scale < 4 ? 1.35 * Math.min(1.6, Math.max(1, Math.sqrt(2.6 / view.scale))) : 1, sin = Math.sin(view.lean), cos = Math.cos(view.lean);
       last = now;
       // The pictures are nearly as large as they are drawn, so this looks the same, and is much quicker without a graphics card.
       c.imageSmoothingQuality = "low";
@@ -75,7 +75,7 @@ export function swarm(view, paint) {
         state.hull = hull;
         const [px, py] = view.onScreen(x, y), out = edge * 2.4 * far * view.scale;
         if (px < -out || py < -out || px > view.width + out || py > view.height + out) continue;
-        // On a small screen, the small ones are a bit larger than they are, or one would hardly see them.
+        // On a small screen, and from far away at the helm, the small ones are a bit larger than they are, or one would hardly see them.
         const larger = edge < 4 ? far : 1, unit = view.scale * larger, it = pictureOf(breed, breed === TICK && isDigesting, unit * devicePixelRatio);
         if (!it) continue;
         const a = Math.cos(state.look) * larger, b = Math.sin(state.look) * larger;
