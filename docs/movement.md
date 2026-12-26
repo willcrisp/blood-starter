@@ -50,6 +50,8 @@ Break one of these and it still seems to work, until somebody has a slow connect
 - **Correct the speed, not just the place.** A correction that only fixes the place gives things a visible kick.
 - **Measure speed in seconds, not frames.** For cameras too: `1 - Math.exp(-7 * seconds)` of the way takes as long on every screen.
 - **Send what someone does, not where they are.** Three bytes, and nobody can cheat their way through a wall.
+- **Count a pause once.** A hidden tab gets messages but no frames. Whatever moves the page's clock on for one of them has to tell the other (`Beat.pass`), or the page ends up as far ahead as it was away, and
+  the ship does everything seconds late.
 - **Say it every now and then even when nothing changes.** That is how the page learns how early it is, and how the server notices a hidden tab.
 
 ## Using it for your own
