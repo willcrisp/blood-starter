@@ -5,7 +5,6 @@ import { bestRuns } from "./best.js";
 import { count, el } from "./kit.js";
 import { mapPicker } from "./maps.js";
 import { ROLES, deviceLink } from "./stoker.js";
-import { specialtyOf } from "./talents.js";
 import { SIGNS } from "./use.js";
 
 /** One for each `color` that a person can have (`COLORS` in `live/room.blood`). */
@@ -13,11 +12,6 @@ export const COLORS = ["#ff4258", "#e8b04a", "#c98bff", "#eadccb", "#f0803c", "#
 
 /** The name of the game, above the first two screens. The picture is made by `art/page.js`. */
 const title = () => el("h1", { class: "title" }, el("img", { src: "title.webp", alt: "WFTL", width: 1603, height: 686 }), "Way Faster Than Light");
-
-/** The ships, as large as they are next to each other. Only the first one flies so far. */
-const ships = () => el("ul", { class: "ships", "aria-label": "Ships" },
-  el("li", { "aria-current": "true" }, el("img", { src: "ember-roof.webp", alt: "", width: 628, height: 230 }), el("b", {}, "3 players")),
-  el("li", { class: "later" }, el("img", { src: "cinder-roof.webp", alt: "", width: 1168, height: 208 }), el("b", {}, "5 players"), el("span", {}, "Coming soon")));
 
 /** A sign for each of `ROLES`: what they work at. */
 const ROLE_SIGNS = [SIGNS.steer, SIGNS.gun, SIGNS.repair];
@@ -49,6 +43,8 @@ export function askName(main, old = "") {
 /** The lobby. */
 export function lobby(main, room, { code, key, rename, last, rejoin, openBest, openTalents }) {
   const people = el("ul", { class: "crew", "aria-label": "People here" }), maps = mapPicker((map) => room.pickMap(map));
+  // A free place next to them, for whoever comes along
+  const invite = el("button", { class: "invite" }, el("i"), "Invite");
   /** The mech of each person, by their number, so that only who is new steps in. */
   const crew = new Map();
   const copy = el("button", { onclick: async () => {
@@ -102,26 +98,28 @@ export function lobby(main, room, { code, key, rename, last, rejoin, openBest, o
     who.textContent = found.names.length ? `On board: ${found.names.join(", ")}` : "Nobody is on board";
   }
   // The score to beat on this map, once there is one
-  const toBeat = el("span"), board = el("button", { class: "best", onclick: openBest }, "Leaderboard", toBeat);
+  const toBeat = el("span"), board = el("button", { class: "link best", onclick: openBest }, "Leaderboard", toBeat);
   let runs = [];
   bestRuns().then((all) => ((runs = all), self.update()));
-  main.append(title(), el("section", { class: "lobby" }, back, maps.node, people,
-    el("div", { class: "panel" }, el("div", { class: "picks", role: "group", ariaLabel: "Your role" }, ...roles), tree, ready, waits),
-    el("div", { class: "panel more" }, el("div", { class: "row invite" }, el("h2", { class: "shout" }, code), copy), move, deviceLink(key)),
-    el("div", { class: "aside" }, ships(), board)));
+  // How others get in, and we to them. It opens over the lobby, and Esc or a tap next to it closes it.
+  const ways = el("div", { class: "panel ways", popover: "auto" }, el("h2", { class: "shout" }, code), copy, move, deviceLink(key));
+  invite.popoverTargetElement = ways;
+  main.append(title(), board, el("section", { class: "lobby" }, maps.node, el("div", { class: "stand" }, people, invite),
+    el("div", { class: "deck" }, back, el("div", { class: "picks", role: "group", ariaLabel: "Your role" }, ...roles), tree, ready, waits)), ways);
   const self = {
     stop: () => clearInterval(looking),
     update() {
       const mine = me(), others = room.people.filter((one) => !one.isReady && one.id !== room.you), isAlone = room.people.length < 2;
       maps.update(room);
       const best = runs.find((run) => run.map === room.map);
-      toBeat.textContent = best ? `Best ${count(best.points)}` : "";
+      toBeat.textContent = best ? count(best.points) : "";
       roles.forEach((button, role) => {
         button.ariaPressed = String(mine?.role === role);
-        button.querySelector("span").textContent = `Level ${room.stoker?.careers[role].level ?? 0}`;
+        button.querySelector("span").textContent = room.stoker?.careers[role].level ?? 0;
       });
       const points = room.stoker?.careers[mine?.role ?? 0].left ?? 0;
-      left.textContent = points ? `${points} ${points === 1 ? "point" : "points"} to spend` : "";
+      left.textContent = points || "";
+      tree.ariaLabel = points ? `Talents, ${points} to spend` : "Talents";
       tree.classList.toggle("some", points > 0);
       ready.disabled = !room.online;
       ready.textContent = isAlone ? "Start" : mine?.isReady ? "Not ready" : "Ready";
@@ -134,15 +132,15 @@ export function lobby(main, room, { code, key, rename, last, rejoin, openBest, o
       for (const one of room.people) {
         if (!crew.has(one.id)) {
           const isMe = one.id === room.you;
-          crew.set(one.id, el("li", {}, el("i"), el("span", { class: "name" }), el("p", { class: "role" }), ...(isMe ? [el("p", { class: "mine" }, el("button", { class: "link", onclick: rename }, "Change name"))] : [])));
+          crew.set(one.id, el("li", {}, el("i"), isMe ? el("button", { class: "link name", title: "Change name", onclick: rename }) : el("span", { class: "name" }), el("p", { class: "role" })));
           people.append(crew.get(one.id));
         }
         const mech = crew.get(one.id), role = mech.querySelector(".role");
         mech.style.setProperty("--color", one.color);
         mech.classList.toggle("ready", one.isReady);
         mech.querySelector(".name").textContent = one.name;
-        const what = specialtyOf(one.role, one.talents), text = `${ROLES[one.role]} ${one.level}${what}`;
-        if (role.textContent !== text) role.replaceChildren(roleSign(one.role), `${ROLES[one.role]} ${one.level}`, el("small", {}, what));
+        const text = `${ROLES[one.role]} ${one.level}`;
+        if (role.textContent !== text) role.replaceChildren(roleSign(one.role), text);
       }
     },
   };
