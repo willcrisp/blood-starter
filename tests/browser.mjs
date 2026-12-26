@@ -830,6 +830,12 @@ const tests = {
     // Everyone's map has uncovered the same, and nothing that the radar hasn't reached.
     const [map, hisMap] = await Promise.all([run(ann), run(bob)]);
     assert.ok(map.trail.length > 0 && map.trail.length === hisMap.trail.length && map.places.length === 6 && map.places.every((one) => !one.isKnown), JSON.stringify(map.places));
+    // Whoever steers has a small one in the corner, with our ship in its middle, and nobody else does.
+    const small = (page) => page.evaluate(() => {
+      const canvas = document.querySelector("canvas"), wide = canvas.clientWidth, reach = Math.min(168, canvas.clientHeight * 0.3, (wide - Math.min(440, wide - 190)) / 2 - 16) / 2;
+      return Math.min(...canvas.getContext("2d").getImageData((wide - 12 - reach + 1) * devicePixelRatio, (64 + reach) * devicePixelRatio, 1, 1).data);
+    });
+    assert.ok((await small(bob)) > 200 && (await small(ann)) < 200, "The small map is only at the helm");
     // Anyone can look at the map from anywhere, and still walk.
     const button = ann.locator("main > .map"), isOpen = async () => (await button.getAttribute("aria-pressed")) === "true";
     assert.equal(await isOpen(), false);
