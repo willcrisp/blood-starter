@@ -124,7 +124,7 @@ pub fn Space.work_cannon(mut s: Space, ship: Body) {
         if c.shots == 0 { if c.is_right() { c.fill(true) } else { c.is_missed = true } } else if c.shots < c.most_shots() { c.empty(dice, depth) }
     }
     c.is_asked = push.pick == RELOAD
-    if !push.grab || c.load > 0 {
+    if !push.grab || c.load > 0 || !s.power.is_on(AT_GUNS) {
         s.cannon = c
         return
     }

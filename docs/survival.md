@@ -14,6 +14,7 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | What moves on board, and how the ship flies | `live/space.blood` | `web/crew.js`, `web/spring.js` | `run`, `fly` |
 | Storm and clock | `live/storm.blood` | `web/storm.js`, `web/clock.js` | `storm_at`: how far away the storm is at each moment |
 | Health and repair | `live/health.blood` | `web/clock.js`, `web/damage.js` | All damage to our ship goes through `Space.harm`, all repair through `Space.mend` |
+| Power on board | `live/power.blood` | `web/power.js` | `Space.route_power` moves the bars at the console. Whoever depends on power asks `Power.much`, in percent, or `Power.is_on`. `Space.blackout` takes a bar from each system, and bosses do it with `Space.pulse` in `live/bosses.blood` |
 | Side guns | `live/guns.blood` | `web/guns.js` | `Space.work_gun`. `Stats` are what every gun can have, a `GunPath` is what one make has for itself, and a gun keeps those of all four. `Space.work_bench` changes the make at the workstation (`web/bench.js`). What just happened and is only there to be seen is a `Spark` (`Flash`) |
 | Cannon | `live/cannon.blood` | `web/guns.js` | `Space.work_cannon`, `Space.go_off` for a shell that blows up, `Cannon.is_right` for the timed reload |
 | Black hole | `live/hole.blood` | `web/hole.js` | `Space.open_hole`, `Space.move_holes`. Whatever is loose in space asks `Space.tug` |

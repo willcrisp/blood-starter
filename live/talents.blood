@@ -1,6 +1,6 @@
 /// What the talents of the gunner and of the engineer do in a run. Which ones someone has is in `stoker.blood`, the words for them in `web/talents.js`, and the pilot's have a file of their own.
 ///
-/// A gunner's talents work at a gun at the side, as long as it is the make of that branch. An engineer's work at the cannon, at the repair station and with an extinguisher in hand, and a few of them wherever they are on board.
+/// A gunner's talents work at a gun at the side, as long as it is the make of that branch. An engineer's work at the cannon and at the repair station, and a few of them wherever they are on board. What they do with the reactors is in `power.blood`.
 /// Most of them are a step more on something that crates can raise as well, so they go on top of that: `Space.tuned` lends those to a gun just for what it does now. No clock and no dice.
 namespace live
 
@@ -30,9 +30,6 @@ const WELDED: u64 = 2
 /// Below one part in `WELD_BELOW` of the hull, it is back at half, and that can happen again after so many moments.
 const WELD_BELOW: u64 = 4
 pub const WELD_AGAIN: u64 = 3600
-/// How much hull a fire gives back that an engineer puts out, and for how many moments all guns do twice as much then.
-const SALVAGE: u64 = 60
-const FIRED_UP: u64 = 120
 
 /// How far the one at a gun is in the branch of what that gun is.
 pub fn Space.gunner(s: Space, k: u64) -> u64 { s.depth(s.id_of(worker_at(s.bodies, GUNNERS[k])), .Gunner, number_of_make(s.guns[k].make)) }
@@ -150,13 +147,6 @@ pub fn Space.keep_hull(mut s: Space) {
         s.hull = most / 2
         s.weld = WELD_AGAIN
     }
-}
-
-/// An engineer has put out so many fires.
-pub fn Space.put_out(mut s: Space, depth: u64, fires: u64) {
-    if fires == 0 { return }
-    if depth >= 3 { s.mend(SALVAGE * fires) }
-    if depth >= 5 { s.fit.hot = std.num.max(s.fit.hot, FIRED_UP) }
 }
 
 /// The makes that the gunners on board have gone deepest into: a crate that offers what a gun could be always has those.
