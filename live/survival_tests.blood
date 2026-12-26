@@ -142,7 +142,7 @@ test "a side gun: it turns flat to both sides, shoots, hits what comes, gets too
     let s = alone(GUNNERS[0])
     says(mut s, Push { x: 15, y: 15, grab: true, work: true, pick: 0 })
     let jams: u64 = 0
-    for _i in 0..400u64 {
+    for _i in 0..500u64 {
         let was = s.guns[0].is_jammed
         // One sits right in front of it.
         s.swarm = [Small { id: 1, breed: .Tick, x: PIVOTS[0].x - WIDE / 2.0, y: -60.0, vx: 0.0, vy: 0.0, hull: 100, does: .Fly, left: 0 }]

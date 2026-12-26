@@ -111,6 +111,25 @@ test "the Gatling: crits get likelier on one target, crits go off, rounds bounce
     assert shredder.guns[0].heat == 0 && shredder.guns[0].frenzy > 50
 }
 
+test "the Gatling shoots at once and for long, and its rounds fly through nobody" {
+    let s = at_gun(.Gatling, NO_GUN_PATH)
+    holds(mut s, SHOOTS, 2)
+    assert s.shots == 1
+    holds(mut s, SHOOTS, 140)
+    assert s.shots > 100 && !s.guns[0].is_jammed
+    // Wherever someone is, each round stops there.
+    for far in 10..70u64 {
+        let one = at_gun(.Gatling, NO_GUN_PATH)
+        one.guns[0].stats.damage = 0
+        crowd(mut one, [Spot { x: far.to_f64(), y: 1.2 }], MANY)
+        holds(mut one, SHOOTS, 20)
+        says(mut one, WORKS)
+        holds(mut one, WORKS, 14)
+        let hits = (MANY - left_of(one, 0)) / GATLING_DAMAGE
+        assert hits >= one.shots
+    }
+}
+
 test "the rail gun: each it goes through adds damage, weak spots, more shots for a charge, and the lance comes back" {
     let row: Vec<Spot> = [Spot { x: 20.0, y: 2.0 }, Spot { x: 30.0, y: 2.0 }, Spot { x: 40.0, y: 2.0 }, Spot { x: 200.0, y: 2.0 }]
     let once = at_gun(.Rail, NO_GUN_PATH)

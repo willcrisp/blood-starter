@@ -35,6 +35,8 @@ const PAIRS = [[[0, 1]], [[0, 1]], [[-0.52, 0.75], [0.52, 0.75]]];
 const TURRET = { pictures: graded("cannon"), scale: 60 };
 /** How far one hears a gun, and one that charges. */
 export const HEARS = { gun: 60, charge: 30 };
+/** After so long, in milliseconds, one hears a Gatling that stops. */
+const ECHOES = 300;
 
 /** Where one of their shells will hit our hull, `[x, y, seconds]`, or null if it flies past. */
 export function landingOf({ x, y, vx, vy, left }) {
@@ -115,7 +117,7 @@ export function armory(view, { halo, jag }, { play, from }) {
   // ---- The guns at the sides ----
 
   /** How each gun is shown: its make, where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
-  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, charge: 0, isBurning: false, flames: [], ring: [] }));
+  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, roarAt: 0, charge: 0, isBurning: false, flames: [], ring: [] }));
 
   /** One of them. The barrels of a Gatling turn while it shoots, and glow the hotter they are. When a gun is too hot, it smokes until it is cold. `isMine` is for who is at it. */
   function drawGun(gun, one, shown, gunner, isMine, seconds, now) {
@@ -127,8 +129,10 @@ export function armory(view, { halo, jag }, { play, from }) {
     shown.turned += Math.min(3, shown.spin * seconds);
     // With a talent, a rail gun can be charged twice over.
     const full = make === RAIL ? Math.min(1, load) : 0, over = make === RAIL ? Math.max(0, load - 1) : 0, isRoaring = isTurning && load === 1;
+    if (isRoaring && !shown.isRoaring) shown.roarAt = now;
     if (((full === 1 && wasLoad < 1) || (over === 1 && wasLoad < 2)) && shown.make === make) play(charged, ...from(gun, 6));
-    if (shown.isRoaring && !isRoaring) play(echo, ...from(gun, HEARS.gun));
+    // Nothing comes back from only a few rounds. Right after the trigger, the server can also be a moment behind us.
+    if (shown.isRoaring && !isRoaring && now - shown.roarAt > ECHOES) play(echo, ...from(gun, HEARS.gun));
     Object.assign(shown, { heat, load, make, isRoaring, charge: full, isBurning: pulls && make === FLAMES });
     drawFlame(gun, shown, reach - BARREL, flares * 2, seconds, now);
     drawFurnace(shown, shown.isBurning && grade === 2, seconds, now);

@@ -46,6 +46,10 @@ const BOSS = 1.25;
 const BELOW = 0.05;
 /** At least so many pixels for one unit on foot, at a gun and at the helm. On a phone that is more than fits, and the ship's ends can be off the screen. */
 const LEAST = 12, LEAST_FIGHT = 2.6, LEAST_HELM = 1.3;
+/** How far, in radians, a gun at the side still has to turn when it begins to slow down, so that it comes to rest where the mouse is. If it turns faster, it needs more: `TURN` in live/guns.blood. */
+const EASY = 0.2;
+/** With keys, a gun begins at this part of its speed, and is at all of it after so long, in milliseconds: a tap is for a little. */
+const NUDGE = 0.4, NUDGED = 250;
 const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 /** How many moments everything goes on before the ending covers it. */
 const ENDING = 40;
@@ -178,6 +182,8 @@ export function hold(main, room, { leave }) {
   const isAway = ([aside, down]) => job?.kind !== "bench" && (job?.kind === "repair" ? aside !== 0 || down !== 0 : down !== 0 && (myGun === CANNON || (myGun && down > 0 === myGun.isUpper)));
   /** Where whoever is at the cannon wants it to point, which takes it a while. */
   let cannonWay = null;
+  /** Since when keys turn our gun, and which way. */
+  let nudgedAt = 0, nudge = 0;
   function push() {
     let x = 0, y = 0;
     for (const code of held) {
@@ -198,9 +204,12 @@ export function hold(main, room, { leave }) {
       } else if (to) {
         // With the mouse over the ship, the gun lies flat along the hull, on that side.
         const side = myGun.isUpper ? 1 : -1;
-        x = (side * (Math.atan2(-side * Math.max(0, -side * to[1]), to[0]) - room.space.guns[GUNS.indexOf(myGun)].aim)) / 0.12;
+        x = (side * (Math.atan2(-side * Math.max(0, -side * to[1]), to[0]) - room.space.guns[GUNS.indexOf(myGun)].aim)) / EASY;
       }
     } else cannonWay = null;
+    const side = myGun && myGun !== CANNON && held.size ? x : 0;
+    if (side !== nudge) [nudge, nudgedAt] = [side, performance.now()];
+    if (side) x *= Math.min(1, NUDGE + ((1 - NUDGE) * (performance.now() - nudgedAt)) / NUDGED);
     // At the workstation, the keys choose.
     if (workbench.isOpen) x = y = 0;
     if (x || y) facing = Math.atan2(y, x);

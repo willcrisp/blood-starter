@@ -96,4 +96,4 @@ Whole runs of scripted crews of three, played as fast as the computer can. They 
 | 4 | 8 | 9 of 12 |
 | 5 | 8 | 5 of 16 |
 
-The branches haven't been measured against each other.
+That was before all side guns turned faster and the Gatling got better (`docs/survival.md`), so it is easier now. The branches haven't been measured against each other.

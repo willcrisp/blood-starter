@@ -44,16 +44,18 @@ test "each make gets better with its branch" {
     }
 }
 
-test "a Gatling stays cold for longer, shoots at once, and gets faster with each kill" {
+test "a Gatling shoots further, faster, and gets faster with each kill" {
     let plain = at_gun(.Gatling, NO_GUN_PATH)
-    let cold = skilled(plain, .Gunner, 0, 2)
+    let far: Vec<Spot> = [Spot { x: 98.0, y: 0.0 }]
+    let long = skilled(plain, .Gunner, 0, 2)
+    let fast = skilled(plain, .Gunner, 0, 4)
+    crowd(mut plain, far, MANY)
+    crowd(mut long, far, MANY)
     holds(mut plain, SHOOTS, 60)
-    holds(mut cold, SHOOTS, 60)
-    assert cold.guns[0].heat > 0 && cold.guns[0].heat <= plain.guns[0].heat / 2 + 5
-    let first = skilled(at_gun(.Gatling, NO_GUN_PATH), .Gunner, 0, 4)
-    says(mut first, SHOOTS)
-    for _i in 0..3u64 { step(mut first) }
-    assert first.shots > 0
+    holds(mut long, SHOOTS, 60)
+    holds(mut fast, SHOOTS, 60)
+    assert lost(plain, MANY) == 0 && lost(long, MANY) > 0
+    assert fast.shots * 100 > plain.shots * 125
     let kills = skilled(at_gun(.Gatling, NO_GUN_PATH), .Gunner, 0, 5)
     crowd(mut kills, [Spot { x: 8.0, y: 0.0 }], 10)
     holds(mut kills, SHOOTS, 12)
