@@ -1,0 +1,5 @@
+/// The maps: each is harder than the one before, and whoever wins one opens the next (`docs/progress.md`). `Space.map` is the one that is played, counted from 1.
+namespace live
+
+/// So many there are.
+pub const MAPS: u64 = 5
