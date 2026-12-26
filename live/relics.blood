@@ -1,0 +1,254 @@
+/// Relics: parts of the old fleet, still warm, and each of them changes how something on our ship works. Whoever guards a place on the map leaves one where it was beaten, and the ship takes it by flying through it.
+///
+/// The ship carries one at a time. When it takes another, the one that it had stays there, for whoever wants it back later. There is one of each in a run, so nothing is ever gone, and nobody has to choose in a hurry.
+/// What a relic does is in here, and whoever it changes asks for it with `Space.bears`: `Space.spray` for foam, `Space.move_shells` for the mirror, `Space.gather` for scrap, `Space.weather` and `Space.gun_strength` for the storm. Like all of `step`, this has no clock and no dice.
+namespace live
+
+/// Which one it is, in the order of `RELICS` in `web/relics.js`. 0 is none.
+pub const RELICS: u64 = 6
+pub const TRAIL: u64 = 1
+pub const LIVING_FOAM: u64 = 2
+pub const MIRROR: u64 = 3
+pub const SAW: u64 = 4
+pub const SCRAP_GUN: u64 = 5
+pub const STORM_GLASS: u64 = 6
+
+/// One that lies in space, and stays where it is. Whoever just put it down there has to get away from it before it can be taken again: until then, it `is_shut`.
+@derive(Copy, std.Json)
+pub struct Relic { pub what: u64, pub x: f64, pub y: f64, pub is_shut: bool }
+/// A flame that the engines have left behind, for `left` more moments.
+@derive(Copy, std.Json)
+pub struct Ember { pub x: f64, pub y: f64, pub left: u64 }
+
+/// How near to the hull one is taken, and how far away it has to be to open again.
+const PICKED: f64 = 4.0
+const OPENS: f64 = 16.0
+/// Burning trail: the engines leave a flame every so many moments, and the afterburner in each one. It burns so long and so far around, and sets on fire who is in it, as a flamethrower does.
+const LEAVES: u64 = 3
+pub const EMBER_LASTS: u64 = 110
+const EMBER_REACH: f64 = 11.0
+const EMBERS_MOST: u64 = 60
+const EMBER_EVERY: u64 = 5
+const EMBER_HOT: u64 = 20
+const EMBER_FLAMES: u64 = 4
+/// Living foam: what a moment of it on a fire gives to the shields. A large fire is worth about one shell that they stop.
+const FOAM_CHARGE: u64 = 75
+/// Mirror plates: how many times as much a shell does to whoever shot it, in hundredths of a hit for each bit of hull it took from us, how fast it flies back, and how far.
+const MIRRORS: u64 = 60
+const MIRROR_SHELL: f64 = 60.0
+const MIRROR_REACH: f64 = 240.0
+/// Saw ring: while the ship turns faster than this, in radians a second, all that is so near to the hull is cut, by so much in a moment.
+const SAWS: f64 = 0.4
+const SAW_REACH: f64 = 8.0
+const SAW_HURTS: u64 = 22
+/// Scrap gun: each piece that comes on board flies out again as a shell: what it does, how fast and far it goes, and how many can wait for someone to shoot at.
+const FLAK: u64 = 110
+const FLAK_SHELL: f64 = 75.0
+const FLAK_REACH: f64 = 105.0
+const FLAK_MOST: u64 = 60
+/// Storm glass: how many times as much our guns do in the storm. It also takes only half as much from us.
+const GLASS: u64 = 2
+
+/// Whether our ship has this relic.
+pub fn Space.bears(s: Space, what: u64) -> bool { s.relic == what }
+
+/// Whoever guarded a place is beaten, and leaves one that nobody has seen yet, as long as there are any.
+pub fn Space.leave_relic(mut s: Space, x: f64, y: f64) {
+    let new: Vec<u64> = []
+    for what in 1..=RELICS { if s.relic != what && !s.relics.any({ one => one.what == what }) { new.push(what) } }
+    if new.len() > 0 { s.relics.push(Relic { what: new[pick(s.seed + s.time, 95, new.len())], x, y, is_shut: false }) }
+}
+
+/// Takes the one that we fly through, and leaves the one that we had there.
+priv fn Space.pick_up(mut s: Space, ship: Body) {
+    for i in 0..s.relics.len() {
+        let one = s.relics[i]
+        let at = to_deck(ship, one.x, one.y)
+        // Whoever has none can take any.
+        if one.is_shut && s.relic > 0 {
+            if !is_near_hull(at, OPENS) { s.relics[i].is_shut = false }
+            continue
+        }
+        if !is_near_hull(at, PICKED) { continue }
+        let had = s.relic
+        s.relic = one.what
+        s.fit.up = std.num.min(s.fit.up, s.most_shields())
+        s.flak = 0
+        if had == 0 { let _ = s.relics.remove(i) ?? return } else { s.relics[i] = Relic { what: had, is_shut: true, ..one } }
+        return
+    }
+}
+
+/// How many shells the shields can stop: with living foam, one more.
+pub fn Space.most_shields(s: Space) -> u64 { s.fit.steps[SHIELD] + (if s.bears(LIVING_FOAM) { 1 } else { 0 }) }
+
+/// Foam hits so many fires in a moment.
+pub fn Space.foam_up(mut s: Space, fires: u64) { if s.bears(LIVING_FOAM) && s.fit.up < s.most_shields() { s.fit.charge = std.num.min(s.fit.charge + FOAM_CHARGE * fires, CHARGE) } }
+
+/// One of theirs has hit us, at a place in space, and flies back to the nearest one that could have shot it.
+pub fn Space.mirror(mut s: Space, one: Shell) {
+    if !s.bears(MIRROR) { return }
+    let best = MIRROR_REACH
+    let to: Option<Spot> = .None
+    let v = Spot { x: 0.0, y: 0.0 }
+    for who in s.swarm {
+        let far = far_from(resting(0, one.x, one.y), Spot { x: who.x, y: who.y })
+        if who.breed != .Skiff || who.hull == 0 || far > best { continue }
+        best = far
+        to = .Some(Spot { x: who.x, y: who.y })
+        v = Spot { x: who.vx, y: who.vy }
+    }
+    for b in s.bosses {
+        let far = far_from(resting(0, one.x, one.y), Spot { x: b.x, y: b.y })
+        if !b.is_there() || !b.is_awake || far > best { continue }
+        best = far
+        to = .Some(Spot { x: b.x, y: b.y })
+        v = Spot { x: b.vx, y: b.vy }
+    }
+    let .Some(at) = to else { return }
+    s.shoot_back(Spot { x: one.x, y: one.y }, at, v, MIRROR_SHELL, one.hurts * MIRRORS)
+}
+
+/// A shell of ours that no gun has shot, from one place in space to someone who is at another and flies as fast as `v`.
+priv fn Space.shoot_back(mut s: Space, from: Spot, at: Spot, v: Spot, speed: f64, hurts: u64) {
+    let far = std.num.max(((at.x - from.x) * (at.x - from.x) + (at.y - from.y) * (at.y - from.y)).sqrt(), 0.001)
+    // In two bytes, as all that have no gun.
+    let much = std.num.min(part_of(hurts, s.gun_strength()), 65_535)
+    s.throw(from.x, from.y, v.x + (at.x - from.x) / far * speed, v.y + (at.y - from.y) / far * speed, (far / speed / MOMENT).to_u64() + 6, true, much, false)
+}
+
+/// So much scrap came on board.
+pub fn Space.load_flak(mut s: Space, worth: u64) { if s.bears(SCRAP_GUN) { s.flak = std.num.min(s.flak + worth, FLAK_MOST) } }
+
+/// One piece of it in a moment, at someone who is near: not always at the same one, or most of it would come too late.
+priv fn Space.shoot_scrap(mut s: Space, ship: Body) {
+    if s.flak == 0 { return }
+    let near: Vec<Small> = []
+    for one in s.swarm { if one.hull > 0 && far_from(ship, Spot { x: one.x, y: one.y }) < FLAK_REACH { near.push(one) } }
+    let at = Spot { x: 0.0, y: 0.0 }
+    let v = at
+    if near.len() > 0 {
+        let one = near[pick(s.seed + s.time, 96, near.len())]
+        at = Spot { x: one.x, y: one.y }
+        v = Spot { x: one.vx, y: one.vy }
+    } else {
+        let found = false
+        for b in s.bosses {
+            if found || !b.is_there() || !b.is_awake || far_from(ship, Spot { x: b.x, y: b.y }) > FLAK_REACH * 1.3 { continue }
+            found = true
+            at = Spot { x: b.x, y: b.y }
+            v = Spot { x: b.vx, y: b.vy }
+        }
+        if !found { return }
+    }
+    s.flak -= 1
+    // From the edge of the hull, on the side of whoever it is for.
+    let deck = to_deck(ship, at.x, at.y)
+    let edge = edge_of_hull(std.num.clamp(deck.x, HULL_LEFT + 4.0, HULL_RIGHT - 4.0), deck.y)
+    s.shoot_back(to_space(ship, edge.x, edge.y), at, v, FLAK_SHELL, FLAK)
+}
+
+/// Whether the ring of saws turns around the hull.
+pub fn Space.is_sawing(s: Space, ship: Body) -> bool { s.bears(SAW) && ship.spin.abs() > SAWS }
+
+priv fn Space.saw(mut s: Space, ship: Body) {
+    if !s.is_sawing(ship) { return }
+    let hurts = part_of(SAW_HURTS, s.gun_strength())
+    for i in 0..s.swarm.len() { if is_near_hull(to_deck(ship, s.swarm[i].x, s.swarm[i].y), SAW_REACH + traits_of(s.swarm[i].breed).reach) { s.hurt(i, hurts) } }
+}
+
+/// The engines leave flames behind, which stay where they are in space, and burn whoever comes after us through them.
+priv fn Space.leave_trail(mut s: Space, ship: Body) {
+    for one in mut s.trails { one.left -= std.num.min(one.left, 1) }
+    s.trails.retain { one => one.left > 0 }
+    let is_dash = s.fit.is_dashing()
+    if s.bears(TRAIL) && (is_dash || ship.push.y < 15 && s.time % LEAVES == 0) && s.trails.len() < EMBERS_MOST {
+        // By turns behind the one engine and the other.
+        let side = if s.time / (if is_dash { 1 } else { LEAVES }) % 2 == 0 { -11.0 } else { 11.0 }
+        let at = to_space(ship, HULL_LEFT - 6.0, DEEP / 2.0 + side)
+        s.trails.push(Ember { x: at.x, y: at.y, left: EMBER_LASTS })
+    }
+    if s.time % EMBER_EVERY != 0 { return }
+    let hot = part_of(EMBER_HOT, s.gun_strength())
+    for i in 0..s.swarm.len() {
+        let one = s.swarm[i]
+        let reach = EMBER_REACH + traits_of(one.breed).reach - SMALL_REACH
+        if one.hull > 0 && s.trails.any({ at => (at.x - one.x) * (at.x - one.x) + (at.y - one.y) * (at.y - one.y) < reach * reach }) { s.swarm[i].woe.kindle(hot, EMBER_FLAMES, 100, 0) }
+    }
+    for k in 0..s.bosses.len() { if s.trails.any({ at => s.is_near_boss(k, at.x, at.y, EMBER_REACH) }) { s.bosses[k].woe.kindle(hot, EMBER_FLAMES, 100, 0) } }
+}
+
+/// A moment of whichever we have, and of those that lie around.
+pub fn Space.use_relic(mut s: Space, ship: Body) {
+    s.pick_up(ship)
+    s.leave_trail(ship)
+    s.saw(ship)
+    s.shoot_scrap(ship)
+}
+
+/// Whether the storm takes less from us, and how many times as much our guns do in it.
+pub fn Space.glass(s: Space) -> u64 {
+    if !s.bears(STORM_GLASS) { return 1 }
+    let ship = s.find(SHIP)
+    if depth_in_storm(ship.x, ship.y, s.time) > 0.0 { GLASS } else { 1 }
+}
+
+/// Whether nothing of it is out of hand, for a run that was saved.
+pub fn Space.fits_relics(s: Space) -> bool {
+    if s.relic > RELICS || s.flak > FLAK_MOST || s.relics.len() > RELICS || s.trails.len() > EMBERS_MOST { return false }
+    !s.relics.any({ one => one.what == 0 || one.what > RELICS || !is_sound(one.x) || !is_sound(one.y) }) && !s.trails.any({ one => one.left > EMBER_LASTS || !is_sound(one.x) || !is_sound(one.y) })
+}
+
+priv fn push_relics(mut out: std.bytes.Bytes, s: Space) {
+    let ship = s.find(SHIP)
+    push_n(mut out, s.relic)
+    push_n(mut out, s.flak)
+    push_n(mut out, s.relics.len())
+    for one in s.relics {
+        push_n(mut out, one.what + (if one.is_shut { 16 } else { 0 }))
+        push_exact(mut out, one.x)
+        push_exact(mut out, one.y)
+    }
+    // From our ship, as those of the swarm are. Whoever flies fast enough leaves them so far behind that nobody sees where they are.
+    push_n(mut out, s.trails.len())
+    for one in s.trails {
+        push_part(mut out, one.x - ship.x, NEAR_SHIP)
+        push_part(mut out, one.y - ship.y, NEAR_SHIP)
+        push_n(mut out, one.left)
+    }
+}
+
+priv fn read_relics(bytes: [u8], mut at: u64, mut s: Space) {
+    let ship = s.find(SHIP)
+    s.relic = read_n(bytes, mut at)
+    s.flak = read_n(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let is = read_n(bytes, mut at)
+        let x = read_exact(bytes, mut at)
+        s.relics.push(Relic { what: is % 16, x, y: read_exact(bytes, mut at), is_shut: is / 16 == 1 })
+    }
+    for _i in 0..read_n(bytes, mut at) {
+        let x = ship.x + read_part(bytes, mut at, NEAR_SHIP)
+        let y = ship.y + read_part(bytes, mut at, NEAR_SHIP)
+        s.trails.push(Ember { x, y, left: read_n(bytes, mut at) })
+    }
+}
+
+/// The page also gets where they are in space, for the map.
+priv fn put_relics(mut out: std.bytes.Bytes, s: Space, f: Frame) {
+    put_n(mut out, s.relic)
+    put_flag(mut out, s.is_sawing(f.ship) && s.over == 0)
+    put_n(mut out, s.relics.len())
+    for one in s.relics {
+        put_n(mut out, one.what)
+        put_flying(mut out, f, one.x, one.y, 0.0, 0.0)
+        put(mut out, one.x)
+        put(mut out, one.y)
+        put_flag(mut out, one.is_shut)
+    }
+    put_n(mut out, s.trails.len())
+    for one in s.trails {
+        put_flying(mut out, f, one.x, one.y, 0.0, 0.0)
+        put(mut out, (one.left.to_f64() * MOMENT + f.early) / (EMBER_LASTS.to_f64() * MOMENT))
+    }
+}

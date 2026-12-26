@@ -273,8 +273,8 @@ pub fn Space.work_bench(mut s: Space) {
     s.guns[(pick - 1) / 4].mount(make_of((pick - 1) % 4))
 }
 
-/// How much all our guns do, in percent: more with each level of the ship, and twice as much with a power-up.
-pub fn Space.gun_strength(s: Space) -> u64 { (100 + LEVEL_DAMAGE * s.fit.level) * (if s.fit.hot > 0 { HOTTER } else { 1 }) }
+/// How much all our guns do, in percent: more with each level of the ship, and twice as much with a power-up, or in the storm with the storm glass.
+pub fn Space.gun_strength(s: Space) -> u64 { (100 + LEVEL_DAMAGE * s.fit.level) * (if s.fit.hot > 0 { HOTTER } else { 1 }) * s.glass() }
 
 /// The end of a gun's barrel, counted from our corner.
 priv fn muzzle(k: u64, aim: f64) -> Spot { Spot { x: PIVOTS[k].x + aim.cos() * BARREL, y: PIVOTS[k].y + aim.sin() * BARREL } }

@@ -23,5 +23,6 @@ pub fn depth_in_storm(x: f64, y: f64, time: u64) -> f64 { (x * x + y * y).sqrt()
 /// What the storm does to us.
 pub fn Space.weather(mut s: Space, ship: Body) {
     let deep = depth_in_storm(ship.x, ship.y, s.time)
-    if deep > 0.0 { s.harm(TEARS + (deep / DEEPER).to_u64()) }
+    // Storm glass keeps every other moment of it out.
+    if deep > 0.0 && s.time % s.glass() == 0 { s.harm(TEARS + (deep / DEEPER).to_u64()) }
 }

@@ -15,6 +15,7 @@ import { readCrates } from "./crates.js";
 import { readFires } from "./fire.js";
 import { readGuns, readShells } from "./guns.js";
 import { readHoles } from "./hole.js";
+import { readRelics } from "./relics.js";
 import { readScrap } from "./scrap.js";
 import { readSwarm } from "./swarm.js";
 
@@ -119,7 +120,7 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, lifts, boosts, bosses, places, fires, made, opened, vote, waves, trail, score }`. `over` counts the moments since the end, `still` is for how many more
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, lifts, boosts, bosses, places, fires, made, opened, vote, waves, trail, relic, isSawing, relics, trails, score }`. `over` counts the moments since the end, `still` is for how many more
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. `trail` is where the radar has been. The rest is in the files that read it. */
   space = null;
 
@@ -141,6 +142,7 @@ class Room {
       ...readCrates(next),
       vote: readVote(next), waves: next(),
       trail: Array.from({ length: next() }, () => ({ x: next(), y: next() })),
+      ...readRelics(next),
       score: { kills: next(), bosses: next(), lost: next() },
     };
     while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next(), load: next() });

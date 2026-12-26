@@ -20,7 +20,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 |---|---|---|
 | Warm | `#ff4a26`, to `#ffe2b8` when it is hottest | Heat: reactors, engine flames, hot barrels, fire, the bellies of animals that have fed |
 | Pale | `#bfe9ff`, `#7fc0ff` | What looks: visors, screens, a sentinel's eye, an animal's eyes |
-| Violet | `#a84aff`, to `#ffffff` at its edge | The storm, and nothing else |
+| Violet | `#a84aff`, to `#ffffff` at its edge | The storm, and the one relic that has caught some of it |
 | Window | `#ffd9a0` | Tiny windows, in short rows. They say how large a ship is. Only where there are people |
 
 - **More heat is whiter, never larger.** Dull red, then ember, then nearly white. The same for a gun and a fire.

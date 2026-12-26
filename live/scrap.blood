@@ -91,6 +91,7 @@ pub fn Space.gather(mut s: Space, ship: Body) {
     s.scraps.retain { one => one.left > 0 }
     if got == 0 { return }
     s.score.scrap += got
+    s.load_flak(got)
     let before = s.fit.level
     s.fit.level = level_of(s.score.scrap)
     s.mend((s.fit.level - before) * LEVEL_HULL)

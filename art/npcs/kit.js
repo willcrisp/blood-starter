@@ -160,6 +160,9 @@ export async function start({ width, height, samples }) {
   organic('tooth', '#d8ccb6', '#7d6d58', { rough: 0.35, scale: 2, crack: 0.05 });
   organic('rock', '#575350', '#211e20', { rough: 0.95, scale: 0.8, crack: 0.1 });
   organic('belly', '#5a2430', '#20101a', { rough: 0.25, scale: 1.6, crack: 0, glow: '#ff4a26' });
+  // For the relics: foam, polished steel, and a bit of the storm
+  organic('foam', '#eef4f8', '#a9bccb', { rough: 0.6, scale: 2.4, crack: 0.03 }); armor('mirror', '#c9d3dc', { seams: 0.25, rough: 0.16, metal: 0.95, vary: 0.12 });
+  organic('storm', '#3a1466', '#12071c', { rough: 0.08, scale: 1.7, crack: 0, glow: '#a84aff' });
   C.scene.cycles.samples = samples;
 }
 /** Shell, flesh and stone: two tones in clouds, pits and fine cracks. */

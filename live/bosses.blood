@@ -302,6 +302,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             b.burns += 1
             if b.burns >= BURNS {
                 crates += b.crates
+                if !b.is_timed { s.leave_relic(b.x, b.y) }
                 s.scatter(b.x, b.y, if b.is_timed { 60 } else { 30 })
                 s.score.beat(b.is_timed, b.seen)
                 s.feast()

@@ -1,7 +1,7 @@
 /// The whole game in one place: `Space`, which is everything there is in a run, and `step`, which moves all of it on by one moment.
 ///
 /// What each part does is in a file of its own: `space.blood` for what moves on board and how the ship flies, `ship.blood` for its rooms, `storm.blood`, `health.blood`, `guns.blood`, `cannon.blood`, `shells.blood`, `swarm.blood`, `scrap.blood`, `boosts.blood`, `bosses.blood`,
-/// `fire.blood`, `crates.blood`, `fit.blood`, `radar.blood` and `score.blood`. `docs/survival.md` says how they fit together.
+/// `fire.blood`, `crates.blood`, `fit.blood`, `relics.blood`, `radar.blood` and `score.blood`. `docs/survival.md` says how they fit together.
 ///
 /// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here, nor in anything that it calls.
 namespace live
@@ -49,6 +49,11 @@ pub struct Space {
     /// Where the radar has been, and which places it has found, a bit for each (`live/radar.blood`).
     pub trail: Vec<Spot> = []
     pub known: u64 = 0
+    /// The relic that our ship has, or 0, those that lie in space, the flames that its engines left, and the scrap that waits to be shot (`relics.blood`).
+    pub relic: u64 = 0
+    pub relics: Vec<Relic> = []
+    pub trails: Vec<Ember> = []
+    pub flak: u64 = 0
 }
 
 /// Something that rests at a place on board, or a ship.
@@ -57,7 +62,7 @@ pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 
 pub fn Space.new(seed: u64) -> Space {
     let s = Space {
         seed, time: 0, over: 0, still: 0, bodies: [resting(SHIP, 0.0, 0.0)], hull: HULL, fit: Fit.new(), score: Score.new(), guns: [], cannon: Cannon.new(), shells: [], shots: 0, sparks: []
-        swarm: [], bred: 0, scraps: [], scrapped: 0, boosts: [], bosses: [], brought: 0, fires: [], made: 0, opened: 0, vote: Vote.new(), waves: 0, trail: [], known: 0
+        swarm: [], bred: 0, scraps: [], scrapped: 0, boosts: [], bosses: [], brought: 0, fires: [], made: 0, opened: 0, vote: Vote.new(), waves: 0, trail: [], known: 0, relic: 0, relics: [], trails: [], flak: 0
     }
     for i in 0..CANS { s.bodies.push(resting(CAN + i, RACK[i].x, RACK[i].y)) }
     for k in 0..GUNNERS.len() { s.guns.push(Gun.new(outward(k))) }
@@ -104,6 +109,7 @@ pub fn step(mut s: Space) {
         s.repair()
         s.keep_fit()
         s.afterburn(ship)
+        s.use_relic(ship)
     }
     s.move_swarm(ship)
     s.move_shells(ship)

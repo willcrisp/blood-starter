@@ -132,7 +132,7 @@ pub fn Space.upgrade(mut s: Space, upgrade: u64, more: u64) {
 /// All of it that goes on by itself: the shields charge, one shell after another, the hull heals, and the afterburner cools down.
 pub fn Space.keep_fit(mut s: Space) {
     s.fit.dash -= std.num.min(s.fit.dash, 1)
-    if s.fit.up < s.fit.steps[SHIELD] {
+    if s.fit.up < s.most_shields() {
         s.fit.charge += CHARGES + CHARGES_MORE * s.fit.steps[RECHARGE]
         if s.fit.charge >= CHARGE {
             s.fit.charge = 0
