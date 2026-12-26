@@ -171,6 +171,7 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `.ships` | The two ships in the lobby, from above and as large as they are next to each other. The one that flies has an edge in bone, and the one that isn't there yet lies in the dark and says so |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
 | `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
+| `.talents` in `web/talents.js` | The talent trees: a plate for each branch, with what it is about at its top, and five tiers on one wire. The small capstone is a diamond, the capstone the largest. What is picked glows, as if the points ran down the wire as heat, a bright edge is what can be picked next, and what the points don't reach is dim |
 | `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. The lobby's button for it has the points to beat |
 | `--stars` | A few stars, as a background |
 
