@@ -111,7 +111,7 @@ pub fn Fit.driven(f: Fit) -> f64 { f.drive.to_f64() / 100.0 }
 pub fn Fit.engines(f: Fit) -> f64 { THRUST * (1.0 + 0.2 * f.part(PUSH_AHEAD)) }
 priv fn Fit.rush(f: Fit) -> f64 { (if f.fast > 0 { FASTER } else { 1.0 }) * (if f.pilot[ENGINES] >= HOT_ENGINES { 1.25 } else { 1.0 }) }
 /// The jets that turn it feel only half of what power does, but without any there is nothing.
-pub fn Fit.turn(f: Fit) -> f64 { (TURNING + 0.13 * f.part(TURNS) + (if f.pilot[ENGINES] >= NIMBLE { 0.15 } else { 0.0 })) * (if f.drive == 0 { 0.0 } else { 0.5 + f.driven() / 2.0 }) }
+pub fn Fit.turn(f: Fit) -> f64 { (TURNING + 0.14 * f.part(TURNS) + (if f.pilot[ENGINES] >= NIMBLE { 0.15 } else { 0.0 })) * (if f.drive == 0 { 0.0 } else { 0.5 + f.driven() / 2.0 }) }
 pub fn Fit.swing(f: Fit) -> f64 { SWING + 0.3 * f.part(TURNS) + (if f.pilot[ENGINES] >= NIMBLE { 0.4 } else { 0.0 }) }
 pub fn Fit.braking(f: Fit) -> f64 { f.thrust() * f.grip() }
 priv fn Fit.grip(f: Fit) -> f64 { if f.pilot[ENGINES] >= HARD_BRAKES { 2.0 } else { 1.0 } }

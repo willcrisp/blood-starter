@@ -48,7 +48,7 @@ const BOSS = 1.25;
 /** And our ship is so much of the screen further down then, away from the bars at the top. */
 const BELOW = 0.05;
 /** At least so many pixels for one unit on foot, at a gun and at the helm. On a phone that is more than fits, and the ship's ends can be off the screen. */
-const LEAST = 12, LEAST_FIGHT = 2.6, LEAST_HELM = 1.3;
+const LEAST = 12, LEAST_FIGHT = 2.6, LEAST_HELM = 1;
 /** How far, in radians, a gun at the side still has to turn when it begins to slow down, so that it comes to rest where the mouse is. If it turns faster, it needs more: `TURN` in live/guns.blood. */
 const EASY = 0.2;
 /** With keys, a gun begins at this part of its speed, and is at all of it after so long, in milliseconds: a tap is for a little. */
@@ -724,9 +724,9 @@ export function hold(main, room, { leave }) {
     c.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2);
     c.rotate(view.lean - heading);
     // The faster, the longer their trails, or one wouldn't see how fast it is.
-    const wrap = (x, long) => ((x % long) + long) % long, trail = 0.03 + Math.min(Math.hypot(ship.vx, ship.vy), 150) * 0.0008;
+    const wrap = (x, long) => ((x % long) + long) % long, trail = 0.03 + Math.min(Math.hypot(ship.vx, ship.vy), 150) * 0.0012;
     for (const { x, y, depth } of STARS) {
-      const size = depth * 2.4 * ratio, longX = ship.vx * depth * unit * trail, longY = ship.vy * depth * unit * trail;
+      const size = Math.max(0.9, depth * 2.4) * ratio, longX = ship.vx * depth * unit * trail, longY = ship.vy * depth * unit * trail;
       const sx = wrap(x * long - (sky.x - asideX) * depth, long) - long / 2, sy = wrap(y * long - (sky.y - asideY) * depth, long) - long / 2;
       c.strokeStyle = depth > 0.45 ? "#eadccb" : "#8a5a5e";
       c.lineWidth = size;
@@ -927,9 +927,9 @@ export function hold(main, room, { leave }) {
   };
 }
 
-/** Always the same stars, at places from 0 to 1. The deeper, the nearer they are. */
+/** Always the same stars, at places from 0 to 1. The deeper, the nearer they are. Most are far away and dim. The few near ones race past, and say how fast the ship is and which way it goes. */
 const STARS = (() => {
   let seed = 7;
   const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  return Array.from({ length: 230 }, () => ({ x: dice(), y: dice(), depth: 0.12 + dice() ** 3 * 0.6 }));
+  return Array.from({ length: 560 }, () => ({ x: dice(), y: dice(), depth: 0.1 + dice() ** 3 * 0.85 }));
 })();

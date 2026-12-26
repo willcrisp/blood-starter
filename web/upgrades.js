@@ -6,7 +6,7 @@ export const AFTERBURNER = 3, SHIELD = 4;
 
 /** `line` gets how many steps the card is worth. `rank` is 0 for what makes a number larger, 1 for what is new, and 2 for full power. */
 const UPGRADES = [
-  { name: "Sharper turns", line: (n) => `The ship turns ${20 * n}% faster`, rank: 0, sign: "M5 19V12a6 6 0 0 1 6-6h8M15 2l4 4-4 4" },
+  { name: "Sharper turns", line: (n) => `The ship turns ${15 * n}% faster`, rank: 0, sign: "M5 19V12a6 6 0 0 1 6-6h8M15 2l4 4-4 4" },
   { name: "Stronger engines", line: (n) => `+${20 * n}% push and brakes`, rank: 0, sign: "M20 6h-7l-3 6 3 6h7zM10 9l-7 3 7 3" },
   { name: "Scrap magnet", line: (n) => `Pulls in scrap from ${40 * n}% further away`, rank: 0, sign: "M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4zM5 8h4M15 8h4" },
   { name: "Afterburner", line: () => "At the helm, click to dash and burn what is behind", rank: 2, sign: "M21 5l-9 7 9 7M14 5l-9 7 9 7M8 9l-6 3 6 3" },
