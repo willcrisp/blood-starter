@@ -71,6 +71,8 @@ full speed takes a third of a second and a bit over a meter for real. More grip 
 **A ship without a top speed** (`fly`): the engines give it the same push for as long as they burn, and nothing else ever changes its speed. While they or the brakes burn, small ones at the sides bring its way round to where the bow points, so that turning
 is easy for whoever has never flown one. With hands off, it turns freely and flies on as it did, so one can turn around and burn to stop. Whoever steers sees the way it really flies as marks at the edge, when that is not where the bow points. `Sight` sends its speed exactly, and that of the swarm counted from it, so that both can be as high as they like.
 
+**The autobrake** (`Helm.is_auto`, X at the helm): while it is on and nobody pushes the ship ahead or back, it loses speed as fast as with the brakes, whichever way it flies, in a straight line to rest. Turning alone doesn't stop that. It waits for the afterburner and for a sidestep. It belongs to the ship, so it also works with nobody at the helm.
+
 **A ship that people walk around in**: places on board count from the ship's corner, so when it flies, nobody's place changes. What they feel is that they get faster the other way, by as much as the ship does (`fly`), and
 feet make up for it. Extinguishers and crates share the ship's speed and turn, so flying never moves them. For real they would slide aft, but then nothing stays where somebody put it. Only a hit, the kick of a gun or a person moves them. The ship is a body like the others, so it gets the same prediction and smoothing, but is sent exactly, as it can be anywhere.
 

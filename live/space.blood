@@ -369,7 +369,7 @@ priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
 }
 
 /// Flies the ship for `seconds`. Who steers turns it with the push to the side, and makes it faster or slower with the one up or down. It keeps its speed and its way, as there is
-/// nothing in space to brake it, and never stops getting faster while the engines burn. People feel that, also when it starts or stops turning, and their feet hold against it. Extinguishers and crates share all of it, so they stay where somebody left them.
+/// nothing in space to brake it but the autobrake, if that is on, and never stops getting faster while the engines burn. People feel that, also when it starts or stops turning, and their feet hold against it. Extinguishers and crates share all of it, so they stay where somebody left them.
 /// What a steady turn does is too little to matter.
 priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     let push = REST
@@ -396,6 +396,13 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
         if to.y > 0.0 { ahead = std.num.max(ahead, std.num.min(v.x, -ASTERN)) }
         let trim = std.num.min(to.y.abs() * 1.5, 1.0) * fit.sideways() * seconds
         let aside = v.y - std.num.clamp(v.y, -trim, trim)
+        // The autobrake takes away speed whichever way the ship flies, as hard as the brakes do, until it is at rest.
+        if fit.is_stopping {
+            let speed = (v.x * v.x + v.y * v.y).sqrt()
+            let rest = if speed > 0.0 { std.num.max(speed - fit.braking() * seconds, 0.0) / speed } else { 0.0 }
+            ahead = v.x * rest
+            aside = v.y * rest
+        }
         gain = Spot { x: ahead - v.x, y: aside - v.y }
         // Nobody could stand if they felt all of the afterburner.
         if fit.is_dashing() { ahead += DASH_THRUST * seconds }

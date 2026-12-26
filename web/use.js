@@ -23,10 +23,11 @@ export const SIGNS = {
   step: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M3 9v6M21 9v6",
   jump: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7.5a4.5 4.5 0 1 1-4.5 4.5M12 10.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8",
   whip: "M20 12a8 8 0 1 0-3 6.2M20 5v7h-7",
+  brake: "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8",
   leave: "M6 6l12 12M18 6 6 18",
 };
 /** What the button says, in one word. */
-export const WORDS = { steer: "Steer", gun: "Gun", cannon: "Cannon", bench: "Guns", power: "Power", shoot: "Shoot", take: "Take", drop: "Drop", repair: "Repair", spray: "Spray", reload: "Reload", throw: "Throw", dash: "Dash", step: "Aside", leave: "Leave" };
+export const WORDS = { steer: "Steer", gun: "Gun", cannon: "Cannon", bench: "Guns", power: "Power", shoot: "Shoot", take: "Take", drop: "Drop", repair: "Repair", spray: "Spray", reload: "Reload", throw: "Throw", dash: "Dash", step: "Aside", brake: "Brake", leave: "Leave" };
 
 /** So far the stick goes from its middle, in pixels, and less than this part of it counts as nothing. */
 const FAR = 52, STILL = 0.16;
@@ -59,8 +60,8 @@ function pad(name, onpress, onrelease = () => {}) {
   };
 }
 
-/** The stick and the buttons. `onuse` gets what the button said when it was pressed, `onleave` is for the small one above it, at a post or with an extinguisher in our hands, and `onreload` for the one next to it, which loads the cannon and throws the ship aside at the helm. */
-export function thumbs(main, { onuse, onleave, onreload }) {
+/** The stick and the buttons. `onuse` gets what the button said when it was pressed, `onleave` is for the small one above it, at a post or with an extinguisher in our hands, `onreload` for the one next to it, which loads the cannon and throws the ship aside at the helm, and `onbrake` for the autobrake. */
+export function thumbs(main, { onuse, onleave, onreload, onbrake }) {
   const knob = el("i", {}), base = el("div", { class: "stick", ariaHidden: "true" }, knob);
   let finger = null, from = [0, 0];
   const self = {
@@ -94,14 +95,17 @@ export function thumbs(main, { onuse, onleave, onreload }) {
       base.style.translate = knob.style.translate = "";
       base.classList.remove("held");
     },
-    /** What the buttons are for now: `use` and `isOff` for the large one, whether we are at a post, can put something down while the large one does something else, need the stick, can load, whether that is just right now, and whether the ship can be thrown aside, and not just yet. */
-    show({ use = null, isOff = false, isPost = false, canDrop = false, hasStick = true, canReload = false, isRight = false, canStep = false, isStepOff = false }) {
+    /** What the buttons are for now: `use` and `isOff` for the large one, whether we are at a post, can put something down while the large one does something else, need the stick, can load, whether that is just right now, whether the ship can be thrown aside, and not just yet, and whether there is an autobrake, and it is on. */
+    show({ use = null, isOff = false, isPost = false, canDrop = false, hasStick = true, canReload = false, isRight = false, canStep = false, isStepOff = false, canBrake = false, isAuto = false }) {
       main.classList.toggle("touch", self.isTouch);
       base.classList.toggle("gone", !hasStick);
       large.show(use, isOff);
       small.show(isPost ? "leave" : canDrop ? "drop" : null);
       again.show(canReload ? "reload" : canStep ? "step" : null, isStepOff);
       again.node.classList.toggle("now", isRight);
+      brake.show(canBrake ? "brake" : null);
+      brake.node.classList.toggle("on", isAuto);
+      brake.node.ariaPressed = String(isAuto);
     },
   };
   const large = pad("use", (kind) => {
@@ -110,6 +114,7 @@ export function thumbs(main, { onuse, onleave, onreload }) {
   }, () => (self.isDown = false));
   const small = pad("away", onleave);
   const again = pad("again", onreload);
-  main.append(base, again.node, small.node, large.node);
+  const brake = pad("brake", onbrake);
+  main.append(base, brake.node, again.node, small.node, large.node);
   return self;
 }

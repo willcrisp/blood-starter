@@ -337,3 +337,51 @@ test "with a thick bow, a mine takes half as much" {
     }
     assert lost[0] > 0 && lost[1] > 0 && lost[1] <= lost[0] / 2 + 1
 }
+
+priv fn drifts(mut s: Space, vx: f64, vy: f64) { for b in mut s.bodies { if b.id == SHIP { b.vx = vx; b.vy = vy } } }
+priv fn Space.ship_speed(s: Space) -> f64 {
+    let ship = s.find(SHIP)
+    (ship.vx * ship.vx + ship.vy * ship.vy).sqrt()
+}
+
+test "the autobrake stops the ship in a straight line, whichever way it flies, and only while nobody pushes" {
+    let s = piloted(0, 0, 0)
+    drifts(mut s, -12.0, 16.0)
+    goes_on_alone(mut s, 20)
+    assert (s.ship_speed() - 20.0).abs() < 0.001
+    helm_does(mut s, 15, 15, BRAKE_ON)
+    goes_on_alone(mut s, 20)
+    let ship = s.find(SHIP)
+    assert s.helm.is_auto && (s.ship_speed() - 10.0).abs() < 0.001 && (ship.vx * 16.0 + ship.vy * 12.0).abs() < 0.001
+    // Turning is no push, and whoever pushes gets faster as ever.
+    helm_does(mut s, 30, 15, 0)
+    goes_on_alone(mut s, 25)
+    assert s.ship_speed() == 0.0 && s.find(SHIP).angle > 0.5
+    helm_does(mut s, 15, 0, 0)
+    goes_on_alone(mut s, 40)
+    assert s.ship_speed() > 19.0
+    // Nobody has to stay at the wheel for it.
+    for b in mut s.bodies { if b.id == 1 { b.push = REST } }
+    goes_on_alone(mut s, 45)
+    assert s.ship_speed() == 0.0
+    helm_does(mut s, 15, 15, BRAKE_OFF)
+    goes_on_alone(mut s, 1)
+    drifts(mut s, 20.0, 0.0)
+    goes_on_alone(mut s, 20)
+    assert !s.helm.is_auto && (s.ship_speed() - 20.0).abs() < 0.001
+}
+
+test "a sidestep goes as far with the autobrake, and without power there is none" {
+    let s = piloted(1, 0, 0)
+    s.helm.is_auto = true
+    helm_does(mut s, 15, 15, STEP_RIGHT)
+    goes_on_alone(mut s, STEP + 1)
+    assert s.find(SHIP).y > 45.0 && s.find(SHIP).y < 53.0
+    let dark = piloted(0, 0, 0)
+    dark.helm.is_auto = true
+    dark.fit.drive = 0
+    dark.fit.is_stopping = true
+    drifts(mut dark, 20.0, 0.0)
+    fly(mut dark.bodies, dark.fit, MOMENT)
+    assert dark.ship_speed() == 20.0
+}

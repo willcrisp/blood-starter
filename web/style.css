@@ -312,11 +312,12 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .pad:not(.main) { color: var(--quiet); }
 .pad.gone { scale: .6; opacity: 0; pointer-events: none; }
 .pad:active:not(:disabled) { translate: 0; scale: .93; }
-.pad:is(.away, .again) { --fill: var(--plate); right: 37px; bottom: 176px; width: 74px; height: 74px; color: var(--ink); background: var(--edge); font-size: 13px; }
-.pad:is(.away, .again) svg { width: 24px; }
+.pad:is(.away, .again, .brake) { --fill: var(--plate); right: 37px; bottom: 176px; width: 74px; height: 74px; color: var(--ink); background: var(--edge); font-size: 13px; }
+.pad:is(.away, .again, .brake) svg { width: 24px; }
 .pad.again { right: 138px; bottom: 73px; }
+.pad.brake { right: 138px; bottom: 176px; }
 /* On its side, there is no room above it */
-@media (max-height: 480px) { .pad { bottom: 40px; } .pad.away { right: 138px; bottom: 40px; } .pad.away:has(+ .use.gone) { right: 14px; } .pad.again { right: 224px; bottom: 40px; } .stick { translate: 92px calc(100dvh - 104px); } }
+@media (max-height: 480px) { .pad { bottom: 40px; } .pad.away { right: 138px; bottom: 40px; } .pad.away:has(+ .use.gone) { right: 14px; } .pad.again { right: 224px; bottom: 40px; } .pad.brake { right: 224px; bottom: 126px; } .stick { translate: 92px calc(100dvh - 104px); } }
 
 /* At the top, for everyone: the time, what the ship still takes, and who is after us */
 .top { position: absolute; top: 8px; left: 50%; translate: -50%; display: grid; gap: 5px; width: min(440px, 100vw - 190px); pointer-events: none; }
@@ -440,7 +441,7 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .touch .console { top: 160px; bottom: auto; }
 @media (max-width: 480px) { .powers li { gap: 3px; } .powers svg { width: 14px; height: 14px; } .powers .bars { gap: 1px; } .powers .bars i { width: 5px; } .console { padding: 10px; } .console .system { grid-template-columns: 20px 1fr 38px auto 38px 44px; gap: 6px; } .console h3 { font-size: 14px; } .console .bars i { width: 9px; } }
 .touch .bench { top: 124px; bottom: auto; }
-.pad.again.now { background: var(--hottest); --fill: var(--hot); color: #140503; }
+.pad:is(.again.now, .brake.on) { background: var(--hottest); --fill: var(--hot); color: #140503; }
 @media (max-width: 480px), (max-height: 480px) { .bench { gap: 4px; padding: 8px 10px; } .bench .makes { gap: 5px; margin: 2px 0; } .bench button { padding: 3px 2px 6px; font-size: 13px; } .bench .picture { width: min(100%, 84px); } .bench .path { gap: 2px; } .bench .path i { width: 6px; } .bench p { font-size: 12px; } }
 
 main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }

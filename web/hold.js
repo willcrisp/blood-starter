@@ -12,7 +12,7 @@ import { damage } from "./damage.js";
 import { ending, prepare, verdict } from "./ending.js";
 import { fires, isBlaze, isBurning } from "./fire.js";
 import { BLAST, COLLAPSE, BEAM, HEARS as LOUD, RAIL, RELOAD, armory, canReload, isRight, landingOf } from "./guns.js";
-import { calmAt, canJump, hasJump, helm, pickOfStep, pushOfJump } from "./helm.js";
+import { calmAt, canJump, hasJump, helm, pickOfBrake, pickOfStep, pushOfJump } from "./helm.js";
 import { holes } from "./hole.js";
 import { el } from "./kit.js";
 import { map as chart } from "./map.js";
@@ -64,9 +64,9 @@ const WAIT = 300;
 const SAID = 220;
 
 export function hold(main, room, { leave }) {
-  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. At the helm, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. At the helm, X turns the autobrake on and off, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. It fills up in the rack" };
+  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. It fills up in the rack" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   const mapButton = el("button", { class: "map", ariaPressed: "false", onclick: () => openMap() }, "Map");
@@ -123,6 +123,7 @@ export function hold(main, room, { leave }) {
     },
     onleave: () => (job || (!can && !me?.load) ? (job = null) : use("drop")),
     onreload: () => (myGun === CANNON ? reload() : sidestep()),
+    onbrake: brake,
   });
   /** At the cannon, each press is one shot, however short it is, and also when the last one was only just now: it shoots until so many are left. `isTrigger` is whether the button of a phone was pressed as the trigger, and not to get there. */
   let shootTo = null, isTrigger = false;
@@ -153,6 +154,10 @@ export function hold(main, room, { leave }) {
     wasLeft = turns ? turns < 0 : !thumb.isTouch && mouse ? mouse[1] < middle : !wasLeft;
     toDo.delete("step");
     say(pickOfStep(wasLeft));
+  }
+  /** Turns the autobrake on or off. With it, the ship comes to rest whenever nobody pushes it ahead or back. */
+  function brake() {
+    if (isSteering() && room.space) say(pickOfBrake(!room.space.helm.isAuto));
   }
   /** Where the wormhole would go now: on the map, for whoever steers and can open one. */
   function target() {
@@ -287,6 +292,7 @@ export function hold(main, room, { leave }) {
     } else if (deal.isOpen && /^(Digit|Numpad)[1-3]$/.test(event.code)) deal.pick(Number(event.code.at(-1)));
     else if (event.code === "KeyM") event.repeat || openMap();
     else if (event.code === "KeyR" && myGun === CANNON) reload();
+    else if (event.code === "KeyX" && isSteering()) event.repeat || brake();
     // Everywhere else it does nothing, and must not press a button of the page either.
     else if (event.code === "Space") event.repeat || (switches.isOpen ? switches.overcharge() : sidestep());
     else return;
@@ -493,6 +499,7 @@ export function hold(main, room, { leave }) {
     }
     if (isDashing(space.fit) && !isDashing(old.fit)) play(boom, 0.5);
     if (space.helm.step > old.helm.step) play(jet, 0.9);
+    if (space.helm.isAuto !== old.helm.isAuto) play(tick, ...from(SEAT, HEARS.engine));
     if (space.helm.opens > 0 && !old.helm.opens) play(opens, 0.8);
     if (!space.helm.opens && old.helm.opens > 0) play(wave, 0.9);
     // Whichever is lost goes up in flames.
@@ -690,7 +697,7 @@ export function hold(main, room, { leave }) {
     else offer = it ? { kind: "take", at: it } : null;
     const { canDash } = space.helm, isPilot = post === "steer" && job !== null;
     const canSpray = Boolean(can) && isGripped && !job && offer?.kind === "drop";
-    thumb.show({ use: deal.isOpen ? null : canSpray ? "spray" : me.load ? "throw" : post === "steer" && job && canDash ? "dash" : myGun && job ? "shoot" : post || job ? null : offer?.kind, isOff: (canSpray && !can.breath) || (canDash && post === "steer" && space.fit.dash > 0), isPost: Boolean(job), canDrop: (Boolean(can) && isGripped && !job) || me.load > 0, hasStick: !space.over, canReload: myGun === CANNON && canReload(space.cannon), isRight: myGun === CANNON && isRight(space.cannon), canStep: isPilot && space.helm.thrusters > 0, isStepOff: !space.helm.steps });
+    thumb.show({ use: deal.isOpen ? null : canSpray ? "spray" : me.load ? "throw" : post === "steer" && job && canDash ? "dash" : myGun && job ? "shoot" : post || job ? null : offer?.kind, isOff: (canSpray && !can.breath) || (canDash && post === "steer" && space.fit.dash > 0), isPost: Boolean(job), canDrop: (Boolean(can) && isGripped && !job) || me.load > 0, hasStick: !space.over, canReload: myGun === CANNON && canReload(space.cannon), isRight: myGun === CANNON && isRight(space.cannon), canStep: isPilot && space.helm.thrusters > 0, isStepOff: !space.helm.steps, canBrake: isPilot, isAuto: space.helm.isAuto });
     const gun = space.guns[GUNS.indexOf(myGun)];
     if (isMoving) toDo.delete("run");
     if (lastPost && !post) toDo.delete(lastPost);
@@ -803,7 +810,7 @@ export function hold(main, room, { leave }) {
     const charging = arms.barrels.map(({ charge }, i) => [charge, ...from(GUNS[i], LOUD.charge)]).filter(([part]) => part > 0).sort((a, b) => b[1] - a[1])[0];
     const gap = gapTo(space.storm, ship), { burns, heat } = deck;
     // Through the steel, the engines are heard all over the ship, louder and clearer near the stern. Whoever steers hears them as from outside. The third number is how clear, in cents.
-    const close = Math.max(me && near(me, SEAT) && me.work ? 0.7 : 0, 1 - Math.max(0, me?.x ?? 0) / WIDE), much = Math.max(burns.ahead, burns.brakes * 0.5, (burns.left + burns.right) * 0.3);
+    const close = Math.max(me && near(me, SEAT) && me.work ? 0.7 : 0, 1 - Math.max(0, me?.x ?? 0) / WIDE), much = Math.max(burns.ahead, burns.brakes * 0.5, (burns.left + burns.right + burns.up + burns.down) * 0.3);
     keep({
       hum: [me ? heat * (0.5 + 0.5 * nearestOf(REACTORS, 60)[0]) : 0],
       roar: [Math.min(1, Math.max(0, 1 - gap / HEARS.storm)) ** 1.5, Math.cos(Math.atan2(ship.y, ship.x) - space.heading) * 0.7],
