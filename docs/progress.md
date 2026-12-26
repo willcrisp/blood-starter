@@ -83,3 +83,19 @@ It counts while they are at the helm. The numbers are at the top of `live/helm.b
 - **The first crate at the workstation** always offers the make that a gunner on board has gone deepest into (`Space.is_wanted`).
 - **An engineer's** count at the cannon, at the repair station, and with an extinguisher in hand. Living hull, Last weld and Fireproof work wherever they are on board.
 - What had to be remembered is in the gun (`over`, `is_ready`, `strikes`), in the cannon (`window`), and in `Space.weld`.
+
+## How hard it is
+
+Whole runs of scripted crews of three, played as fast as the computer can. They steer and aim well, use no sidestep and no wormhole, and people will do worse. The build with 8 points each was Engines and Wormhole, Lightning and Gatling, Repair and Fire crew.
+
+| Map | Talent points each | Won |
+|---|---|---|
+| 1 | 0 | 16 of 36 |
+| 1 | 3 | 16 of 20 |
+| 1 | 8 | 20 of 20 |
+| 2 | 4 | 21 of 32 |
+| 3 | 6 | 8 of 12 |
+| 4 | 8 | 9 of 12 |
+| 5 | 8 | 5 of 16 |
+
+The branches haven't been measured against each other.

@@ -68,6 +68,8 @@ test "everyone gets the points of a run, once, and a win opens the next map" {
         let _ = r.enter("Ann", "a", ANN, veteran(.Pilot, 0, 2))
         let _ = r.enter("Ann", "tab", ANN, veteran(.Pilot, 0, 2))
         r.start()
+        // The server was replaced, and doesn't know yet what she picked.
+        r.know(ANN, Stoker.new())
         r.space.time = 1000
         // Bob comes in the middle.
         let _ = r.enter("Bob", "b", "bobbobbobbobbobbobbobbob", Stoker.new())
@@ -81,7 +83,7 @@ test "everyone gets the points of a run, once, and a win opens the next map" {
         assert points > 0 && r.earned.len() == 2
         let ann = r.earned[0].stoker.clone()
         let bob = r.earned[1].stoker.clone()
-        assert ann.career(.Pilot).xp == tally.points && ann.maps == (if is_won { 3 } else { 2 }) && r.stoker_of(2) == .Some(ann.clone())
+        assert ann.career(.Pilot).xp == tally.points && ann.role == .Pilot && ann.maps == (if is_won { 3 } else { 1 }) && r.stoker_of(2) == .Some(ann.clone())
         assert bob.career(.Gunner).xp > tally.points * 49 / 100 && bob.career(.Gunner).xp < tally.points * 51 / 100 && bob.maps == (if is_won { 3 } else { 1 })
         assert r.people[0].maps == ann.maps && !r.people[0].is_ready
     }

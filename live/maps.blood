@@ -11,16 +11,17 @@ pub const MAPS: u64 = 5
 @derive(Copy)
 pub struct Twist { pub tough: u64, pub many: u64, pub bosses: u64, pub hurts: u64, pub calm: f64 }
 
+/// Measured with scripted crews of three (`docs/progress.md`): the later ones are for crews that have talents.
 pub fn twist_of(map: u64) -> Twist {
     match map {
         // The minefield: mines from the start, and many of them
         2 => Twist { tough: 110, many: 100, bosses: 115, hurts: 110, calm: CALM }
         // Raider country: skiffs, and shieldbacks in front of them
-        3 => Twist { tough: 118, many: 100, bosses: 130, hurts: 118, calm: CALM }
+        3 => Twist { tough: 145, many: 110, bosses: 180, hurts: 135, calm: CALM }
         // The narrows: little room between the storm and whoever is after us
-        4 => Twist { tough: 135, many: 110, bosses: 145, hurts: 130, calm: 960.0 }
+        4 => Twist { tough: 200, many: 125, bosses: 260, hurts: 165, calm: 960.0 }
         // Feeding time: all of the Hungry at once
-        5 => Twist { tough: 150, many: 130, bosses: 165, hurts: 145, calm: CALM }
+        5 => Twist { tough: 225, many: 135, bosses: 300, hurts: 170, calm: CALM }
         _ => Twist { tough: 100, many: 100, bosses: 100, hurts: 100, calm: CALM }
     }
 }

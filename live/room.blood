@@ -424,6 +424,8 @@ priv fn Room.reward(mut r: Room, points: u64, is_won: bool) {
         if key != "" && r.earned.any({ one => one.key == key }) { continue }
         let role = r.guests[i].stoker.role
         for one in r.space.mates { if one.id == r.guests[i].id { role = one.role } }
+        // They keep the role. The server may have forgotten it, as it has no file of a stoker before the first XP.
+        r.guests[i].stoker.role = role
         r.guests[i].stoker.earn(role, points * (time - std.num.min(r.guests[i].since, time)) / time, r.space.map, is_won)
         if key == "" { continue }
         let stoker = r.guests[i].stoker.clone()
