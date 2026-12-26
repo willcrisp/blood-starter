@@ -467,3 +467,5 @@ h3 + .talent::before { top: -6px; }
 }
 /* Tall enough to let them breathe */
 @media (min-width: 901px) and (min-height: 780px) { .branches { gap: 14px; } .talent { min-height: 80px; } .small-capstone { min-height: 92px; } .capstone { min-height: 104px; } .talent::before { top: -40px; } }
+/* The speaker is in the corner above */
+main:has(.talents) { padding-top: 66px; }
