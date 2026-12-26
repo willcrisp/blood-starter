@@ -5,16 +5,17 @@ namespace live
 @derive(bind.Pack, Eq, Show, std.Json)
 pub struct Line { pub name: str, pub color: u8, pub kills: u64, pub crates: u64, pub mended: u64, pub doused: u64 }
 
+/// `points` is what the run is worth: `plain` ones for its kills, and if it was won, `times` as many, in tenths. A lost run also has the `times` that it would have got.
 /// `place` is where the run is among the best ones, from 1, or 0 if it isn't.
 @derive(bind.Pack, Eq, Show, std.Json)
 pub struct Tally {
-    pub is_won: bool, pub seconds: u64, pub points: u64, pub kills: u64, pub bosses: u64, pub scrap: u64, pub place: u64
+    pub is_won: bool, pub seconds: u64, pub points: u64, pub plain: u64, pub times: u64, pub kills: u64, pub bosses: u64, pub scrap: u64, pub place: u64
     pub lines: Vec<Line>
 }
 
-/// One of the best runs. `at` is when it ended, in seconds since 1970.
+/// One of the best runs. `at` is when it ended, in seconds since 1970. `times` is 0 for one from before there was a multiplier.
 @derive(std.Json)
-pub struct Best { pub points: u64, pub seconds: u64, pub is_won: bool, pub kills: u64, pub bosses: u64, pub scrap: u64, pub crew: Vec<str>, pub at: u64 }
+pub struct Best { pub points: u64, pub times: u64 = 0, pub seconds: u64, pub is_won: bool, pub kills: u64, pub bosses: u64, pub scrap: u64, pub crew: Vec<str>, pub at: u64 }
 
 /// The best one first.
 @derive(std.Json)
@@ -33,16 +34,28 @@ pub fn Board.add(mut b: Board, t: Tally, at: u64) -> u64 {
     if place > RUNS { return 0 }
     let crew: Vec<str> = []
     for one in t.lines { crew.push(one.name.clone()) }
-    b.runs.push(Best { points: t.points, seconds: t.seconds, is_won: t.is_won, kills: t.kills, bosses: t.bosses, scrap: t.scrap, crew: move crew, at })
-    b.runs.sort_by({ x, y => if x.points > y.points { .Less } else if x.points < y.points { .Greater } else { .Equal } })
+    b.runs.push(Best { points: t.points, times: t.times, seconds: t.seconds, is_won: t.is_won, kills: t.kills, bosses: t.bosses, scrap: t.scrap, crew: move crew, at })
+    b.sort()
     while b.runs.len() > RUNS { let _ = b.runs.pop() ?? break }
     place
 }
+
+priv fn Board.sort(mut b: Board) { b.runs.sort_by({ x, y => if x.points > y.points { .Less } else if x.points < y.points { .Greater } else { .Equal } }) }
 
 pub fn Board.text(b: Board) -> str { std.json.encode(b) }
 
 /// Reads what `Board.text` wrote, or nothing if it makes no sense.
 pub fn read_board(text: str) -> Option<Board> {
     let read: Result<Board, std.json.Bad> = try std.json.decode<Board>(text)
-    (move read).ok()
+    let .Ok(board) = move read else { return .None }
+    // Points were counted differently once. Those runs get what they would be worth now, as if all five that come at their time were beaten in a run that was won.
+    for one in mut board.runs {
+        if one.times > 0 { continue }
+        let timed = std.num.min(one.bosses, COMING.len())
+        let score = Score { kills: one.kills, bosses: one.bosses, lost: 0, extra: timed * TIMED_EXTRA + (one.bosses - timed) * GUARD_EXTRA }
+        one.times = score.times()
+        one.points = score.worth(one.is_won)
+    }
+    board.sort()
+    .Some(move board)
 }
