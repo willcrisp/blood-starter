@@ -21,6 +21,7 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | Shells and hits | `live/shells.blood` | `web/guns.js` | `Space.throw`, `Space.throw_at`, `Space.land`, and `Space.fire` for one that can do more |
 | Swarm | `live/swarm.blood` | `web/swarm.js` | `traits_of` has what each kind is like, `COMES_AT` when it joins, and `wanted_at` how many there are. A new `Breed` also needs a row in `number_of_breed`, `breed_of`, and `BREEDS` on the page. All damage to them goes through `Space.hurt`, or `Space.hurt_through` for what armor doesn't stop. What they do when they die is in `Space.sweep_swarm`. `Space.hatch` lets some out anywhere |
 | Scrap and levels | `live/scrap.blood` | `web/scrap.js` | `Space.leave_scrap` and `Space.scatter` leave some in space, `Space.gather` takes it in. Each full bar is a level for the whole ship: `Space.gun_strength`, by which every gun multiplies its damage, and `Fit.most_hull` |
+| Power-ups | `live/boosts.blood` | `web/boosts.js` | One floats up every 32 seconds (`BOOST_EVERY`), and whoever steers flies through it. `Space.lift` is what each kind does. How long one still works is in `Fit` (`fast`, `hot`, `pull`), and the engines, the guns and the scrap ask there. A new kind is a row in `Lift`, `lift_at`, `number_of_lift`, and `LIFTS` on the page |
 | Bosses | `live/bosses.blood` | `web/bosses.js` | `Space.bring` puts one in space, timed or waiting at a place. `COMING` is when, `build_of` what each is like. All damage to them goes through `Space.wound`, or `Space.wound_at` when one knows where it hit. More below. |
 | Fire and foam | `live/fire.blood` | `web/fire.js`, `web/crates.js` | `Space.ignite` for whatever hits the hull, `Space.kindle` for a fire at one place, `Space.burn`. A post that burns can't be worked (`Space.clear_posts`), and extinguishers fill up in the rack (`Space.refill`) |
 | Crates and stations | `live/crates.blood` | `web/crates.js` | `Space.load` brings some on board. `haul` is lifting, throwing, catching and putting down, `Space.deliver` a crate that comes to a station. `Body.load` says which one is on whose shoulder. |
@@ -63,7 +64,7 @@ At most `SMALLS`, 160. Each takes about 15 bytes in every message, so that is 2.
 The numbers come from scripted crews of three that played whole runs, as fast as the computer can. Of 32 careful ones, 12 won, and half of them got past minute 15. With shakier hands, 6 of 16 won. The same crews do a little worse in real browsers. About five minutes of a whole run are votes, in which the clock stands still.
 
 - The small ones: `FEW`, `MORE`, `STEEPENS`, `DIGESTS`, `toughness` and `bite_at` in `live/swarm.blood`. Bites are what takes the most from the hull, so that is where to begin.
-- What we get: `FIRST`, `STEEPER` and `LEVEL_DAMAGE` in `live/scrap.blood`, and `GUARD_CRATES` in `live/bosses.blood`.
+- What we get: `FIRST`, `STEEPER` and `LEVEL_DAMAGE` in `live/scrap.blood`, and `GUARD_CRATES` in `live/bosses.blood`. Also `BOOST_EVERY`, and what power-ups give, in `live/boosts.blood`. With them, a scripted crew that flies through them won 13 of 32 runs, and 9 of 32 without.
 - The large ones: `hull` in `build_of`, and `BOSS_HURTS`, `LANE_HURTS` and `BEAM_HURTS`.
 - On board: `MENDS` in `live/health.blood`, `BURNS_HULL` in `live/fire.blood`, `FIERY` and `SKIFF_FIERY` in `live/shells.blood`.
 

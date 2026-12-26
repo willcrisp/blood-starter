@@ -68,9 +68,13 @@ pub struct Fit {
     pub is_burnt: bool
     /// The level of the whole ship, which comes from scrap (`scrap.blood`).
     pub level: u64 = 0
+    /// For how many more moments the power-ups work: the engines, the guns, and the magnet (`boosts.blood`).
+    pub fast: u64 = 0
+    pub hot: u64 = 0
+    pub pull: u64 = 0
 }
 
-pub fn Fit.new() -> Fit { Fit { steps: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], up: 0, charge: 0, dash: 0, sipped: 0, is_burnt: false, level: 0 } }
+pub fn Fit.new() -> Fit { Fit { steps: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], up: 0, charge: 0, dash: 0, sipped: 0, is_burnt: false, level: 0, fast: 0, hot: 0, pull: 0 } }
 
 priv fn Fit.part(f: Fit, upgrade: u64) -> f64 { f.steps[upgrade].to_f64() }
 pub fn Fit.has(f: Fit, upgrade: u64) -> bool { f.steps[upgrade] > 0 }
@@ -96,11 +100,14 @@ pub fn Fit.is_open(f: Fit, upgrade: u64) -> bool {
 }
 
 /// How much faster the engines make the ship in a second, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes and the jets at the sides take away in one.
-pub fn Fit.thrust(f: Fit) -> f64 { THRUST * (1.0 + 0.2 * f.part(PUSH_AHEAD)) }
+pub fn Fit.thrust(f: Fit) -> f64 { f.engines() * f.rush() }
+/// The same without a power-up. Whoever follows us goes by this one, or it would be of no use.
+pub fn Fit.engines(f: Fit) -> f64 { THRUST * (1.0 + 0.2 * f.part(PUSH_AHEAD)) }
+priv fn Fit.rush(f: Fit) -> f64 { if f.fast > 0 { FASTER } else { 1.0 } }
 pub fn Fit.turn(f: Fit) -> f64 { TURNING + 0.13 * f.part(TURNS) }
 pub fn Fit.swing(f: Fit) -> f64 { SWING + 0.3 * f.part(TURNS) }
 pub fn Fit.braking(f: Fit) -> f64 { f.thrust() }
-pub fn Fit.sideways(f: Fit) -> f64 { SIDEWAYS * (1.0 + 0.3 * f.part(PUSH_AHEAD)) }
+pub fn Fit.sideways(f: Fit) -> f64 { SIDEWAYS * (1.0 + 0.3 * f.part(PUSH_AHEAD)) * f.rush() }
 /// How many times as far away scrap can be to come to the ship.
 pub fn Fit.scrap_reach(f: Fit) -> f64 { 1.0 + 0.4 * f.part(MAGNET) }
 /// How much the hull can take.
