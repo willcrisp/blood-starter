@@ -323,6 +323,14 @@ const tests = {
     // The trees open over the lobby, and the way back from there is Esc.
     await ann.click(".tree");
     await ann.waitForSelector(".talents");
+    // One that is pressed stays under the mouse.
+    const talent = ann.locator(".talent > i").first(), was = await talent.boundingBox();
+    await ann.mouse.move(was.x + was.width / 2, was.y + was.height / 2);
+    await ann.mouse.down();
+    await wait(200);
+    const now = await talent.boundingBox();
+    await ann.mouse.up();
+    assert.ok(Math.abs(now.x + now.width / 2 - was.x - was.width / 2) < 2, "the talent went aside");
     await ann.keyboard.press("Escape");
     await ann.click("button.ready");
     for (const page of [ann, bob]) await until("the ship", () => isStarted(page));

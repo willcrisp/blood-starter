@@ -548,6 +548,8 @@ main:has(.talents)::after { background-color: #060607c8; }
 .talent::before { display: none; }
 .talent:hover:not(:disabled) { filter: none; }
 .talent:focus-visible { background: none; }
+/* What a button does while it is pressed, without losing the middle. */
+.talent:active:not(:disabled) { translate: -50% 1px; }
 .talent > i { position: relative; display: grid; place-items: center; width: var(--size); height: var(--size); background: var(--edge); clip-path: var(--shape); transition: scale .15s; --shape: polygon(22% 0, 78% 0, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0 78%, 0 22%); }
 .talent > i::before { content: ""; position: absolute; z-index: 0; inset: 2px; background: linear-gradient(170deg, #2b2e36, #121317); clip-path: var(--shape); }
 .talent svg { position: relative; z-index: 1; width: 54%; fill: none; stroke: #a9adb8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
