@@ -74,15 +74,16 @@ export function armory(view, { halo, jag }, { play, from }) {
 
   // ---- Where they point ----
 
-  /** A line to where the shots of a gun end, from its middle, with a mark there. `warm` is how hot it is, and `full` how much it has charged or loaded, both up to 1. For who isn't at that gun, it `isFaint`. */
+  /** How long the end of the line is to each side, in units. */
+  const END = 9;
+
+  /** Where a gun points and how far it shoots, from its middle: a line that fades on the way out, and at the end a piece of the circle that its shots get to. `warm` is how hot it is, and `full` how much it has charged or loaded, both up to 1. For who isn't at that gun, it `isFaint`, without the end. */
   function drawAim(aim, near, reach, warm, full, isFaint) {
+    const color = (alpha) => `rgb(255 ${Math.round(236 - 150 * warm)} ${Math.round(215 - 175 * warm)} / ${alpha})`, line = c.createLinearGradient(near, 0, reach, 0);
+    [0, 0.6, 0.25, 0.25].forEach((alpha, i) => line.addColorStop([0, 0.08, 0.6, 1][i], color(alpha)));
     c.save();
     c.rotate(aim);
-    const color = `rgb(255 ${Math.round(236 - 150 * warm)} ${Math.round(215 - 175 * warm)})`, line = c.createLinearGradient(near, 0, reach, 0);
-    line.addColorStop(0, "#eadccb00");
-    line.addColorStop(0.15, color);
-    line.addColorStop(1, color);
-    c.globalAlpha = isFaint ? 0.12 : 0.5 + 0.3 * warm;
+    c.globalAlpha = isFaint ? 0.25 : 0.7 + 0.3 * warm;
     c.strokeStyle = line;
     c.lineCap = "butt";
     c.lineWidth = thin(0.14);
@@ -93,22 +94,21 @@ export function armory(view, { halo, jag }, { play, from }) {
     if (!isFaint) {
       if (full > 0) {
         c.globalAlpha = 0.9;
+        c.strokeStyle = color(1);
         c.lineWidth = thin(0.35);
         c.beginPath();
         c.moveTo(near, 0);
         c.lineTo(near + (reach - near) * full, 0);
         c.stroke();
       }
-      // The mark: two short lines across the end
+      // It fades to both sides, so that it reads as a part of something round.
+      const long = END / reach, side = Math.sin(long) * reach, end = c.createLinearGradient(0, -side, 0, side);
+      [0, 1, 0].forEach((alpha, i) => end.addColorStop(i / 2, color(alpha)));
       c.globalAlpha = 0.95;
-      c.lineWidth = thin(0.3);
-      c.strokeStyle = color;
+      c.lineWidth = thin(0.4);
+      c.strokeStyle = end;
       c.beginPath();
-      for (const side of [-1, 1]) {
-        c.moveTo(reach - 1.6, side * 1.7);
-        c.lineTo(reach, side * 1.7);
-        c.lineTo(reach, side * 0.7);
-      }
+      c.arc(0, 0, reach, -long, long);
       c.stroke();
     }
     c.restore();

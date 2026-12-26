@@ -5,8 +5,8 @@ import { el } from "./kit.js";
 import { COLORS } from "./lobby.js";
 import { FULL_AFTER, fitCard } from "./upgrades.js";
 
-/** As in live/vote.blood: seconds to vote and to get ready, what a vote for the first card is after, and the station of the guns. */
-const VOTING = 20, READY = 3, VOTES = 120, GUNS = 1;
+/** As in live/vote.blood: seconds to vote and to see what won, what a vote for the first card is after, and the station of the guns. */
+const VOTING = 20, READY = 0.4, VOTES = 120, GUNS = 1;
 const TITLES = ["For the ship", "For the guns", "For the crew"], RANKS = ["", "rare", "full"];
 /** So long, in milliseconds, nobody can pick yet, because they were still busy with something else. */
 const SETTLES = 450;
@@ -22,12 +22,11 @@ function drawSign(lines) {
   return svg;
 }
 
-/** `ontick` is called for each of the last three seconds before it goes on. */
-export function cards(main, room, { onopen, onchoose, ontick }) {
-  let node = null, all = [], left = null, count = null, shown = "", mine = 0, at = 0, wasChosen = 0, second = 0;
+export function cards(main, room, { onopen, onchoose }) {
+  let node = null, all = [], left = null, shown = "", mine = 0, at = 0, wasChosen = 0;
 
   function open({ vote, ...space }) {
-    [mine, wasChosen, second, at] = [0, vote.chosen, 0, performance.now()];
+    [mine, wasChosen, at] = [0, vote.chosen, performance.now()];
     all = vote.cards.map((card, i) => {
       const { name, line, rank, sign, place, steps, more, most = FULL_AFTER, times } = (vote.station === GUNS ? gunCard : fitCard)(card, space), votes = el("span", { class: "votes" });
       // How far this path is, and how far it would be then. When all of them are lit, what is at its end can turn up.
@@ -37,8 +36,7 @@ export function cards(main, room, { onopen, onchoose, ontick }) {
       return { button, votes };
     });
     left = el("i", {});
-    count = el("b", { class: "count" });
-    node = el("section", { class: "cards", role: "dialog", ariaLabel: `${TITLES[vote.station]}: pick one` }, el("h2", { class: "shout" }, TITLES[vote.station]), el("div", { class: "left", ariaHidden: "true" }, left), el("div", { class: "row" }, ...all.map(({ button }) => button)), count);
+    node = el("section", { class: "cards", role: "dialog", ariaLabel: `${TITLES[vote.station]}: pick one` }, el("h2", { class: "shout" }, TITLES[vote.station]), el("div", { class: "left", ariaHidden: "true" }, left), el("div", { class: "row" }, ...all.map(({ button }) => button)));
     main.append(node);
     if (!vote.chosen) onopen();
   }
@@ -88,11 +86,6 @@ export function cards(main, room, { onopen, onchoose, ontick }) {
         wasChosen = chosen;
         onchoose();
       }
-      const now = chosen ? Math.ceil(still) : 0;
-      if (now === second) return;
-      second = now;
-      count.textContent = now ? String(now) : "";
-      if (now) ontick(now);
     },
   };
 }

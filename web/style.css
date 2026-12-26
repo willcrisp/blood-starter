@@ -481,7 +481,6 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
 .cards.done .card { pointer-events: none; }
 .cards.done .card.lost { opacity: .22; scale: .92; }
 .cards.done .card.mine { scale: 1.12; }
-.cards .count { height: 64px; font: 400 60px/64px Anton, Impact, sans-serif; color: var(--bone); }
 /* On a phone, they lie on top of each other, with the sign on the left. */
 @media (max-width: 640px) {
   .cards { gap: 10px; padding-top: 74px; }
@@ -495,7 +494,6 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
   .card .path { grid-area: path; align-self: center; gap: 3px; }
   .card .path i { width: 10px; }
   .card .votes { grid-area: votes; }
-  .cards .count { height: 48px; font-size: 44px; line-height: 48px; }
   .card.mine, .cards.done .card.mine { scale: 1.02; }
 }
 /* On its side, there is little room above and below. */
@@ -506,7 +504,6 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
   .card > svg { width: 38px; margin: 0; }
   .card b { font-size: 17px; }
   .card .says { font-size: 12px; }
-  .cards .count { position: absolute; bottom: 6px; height: auto; font-size: 40px; line-height: 1; }
 }
 
 /* The talent trees: a plate for each branch, and in it five tiers on one wire, from the picture down to the capstone. Points run down the wire as heat. */

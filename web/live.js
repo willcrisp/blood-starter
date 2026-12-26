@@ -145,7 +145,7 @@ class Room {
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. `trail` is where the radar has been. The rest is in the files that read it. */
   space = null;
 
-  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, isUp, pick, load }]`, also what lies around on board, and the ship. Call it for every frame, because it also
+  /** Where everyone is: `[{ id, x, y, vx, vy, px, py, grab, work, breath, isUp, pick, load, can }]`, also what lies around on board, and the ship. Call it for every frame, because it also
    * moves them. `now` is when the frame shows, which `requestAnimationFrame` says. With `performance.now()`, everything would tremble. */
   draw(now) {
     const bytes = this.#take(blood.live_draw(this.#room, now)), n = new Float32Array(bytes.buffer), all = [];
@@ -168,7 +168,7 @@ class Room {
       score: { kills: next(), bosses: next(), lost: next(), points: next(), times: next() },
       power: readPower(next),
     };
-    while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next(), load: next() });
+    while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next(), load: next(), can: next() });
     return all;
   }
 

@@ -121,3 +121,39 @@ test "one who repairs gains on two large fires, and not on seven" {
         assert if n == 2 { s.hull > 500 } else { s.hull < 500 }
     }
 }
+
+test "whoever has an extinguisher picks up no other on the way, also past the rack, and gets the nearest one with free hands" {
+    let s = Space.new(1)
+    s.bodies.push(resting(1, 30.0, 11.0))
+    for b in mut s.bodies {
+        if !is_can(b.id) { continue }
+        b.x = 31.3 + (b.id - CAN).to_f64() * 4.0
+        b.y = 11.0
+    }
+    says(mut s, Push { x: 15, y: 15, grab: true, work: false, pick: 0 })
+    quiet(mut s, 5)
+    assert s.find(1).can == 1
+    // Right through the other two, and on.
+    says(mut s, Push { x: 30, y: 15, grab: true, work: false, pick: 0 })
+    for _i in 0..12u64 {
+        quiet(mut s, 1)
+        assert s.find(1).can == 1 && has_hold(s.find(1), s.find(CAN))
+    }
+    says(mut s, REST)
+    quiet(mut s, 20)
+    assert s.find(1).can == 0
+    // Two in reach, and one of them is nearer.
+    for b in mut s.bodies {
+        if b.id == 1 || is_can(b.id) {
+            b.x = if b.id == 1 { 30.0 } else if b.id == CAN { 28.3 } else if b.id == CAN + 1 { 31.5 } else { 40.0 }
+            b.y = 11.0
+            b.vx = 0.0
+        }
+    }
+    says(mut s, Push { x: 15, y: 15, grab: true, work: false, pick: 0 })
+    quiet(mut s, 1)
+    assert s.find(1).can == 2
+    says(mut s, Push { x: 15, y: 30, grab: true, work: false, pick: 0 })
+    quiet(mut s, 10)
+    assert s.find(1).can == 2 && !has_hold(s.find(1), s.find(CAN)) && s.find(CAN).y < 11.5
+}

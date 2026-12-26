@@ -125,6 +125,7 @@ test "nobody gets off the ship or into each other" (random: u64) {
     r.start()
     for i in 1..400u64 {
         for b in mut r.space.bodies { if dice.below(12) == 0 { b.push = Push { x: dice.below(31).to_u8(), y: dice.below(31).to_u8(), grab: dice.below(2) == 0, work: dice.below(2) == 0, pick: dice.below(16).to_u8() } } }
+        grip(mut r.space.bodies)
         run(mut r.space.bodies, Fit.new())
         for b in r.space.bodies {
             let reach = reach_of(b)

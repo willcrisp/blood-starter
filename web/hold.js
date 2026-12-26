@@ -49,6 +49,8 @@ const BOSS = 1.25;
 const BELOW = 0.05;
 /** At least so many pixels for one unit on foot, at a gun and at the helm. On a phone that is more than fits, and the ship's ends can be off the screen. */
 const LEAST = 12, LEAST_FIGHT = 2.6, LEAST_HELM = 1.3;
+/** From a gun, one sees at least so many units from top to bottom, or the end of its range would be off the screen when it points straight away from the ship. */
+const AIMS = 206;
 /** How far, in radians, a gun at the side still has to turn when it begins to slow down, so that it comes to rest where the mouse is. If it turns faster, it needs more: `TURN` in live/guns.blood. */
 const EASY = 0.2;
 /** With keys, a gun begins at this part of its speed, and is at all of it after so long, in milliseconds: a tap is for a little. */
@@ -86,7 +88,7 @@ export function hold(main, room, { leave }) {
   const paint = brush(c), sounds = { play, from }, top = clock(main), tally = score(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), drums = boosts(view, main, { ontake: (one) => play(lift, 0.9, from(one, 60)[1]) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), skills = helm(view, { drawSign }), treasure = relics(view, main, { drawRing, onfound: () => play(built, 1) }), chartRoom = chart(view, paint), workbench = bench(main), switches = power(main, room, c);
 
   /** The cards from a crate. */
-  const deal = cards(main, room, { onopen: () => play(cardsOut, 0.9), onchoose: () => play(built, 1), ontick: (left) => play(tick, 0.7, 0, left === 1) });
+  const deal = cards(main, room, { onopen: () => play(cardsOut, 0.9), onchoose: () => play(built, 1) });
 
   /** The only way out of the game. Nothing that was held goes on behind it. */
   const pause = menu(main, { onopen: letGo, onclose: () => canvas.focus({ preventScroll: true }), onexit: leave });
@@ -374,7 +376,7 @@ export function hold(main, room, { leave }) {
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1, { width, height } = view;
     // One of the large ones is there: a step back, to have all of it on the screen.
     const isBoss = Boolean(room.space?.bosses.some(({ isTimed, hull }) => isTimed && hull > 0)), far = isBoss ? Math.max(LEAST_FIGHT, view.wide / BOSS) : view.wide;
-    view.scale += ((isHelm ? Math.max(LEAST_HELM, far / spread(ship)) : isWide ? far : view.base) - view.scale) * part;
+    view.scale += ((isHelm ? Math.max(LEAST_HELM, far / spread(ship)) : isWide ? Math.min(far, Math.max(LEAST_FIGHT, height / AIMS)) : view.base) - view.scale) * part;
     steers += ((isHelm ? 1 : 0) - steers) * part;
     const { scale } = view, middle = (size, long) => (size - long * scale) / 2;
     const place = (size, from, to, at) => ((to - from) * scale <= size + 1 ? (size - (to - from) * scale) / 2 - from * scale : Math.min(-from * scale, Math.max(size - to * scale, size / 2 - at * scale)));
@@ -518,12 +520,12 @@ export function hold(main, room, { leave }) {
     if (!ship || !space) return;
     // As in `worker_at` in live/space.blood, and `cannoneer` in live/cannon.blood.
     const at = (post, isUp = false) => people.find((one) => one.work && one.isUp === isUp && one.breath >= 0 && near(one, post, SEAT_REACH));
-    const pilot = at(SEAT), mender = at(REPAIR), smith = at(DROPS[1]), stoker = at(POWER), cannoneer = at(CANNON, true), gunners = GUNS.map((gun) => at(gun.stand)), busy = [pilot, mender, smith, stoker, cannoneer, ...gunners];
-    const heldBy = (one) => (one.load ? loose.filter(({ id }) => id === CRATE + one.load - 1) : one.grab && !one.isUp && one.breath >= 0 && !busy.includes(one) ? loose.filter((it) => isCan(it) && near(one, it, REACH + reachOf(it) + ARM)) : []);
-    /** The extinguisher that someone wants to spray with, one with foam if they have it, and which way. As in `Space.spray` in live/fire.blood. */
+    const pilot = at(SEAT), mender = at(REPAIR), smith = at(DROPS[1]), stoker = at(POWER), cannoneer = at(CANNON, true), gunners = GUNS.map((gun) => at(gun.stand));
+    const heldBy = (one) => (one.load ? loose.filter(({ id }) => id === CRATE + one.load - 1) : one.can ? loose.filter(({ id }) => id === CAN + one.can - 1) : []);
+    /** The extinguisher that someone wants to spray with, and which way. As in `Space.spray` in live/fire.blood. */
     const nozzleOf = (one) => {
       if (one.work || one.pick < 1 || one.pick > WAYS) return null;
-      const all = heldBy(one).filter(isCan), it = all.find(({ breath }) => breath > 0) ?? all[0];
+      const it = heldBy(one).find(isCan);
       return it ? { it, way: ((one.pick - 1) / WAYS) * Math.PI * 2, isFull: it.breath > 0 } : null;
     };
     /** The extinguisher that someone points somewhere, whether they spray or not, and which way. Our own goes by the mouse itself, which is sooner and finer than what `pick` says. */
@@ -670,7 +672,7 @@ export function hold(main, room, { leave }) {
     if (me.load && now - takenAt > SAID) isGripped = false;
     if (mine.length) gripAt = now;
     else if (now - gripAt > WAIT) isGripped = false;
-    can = mine.filter(isCan).sort((a, b) => b.breath - a.breath)[0] ?? null;
+    can = mine.find(isCan) ?? null;
     // What E or the button began ends by itself when we are not there any more.
     if (job) {
       if (post === job.kind) job.at = now;

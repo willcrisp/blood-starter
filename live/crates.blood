@@ -100,7 +100,7 @@ pub fn haul(mut all: Vec<Body>, fit: Fit) {
 }
 
 /// Whether someone has an extinguisher in their hands.
-priv fn holds_can(all: Vec<Body>, who: u64) -> bool { grabs(all[who]) && all.any({ it => is_can(it.id) && has_hold(all[who], it) }) }
+priv fn holds_can(all: Vec<Body>, who: u64) -> bool { all.any({ it => has_can(all[who], it) }) }
 
 /// What is on a shoulder goes where that goes.
 priv fn ride(mut all: Vec<Body>) {
