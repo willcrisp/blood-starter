@@ -536,7 +536,7 @@ main:has(.talents)::after { background-color: #060607c8; }
 .heads .full, .heads .full span { color: var(--hottest); }
 
 /* Everything in it is placed in parts of its size, so that the wires, which are stretched with it, always meet the talents. */
-.tree-of { position: relative; height: clamp(640px, calc(100dvh - 348px), 860px); margin-top: 8px; }
+.tree-of { position: relative; height: clamp(640px, calc(100dvh - 364px), 860px); margin: 8px 0 18px; }
 .tree-of > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
 .tree-of path { vector-effect: non-scaling-stroke; stroke: #4d515d; stroke-width: 4; }
 .tree-of .under { stroke: #0b0c0f; stroke-width: 8; }
@@ -593,7 +593,7 @@ main:has(.talents)::after { background-color: #060607c8; }
   .talent small { display: none; }
   .talents .says { display: block; }
   .heads .picture { height: clamp(0px, calc(12dvh - 52px), 60px); }
-  .tree-of { height: clamp(400px, calc(100dvh - 310px), 640px); }
+  .tree-of { height: clamp(400px, calc(100dvh - 310px), 640px); margin-bottom: 0; }
 }
 /* On its side, a phone shows a part of the tree. */
 @media (max-height: 560px) { .talents .says { position: sticky; bottom: -14px; padding: 4px 12px; background: #0a0a0cf0; box-shadow: 0 -1px #4b4f5b; } }

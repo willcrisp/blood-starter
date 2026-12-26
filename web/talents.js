@@ -43,7 +43,7 @@ const ROLES = [
       ["Afterburner", "There from the start of each run", "M21 5l-9 7 9 7M14 5l-9 7 9 7M8 9l-6 3 6 3"],
       ["Hard brakes", "Brakes and side jets are twice as strong", "M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7zM8 12h8"],
       ["Thick bow", "Mines, and bosses that bite or press, do half as much", "M4 4h6l10 8-10 8H4zM9 8v8M13 10v4"],
-      ["Whip round", "Brake at speed, and for 5 seconds the ship whips around and guns do 50% more", "M20 12a8 8 0 1 0-3 6.2M20 5v7h-7"],
+      ["Whip round", "Brake at speed to whip around, and guns hit 50% harder for 5 seconds", "M20 12a8 8 0 1 0-3 6.2M20 5v7h-7"],
       ["Ram", "At speed, the bow crushes small enemies", "M3 5l11 7-11 7zM17 5l3-2M18.5 12H22M17 19l3 2"],
     ] },
   ], mixed: [
