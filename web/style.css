@@ -372,3 +372,98 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
   .card .says { font-size: 12px; }
   .cards .count { position: absolute; bottom: 6px; height: auto; font-size: 40px; line-height: 1; }
 }
+
+/* The talent trees: a plate for each branch, and in it five tiers on one wire, from the picture down to the capstone. Points run down the wire as heat. */
+.talents { display: grid; gap: clamp(10px, 2dvh, 20px); width: min(100%, 1240px); margin: auto; }
+main:has(.talents)::after { background-color: #060607c8; }
+.talents header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 12px 24px; }
+.talents header .row { justify-self: end; }
+.roles { display: flex; gap: 6px; }
+.roles button { display: grid; gap: 0; padding: 7px 38px 6px 16px; color: var(--quiet); line-height: 1.25; text-align: left; }
+.roles b { font: 400 20px/1.2 Anton, Impact, sans-serif; letter-spacing: .03em; text-transform: uppercase; }
+.roles small { font-size: 12px; font-weight: 400; }
+.roles button[aria-selected="true"] { color: var(--bone); background: var(--bone); --fill: linear-gradient(170deg, #40434d, #23262d 60%, #1b1d23); }
+.roles i { position: absolute; top: 6px; right: 7px; min-width: 18px; padding: 0 5px; background: var(--hot); color: #140503; font: 600 12px/18px "IBM Plex Mono", monospace; text-align: center; }
+.spend { display: grid; justify-items: center; gap: 7px; }
+.far-along { display: flex; align-items: center; gap: 10px; width: 100%; font-weight: 600; white-space: nowrap; }
+.far-along span { flex: 1; height: 5px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #4a4e57; }
+.far-along i { display: block; height: 100%; background: linear-gradient(90deg, #c8401c, #ffb070); transition: width .25s; }
+.pips { display: flex; gap: 6px; }
+.pips i { width: 26px; height: 10px; background: #0b0c0f; box-shadow: inset 0 0 0 1px #4a4e57; transform: skewX(-20deg); }
+.pips i.spent { background: linear-gradient(#ffb070, var(--hot)); box-shadow: 0 0 8px #ff4a2670; }
+.pips i.free { background: var(--bone); box-shadow: none; }
+.spend .left { color: var(--quiet); font-size: 13px; line-height: 1.3; }
+.spend .left.some { color: var(--bone); font-weight: 600; }
+
+.branches { display: grid; grid-template-columns: repeat(var(--branches), minmax(0, 1fr)); gap: 12px; justify-content: center; }
+.branch.panel { --wire: 45px; align-content: start; gap: 0; width: 100%; padding: 12px 14px 16px; transition: filter .3s; }
+.branch.full { background: linear-gradient(170deg, #ffe2b8, #ff8a3c 30%, #7a2a18 75%, #ffb070); }
+.branch .picture { justify-self: center; width: min(100%, 250px); aspect-ratio: 896 / 384; overflow: hidden; mask: linear-gradient(90deg, #0000, #000 14% 86%, #0000); }
+.branch h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px 6px; padding-bottom: 5px; color: var(--bone); font: 400 21px/1.2 Anton, Impact, sans-serif; letter-spacing: .03em; text-transform: uppercase; box-shadow: 0 1px #4b4f5b; }
+.branch h3 span { color: var(--quiet); font: 400 13px "IBM Plex Mono", monospace; }
+.branch.full h3 span { color: var(--hottest); }
+
+.talent { --size: 46px; display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 74px; padding: 4px 0; clip-path: none; background: none; text-align: left; line-height: 1.3; isolation: auto; }
+.talent:hover:not(:disabled) { filter: none; }
+.talent:focus-visible { background: none; }
+/* The wire, from the one above down to this one */
+.talent::before { inset: -37px auto 50% 29px; width: 4px; clip-path: none; background: #0b0c0f; box-shadow: 0 0 0 1px #3f434d; z-index: 0; }
+h3 + .talent::before { top: -6px; }
+.talent.on::before { background: linear-gradient(#ffb070, var(--hot)); box-shadow: 0 0 10px #ff4a2680; }
+.talent > span { position: relative; z-index: 1; }
+.talent > i { position: relative; z-index: 1; justify-self: center; display: grid; place-items: center; width: var(--size); height: var(--size); background: var(--edge); clip-path: var(--shape); transition: scale .15s; --shape: polygon(22% 0, 78% 0, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0 78%, 0 22%); }
+.talent > i::before { content: ""; position: absolute; z-index: 0; inset: 2px; background: linear-gradient(170deg, #2b2e36, #121317); clip-path: var(--shape); }
+.talent svg { position: relative; z-index: 1; width: 54%; fill: none; stroke: #a9adb8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.talent b { display: block; color: #d6d2cb; font: 400 17px/1.2 Anton, Impact, sans-serif; letter-spacing: .03em; }
+.talent small { display: block; color: var(--quiet); font-size: 12.5px; font-weight: 400; line-height: 1.35; }
+/* A small capstone is a diamond, and the capstone is the largest */
+.small-capstone { --size: 62px; min-height: 84px; }
+.small-capstone > i { --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.small-capstone svg { width: 42%; }
+.capstone { --size: 62px; min-height: 92px; margin-top: 6px; }
+.capstone > i { --shape: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+.capstone::before { top: -46px; }
+.small-capstone b, .capstone b { color: var(--bone); font-size: 20px; }
+.talent.next > i { background: var(--bone); }
+.talent.next svg { stroke: var(--bone); }
+.talent.on > i { background: var(--hottest); }
+.talent.on > i::before { background: radial-gradient(90% 80% at 50% 25%, #a83218, #4a1a12 70%, #2a1210); }
+.talent.on svg { stroke: var(--hottest); }
+.talent.on b { color: var(--hottest); }
+.talent.on small { color: #dcd6cd; }
+.talent:is(.small-capstone, .capstone).on > i::before { background: radial-gradient(80% 70% at 50% 35%, #ffb070, var(--hot) 45%, #7a2413); }
+.talent:is(.small-capstone, .capstone).on svg { stroke: #fff; }
+.talent.far > span { opacity: .6; }
+.talent.far svg { opacity: .55; }
+.talent:hover > i { scale: 1.08; }
+.talent:focus-visible > i { background: var(--pale); scale: 1.08; }
+.talent.no > i { animation: no .3s; }
+@keyframes no { 25% { translate: -5px; } 50% { translate: 5px; } 75% { translate: -3px; } }
+.talents .says { display: none; }
+
+/* Where there is no room for the lines, only the names are left, and the line of one is below */
+@media (max-width: 900px) {
+  .talents { gap: 10px; }
+  .talents header { grid-template-columns: minmax(0, 1fr) auto; }
+  .roles { grid-column: 1 / -1; }
+  .roles button { flex: 1; }
+  .branches { gap: 6px; }
+  .branch.panel { --corner: 10px; padding: 6px 4px 8px; }
+  .branch h3 { display: grid; justify-items: center; margin: 0 0 6px; padding-bottom: 3px; font-size: 15px; }
+  .branch h3 span { font-size: 11px; }
+  .talent { grid-template-columns: 1fr; justify-items: center; align-content: start; gap: 3px; min-height: 76px; text-align: center; }
+  .talent::before { inset: -26px auto auto calc(50% - 2px); height: 50px; }
+  .talent b { font-size: 13px !important; line-height: 1.15; }
+  .talent small { display: none; }
+  .talent > span { padding: 0 3px; background: #1c1e24; }
+  .talent.far > span { opacity: 1; }
+  .talent.far b { color: #8a8d96; }
+  .pips { gap: 3px; width: 100%; }
+  .pips i { flex: 1; width: auto; }
+  .roles button { padding-right: 12px; }
+  .small-capstone, .capstone { --size: 54px; min-height: 84px; }
+  .talents .says { display: block; position: sticky; bottom: -14px; min-height: 58px; padding: 8px 12px; background: #0a0a0cf0; box-shadow: 0 -1px #4b4f5b; font-size: 13px; line-height: 1.4; text-align: center; }
+  .says b { display: block; color: var(--bone); }
+}
+/* Tall enough to let them breathe */
+@media (min-width: 901px) and (min-height: 780px) { .branches { gap: 14px; } .talent { min-height: 80px; } .small-capstone { min-height: 92px; } .capstone { min-height: 104px; } .talent::before { top: -40px; } }
