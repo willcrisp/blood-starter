@@ -157,3 +157,17 @@ test "whoever has an extinguisher picks up no other on the way, also past the ra
     quiet(mut s, 10)
     assert s.find(1).can == 2 && !has_hold(s.find(1), s.find(CAN)) && s.find(CAN).y < 11.5
 }
+
+test "foam puts out what it is seen to land on: from a few steps away, and when it is pointed at the flames and not right at their middle" {
+    // How far away the fire is, which way they spray (31 is down, 1 to the right), and whether that gets to it.
+    for (far, pick, gets) in [(2.5f64, 1u8, true), (4.5, 1, true), (5.5, 1, true), (6.8, 1, true), (3.0, 13, true), (3.0, 109, true), (5.5, 10, true), (7.5, 1, false), (3.0, 31, false), (3.0, 61, false), (6.0, 21, false)] {
+        let s = Space.new(1)
+        s.bodies.push(resting(1, 30.0, 15.0))
+        for b in mut s.bodies { if b.id == CAN { b = resting(CAN, 30.0, 16.6) } }
+        assert s.kindle(30.0 + far, 15.0, KINDLED)
+        says(mut s, Push { x: 15, y: 15, grab: true, work: false, pick })
+        quiet(mut s, 20)
+        assert s.find(CAN).breath < 0.9
+        assert (s.fires.len() == 0) == gets
+    }
+}

@@ -28,11 +28,13 @@ const OUT: f64 = 5.0
 const BLOCKS: f64 = 2.2
 /// A shell that lands so near to one of these posts sets it on fire, and not the floor next to it.
 const CATCHES: f64 = 5.0
-/// Who sprays with an extinguisher takes away `SPRAY` in a moment from every fire that is no further away than `SPRAY_REACH`, and no further to the side than `ASIDE_FOAM`, which is the
-/// cosine of that angle, or closer than `CLOSE`. A full one lasts for `FOAM` moments, also when it hits nothing.
+/// Who sprays with an extinguisher takes away `SPRAY` in a moment from every fire that the foam gets to, as one sees it in `moveFoam` in `web/crates.js`: the middle of the fire is no further away than `SPRAY_REACH`,
+/// and the stream, which gets wider by `WIDENS` to each side for each unit, touches the flames, which stand `FLAMES` to each side of the middle. All around, it gets to what is closer than `CLOSE`.
+/// A full one lasts for `FOAM` moments, also when it hits nothing.
 const SPRAY: u64 = 5
-pub const SPRAY_REACH: f64 = 5.0
-const ASIDE_FOAM: f64 = 0.86
+pub const SPRAY_REACH: f64 = 7.0
+const WIDENS: f64 = 0.45
+const FLAMES: f64 = 1.4
 const CLOSE: f64 = 1.6
 const FOAM: f64 = 100.0
 /// One that nobody holds and that is so near to a free place in the rack hangs itself up there, and gets a hundredth of its foam back every `FILLS` moments. So an empty one takes 30 seconds.
@@ -93,7 +95,9 @@ pub fn Space.spray(mut s: Space) {
             let x = one.x - me.x
             let y = one.y - me.y
             let far = (x * x + y * y).sqrt()
-            if far > SPRAY_REACH || far > CLOSE && x * way.x + y * way.y < far * ASIDE_FOAM { continue }
+            let ahead = x * way.x + y * way.y
+            let aside = (x * way.y - y * way.x).abs()
+            if far > SPRAY_REACH || far > CLOSE && (ahead < 0.0 || aside > ahead * WIDENS + FLAMES) { continue }
             if room_at(one.x, one.y) != room_at(me.x, me.y) && !is_clear(Spot { x: me.x, y: me.y }, Spot { x: one.x, y: one.y }) { continue }
             if one.size > 0 && one.size <= SPRAY { doused += 1 }
             if one.size > 0 { hits += 1 }

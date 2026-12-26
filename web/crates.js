@@ -4,7 +4,7 @@ import { isStill, load, turn } from "./paint.js";
 import { DEEP, DROPS, RACK, WIDE, isOpen, roomAt } from "./ship.js";
 
 const CRATE_PICTURE = { picture: load("crate.webp"), wide: 2 }, CAN_PICTURE = { picture: load("extinguisher.webp"), wide: 2 };
-/** Foam: how fast it flies, how long, how long it lies on the floor, in seconds, and how much of it there is at most. */
+/** Foam: how fast it flies, how long, how long it lies on the floor, in seconds, and how much of it there is at most. What it gets to in `live/fire.blood` goes by how far and wide it flies here, so change both. */
 const FOAM = { speed: 17, flies: 0.33, lies: 6, most: 700, each: 0.011 };
 
 /** The same as `THROWN` and `FLIGHT` in live/crates.blood, and `THROWING` in live/fit.blood. */
