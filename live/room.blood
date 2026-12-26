@@ -30,9 +30,19 @@ priv struct Guest {
     n: u64
     early: u64
     heard_at: u64
+    /// The secret of their stoker, or nothing, and a copy of it. The server has the file, and tells every room when it changes (`Room.know`).
+    key: str
+    stoker: Stoker
+    /// When they came on board, in moments of the run.
+    since: u64
 }
 
-priv struct Past { who: Person, pass: str }
+priv struct Past { who: Person, pass: str, since: u64 }
+
+/// A stoker that has earned something, for the server to save.
+pub struct Earned { pub key: str, pub stoker: Stoker }
+
+pub fn person(id: u64, name: str, color: u8, is_here: bool) -> Person { Person { id, name: name.clone(), color, is_here, role: .Gunner, level: 0, talents: NO_TALENTS, maps: 1, is_ready: false } }
 
 pub struct Room {
     pub people: Vec<Person>
@@ -58,10 +68,14 @@ pub struct Room {
     /// How the last run ended, and whether the server still has to look at it.
     pub tally: Option<Tally>
     pub is_told: bool
+    /// Which map is chosen in the lobby.
+    pub map: u64
+    /// Whoever got something from the last run, until the server has saved it.
+    pub earned: Vec<Earned>
 }
 
 pub fn Room.new() -> Room {
-    Room { people: [], guests: [], past: [], is_started: false, round: 0, space: Space.new(0), orders: Orders.new(), last_id: 0, empty_at: 0, saved_at: 0, saved_time: 0, is_saved: false, is_new: false, tally: .None, is_told: true }
+    Room { people: [], guests: [], past: [], is_started: false, round: 0, space: Space.new(0), orders: Orders.new(), last_id: 0, empty_at: 0, saved_at: 0, saved_time: 0, is_saved: false, is_new: false, tally: .None, is_told: true, map: 1, earned: [] }
 }
 
 /// Room codes are part of the address, so they are kept simple: a to z, digits and dashes.
@@ -119,8 +133,11 @@ priv fn Room.free_color(r: Room) -> u8 {
     best.to_u8()
 }
 
+/// Lets someone in who has no stoker yet.
+pub fn Room.join(mut r: Room, name: str, pass: str) -> Option<u64> { r.enter(name, pass, "", Stoker.new()) }
+
 /// Lets someone in, or back in if they were here with the same pass. Returns their number, or nothing if the room is full.
-pub fn Room.join(mut r: Room, name: str, pass: str) -> Option<u64> {
+pub fn Room.enter(mut r: Room, name: str, pass: str, key: str, stoker: Stoker) -> Option<u64> {
     for i in 0..r.guests.len() {
         if pass == "" || r.guests[i].pass != pass { continue }
         // Their page counts from the start again.
@@ -129,20 +146,34 @@ pub fn Room.join(mut r: Room, name: str, pass: str) -> Option<u64> {
         r.guests[i].early = ON_TIME
         r.guests[i].heard_at = r.orders.at
         r.people[i].is_here = true
+        r.guests[i].key = key.clone()
+        r.guests[i].stoker = stoker.clone()
+        r.show(i)
         r.is_new = true
         return .Some(r.guests[i].id)
     }
     if r.people.len() >= PEOPLE { return .None }
     let id: u64 = 0
-    for one in r.past { if pass != "" && one.pass == pass { id = one.who.id } }
+    let since = r.space.time
+    for one in r.past { if pass != "" && one.pass == pass {
+        id = one.who.id
+        since = one.since
+    } }
     if id > 0 { r.past.retain { one => one.who.id != id } } else {
         r.last_id += 1
         id = r.last_id
     }
-    r.people.push(Person { id, name: r.free_name(name, id), color: r.free_color(), is_here: true })
-    r.guests.push(Guest { id, pass: pass.clone(), gone_at: 0, n: 0, early: ON_TIME, heard_at: r.orders.at })
+    r.people.push(person(id, r.free_name(name, id), r.free_color(), true))
+    r.guests.push(Guest { id, pass: pass.clone(), gone_at: 0, n: 0, early: ON_TIME, heard_at: r.orders.at, key: key.clone(), stoker: stoker.clone(), since })
+    let i = r.people.len() - 1
+    // The first one is asked for the highest map that they have.
+    if !r.is_started && i == 0 { r.map = std.num.min(stoker.maps, MAPS) }
     // Who comes later goes right in.
-    if r.is_started { r.place(id) }
+    if r.is_started {
+        r.place(id)
+        r.enlist(i)
+    }
+    r.show(i)
     r.is_new = true
     .Some(id)
 }
@@ -161,11 +192,13 @@ pub fn Room.lose(mut r: Room, id: u64, now: u64) {
 
 priv fn Room.remove(mut r: Room, id: u64) {
     if r.is_started && r.space.deed_of(id) is .Some(_) {
-        if r.find(id) is .Some(i) { r.past.push(Past { who: r.people[i].clone(), pass: r.guests[i].pass.clone() }) }
+        if r.find(id) is .Some(i) { r.past.push(Past { who: r.people[i].clone(), pass: r.guests[i].pass.clone(), since: r.guests[i].since }) }
     }
     r.people.retain { p => p.id != id }
     r.guests.retain { g => g.id != id }
     r.space.bodies.retain { b => b.id != id }
+    r.space.mates.retain { one => one.id != id }
+    r.map = std.num.min(r.map, r.most_maps())
     r.orders.forget(id)
     r.is_new = true
 }
@@ -223,10 +256,13 @@ pub fn Room.start(mut r: Room) {
         g.n = 0
         g.early = ON_TIME
         g.heard_at = r.orders.at
+        g.since = 0
     }
     let ids: Vec<u64> = []
     for p in r.people { ids.push(p.id) }
     r.space = Space.new(r.seed())
+    r.space.map = r.map
+    for i in 0..r.guests.len() { r.enlist(i) }
     // The crew comes first.
     let rest = std.mem.replace(mut r.space.bodies, [])
     for id in ids { r.place(id) }
@@ -252,7 +288,9 @@ priv fn Room.sum_up(r: Room) -> Tally {
 pub fn Room.back(mut r: Room) {
     if !r.is_started { return }
     if r.space.over > 0 {
-        r.tally = .Some(r.sum_up())
+        let tally = r.sum_up()
+        r.reward(tally.points, tally.is_won)
+        r.tally = .Some(move tally)
         r.is_told = false
     }
     r.is_started = false
@@ -261,8 +299,124 @@ pub fn Room.back(mut r: Room) {
     let over: Vec<u64> = []
     for g in r.guests { if g.gone_at > 0 { over.push(g.id) } }
     for id in over { r.remove(id) }
-    for p in mut r.people { p.is_here = true }
+    for p in mut r.people {
+        p.is_here = true
+        p.is_ready = false
+    }
+    for i in 0..r.people.len() { r.show(i) }
     r.is_new = true
+}
+
+// ---- Stokers ----
+
+/// Writes what everyone sees about someone's stoker. In a run, that is what they play with there.
+pub fn Room.show(mut r: Room, i: u64) {
+    let s = r.guests[i].stoker.clone()
+    let role = s.role
+    let talents = s.career(role).talents
+    if r.is_started { for one in r.space.mates { if one.id == r.people[i].id {
+        role = one.role
+        talents = one.talents
+    } } }
+    r.people[i].role = role
+    r.people[i].talents = talents
+    r.people[i].level = s.career(role).level()
+    r.people[i].maps = s.maps
+}
+
+/// They go on board with what they picked.
+priv fn Room.enlist(mut r: Room, i: u64) {
+    let role = r.guests[i].stoker.role
+    let talents = r.guests[i].stoker.career(role).talents
+    r.space.enlist(Mate { id: r.guests[i].id, role, talents })
+}
+
+/// The highest map that anyone here has opened, which all of them can play.
+pub fn Room.most_maps(r: Room) -> u64 {
+    let most: u64 = 1
+    for g in r.guests { most = std.num.max(most, g.stoker.maps) }
+    std.num.min(most, MAPS)
+}
+
+/// In the lobby, someone picks a role. Whoever changes something isn't ready any more. These return whether anything happened.
+pub fn Room.pick_role(mut r: Room, id: u64, role: Role) -> bool {
+    let i = r.find(id) ?? return false
+    if r.is_started || r.guests[i].stoker.role == role { return false }
+    r.guests[i].stoker.role = role
+    r.changed(i)
+    true
+}
+
+/// And their talents in a role, all of them at once.
+pub fn Room.pick_talents(mut r: Room, id: u64, role: Role, talents: Talents) -> bool {
+    let i = r.find(id) ?? return false
+    if r.is_started || !r.guests[i].stoker.pick(role, talents) { return false }
+    r.changed(i)
+    true
+}
+
+priv fn Room.changed(mut r: Room, i: u64) {
+    r.people[i].is_ready = false
+    r.show(i)
+    r.is_new = true
+}
+
+/// Anyone can choose the map, for all of them. Then everyone has to be ready anew.
+pub fn Room.pick_map(mut r: Room, map: u64) {
+    if r.is_started || map == r.map || map < 1 || map > r.most_maps() { return }
+    r.map = map
+    for p in mut r.people { p.is_ready = false }
+    r.is_new = true
+}
+
+pub fn Room.set_ready(mut r: Room, id: u64, is_ready: bool) {
+    let i = r.find(id) ?? return
+    if r.is_started || r.people[i].is_ready == is_ready { return }
+    r.people[i].is_ready = is_ready
+    r.is_new = true
+}
+
+/// What the server has about a stoker, which may have changed in another room or on another device.
+pub fn Room.know(mut r: Room, key: str, stoker: Stoker) {
+    for i in 0..r.guests.len() {
+        if key == "" || r.guests[i].key != key || r.guests[i].stoker == stoker { continue }
+        r.guests[i].stoker = stoker.clone()
+        r.show(i)
+        r.is_new = true
+    }
+}
+
+pub fn Room.stoker_of(r: Room, id: u64) -> Option<Stoker> {
+    let i = r.find(id) ?? return .None
+    .Some(r.guests[i].stoker.clone())
+}
+
+pub fn Room.stoker_with(r: Room, key: str) -> Option<Stoker> {
+    for g in r.guests { if g.key == key { return .Some(g.stoker.clone()) } }
+    .None
+}
+
+/// All the keys in here, for a run that comes from a file.
+pub fn Room.keys(r: Room) -> Vec<str> {
+    let keys: Vec<str> = []
+    for g in r.guests { if g.key != "" { keys.push(g.key.clone()) } }
+    keys
+}
+
+/// A run is over, and everyone who is still on board gets its points as XP, in the role that they played. Who came late gets the part for which they were there. Someone with two tabs gets it once.
+priv fn Room.reward(mut r: Room, points: u64, is_won: bool) {
+    let time = std.num.max(r.space.time - std.num.min(r.space.over, r.space.time), 1)
+    for i in 0..r.guests.len() {
+        let key = r.guests[i].key.clone()
+        if key != "" && r.earned.any({ one => one.key == key }) { continue }
+        let role = r.guests[i].stoker.role
+        for one in r.space.mates { if one.id == r.guests[i].id { role = one.role } }
+        r.guests[i].stoker.earn(role, points * (time - std.num.min(r.guests[i].since, time)) / time, r.space.map, is_won)
+        if key == "" { continue }
+        let stoker = r.guests[i].stoker.clone()
+        r.know(key, stoker)
+        r.earned.push(Earned { key, stoker: move stoker })
+    }
 }
 
 /// Puts someone on the emptiest of some places aft of the stairs, which are in two rows.

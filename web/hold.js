@@ -54,7 +54,7 @@ const WAIT = 300;
 const SAID = 220;
 
 export function hold(main, room, { leave }) {
-  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. Escape leaves where you are, and then opens the menu." });
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. At the helm, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
   // Only what no sign on the floor can say, and only until it was done once.
   const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", blocked: "It burns. Get an extinguisher", refill: "Empty. It fills up in the rack" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
@@ -333,6 +333,8 @@ export function hold(main, room, { leave }) {
   /** The springs of the camera at the helm, and how much of them counts. */
   const camera = springs();
   let steers = 0;
+  /** How the ship flew before the sidestep that goes on, or as it does now. */
+  let flown = null;
   /** How much of the room of the cannon one sees, and how much of its roof, both up to 1. */
   let loft = 0, roof = 0;
   const fit = ([wide, deep]) => Math.min(view.width / wide, view.height / deep);
@@ -499,7 +501,10 @@ export function hold(main, room, { leave }) {
     const posts = [{ kind: "steer", stand: SEAT, by: pilot }, { kind: "repair", stand: REPAIR, by: mender }, { kind: "bench", stand: DROPS[1], by: smith }, { kind: "cannon", stand: CANNON.stand, by: cannoneer, isUp: true }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, by: gunners[i] }))].map((one) => ({ isUp: false, ...one, x: one.stand.x, y: one.stand.y, isBurning: !one.isUp && isBurning(space.fires, one.stand) }));
     myGun = me && (me === cannoneer ? CANNON : (GUNS[gunners.indexOf(me)] ?? null));
     const isHelm = Boolean(me && me === pilot) && !space.over;
-    moveCamera(ship, isHelm, Boolean(myGun) || space.over > 0, seconds);
+    // The camera knows nothing of the sidestep, or it would zoom out and swing the other way. `skills` moves the ship on the screen instead.
+    if (!space.helm.step || !flown) flown = ship;
+    const course = { ...ship, vx: flown.vx, vy: flown.vy };
+    moveCamera(course, isHelm, Boolean(myGun) || space.over > 0, seconds);
     notice(space, now);
     const isMending = Boolean(mender) && !space.over && space.hull < space.fit.mostHull;
     top.update(space, isMending);
@@ -513,7 +518,7 @@ export function hold(main, room, { leave }) {
     if (me) serve(me, { near, posts, people, loose, heldBy, space });
 
     // The ship swings for a moment when it is hit, and at the helm, the camera hangs on springs.
-    const home = [view.left, view.top], [swingX, swingY] = harm.swing(now), hung = camera.move(ship, space.heading, seconds), much = isStill() ? 0 : steers, { lag } = skills.move(ship, space, seconds);
+    const home = [view.left, view.top], [swingX, swingY] = harm.swing(now), hung = camera.move(course, space.heading, seconds), much = isStill() ? 0 : steers, { lag } = skills.move(ship, space, seconds);
     view.left += swingX + hung.x * view.width * much;
     view.top += swingY + hung.y * view.height * much + lag * view.scale * much;
     view.lean = hung.lean * much;

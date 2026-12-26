@@ -48,15 +48,15 @@ function lend(parts, use) {
   }
 }
 
-/** Joins a room. Its code is made of a-z, 0-9 and dashes. Who comes back with the same `pass` gets their place back. `lag` delays every
+/** Joins a room. Its code is made of a-z, 0-9 and dashes. Who comes back with the same `pass` gets their place back, and `key` is the secret of their stoker (web/stoker.js). `lag` delays every
  * message by so many milliseconds each way, for testing. */
-export async function join(code, { name, pass, lag = 0 }) {
+export async function join(code, { name, pass, key = "", lag = 0 }) {
   blood ??= await load();
-  return new Room(code, name, pass, lag);
+  return new Room(code, name, pass, key, lag);
 }
 
 class Room {
-  /** Everyone here, also you: `{ id, name, color, here }`. `here` is false while someone's connection is gone or their page is hidden. */
+  /** Everyone here, also you: `{ id, name, color, here, role, level, talents, maps, isReady }`. `role` counts as `ROLES` in web/stoker.js, and `talents` is how deep they are in each branch. `here` is false while someone's connection is gone or their page is hidden. */
   people = [];
   /** Your id in `people`. */
   you = 0;
@@ -67,6 +67,11 @@ class Room {
   sorry = "";
   /** In the lobby after a run, how it went: `{ isWon, seconds, points, kills, bosses, scrap, place, lines: [{ name, color, kills, crates, mended, doused }] }`, and else null. `place` is where it is among the best runs, or 0. */
   tally = null;
+  /** Which map is chosen, from 1, and the highest one that this crew can choose. */
+  map = 1;
+  mostMaps = 1;
+  /** What you keep between runs: `{ role, maps, careers: [{ xp, level, left, next, talents }] }`, with a career for each role. `left` is how many points aren't used, and `next` how far it is to the next level, from 0 to 1. */
+  stoker = null;
   /** What everyone is here to do, in one line. */
   goal = "Survive the storm for 30 minutes";
   /** Called when any of those changed. */
@@ -81,8 +86,8 @@ class Room {
   /** What to do once the connection is gone, if we wanted to go. */
   #left = null;
 
-  constructor(code, name, pass, lag) {
-    this.#room = lend([code, name, pass].map((text) => encoder.encode(text)), blood.live_open);
+  constructor(code, name, pass, key, lag) {
+    this.#room = lend([code, name, pass, key].map((text) => encoder.encode(text)), blood.live_open);
     this.#lag = lag;
     this.#connect();
     // Don't wait for the next try when we can tell that it is worth it.
@@ -103,6 +108,28 @@ class Room {
   /** Takes everyone to the holding screen. */
   start() {
     blood.live_start(this.#room);
+    this.#work();
+  }
+
+  // In the lobby. What becomes of it comes back in `onchange`.
+  pickRole(role) {
+    blood.live_role(this.#room, role);
+    this.#work();
+  }
+
+  /** All four depths at once, `[3, 0, 5, 0]`. */
+  pickTalents(role, talents) {
+    blood.live_talents(this.#room, role, ...[0, 1, 2, 3].map((branch) => talents[branch] ?? 0));
+    this.#work();
+  }
+
+  pickMap(map) {
+    blood.live_map(this.#room, map);
+    this.#work();
+  }
+
+  ready(isReady) {
+    blood.live_ready(this.#room, isReady ? 1 : 0);
     this.#work();
   }
 
@@ -247,8 +274,8 @@ class Room {
   #tell() {
     const length = blood.live_news(this.#room);
     if (!length) return;
-    const { online, you, started, sorry, people, tally } = JSON.parse(decoder.decode(this.#take(length)));
-    Object.assign(this, { online, you, isStarted: started, sorry, people, tally: tally && { ...tally, isWon: tally.is_won } });
+    const { online, you, started, sorry, people, tally, map, mostMaps, stoker } = JSON.parse(decoder.decode(this.#take(length)));
+    Object.assign(this, { online, you, isStarted: started, sorry, people, map, mostMaps, stoker, tally: tally && { ...tally, isWon: tally.is_won } });
     this.onchange();
   }
 }

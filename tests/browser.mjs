@@ -858,6 +858,67 @@ const tests = {
     await until("it to be over", async () => (await chips(ann)) === "", 20_000);
   },
 
+  async "a pilot throws the ship aside with Space, and opens a wormhole on the map"() {
+    const [ann, bob] = [await person("jets", "Ann", "&lag=40"), await person("jets", "Bob")];
+    await ann.click("text=Start");
+    await until("Bob to be on board", () => isStarted(bob));
+    await change([ann, bob], (space, who) => {
+      Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 0, y: 0, angle: 0, spin: 0, vx: 0, vy: 0 });
+      Object.assign(who("Ann"), { x: 69, y: 11 });
+      Object.assign(space, { time: 60, swarm: [] });
+      space.mates = [{ id: who("Ann").id, role: "Pilot", talents: { one: 5, two: 3, three: 0, four: 0 } }];
+    });
+    await ann.keyboard.press("KeyE");
+    await until("Ann to steer", async () => (await places(bob)).Ann.work);
+    // To where the mouse is, and with a key, to that side.
+    await ann.mouse.move(400, 60);
+    await ann.keyboard.press("Space");
+    for (const page of [ann, bob]) await until("the ship to be further up", async () => Math.abs((await thing(page, 64_000)).y + 49) < 1);
+    await ann.keyboard.down("KeyD");
+    await ann.keyboard.press("Space");
+    await ann.keyboard.up("KeyD");
+    await until("the ship to be back", async () => Math.abs((await thing(bob, 64_000)).y) < 12);
+    // Whoever doesn't steer only looks at the map.
+    const { width, height } = await ann.evaluate(() => document.querySelector("canvas").getBoundingClientRect());
+    const click = async (page) => { await page.keyboard.press("KeyM"); await page.mouse.click(width / 2 + 100, height / 2 + 45); };
+    await click(bob);
+    await wait(500);
+    assert.equal((await run(bob)).helm.opens, 0);
+    await click(ann);
+    for (const page of [ann, bob]) await until("the ship to come out somewhere else", async () => (await thing(page, 64_000)).x > 300);
+    assert.equal(await ann.locator("main > .map").getAttribute("aria-pressed"), "false");
+    const [hers, his] = [await thing(ann, 64_000), await thing(bob, 64_000)];
+    assert.ok(Math.hypot(hers.x - his.x, hers.y - his.y) < 0.5 && (await run(ann)).helm.night < 0.5, JSON.stringify({ hers, his }));
+  },
+
+  async "a phone with a pilot: a button throws the ship aside, and a finger on the map opens the wormhole"() {
+    const { page, finger } = await phone("pads");
+    await change([page], (space, who) => {
+      Object.assign(space.bodies.find(({ id }) => id === 64_000), { x: 0, y: 0, angle: 0, spin: 0, vx: 0, vy: 0 });
+      Object.assign(who("Ann"), { x: 69, y: 11 });
+      Object.assign(space, { time: 60, swarm: [] });
+      space.mates = [{ id: who("Ann").id, role: "Pilot", talents: { one: 1, two: 3, three: 0, four: 0 } }];
+    });
+    await page.keyboard.press("KeyE");
+    await until("Ann to steer", async () => (await places(page)).Ann.work);
+    const ship = () => thing(page, 64_000), middle = async (what) => { const { x, y, width, height } = await page.locator(what).boundingBox(); return [x + width / 2, y + height / 2]; };
+    // Any touch tells the page that there is a finger.
+    await finger("touchStart", 1, 100, 600);
+    await finger("touchEnd", 1);
+    await until("the button", () => page.locator(".again:not(.gone)").count());
+    await finger("touchStart", 1, ...(await middle(".again")));
+    await finger("touchEnd", 1);
+    await until("the ship to be thrown aside", async () => Math.abs((await ship()).y) > 45);
+    await page.tap(".map");
+    const { width, height } = await page.evaluate(() => document.querySelector("canvas").getBoundingClientRect());
+    await finger("touchStart", 1, width / 2, height / 2 + 45);
+    await finger("touchMove", 1, width / 2 - 70, height / 2 + 45);
+    await wait(300);
+    assert.equal((await run(page)).helm.opens, 0);
+    await finger("touchEnd", 1);
+    await until("the ship to come out somewhere else", async () => (await ship()).x < -300);
+  },
+
   async "a lost run and a won one end with a scoreboard, and go on the leaderboard, which a restart keeps"() {
     const ann = await person("ends", "Ann");
     const isEnding = async (isWon) => {
@@ -1139,9 +1200,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([41, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`)]));
+      socket.send(Uint8Array.from([42, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [41, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [42, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

@@ -17,14 +17,14 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
     let down_at: Vec<f64> = Vec.filled(4, 0.0)
     for i in 0..4u64 {
         let id = r.join("p", "pass $i") ?? 0
-        let v = View.new("a", "p", "pass $i")
+        let v = View.new("a", "p", "pass $i", "")
         v.open(0.0)
         v.outbox.clear()
         assert v.receive(encode<ToPage>(.Welcome(id)), 0.0)
         pages.push(move v)
     }
     r.start()
-    for v in mut pages { assert v.receive(encode<ToPage>(.Room { round: r.round, is_started: true, people: r.people.clone(), tally: .None }), 0.0) }
+    for v in mut pages { assert v.receive(encode<ToPage>(.Room { round: r.round, is_started: true, people: r.people.clone(), tally: .None, map: 1, most_maps: 1 }), 0.0) }
     // Where each page last drew everyone, and where it had itself at the end of each moment.
     let drawn: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]
     let places: Vec<Map<u64, (f64, f64)>> = [Map.new(), Map.new(), Map.new(), Map.new()]
@@ -253,7 +253,7 @@ test "who leaves is gone at once, the others play on, and a run waits even when 
 
 test "messages from another version, and broken ones, are refused" (random: u64) {
     let dice = std.rand.seeded(random % 1_000_000)
-    let bytes = encode<ToServer>(.Hello { room: "a", name: "Ann", pass: "x" })
+    let bytes = encode<ToServer>(.Hello { room: "a", name: "Ann", pass: "x", key: "" })
     let read: Option<ToServer> = decode(bytes)
     assert read is .Some(.Hello { .. })
     bytes[0] = VERSION + 1
@@ -263,7 +263,7 @@ test "messages from another version, and broken ones, are refused" (random: u64)
         let junk: Vec<u8> = [VERSION]
         for _k in 0..dice.below(40) { junk.push(dice.below(256).to_u8()) }
         let _x: Option<ToServer> = decode(junk)
-        let v = View.new("a", "b", "c")
+        let v = View.new("a", "b", "c", "")
         let _ = v.receive(junk, 0.0)
         let out = std.bytes.Bytes.new()
         v.draw(100.0, mut out)

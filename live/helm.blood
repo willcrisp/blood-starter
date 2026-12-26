@@ -23,7 +23,7 @@ const STEP_LOAD: u64 = 160
 const STEP_LOAD_QUICK: u64 = 100
 /// The flame of those jets: so long, and what it does in a moment. And how fast it throws small ones.
 const JET_LONG: f64 = 62.0
-const JET_HURTS: u64 = 130
+const JET_HURTS: u64 = 60
 const JET_THROWS: f64 = 60.0
 /// The wormhole takes so long to open, and so long to be ready again, and with `SHORT_NIGHT`.
 pub const JUMP_OPENS: u64 = 24
@@ -81,8 +81,8 @@ pub fn jump_to(push: Push) -> Spot {
 /// How long a sidestep takes to be ready again, and how many there can be in a row.
 priv fn Fit.step_load(f: Fit) -> u64 { if f.pilot[THRUSTERS] >= QUICK { STEP_LOAD_QUICK } else { STEP_LOAD } }
 priv fn Fit.steps_in_row(f: Fit) -> u64 { if f.pilot[THRUSTERS] >= TWICE { 2 } else if f.pilot[THRUSTERS] > 0 { 1 } else { 0 } }
-priv fn Space.can_step(s: Space) -> bool { s.fit.pilot[THRUSTERS] > 0 && s.helm.step == 0 && s.helm.load <= s.fit.step_load() * (s.fit.steps_in_row() - 1) }
-priv fn Space.can_jump(s: Space) -> bool { s.fit.pilot[WORMHOLE] >= CAN_JUMP && s.helm.night == 0 && s.helm.opens == 0 }
+pub fn Space.can_step(s: Space) -> bool { s.fit.pilot[THRUSTERS] > 0 && s.helm.step == 0 && s.helm.load <= s.fit.step_load() * (s.fit.steps_in_row() - 1) }
+pub fn Space.can_jump(s: Space) -> bool { s.fit.pilot[WORMHOLE] >= CAN_JUMP && s.helm.night == 0 && s.helm.opens == 0 }
 /// Whether the afterburner is there at all: from the engine room, or from who steers. With both, it is ready twice as soon.
 pub fn Space.can_dash(s: Space) -> bool { s.fit.has(AFTERBURNER) || s.fit.pilot[ENGINES] >= BURNER }
 /// During a sidestep of someone who knows how, nothing hits the ship.
@@ -112,10 +112,12 @@ pub fn Space.man_helm(mut s: Space) {
     let asks = push.pick == STEP_LEFT || push.pick == STEP_RIGHT
     if is_fight && asks && !s.helm.is_asked && s.can_step() {
         s.helm.step = STEP
+        s.helm.is_asked = true
         s.helm.load += s.fit.step_load()
         s.helm.way = s.find(SHIP).angle + (if push.pick == STEP_LEFT { OUTWARD } else { -OUTWARD })
     }
-    s.helm.is_asked = asks
+    // Whoever asks a little too early gets it as soon as it is ready, as long as they still ask.
+    if !asks { s.helm.is_asked = false }
     if is_fight && is_jump(push) && s.can_jump() {
         s.helm.opens = JUMP_OPENS
         s.helm.night = if s.fit.pilot[WORMHOLE] >= SHORT_NIGHT { JUMP_LOAD_SHORT } else { JUMP_LOAD }
@@ -130,7 +132,7 @@ pub fn Space.man_helm(mut s: Space) {
 }
 
 /// The same place, or the nearest one that isn't too close to the storm.
-priv fn Space.calm_at(s: Space, at: Spot) -> Spot {
+pub fn Space.calm_at(s: Space, at: Spot) -> Spot {
     let most = std.num.max(storm_at(s.time) - JUMP_INSIDE, 0.0)
     let part = std.num.min(1.0, most / std.num.max((at.x * at.x + at.y * at.y).sqrt(), 1.0))
     Spot { x: at.x * part, y: at.y * part }

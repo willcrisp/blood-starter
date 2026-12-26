@@ -40,7 +40,7 @@ export function helm(view, { drawSign }) {
   function drawDepth(reach, now, much) {
     c.lineCap = "round";
     for (let i = 0; i < 90; i++) {
-      const part = ((isStill() ? 0 : now / 1500) + i * 0.618) % 1, far = reach * (1 - part) ** 0.8, way = i * 2.4 + part * 1.6;
+      const chance = (Math.sin(i * 91.7) * 4378.5) % 1, part = ((isStill() ? 0 : now / 1500) + 1 + chance) % 1, far = reach * (1 - part) ** 0.8, way = i * 2.4 + part * 1.6;
       c.globalAlpha = much * Math.sin(part * Math.PI) * (0.35 + 0.65 * ((i * 7) % 5) / 4);
       c.strokeStyle = i % 4 ? `rgb(${PALE})` : "#fff";
       c.lineWidth = 0.25 + 0.5 * (far / reach);
@@ -173,7 +173,7 @@ export function helm(view, { drawSign }) {
       const shown = isTouch ? all.filter(({ kind }) => kind === "jump") : all, apart = 66;
       c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
       shown.forEach(({ kind, key, part, count }, i) => {
-        const x = view.width / 2 + (i - (shown.length - 1) / 2) * apart, y = view.height - (isTouch ? 40 : 58), isReady = part >= 1, color = isReady ? "#eadccb" : "#8b867c";
+        const x = view.width / 2 + (i - (shown.length - 1) / 2) * apart, y = view.height - (isTouch ? 40 : 84), isReady = part >= 1, color = isReady ? "#eadccb" : "#8b867c";
         c.fillStyle = "#0b0c0fd0";
         c.beginPath();
         c.arc(x, y, 21, 0, 7);
