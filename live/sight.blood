@@ -15,6 +15,7 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     push_nn(mut out, s.hull)
     push_bodies(mut out, s)
     push_fit(mut out, s)
+    push_helm(mut out, s)
     push_guns(mut out, s)
     push_cannon(mut out, s)
     push_holes(mut out, s)
@@ -47,6 +48,7 @@ pub fn read_space(bytes: [u8], at: u64) -> Option<Space> {
     // The ship comes first, as others count from it.
     read_bodies(bytes, mut at, mut s)
     read_fit(bytes, mut at, mut s)
+    read_helm(bytes, mut at, mut s)
     read_guns(bytes, mut at, mut s)
     read_cannon(bytes, mut at, mut s)
     read_holes(bytes, mut at, mut s)
@@ -69,6 +71,7 @@ pub fn read_space(bytes: [u8], at: u64) -> Option<Space> {
 pub fn put_space(mut out: std.bytes.Bytes, s: Space, f: Frame, passed: f64) {
     for x in [s.time.to_f64() * MOMENT, s.over.to_f64(), s.still.to_f64() * MOMENT, s.hull.to_f64(), f.ship.angle, storm_at(s.time)] { put(mut out, x) }
     put_fit(mut out, s)
+    put_helm(mut out, s, f)
     put_guns(mut out, s, passed)
     put_cannon(mut out, s)
     put_holes(mut out, s, f)

@@ -1,7 +1,7 @@
 /// The whole game in one place: `Space`, which is everything there is in a run, and `step`, which moves all of it on by one moment.
 ///
 /// What each part does is in a file of its own: `space.blood` for what moves on board and how the ship flies, `ship.blood` for its rooms, `storm.blood`, `health.blood`, `guns.blood`, `cannon.blood`, `shells.blood`, `swarm.blood`, `scrap.blood`, `boosts.blood`, `bosses.blood`,
-/// `fire.blood`, `crates.blood`, `fit.blood`, `relics.blood`, `radar.blood` and `score.blood`. `docs/survival.md` says how they fit together.
+/// `fire.blood`, `crates.blood`, `fit.blood`, `relics.blood`, `helm.blood`, `radar.blood` and `score.blood`. `docs/survival.md` says how they fit together.
 ///
 /// The server and every page run this same `step`, so it must give the same on both: no clock and no dice in here, nor in anything that it calls.
 namespace live
@@ -54,6 +54,8 @@ pub struct Space {
     pub relics: Vec<Relic> = []
     pub trails: Vec<Ember> = []
     pub flak: u64 = 0
+    /// The sidestep and the wormhole of whoever steers.
+    pub helm: Helm = Helm.new()
 }
 
 /// Something that rests at a place on board, or a ship.
@@ -90,6 +92,7 @@ pub fn step(mut s: Space) {
     }
     s.time += 1
     s.sparks.retain { one => one.time + SPARKLE > s.time }
+    s.man_helm()
     let ship = s.find(SHIP)
     s.clear_posts()
     if s.hull == 0 || s.over > 0 {
@@ -111,6 +114,7 @@ pub fn step(mut s: Space) {
         s.afterburn(ship)
         s.use_relic(ship)
     }
+    s.ram(ship)
     s.move_swarm(ship)
     s.move_shells(ship)
     s.move_holes()

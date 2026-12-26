@@ -7,6 +7,7 @@ pub const HULL: u64 = 1000
 const MENDS: u64 = 2
 
 pub fn Space.harm(mut s: Space, amount: u64) {
+    if s.is_slipping() { return }
     let less = std.num.min(s.hull, amount)
     s.hull -= less
     s.score.lost += less
@@ -15,8 +16,9 @@ pub fn Space.harm(mut s: Space, amount: u64) {
 /// A ship that is lost stays lost.
 pub fn Space.mend(mut s: Space, amount: u64) { if s.hull > 0 { s.hull = std.num.min(s.hull + amount, s.fit.most_hull()) } }
 
-/// Something is about to hit us. Returns whether the shields held, which costs them one of what they can stop.
+/// Something is about to hit us. Returns whether the shields held, which costs them one of what they can stop. Nothing hits a ship that slips aside (`helm.blood`).
 pub fn Space.is_shielded(mut s: Space) -> bool {
+    if s.is_slipping() { return true }
     if s.fit.up == 0 { return false }
     s.fit.up -= 1
     s.fit.charge = 0

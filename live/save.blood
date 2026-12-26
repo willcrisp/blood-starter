@@ -84,7 +84,7 @@ priv fn Space.fits(mut s: Space) -> bool {
         // Nobody holds a key down any more.
         b.push = REST
     }
-    if !s.has_sound_boosts() { return false }
+    if !s.has_sound_boosts() || !s.has_sound_helm() { return false }
     if s.known > 255 || s.trail.len() > MOST_MARKS || s.trail.any({ one => !is_sound(one.x) || !is_sound(one.y) || one.x.abs() > MARK_FAR * MARK_STEP || one.y.abs() > MARK_FAR * MARK_STEP }) { return false }
     if !s.fits_relics() { return false }
     s.sparks = []

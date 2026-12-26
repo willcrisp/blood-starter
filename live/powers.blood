@@ -27,7 +27,7 @@ pub fn Space.push_away(mut s: Space) {
 
 /// Whoever steers starts the afterburner with a grab. It burns all that is behind the ship.
 pub fn Space.afterburn(mut s: Space, ship: Body) {
-    if s.fit.dash == 0 && s.fit.has(AFTERBURNER) {
+    if s.fit.dash == 0 && s.can_dash() {
         if worker_at(s.bodies, SEAT) is .Some(i) { if s.bodies[i].push.grab { s.fit.dash = DASH_LOAD } }
     }
     if !s.fit.is_dashing() { return }

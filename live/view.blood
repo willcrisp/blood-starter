@@ -45,6 +45,8 @@ pub struct View {
 
 /// A crate that somebody else has thrown is that far away before we know, and still glides there.
 const FAR_THROW: f64 = 30.0
+/// Our ship never flies that far in a moment. It went through a wormhole.
+const LEAPS: f64 = 40.0
 /// From here on, someone could see it.
 const VISIBLE: f64 = 0.15
 
@@ -176,7 +178,7 @@ priv fn View.play(mut v: View, act: Push) {
     // Who comes to somewhere else is there at once, and doesn't fly through the ship.
     for i in 0..v.space.bodies.len() {
         let b = v.space.bodies[i]
-        if !is_ship(b.id) && (b.x - v.shown[i].was.x).abs() + (b.y - v.shown[i].was.y).abs() > 3.0 { v.shown[i] = Shown { was: place_of(b), drift: NO_DRIFT } }
+        if (b.x - v.shown[i].was.x).abs() + (b.y - v.shown[i].was.y).abs() > (if is_ship(b.id) { LEAPS } else { 3.0 }) { v.shown[i] = Shown { was: place_of(b), drift: NO_DRIFT } }
     }
 }
 
