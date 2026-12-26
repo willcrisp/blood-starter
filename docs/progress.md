@@ -57,3 +57,12 @@ After a run, `tally.points` is what everyone got as XP. Who came late gets the p
 - The server has a file for each stoker in `DATA/stokers`, named after a hash of the key. It is written when something changes, and there is none before the first XP.
 - Only the server counts XP and levels. A page can ask for talents, and gets no more than its level allows.
 - Two tabs of the same browser are the same stoker, who gets XP once.
+
+## The gunner's and the engineer's talents
+
+`live/talents.blood` has all their numbers, and `web/talents.js` the words. Nobody has balanced them yet.
+
+- **A gunner's** count while they are at a gun at the side that is the make of the branch. `Space.tuned` gives that gun with their steps on it, for one moment, and the gun itself stays as the crates made it. So talents never bring a gun closer to its change or to full power.
+- **The first crate at the workstation** always offers the make that a gunner on board has gone deepest into (`Space.is_wanted`).
+- **An engineer's** count at the cannon, at the repair station, and with an extinguisher in hand. Living hull, Last weld and Fireproof work wherever they are on board.
+- What had to be remembered is in the gun (`over`, `is_ready`, `strikes`), in the cannon (`window`), and in `Space.weld`.
