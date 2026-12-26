@@ -41,7 +41,7 @@ pub struct Gun {
     pub mark: u64 = NOBODY, pub streak: u64 = 0, pub frenzy: u64 = 0
     /// The rail gun: how many shots of this charge are still to come, moments until the next of them, and moments until the last one comes back.
     pub again: u64 = 0, pub gap: u64 = 0, pub back: u64 = 0
-    /// With talents (`talents.blood`): how strong the last charge of a rail gun was, in percent, whether its next one is ready at once, how often lightning struck since its last thunderclap, and how far lightning and flames go, in percent, which is only for `Space.tuned`.
+    /// With talents (`talents.blood`): how strong the last charge of a rail gun was, in percent, whether its next one is ready at once, how often lightning struck since its last thunderclap, and how far rounds, lightning and flames go, in percent, which is only for `Space.tuned`.
     pub over: u64 = 100, pub is_ready: bool = false, pub strikes: u64 = 0, pub far: u64 = 100
 }
 
@@ -56,12 +56,12 @@ const CRIT_BASE: u64 = 200
 /// How much more damage a gun does that has changed, and that is at full power.
 const CHANGED_POWER: u64 = 25
 const FULL_POWER: u64 = 75
-/// The Gatling: what a round does, how much of a round it loads in a moment, and how hot each second moment makes it. It takes `SPIN` to get going.
+/// The Gatling: what a round does, how much of a round it loads in a moment, and how hot each fourth moment makes it, so that it shoots for 8 seconds. It takes `SPIN` to get going, which is a tenth of a second.
 const GATLING_DAMAGE: u64 = 100
-const GATLING_LOADS: u64 = 500
+const GATLING_LOADS: u64 = 750
 const GATLING_HEAT: u64 = 5
 const GATLING_HEAT_CHANGED: u64 = 3
-const SPIN: u64 = 4000
+const SPIN: u64 = 1500
 const ROUND: u64 = 1000
 /// How much likelier a crit gets with each round in a row on the same one, in percent, and after how many it gets no likelier. How far around it a crit goes off, how much of its damage that does, and how much faster a crit makes it.
 const ZEROED: u64 = 3
@@ -111,20 +111,20 @@ const TAR: u64 = 45
 /// So far from the hull the fire goes at full power, and so much of a puff it does, in percent.
 pub const FURNACE: f64 = 17.0
 const FURNACE_PART: u64 = 60
-/// How fast a gun turns in a second, and how far to each side: until it lies flat along the hull.
-const TURN: f64 = 1.8
+/// How fast a gun turns in a second, and how far to each side: until it lies flat along the hull. `EASY` in `web/hold.js` goes with the first.
+const TURN: f64 = 3.0
 const ASIDE: f64 = 1.570_796_326_794_896_6
-/// Shots leave from `BARREL` ahead. How fast the rounds of a Gatling are, how far apart they go, in radians, and after how many moments they are gone.
+/// Shots leave from `BARREL` ahead. How fast the rounds of a Gatling are, how far apart they go, in radians, and after how many moments they are gone. `FINE` in `shells.blood` goes with their speed.
 const BARREL: f64 = 4.0
-const SHELL: f64 = 62.0
+const SHELL: f64 = 140.0
 const SPREAD: f64 = 0.02
-const RANGE: u64 = 27
+const RANGE: u64 = 12
 /// Shooting makes a gun hotter. At `HOT` it is jammed until it is all cold again, which takes longer than when one stops before. It is sent as one byte.
 pub const HOT: u64 = 200
 const COOL: u64 = 3
 const COOL_JAMMED: u64 = 2
-/// How much slower the ship gets when it shoots.
-const KICK: f64 = 0.02
+/// How much slower the ship gets with each round.
+const KICK: f64 = 0.013
 
 /// For how many moments the page can still see a bolt or a shot.
 const SPARKLE: u64 = 8
@@ -207,8 +207,6 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
     match gun.make {
         .Gatling => {
             if pulls {
-                // Who starts running doesn't wait for the barrels.
-                if depth >= 4 { gun.load = std.num.min(gun.load, ROUND) }
                 let due = GATLING_LOADS * rate / 100
                 while gun.load <= due && shoots < 5 {
                     due -= gun.load
@@ -216,7 +214,7 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
                     shoots += 1
                 }
                 gun.load -= std.num.min(gun.load, due)
-                if gun.load <= ROUND && s.time % (if depth >= 2 { 4 } else { 2 }) == 0 && !path.is_full { gun.heat += if path.grade() > 0 { GATLING_HEAT_CHANGED } else { GATLING_HEAT } }
+                if gun.load <= ROUND && s.time % 4 == 0 && !path.is_full { gun.heat += if path.grade() > 0 { GATLING_HEAT_CHANGED } else { GATLING_HEAT } }
             } else { gun.load = SPIN }
         }
         .Rail => {
@@ -329,7 +327,7 @@ priv fn Space.shoot(mut s: Space, ship: Body, k: u64, n: u64) {
         let from = to_space(ship, at.x - x * n.to_f64() * 1.2, at.y - y * n.to_f64() * 1.2)
         let crits = crits_of(chance, pick(s.seed + s.time, 200 + k * 50 + n * 9 + i, 100))
         let hurts = with_crits(part_of(GATLING_DAMAGE, power_of(gun.stats, path.grade(), s.gun_strength())), gun.stats, crits)
-        s.fire(Shell { id: 0, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: RANGE, is_ours: true, hurts, is_big: false, gun: k + 1, crits, jumps: path.three, pierce: gun.stats.pierce })
+        s.fire(Shell { id: 0, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: gun.flies(), is_ours: true, hurts, is_big: false, gun: k + 1, crits, jumps: path.three, pierce: gun.stats.pierce })
     }
     s.shove(-gun.aim.cos() * KICK, -gun.aim.sin() * KICK)
 }
@@ -635,10 +633,13 @@ priv fn read_guns(bytes: [u8], mut at: u64, mut s: Space) {
     }
 }
 
+/// For how many moments a round of a Gatling flies.
+priv fn Gun.flies(g: Gun) -> u64 { RANGE * g.far / 100 }
+
 /// How far a gun shoots from its middle, and how wide: for the rail gun in units, for flames in radians, both to each side.
 priv fn Gun.reach(g: Gun) -> f64 {
     BARREL + (match g.make {
-        .Gatling => SHELL * RANGE.to_f64() * MOMENT
+        .Gatling => SHELL * g.flies().to_f64() * MOMENT
         .Rail => if g.rail.is_full { LANCE_REACH } else { RAIL_REACH }
         .Lightning => bolt_of(g, 100, 99).reach
         .Flame => flame_of(g, 100).reach

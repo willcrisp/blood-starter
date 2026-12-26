@@ -37,9 +37,9 @@ const ROLES = [
   { name: "Gunner", branches: [
     { name: "Gatling", picture: "url(gun-barrels.webp) 0 23% / 600% 59%, url(gun-barrels.webp) 0 77% / 600% 59%, url(gun-base-2.webp) 50% 50% / 100% 100%", tiers: [
       ["Heavy rounds", "+25% damage", "M12 2l2.4 6.2L21 6l-3.4 5.6L22 16l-6.4.2L14 22l-3-5.2L5 20l1.6-6.4L2 10l6.6-.8z"],
-      ["Water jacket", "Gets hot half as fast", "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"],
+      ["Long barrels", "Shoots 25% further", "M2 9.5h9v5H2zM11 12h11M18 8l4 4-4 4"],
       ["Bouncers", "Rounds bounce to one more enemy", "M2 5l7 13 5-10 4.5 8M19 11.5V17h-5.5"],
-      ["Running start", "Shoots at once, and 15% faster", "M4 5l7 7-7 7M12 5l7 7-7 7"],
+      ["Fast motor", "Shoots 30% faster", "M4 5l7 7-7 7M12 5l7 7-7 7"],
       ["Frenzy", "Each kill makes it faster, up to 2.5 times", "M3 7h9v10H3zM12 8.5h9M12 12h9M12 15.5h9M5.5 17v3.5M9.5 17v3.5"],
     ] },
     { name: "Rail gun", picture: "url(gun-rail-2.webp) 50% 50% / 100% 100%", tiers: [

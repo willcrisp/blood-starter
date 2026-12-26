@@ -4,9 +4,10 @@
 /// Most of them are a step more on something that crates can raise as well, so they go on top of that: `Space.tuned` lends those to a gun just for what it does now. No clock and no dice.
 namespace live
 
-/// How much further lightning and flames go with the first tier, in percent.
+/// How much further lightning and flames go with the first tier, and rounds of a Gatling with the second, in percent.
 const LONG_ARMS: u64 = 130
 const LONG_TONGUE: u64 = 125
+const LONG_BARRELS: u64 = 125
 /// How far a rail gun can be charged, in percent, and after how many it shoots through the next is ready at once.
 const OVERCHARGE: u64 = 200
 const SWEEP: u64 = 3
@@ -42,8 +43,9 @@ pub fn Space.tuned(s: Space, k: u64) -> Gun {
     match gun.make {
         .Gatling => {
             gun.stats.damage += 1
+            if depth >= 2 { gun.far = LONG_BARRELS }
             if depth >= 3 { path.lend(0, 0, 1) }
-            if depth >= 4 { gun.stats.rate += 1 }
+            if depth >= 4 { gun.stats.rate += 2 }
         }
         .Rail => {
             gun.stats.rate += 2

@@ -73,6 +73,8 @@ The numbers come from scripted crews of three that played whole runs, as fast as
 - The large ones: `hull` in `build_of`, and `BOSS_HURTS`, `LANE_HURTS` and `BEAM_HURTS`.
 - On board: `MENDS` in `live/health.blood`, `BURNS_HULL` in `live/fire.blood`, `FIERY` and `SKIFF_FIERY` in `live/shells.blood`.
 
+- The side guns, in `live/guns.blood`. With both of them a Gatling from the start, a crew whose hands shake won 12 of 16 runs, and 11 of 16 with lightning. Before the Gatling got faster rounds, a higher rate and 8 seconds until it is too hot, and all guns turned faster, that was 3 of 16 and 7 of 15. The careful crew won 23 of 32 runs with this, and 17 before. The other two makes haven't been measured.
+
 A crew of one or two is not measured well: the script leaves one of the two guns empty, and never got further than minute 15.
 
 ## What a run is worth

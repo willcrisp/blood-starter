@@ -114,6 +114,6 @@ Whole runs of scripted crews of three, played as fast as the computer can. They 
 | 4 | 8 | 9 of 12 |
 | 5 | 8 | 5 of 16 |
 
-The branches haven't been measured against each other.
+That was before all side guns turned faster and the Gatling got better (`docs/survival.md`), so it is easier now. The branches haven't been measured against each other.
 
 With the power console and the pulses, a crew of three without talents that never touches the console still wins 12 of 20 on the first map. The same first ten runs, with the bars left one way from the start: 7 won with two each, 5 with 3 guns, 1 engines, 2 shields, 5 with 4, 1, 1, 3 with 1, 1, 4, and none with the engines off (the storm has them in 7 minutes). So no setting is best for a whole run. Nobody has measured a crew that moves the power when it matters, or the Power branch.
