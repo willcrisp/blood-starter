@@ -1493,6 +1493,41 @@ const tests = {
     await start();
   },
 
+  async "a tab that was hidden goes on as if nothing had been"() {
+    const ann = await person("hiding", "Ann"), bob = await person("hiding", "Bob");
+    await begin(ann);
+    await until("Bob to be there", () => isStarted(bob));
+    await go(ann, 30, 13);
+    /** How long it takes, in milliseconds, until Bob sees Ann run, and what she sees of herself that Bob doesn't, once she stands still again. */
+    async function run(code) {
+      const { x } = (await places(bob)).Ann, from = Date.now();
+      await ann.keyboard.down(code);
+      await until("Ann to run", async () => Math.abs((await places(bob)).Ann.x - x) > 0.5);
+      const took = Date.now() - from;
+      await ann.keyboard.up(code);
+      await wait(700);
+      const [here, there] = [(await places(ann)).Ann, (await places(bob)).Ann];
+      return { took, off: Math.hypot(here.x - there.x, here.y - there.y) };
+    }
+    const before = await run("KeyD");
+    // A hidden tab gets no frames, and its keys go up elsewhere.
+    await ann.evaluate(() => {
+      const frame = window.requestAnimationFrame.bind(window), waiting = [];
+      window.requestAnimationFrame = (draw) => waiting.push(draw);
+      window.show = () => {
+        window.requestAnimationFrame = frame;
+        waiting.forEach(frame);
+      };
+    });
+    await wait(6000);
+    await ann.evaluate(() => window.show());
+    await wait(100);
+    const after = await run("KeyA");
+    console.log(`        ${before.took} ms before, ${after.took} ms after`);
+    assert.ok(after.took < before.took + 250, `It took ${after.took} ms, and ${before.took} ms before`);
+    assert.ok(after.off < 0.3, `Ann is ${after.off} from where she is for Bob`);
+  },
+
   async "a run goes on after the server was replaced, and after it was killed"() {
     const ann = await person("saved", "Ann"), bob = await person("saved", "Bob");
     const seconds = (page) => page.evaluate(() => (room.draw(performance.now()), room.space?.seconds ?? 0));

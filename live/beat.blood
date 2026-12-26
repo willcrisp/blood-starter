@@ -172,8 +172,13 @@ pub fn Beat.hear<A: Clone>(mut b: Beat<A>, stamp: Stamp, now: f64) -> u64 {
         b.at = stamp.at + 3
         b.next_at = now + MOMENT_MS
     }
-    // We can't be behind. A tab that was hidden for a while is.
-    if b.at < stamp.at { b.skip(stamp.at - b.at) }
+    // We can't be behind. A tab that is hidden is, as it plays nothing.
+    if b.at < stamp.at {
+        let n = stamp.at - b.at
+        b.skip(n)
+        // Those that were due by our own clock are done with this. Otherwise `is_due` would count them once more, and we would be that far ahead.
+        b.pass(std.num.min(n, (std.num.max(now - b.next_at, 0.0) / MOMENT_MS).to_u64()))
+    }
     for one in mut b.began {
         if one.n != stamp.n || one.sent_at == 0.0 { continue }
         b.trip = now - one.sent_at
@@ -222,10 +227,15 @@ pub fn Beat.is_due<A: Clone>(mut b: Beat<A>, now: f64) -> bool {
     if now - b.next_at > 500.0 {
         let n = ((now - b.next_at) / MOMENT_MS).to_u64()
         b.skip(n)
-        b.gained -= n.to_f64()
-        b.next_at += n.to_f64() * MOMENT_MS
+        b.pass(n)
     }
     now >= b.next_at
+}
+
+/// The time of `n` moments that we skipped is over, so we gained nothing with them.
+priv fn Beat.pass<A: Clone>(mut b: Beat<A>, n: u64) {
+    b.gained -= n.to_f64()
+    b.next_at += n.to_f64() * MOMENT_MS
 }
 
 /// Whether the server has to hear what we do in this moment: when it is something else, and now and then anyway.

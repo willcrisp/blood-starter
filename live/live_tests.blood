@@ -100,6 +100,41 @@ test "a page shows itself where the server will have it, and nobody jumps" (rand
     assert right * 100 >= checks * 95
 }
 
+test "a page that was hidden for a while is in step again at once" (random: u64) {
+    // Hidden pages get no frames, but still hear everything.
+    let hidden = 1 + random % 2000
+    let r = Room.new()
+    let id = r.join("Ann", "a") ?? 0
+    let v = View.new("a", "Ann", "a", "")
+    v.open(0.0)
+    assert v.receive(encode<ToPage>(.Welcome(id)), 0.0)
+    r.start()
+    assert v.receive(encode<ToPage>(.Room { round: r.round, is_started: true, people: r.people.clone(), tally: .None, map: 1, most_maps: 1 }), 0.0)
+    // Every 10 ms, with a frame at every other of those, and a moment of the server at every fifth.
+    let from: u64 = 500
+    let to = from + hidden * 5
+    for i in 1..to + 200 {
+        let now = i.to_f64() * 10.0
+        v.outbox.clear()
+        if i % 2 == 0 && (i < from || i >= to) {
+            let out = std.bytes.Bytes.new()
+            v.draw(now, mut out)
+        }
+        for m in v.outbox {
+            let said: Option<ToServer> = decode(m)
+            if said is .Some(.Push { round, n, at, x, y, grab, work, pick }) { r.push(id, round, n, at, Push { x, y, grab, work, pick }) }
+        }
+        if i % 5 != 0 { continue }
+        r.tick()
+        let sight = std.bytes.Bytes.new()
+        assert r.sight(id, mut sight)
+        assert v.receive(encode<ToPage>(.Sight(sight.into_vec())), now)
+        if i < 100 || i >= from && i < to + 5 { continue }
+        // Further ahead, and it takes that much longer until the ship does what we do.
+        assert v.beat.at >= r.orders.at && v.beat.at <= r.orders.at + 5
+    }
+}
+
 test "orders wait for their moment, and what comes too late is done at once" {
     let o: Orders<Push> = Orders.new()
     o.at = 10
