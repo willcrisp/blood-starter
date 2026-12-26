@@ -332,6 +332,7 @@ priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
     if worker_at(all, DROPS[1]) is .Some(i) { busy.push(i) }
     if worker_at(all, SEAT) is .Some(i) { busy.push(i) }
     if worker_at(all, REPAIR) is .Some(i) { busy.push(i) }
+    if worker_at(all, POWER) is .Some(i) { busy.push(i) }
     if cannoneer(all) is .Some(i) { busy.push(i) }
     for post in GUNNERS { if worker_at(all, post) is .Some(i) { busy.push(i) } }
     busy
@@ -358,7 +359,7 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
         b.angle += b.spin * seconds
         let v = turned(b.vx, b.vy, -b.angle)
         // Backwards are the brakes, as long as it still flies ahead.
-        let force = if to.y <= 0.0 { fit.thrust() } else if v.x > 0.0 { fit.braking() } else { THRUST }
+        let force = if to.y <= 0.0 { fit.thrust() } else if v.x > 0.0 { fit.braking() } else { THRUST * fit.driven() }
         let ahead = v.x - to.y * force * seconds
         // Whoever turned around at speed goes back much faster than the brakes ever would, and they don't change that.
         if to.y > 0.0 { ahead = std.num.max(ahead, std.num.min(v.x, -ASTERN)) }

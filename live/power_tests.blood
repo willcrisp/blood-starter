@@ -1,0 +1,160 @@
+/// Spreading the power of the ship, the pulse of bosses, and what engineers can do about both.
+namespace live
+
+/// How `pick` says so many bars.
+priv fn sets(guns: u64, engines: u64) -> Push { Push { x: 15, y: 15, grab: false, work: true, pick: (1 + guns * 8 + engines).to_u8() } }
+/// Someone at the console, who sets it and leaves it alone until all of it has arrived.
+priv fn spread(guns: u64, engines: u64) -> Space {
+    let s = alone(POWER)
+    says(mut s, sets(guns, engines))
+    quiet(mut s, 1)
+    says(mut s, REST)
+    quiet(mut s, 260)
+    s
+}
+
+test "as it was built, everything does what it always did" {
+    let p = Power.new()
+    for i in 0..SYSTEMS { assert p.is_on(i) && p.much(i) == 100 }
+    let s = Space.new(7)
+    assert s.warded(7) == 7 && s.gun_strength() == 100 && s.fit.thrust() == s.fit.engines()
+}
+
+test "power goes where it is sent, takes a while, and stays there" {
+    let s = alone(POWER)
+    says(mut s, sets(4, 2))
+    quiet(mut s, 1)
+    assert s.power.set == (Bars { guns: 4, engines: 2, shields: 0 }) && s.power.is_on(AT_SHIELDS) && s.gun_strength() == 100
+    says(mut s, REST)
+    quiet(mut s, 130)
+    assert s.power.set.sum() == BARS && !s.power.is_on(AT_SHIELDS) && s.gun_strength() == 150 && s.fit.drive == 100
+    // Nobody can have more than there is.
+    says(mut s, sets(5, 5))
+    quiet(mut s, 1)
+    assert s.power.set.guns == 4
+}
+
+test "without power, guns don't shoot, the ship drifts, and shields fall" {
+    let s = spread(0, 0)
+    s.bodies.retain { b => b.id != 1 }
+    let one = resting(1, GUNNERS[0].x, GUNNERS[0].y)
+    s.bodies.push(one)
+    says(mut s, SHOOTS)
+    let shots = s.shots
+    quiet(mut s, 40)
+    assert s.shots == shots && s.fit.drive == 0
+    s.power = Power.new()
+    quiet(mut s, 40)
+    assert s.shots > shots
+    // At the wheel, with all it has
+    let still = spread(3, 0)
+    for b in mut still.bodies { if b.id == 1 {
+        b.x = SEAT.x
+        b.y = SEAT.y
+    } }
+    says(mut still, Push { x: 30, y: 0, grab: false, work: true, pick: 0 })
+    quiet(mut still, 40)
+    let ship = still.find(SHIP)
+    assert ship.vx == 0.0 && ship.vy == 0.0 && ship.spin == 0.0
+    let bare = spread(3, 3)
+    bare.fit.up = 2
+    quiet(mut bare, 1)
+    assert bare.fit.up == 0 && bare.warded(100) == 160 && spread(0, 0).warded(100) == 50
+}
+
+test "a pulse takes a bar from each system, turns off those with one, and gives them back" {
+    let s = spread(4, 1)
+    let before = s.power.set
+    s.blackout()
+    assert s.power.set == (Bars { guns: 3, engines: 0, shields: 0 }) && !s.power.is_on(AT_ENGINES) && !s.power.is_on(AT_SHIELDS) && s.power.is_on(AT_GUNS)
+    // What is left can still be sent anywhere.
+    says(mut s, sets(0, 3))
+    quiet(mut s, 1)
+    assert s.power.set == Bars { guns: 0, engines: 3, shields: 0 }
+    quiet(mut s, 80)
+    assert s.power.is_on(AT_ENGINES)
+    says(mut s, REST)
+    quiet(mut s, DARK)
+    assert s.power.dark == 0 && s.power.set.sum() == before.sum() && s.power.set == Bars { guns: 1, engines: 4, shields: 1 }
+}
+
+test "shields stop a pulse, and one of them is gone" {
+    let s = Space.new(7)
+    s.fit.up = 1
+    s.blackout()
+    assert s.fit.up == 0 && s.power.dark == 0 && s.power.set.sum() == BARS
+}
+
+test "a sentinel announces its pulse, and whoever stays is hit" {
+    for is_near in [true, false] {
+        let s = alone(Spot { x: 30.0, y: 11.0 })
+        says(mut s, REST)
+        s.bosses = []
+        s.bring(.Sentinel, true, Spot { x: 90.0, y: 0.0 }, 50_000, 0)
+        let i = s.bosses.len() - 1
+        s.bosses[i].pulse = 92
+        s.bosses[i].left = 250
+        let waited: u64 = 0
+        while waited < 150 && s.power.dark == 0 {
+            s.hull = 1000
+            // Whoever flies away in time isn't reached.
+            if !is_near && waited == 30 { for b in mut s.bodies { if b.id == SHIP { b.x = -400.0 } } }
+            quiet(mut s, 1)
+            waited += 1
+        }
+        assert (s.power.dark > 0) == is_near && (!is_near || waited > 60)
+    }
+}
+
+test "engineers bring a bar, move power at once, and overcharge" {
+    let knows = skilled(alone(POWER), .Engineer, REACTOR, 3)
+    quiet(mut knows, 1)
+    assert knows.power.set.sum() == BARS + 1
+    says(mut knows, sets(0, 0))
+    quiet(mut knows, 1)
+    assert knows.power.much(AT_SHIELDS) == 225
+    says(mut knows, Push { x: 15, y: 15, grab: false, work: true, pick: (OVERCHARGES + AT_SHIELDS).to_u8() })
+    quiet(mut knows, 1)
+    assert knows.power.much(AT_SHIELDS) == 450 && knows.power.load == OVER_LOAD
+    quiet(mut knows, OVER)
+    assert knows.power.much(AT_SHIELDS) == 225
+    // It isn't ready again yet, and nobody else can.
+    quiet(mut knows, 100)
+    assert knows.power.over == 0
+    let all = skilled(alone(POWER), .Engineer, REACTOR, 5)
+    says(mut all, Push { x: 15, y: 15, grab: false, work: true, pick: OVERCHARGES.to_u8() })
+    quiet(mut all, 1)
+    for i in 0..SYSTEMS { assert all.power.much(i) >= 200 }
+    let other = alone(POWER)
+    says(mut other, Push { x: 15, y: 15, grab: false, work: true, pick: OVERCHARGES.to_u8() })
+    quiet(mut other, 1)
+    assert other.power.over == 0
+}
+
+test "when the engineer leaves, their bar is gone, and nothing breaks" {
+    let s = skilled(alone(POWER), .Engineer, REACTOR, 5)
+    says(mut s, sets(7, 0))
+    quiet(mut s, 1)
+    s.blackout()
+    s.bodies.retain { b => b.id != 1 }
+    quiet(mut s, DARK + 1)
+    assert s.power.set == Bars { guns: 6, engines: 0, shields: 0 } && s.power.fits()
+}
+
+test "power is sent, and can be saved" {
+    let s = spread(4, 1)
+    s.blackout()
+    s.bring(.Sentinel, true, Spot { x: 90.0, y: 0.0 }, 50_000, 0)
+    s.bosses[0].pulse = 25
+    s.bosses[0].is_spent = true
+    let out = std.bytes.Bytes.new()
+    push_space(mut out, s)
+    let .Some(it) = read_space(out.view_of(), 0) else { assert false; return }
+    assert it.power.set == s.power.set && it.power.at == s.power.at && it.power.gone == s.power.gone && it.power.dark == s.power.dark && it.bosses[0].pulse == 25 && it.bosses[0].is_spent
+    let r = Room.new()
+    let _ = r.join("Ann", "a")
+    r.start()
+    r.space = s
+    let text = r.save(20_000)
+    assert load_room(text, 5000) is .Some(_)
+}

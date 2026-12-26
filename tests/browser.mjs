@@ -692,6 +692,43 @@ const tests = {
     await until("it to be closed", async () => !(await ann.locator(".bench").count()));
   },
 
+  async "at the console, power moves for everyone, and a pulse of a sentinel takes some of it"() {
+    const ann = await person("power", "Ann", "&lag=40"), bob = await person("power", "Bob");
+    await begin(ann);
+    await until("Bob to be there", () => isStarted(bob));
+    await change([ann, bob], (space, who) => {
+      space.swarm = [];
+      space.mates = [{ id: who("Ann").id, role: "Engineer", talents: { one: 0, two: 0, three: 5, four: 0 } }];
+      Object.assign(who("Ann"), { x: 10.8, y: 17.2 });
+      Object.assign(who("Bob"), { x: 34, y: 18 });
+    });
+    const sets = async (page) => (await run(page)).power.systems.map(({ set }) => set).join();
+    await until("the engineer's bar", async () => (await sets(bob)) === "3,2,2");
+    await ann.keyboard.press("KeyE");
+    await ann.waitForSelector(".console");
+    const { x } = (await places(ann)).Ann;
+    for (let i = 0; i < 3; i++) await ann.keyboard.press("KeyA");
+    await until("the guns to have nothing", async () => (await sets(ann)) === "0,4,3" && (await sets(bob)) === "0,4,3");
+    assert.match(await ann.textContent(".console .system.off"), /GunsOff|Guns.*Off/);
+    await until("Bob to see that they are off", () => bob.locator(".powers li.off[title=Guns]").count());
+    await ann.locator(".console .system").nth(2).locator("button").last().click();
+    await until("a bar for the shields", async () => (await sets(bob)) === "0,3,4");
+    assert.ok(Math.abs((await places(ann)).Ann.x - x) < 0.1, "the keys moved her");
+    // Her talents are those of this run, and not of the room, so the button isn't there. A sentinel comes, who is about to throw a pulse.
+    await ann.keyboard.press("KeyE");
+    await until("it to be closed", async () => !(await ann.locator(".console").count()));
+    await change([ann, bob], (space) => {
+      const ship = space.bodies.find(({ id }) => id === 64_000);
+      space.swarm = [];
+      space.fit.up = 0;
+      space.bosses = [{ ...space.bosses[0], id: 90, kind: "Sentinel", is_timed: true, is_awake: true, x: ship.x + 95, y: ship.y, vx: 0, vy: 0, hull: 90_000, most: 90_000, act: 0, left: 220, place: 0, pulse: 91 }];
+    });
+    const shout = () => bob.evaluate(() => document.querySelector("main").textContent.includes("EMP!"));
+    await until("the warning", shout);
+    await until("the lights to go out", async () => (await sets(bob)) === "0,2,3" && (await run(bob)).power.dark > 0);
+    await until("the bars to be back", async () => (await sets(bob)) === "0,3,4", 25_000);
+  },
+
   async "a phone: up to the cannon, which points where the thumb does"() {
     const { page, finger, walk, press } = await phone("cannonphone");
     await walk(38, 14.5);
@@ -1288,9 +1325,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([47, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([48, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [47, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [48, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

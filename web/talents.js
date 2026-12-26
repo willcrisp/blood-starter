@@ -1,7 +1,7 @@
 // The talent trees: what one can pick in each role, with the points that its levels gave. The lobby opens this, and nothing here counts before a run starts.
 //
 // A role has branches, and a branch has five tiers from top to bottom. A tier takes one point and needs those above it. The third is a small capstone and the fifth the capstone. Whoever clicks one that is lit gets its point back, and
-// those of all below it. What the gunner's and the engineer's do is in `live/talents.blood`, and the pilot's in `live/helm.blood`: change the lines here with the numbers there.
+// those of all below it. What the gunner's and the engineer's do is in `live/talents.blood` and `live/power.blood`, and the pilot's in `live/helm.blood`: change the lines here with the numbers there.
 
 import { el } from "./kit.js";
 
@@ -79,12 +79,12 @@ const ROLES = [
       ["Overweld", "Repairing a whole hull makes shields, up to two", "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 8v7M8.5 11.5h7"],
       ["Last weld", "Below a quarter, the hull comes back to half. Once every three minutes", "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9zM12 12.5v5M9.5 15h5"],
     ] },
-    { name: "Fire crew", picture: "url(extinguisher.webp) 50% 50% / auto 84%", tiers: [
-      ["Strong foam", "Puts fires out twice as fast", "M3 12h5M8 8l12-4M8 12h13M8 16l12 4"],
-      ["Deep tank", "An extinguisher lasts twice as long", "M9 8h6v13H9zM10 8V5h4v3M14 5h5l2 2M9 13h6"],
-      ["Salvage", "Each fire you put out heals 60 hull", "M12 5v14M5 12h14"],
-      ["Fireproof", "Fire can't hurt you", "M12 7a3 3 0 1 0 0-6a3 3 0 1 0 0 6M6 22v-7l-2-4 4-2h8l4 2-2 4v7M12 13v5"],
-      ["Fired up", "After each fire you put out, all guns do double damage for 6 seconds", "M12 2.5c1 4 6 6 6 11.5a6 6 0 0 1-12 0c0-2.5 1.2-4 2.5-5.3c.4 1.6 1.2 2.4 2 2.8c-.6-3.5.2-6.5 1.5-9z"],
+    { name: "Power", picture: "url(ember-deck-0.webp) 57% 72% / 640px auto", tiers: [
+      ["Bigger reactor", "One more bar of power, wherever you are", "M5 5h14v14H5zM12 8.5v7M8.5 12h7"],
+      ["Quick switch", "Power arrives at once", "M4 5l7 7-7 7M12 5l7 7-7 7"],
+      ["Overcharge", "At the console, Space makes one system twice as strong for 8 seconds", "M13 2L5 13.5h6L10 22l9-12.5h-6.5z"],
+      ["Cold coils", "Ready again after 30 seconds, not 45", "M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"],
+      ["Full burn", "Overcharge works on guns, engines and shields at once", "M12 2.5c1 4 6 6 6 11.5a6 6 0 0 1-12 0c0-2.5 1.2-4 2.5-5.3c.4 1.6 1.2 2.4 2 2.8c-.6-3.5.2-6.5 1.5-9z"],
     ] },
   ] },
 ];

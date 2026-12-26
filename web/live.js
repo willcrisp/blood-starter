@@ -16,6 +16,7 @@ import { readFires } from "./fire.js";
 import { readGuns, readShells } from "./guns.js";
 import { readHelm } from "./helm.js";
 import { readHoles } from "./hole.js";
+import { readPower } from "./power.js";
 import { readRelics } from "./relics.js";
 import { readScrap } from "./scrap.js";
 import { readSwarm } from "./swarm.js";
@@ -135,12 +136,12 @@ class Room {
     });
   }
 
-  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, 1 at the cannon, to load it, or what the workstation makes of a gun, as in web/bench.js. At the helm, it asks for a sidestep or the wormhole, as in web/helm.js. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
+  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, 1 at the cannon, to load it, or what the workstation makes of a gun, as in web/bench.js, or where the power goes, as in web/power.js. At the helm, it asks for a sidestep or the wormhole, as in web/helm.js. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
   push(x, y, grab = false, work = false, pick = 0) {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, helm, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, lifts, boosts, bosses, places, fires, made, opened, vote, waves, trail, relic, isSawing, relics, trails, score }`. `over` counts the moments since the end, `still` is for how many more
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, helm, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, lifts, boosts, bosses, places, fires, made, opened, vote, waves, trail, relic, isSawing, relics, trails, score, power }`. `over` counts the moments since the end, `still` is for how many more
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. `trail` is where the radar has been. The rest is in the files that read it. */
   space = null;
 
@@ -165,6 +166,7 @@ class Room {
       trail: Array.from({ length: next() }, () => ({ x: next(), y: next() })),
       ...readRelics(next),
       score: { kills: next(), bosses: next(), lost: next(), points: next(), times: next() },
+      power: readPower(next),
     };
     while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next(), load: next() });
     return all;

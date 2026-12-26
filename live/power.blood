@@ -1,0 +1,191 @@
+/// The power of the ship. The reactors make `BARS` bars, and the crew spreads them over guns, engines and shields at the console in the engine room (`POWER`). Two each are how the ship was built. More makes a system stronger,
+/// less weaker, and one without any is off: guns don't shoot, engines don't push, and shields fall. It stays as it is when whoever set it walks away.
+///
+/// Some bosses throw a pulse (`Space.pulse` in `bosses.blood`) that takes a bar from each system for a while. What an engineer can do here is at the end of `docs/progress.md`. Everyone else asks `Space.power_of_system` how strong something is.
+/// No clock and no dice in here either.
+namespace live
+
+/// The systems, by number. `web/power.js` has the same.
+pub const SYSTEMS: u64 = 3
+pub const AT_GUNS: u64 = 0
+pub const AT_ENGINES: u64 = 1
+pub const AT_SHIELDS: u64 = 2
+pub const BARS: u64 = 6
+/// A bar takes so many moments to arrive, or to be gone. A system is on once a whole one is there.
+pub const ARRIVES: u64 = 60
+/// How much a system does with its first bar, in percent, and how much more with each other one. So it is 100 with two.
+const FIRST_BAR: u64 = 75
+const NEXT_BAR: u64 = 25
+/// How long a pulse takes bars away, in moments.
+pub const DARK: u64 = 300
+/// An overcharge makes a system do twice as much for so long, and can begin again so long after it began, and with `COLD_COILS`.
+pub const OVER: u64 = 160
+pub const OVER_LOAD: u64 = 900
+const OVER_LOAD_SHORT: u64 = 600
+/// How much more a hit on the hull takes while there are no shields, in percent.
+const BARE: u64 = 160
+/// How `pick` says it at the console: how many bars the guns and the engines get, as `1 + guns * 8 + engines`, and the shields get the rest. After those come the overcharges, one for each system. The same as in `web/power.js`.
+pub const OVERCHARGES: u64 = 65
+
+/// From which tier on the branch gives what.
+pub const MORE_BARS: u64 = 1
+pub const AT_ONCE: u64 = 2
+pub const OVERCHARGED: u64 = 3
+pub const COLD_COILS: u64 = 4
+pub const FULL_BURN: u64 = 5
+
+/// One number for each system.
+@derive(Copy, Eq, std.Json)
+pub struct Bars { pub guns: u64, pub engines: u64, pub shields: u64 }
+const NO_BARS: Bars = Bars { guns: 0, engines: 0, shields: 0 }
+pub fn Bars.of(b: Bars, i: u64) -> u64 { match i { 0 => b.guns, 1 => b.engines, _ => b.shields } }
+pub fn Bars.set(mut b: Bars, i: u64, to: u64) {
+    match i {
+        0 => { b.guns = to }
+        1 => { b.engines = to }
+        _ => { b.shields = to }
+    }
+}
+pub fn Bars.sum(b: Bars) -> u64 { b.guns + b.engines + b.shields }
+
+@derive(Copy, std.Json)
+pub struct Power {
+    /// What the crew has set, how much of that has arrived, in parts of `ARRIVES`, and what a pulse took away.
+    pub set: Bars
+    pub at: Bars
+    pub gone: Bars
+    /// Moments until that comes back.
+    pub dark: u64
+    /// For how many more moments a system is overcharged, which one, or `SYSTEMS` for all, and how many until it can begin again.
+    pub over: u64
+    pub which: u64
+    pub load: u64
+}
+
+pub fn Power.new() -> Power { Power { set: Bars { guns: 2, engines: 2, shields: 2 }, at: Bars { guns: 2 * ARRIVES, engines: 2 * ARRIVES, shields: 2 * ARRIVES }, gone: NO_BARS, dark: 0, over: 0, which: 0, load: 0 } }
+
+pub fn Power.is_on(p: Power, i: u64) -> bool { p.at.of(i) >= ARRIVES }
+/// How much a system does, in percent, or 0 while it is off.
+pub fn Power.much(p: Power, i: u64) -> u64 {
+    if !p.is_on(i) { return 0 }
+    (FIRST_BAR + (p.at.of(i) - ARRIVES) * NEXT_BAR / ARRIVES) * (if p.over > 0 && (p.which == i || p.which == SYSTEMS) { 2 } else { 1 })
+}
+
+/// How far the best engineer on board is with the reactors.
+pub fn Space.reactor_depth(s: Space) -> u64 {
+    let most: u64 = 0
+    for one in s.mates { if s.bodies.any({ b => b.id == one.id }) { most = std.num.max(most, s.depth(one.id, .Engineer, REACTOR)) } }
+    most
+}
+
+/// What is left of a hit on the hull with the shields as they are.
+pub fn Space.warded(s: Space, amount: u64) -> u64 {
+    let much = s.power.much(AT_SHIELDS)
+    if much == 100 { amount } else if much == 0 { (amount * BARE + 50) / 100 } else { std.num.max((amount * 100 + much / 2) / much, std.num.min(amount, 1)) }
+}
+
+/// The first thing in each moment: whoever is at the console sets it, and power arrives where it should be.
+pub fn Space.route_power(mut s: Space) {
+    let p = s.power
+    let depth = s.reactor_depth()
+    p.load -= std.num.min(p.load, 1)
+    p.over -= std.num.min(p.over, 1)
+    if p.dark > 0 {
+        p.dark -= 1
+        if p.dark == 0 {
+            for i in 0..SYSTEMS { p.set.set(i, p.set.of(i) + p.gone.of(i)) }
+            p.gone = NO_BARS
+        }
+    }
+    // An engineer who comes or goes brings a bar, or takes one along.
+    let bars = BARS + (if depth >= MORE_BARS { 1 } else { 0 }) - p.gone.sum()
+    while p.set.sum() < bars { p.set.set(p.set.least(), p.set.of(p.set.least()) + 1) }
+    while p.set.sum() > bars { p.set.set(p.set.most(), p.set.of(p.set.most()) - 1) }
+    if worker_at(s.bodies, POWER) is .Some(i) {
+        let pick = s.bodies[i].push.pick.to_u64()
+        if pick > 0 && pick < OVERCHARGES {
+            let guns = (pick - 1) / 8
+            let engines = (pick - 1) % 8
+            // One that was meant for more bars than there are now doesn't count.
+            if guns + engines <= bars { p.set = Bars { guns, engines, shields: bars - guns - engines } }
+        }
+        let knows = s.depth(s.bodies[i].id, .Engineer, REACTOR)
+        if pick >= OVERCHARGES && pick < OVERCHARGES + SYSTEMS && knows >= OVERCHARGED && p.load == 0 && s.over == 0 {
+            p.which = if knows >= FULL_BURN { SYSTEMS } else { pick - OVERCHARGES }
+            p.over = OVER
+            p.load = if knows >= COLD_COILS { OVER_LOAD_SHORT } else { OVER_LOAD }
+        }
+    }
+    for i in 0..SYSTEMS {
+        let to = p.set.of(i) * ARRIVES
+        let at = p.at.of(i)
+        p.at.set(i, if depth >= AT_ONCE { to } else if at < to { at + 1 } else if at > to { at - 1 } else { at })
+    }
+    s.power = p
+    s.fit.drive = p.much(AT_ENGINES)
+    if !p.is_on(AT_SHIELDS) {
+        s.fit.up = 0
+        s.fit.charge = 0
+    }
+}
+
+/// The ones with the fewest and with the most bars.
+priv fn Bars.least(b: Bars) -> u64 { if b.guns <= b.engines && b.guns <= b.shields { 0 } else if b.engines <= b.shields { 1 } else { 2 } }
+priv fn Bars.most(b: Bars) -> u64 { if b.guns >= b.engines && b.guns >= b.shields { 0 } else if b.engines >= b.shields { 1 } else { 2 } }
+
+/// A pulse goes through the ship, and takes a bar from each system that has one. The shields can stop it like anything else. While bars are gone already, it only takes longer until they are back.
+pub fn Space.blackout(mut s: Space) {
+    if s.hull == 0 || s.is_shielded() { return }
+    if s.power.dark == 0 {
+        for i in 0..SYSTEMS {
+            let n = s.power.set.of(i)
+            if n == 0 { continue }
+            s.power.set.set(i, n - 1)
+            s.power.gone.set(i, 1)
+            s.power.at.set(i, std.num.min(s.power.at.of(i), (n - 1) * ARRIVES))
+        }
+    }
+    s.power.dark = DARK
+}
+
+/// Whether what a saved run says about it can be.
+pub fn Power.fits(p: Power) -> bool {
+    for i in 0..SYSTEMS { if p.set.of(i) > BARS + 1 || p.at.of(i) > (BARS + 1) * ARRIVES || p.gone.of(i) > 1 { return false } }
+    p.set.sum() <= BARS + 1 && p.dark <= DARK && (p.gone.sum() == 0 || p.dark > 0) && p.over <= OVER && p.which <= SYSTEMS && p.load <= OVER_LOAD
+}
+
+priv fn push_power(mut out: std.bytes.Bytes, s: Space) {
+    let p = s.power
+    for i in 0..SYSTEMS {
+        push_n(mut out, p.set.of(i) + p.gone.of(i) * 16)
+        push_nn(mut out, p.at.of(i))
+    }
+    for n in [p.dark, p.over, p.which, p.load] { push_nn(mut out, n) }
+}
+priv fn read_power(bytes: [u8], mut at: u64, mut s: Space) {
+    let p = Power.new()
+    for i in 0..SYSTEMS {
+        let n = read_n(bytes, mut at)
+        p.set.set(i, n % 16)
+        p.gone.set(i, n / 16)
+        p.at.set(i, read_nn(bytes, mut at))
+    }
+    p.dark = read_nn(bytes, mut at)
+    p.over = read_nn(bytes, mut at)
+    p.which = read_nn(bytes, mut at)
+    p.load = read_nn(bytes, mut at)
+    s.power = p
+}
+/// For each system how many bars are set, how many have arrived, and whether a pulse took one, then how long that is so, in seconds, how much of an overcharge is left, from 1 to 0, and of which one, and how far the next one is, from 0 to 1.
+priv fn put_power(mut out: std.bytes.Bytes, s: Space) {
+    let p = s.power
+    for i in 0..SYSTEMS {
+        put_n(mut out, p.set.of(i))
+        put(mut out, p.at.of(i).to_f64() / ARRIVES.to_f64())
+        put_n(mut out, p.gone.of(i))
+    }
+    put(mut out, p.dark.to_f64() * MOMENT)
+    put(mut out, p.over.to_f64() / OVER.to_f64())
+    put_n(mut out, p.which)
+    put(mut out, 1.0 - p.load.to_f64() / (if s.reactor_depth() >= COLD_COILS { std.num.max(OVER_LOAD_SHORT, p.load) } else { OVER_LOAD }).to_f64())
+}

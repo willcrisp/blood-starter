@@ -32,6 +32,7 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     push_relics(mut out, s)
     push_score(mut out, s)
     push_mates(mut out, s)
+    push_power(mut out, s)
 }
 
 /// Reads it from byte `at` on, or nothing if it makes no sense.
@@ -66,6 +67,7 @@ pub fn read_space(bytes: [u8], at: u64) -> Option<Space> {
     read_relics(bytes, mut at, mut s)
     read_score(bytes, mut at, mut s)
     read_mates(bytes, mut at, mut s)
+    read_power(bytes, mut at, mut s)
     if at == bytes.len() { .Some(move s) } else { .None }
 }
 
@@ -89,6 +91,7 @@ pub fn put_space(mut out: std.bytes.Bytes, s: Space, f: Frame, passed: f64) {
     put_radar(mut out, s)
     put_relics(mut out, s, f)
     put_score(mut out, s)
+    put_power(mut out, s)
 }
 
 priv fn push_bodies(mut out: std.bytes.Bytes, s: Space) {
