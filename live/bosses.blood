@@ -40,7 +40,7 @@ pub struct Boss {
     pub parts: Parts = NO_PARTS
     /// Which place it guards, counted from 1, or 0.
     pub place: u64 = 0
-    /// For how many moments it has been after us.
+    /// For how many moments it has been after us. Only scripts that measure how hard it is ask for this.
     pub seen: u64 = 0
     /// What our guns did to it (`woe.blood`)
     pub woe: Woe = NO_WOE
@@ -304,7 +304,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
                 crates += b.crates
                 if !b.is_timed { s.leave_relic(b.x, b.y) }
                 s.scatter(b.x, b.y, if b.is_timed { 60 } else { 30 })
-                s.score.beat(b.is_timed, b.seen)
+                s.score.beat(b.is_timed)
                 s.feast()
                 // That was the one that kept us here.
                 if b.kind == .Leviathan && b.is_timed { s.over = std.num.max(s.over, 1) }

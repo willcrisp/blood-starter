@@ -1,4 +1,4 @@
-// The screen of a run: this file reads the keys, moves the camera, and puts everything together. What there is to see is in a file for each area: `ship.js`, `guns.js`, `swarm.js`, `scrap.js`, `boosts.js`, `relics.js`, `bosses.js`, `storm.js`, `fire.js`,
+// The screen of a run: this file reads the keys, moves the camera, and puts everything together. What there is to see is in a file for each area: `ship.js`, `guns.js`, `swarm.js`, `score.js`, `scrap.js`, `boosts.js`, `relics.js`, `bosses.js`, `storm.js`, `fire.js`,
 // `crates.js`, `crew.js`, `damage.js`, `clock.js` and `map.js`. What moves and how is in `live/`. docs/survival.md says where something new goes.
 
 import { bench } from "./bench.js";
@@ -20,6 +20,7 @@ import { menu } from "./menu.js";
 import { brush, isStill, turn } from "./paint.js";
 import { DASH_LOAD, isDashing, powers } from "./powers.js";
 import { relicMarks, relics } from "./relics.js";
+import { score } from "./score.js";
 import { scrap, scrapMarks } from "./scrap.js";
 import { CANNON, DEEP, DROPS, GUNS, REACTORS, REPAIR, REPAIR_DESK, SEAT, SEAT_REACH, STAIRS, WHEEL, WIDE, isOnStairs, isOpen, roomAt, ship as hull } from "./ship.js";
 import { blast, boom, built, burst, cards as cardsOut, collapse, drop, dry, hit, hole as opens, keep, lift, play, shot, held as stopped, jet, take, tick, toss, wave } from "./sound.js";
@@ -75,7 +76,7 @@ export function hold(main, room, { leave }) {
   /** The nearest of them, as loud as it is for us. */
   const nearestOf = (all, far) => all.map((one) => from(one, far)).reduce((a, b) => (b[0] > a[0] ? b : a), [0, 0]);
   let me = null, mates = [];
-  const paint = brush(c), sounds = { play, from }, top = clock(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), drums = boosts(view, main, { ontake: (one) => play(lift, 0.9, from(one, 60)[1]) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), skills = helm(view, { drawSign }), treasure = relics(view, main, { drawRing, onfound: () => play(built, 1) }), chartRoom = chart(view, paint), workbench = bench(main);
+  const paint = brush(c), sounds = { play, from }, top = clock(main), tally = score(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), drums = boosts(view, main, { ontake: (one) => play(lift, 0.9, from(one, 60)[1]) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), skills = helm(view, { drawSign }), treasure = relics(view, main, { drawRing, onfound: () => play(built, 1) }), chartRoom = chart(view, paint), workbench = bench(main);
 
   /** The cards from a crate. */
   const deal = cards(main, room, { onopen: () => play(cardsOut, 0.9), onchoose: () => play(built, 1), ontick: (left) => play(tick, 0.7, 0, left === 1) });
@@ -508,6 +509,7 @@ export function hold(main, room, { leave }) {
     notice(space, now);
     const isMending = Boolean(mender) && !space.over && space.hull < space.fit.mostHull;
     top.update(space, isMending);
+    tally.update(space, now);
     foes.update(space);
     finds.update(space);
     drums.update(space, now);
