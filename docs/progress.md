@@ -21,6 +21,7 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 | Lobby, maps | `web/lobby.js`, `live/maps.blood`, `live/board.blood` | Role, map and ready, how a map is harder, a leaderboard for each |
 | Talent trees | `web/talents.js`, `live/talents.blood` | The screen, the words, and what the gunner's and the engineer's do |
 | Pilot | `live/helm.blood`, `web/helm.js` | Sidestep, wormhole, engines |
+| Power | `live/power.blood`, `web/power.js` | The console in the engine room, and the engineer's Power branch |
 
 ## The names that everyone uses
 
@@ -33,7 +34,7 @@ In `live/`:
   |---|---|---|---|---|
   | Pilot | `THRUSTERS` | `WORMHOLE` | `ENGINES` | |
   | Gunner | Gatling | Rail gun | Lightning | Flames (the same numbers as `number_of_make`) |
-  | Engineer | `BIG_GUN` | `MENDER` | `FIRE_CREW` | |
+  | Engineer | `BIG_GUN` | `MENDER` | `REACTOR` | |
 
 - `Talents`: how deep someone is in each branch, from 0 to `TIERS` (5). `SMALL_CAPSTONE` is 3.
 - **`Space.depth(who, role, branch)`** is what every rule asks: how many tiers this person has there, and 0 if they don't play that role now. `who` is the `id` of a body. It works in `step`, and gives the same on the page.
@@ -79,12 +80,29 @@ It counts while they are at the helm. The numbers are at the top of `live/helm.b
 
 - **A gunner's** count while they are at a gun at the side that is the make of the branch. `Space.tuned` gives that gun with their steps on it, for one moment, and the gun itself stays as the crates made it. So talents never bring a gun closer to its change or to full power.
 - **The first crate at the workstation** always offers the make that a gunner on board has gone deepest into (`Space.is_wanted`).
-- **An engineer's** count at the cannon, at the repair station, and with an extinguisher in hand. Living hull, Last weld and Fireproof work wherever they are on board.
+- **An engineer's** count at the cannon and at the repair station. Living hull, Last weld, the seventh bar and Quick switch work wherever they are on board.
 - What had to be remembered is in the gun (`over`, `is_ready`, `strikes`), in the cannon (`window`), and in `Space.weld`.
+
+## Power, and what an engineer does with it
+
+Will found the engineer the weakest role, with a branch about fires that only helped when something had gone wrong. So the third branch is about the power of the ship, which the whole crew can move.
+
+- **Six bars** go to guns (the cannon too), engines and shields, two each at the start. The console is in the engine room, and everyone can use it, as at the workstation: W and S, A and D, or a finger. It stays as it is when they walk away, so nobody has to stand there. A bar takes 3 seconds to arrive.
+- With two bars, a system does what it was built for. Each one more is another 25 %, and with only one it is 75 %. **Without any it is off**: guns don't shoot, engines don't push or turn, and the shields fall and the hull takes 160 % of each hit. Shields say how fast the shields charge, and how little hits on the hull do.
+- **The pulse (EMP):** the Sentinel, the Nest and the Leviathan throw one 20 seconds or so after they came and then about every 45. For 3 seconds, one sees it coming and how far it will get. It takes a bar from each system for 15 seconds, so whatever had only one goes off, and the crew has to move what is left. Flying away helps against the first two, and a shield or Slip against all.
+- How strong a system is: `Power.much`. Bosses that follow us don't count what the power does to our engines, so more power there gets us away.
+
+| Tier | Power |
+|---|---|
+| 1 | **Bigger reactor**: a seventh bar |
+| 2 | **Quick switch**: power arrives at once, for whoever moves it |
+| 3 | **Overcharge**: at the console, Space makes one system twice as strong for 8 seconds. Ready again after 45 seconds. One without power stays off |
+| 4 | **Cold coils**: ready again after 30 seconds |
+| 5 | **Full burn**: all three at once |
 
 ## How hard it is
 
-Whole runs of scripted crews of three, played as fast as the computer can. They steer and aim well, use no sidestep and no wormhole, and people will do worse. The build with 8 points each was Engines and Wormhole, Lightning and Gatling, Repair and Fire crew.
+Whole runs of scripted crews of three, played as fast as the computer can. They steer and aim well, use no sidestep and no wormhole, and people will do worse. The build with 8 points each was Engines and Wormhole, Lightning and Gatling, Repair and three of the fire branch that there was before Power. That was before there was a pulse, too.
 
 | Map | Talent points each | Won |
 |---|---|---|
@@ -97,3 +115,5 @@ Whole runs of scripted crews of three, played as fast as the computer can. They 
 | 5 | 8 | 5 of 16 |
 
 The branches haven't been measured against each other.
+
+With the power console and the pulses, a crew of three without talents that never touches the console still wins 12 of 20 on the first map. The same first ten runs, with the bars left one way from the start: 7 won with two each, 5 with 3 guns, 1 engines, 2 shields, 5 with 4, 1, 1, 3 with 1, 1, 4, and none with the engines off (the storm has them in 7 minutes). So no setting is best for a whole run. Nobody has measured a crew that moves the power when it matters, or the Power branch.

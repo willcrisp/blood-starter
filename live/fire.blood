@@ -56,7 +56,7 @@ pub fn Space.kindle(mut s: Space, x: f64, y: f64, size: u64) -> bool {
 
 /// Something that hits the hull sets fire to what is behind it. `inside` is that place on the deck, as `behind_hull` says it. A post close by burns first, and else it is the floor along the hull or in the middle.
 pub fn Space.ignite(mut s: Space, inside: Spot) {
-    for post in [SEAT, REPAIR, GUNNERS[0], GUNNERS[1]] {
+    for post in [SEAT, REPAIR, POWER, GUNNERS[0], GUNNERS[1]] {
         if far_between(post, inside) < CATCHES && s.kindle(post.x, post.y, KINDLED) { return }
     }
     let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
@@ -70,7 +70,7 @@ pub fn Space.is_burning(s: Space, post: Spot) -> bool { s.fires.any({ one => one
 /// Whoever works at a post that burns has to let go of it. Call it before anything asks who works where.
 pub fn Space.clear_posts(mut s: Space) {
     if s.fires.len() == 0 { return }
-    for post in [SEAT, REPAIR, GUNNERS[0], GUNNERS[1]] {
+    for post in [SEAT, REPAIR, POWER, GUNNERS[0], GUNNERS[1]] {
         if !s.is_burning(post) { continue }
         for b in mut s.bodies { if works(b) && far_from(b, post) < SEAT_REACH { b.push.work = false } }
     }
@@ -84,10 +84,8 @@ pub fn Space.spray(mut s: Space) {
         let can: Option<u64> = .None
         for k in 0..s.bodies.len() { if can.is_none() && is_can(s.bodies[k].id) && s.bodies[k].breath > 0.0 && has_hold(me, s.bodies[k]) { can = .Some(k) } }
         let .Some(k) = can else { continue }
-        let depth = s.depth(me.id, .Engineer, FIRE_CREW)
-        let spray = if depth >= 1 { SPRAY * 2 } else { SPRAY }
         // Always a whole hundredth, as it is sent. With more foam in it, it only goes down every other moment, or less often.
-        if s.time % (s.fit.foam() * (if depth >= 2 { 2 } else { 1 })) == 0 { s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM }
+        if s.time % s.fit.foam() == 0 { s.bodies[k].breath = std.num.max((s.bodies[k].breath * FOAM).round() - 1.0, 0.0) / FOAM }
         let way = way_of(me.push)
         let doused: u64 = 0
         let hits: u64 = 0
@@ -97,13 +95,12 @@ pub fn Space.spray(mut s: Space) {
             let far = (x * x + y * y).sqrt()
             if far > SPRAY_REACH || far > CLOSE && x * way.x + y * way.y < far * ASIDE_FOAM { continue }
             if room_at(one.x, one.y) != room_at(me.x, me.y) && !is_clear(Spot { x: me.x, y: me.y }, Spot { x: one.x, y: one.y }) { continue }
-            if one.size > 0 && one.size <= spray { doused += 1 }
+            if one.size > 0 && one.size <= SPRAY { doused += 1 }
             if one.size > 0 { hits += 1 }
-            one.size -= std.num.min(one.size, spray)
+            one.size -= std.num.min(one.size, SPRAY)
         }
         s.foam_up(hits)
         s.credit(me.id, .Douse, doused)
-        s.put_out(depth, doused)
     }
     s.refill()
 }
@@ -160,11 +157,9 @@ pub fn Space.burn(mut s: Space) {
 
 /// Whoever stands in a fire gets out of breath, passes out, and comes to again.
 pub fn Space.breathe(mut s: Space) {
-    let fireproof: Vec<u64> = []
-    for one in s.mates { if s.depth(one.id, .Engineer, FIRE_CREW) >= 4 { fireproof.push(one.id) } }
     for b in mut s.bodies {
         if is_ship(b.id) || is_loose(b.id) { continue }
-        let is_hot = !b.is_up && !fireproof.contains(b.id) && s.fires.any({ one => one.size >= BLAZE && far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
+        let is_hot = !b.is_up && s.fires.any({ one => one.size >= BLAZE && far_from(b, Spot { x: one.x, y: one.y }) < HOT_REACH })
         if b.breath < 0.0 {
             b.breath += MOMENT / OUT
             if b.breath >= 0.0 {

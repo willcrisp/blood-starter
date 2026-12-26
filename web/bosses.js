@@ -5,7 +5,7 @@ import { el } from "./kit.js";
 import { isStill, load } from "./paint.js";
 import { stakeOf } from "./score.js";
 import { DEEP, WIDE } from "./ship.js";
-import { boom, hit, play } from "./sound.js";
+import { boom, hit, play, wave } from "./sound.js";
 import { readWoe, woes } from "./woe.js";
 
 /** The kinds, in the order of `Kind` in live/bosses.blood, and how they are called, as in docs/world.md. */
@@ -13,6 +13,8 @@ const KINDS = ["raider", "sentinel", "nest", "maw", "leviathan"], NAMES = { raid
 const nameOf = ({ kind, isTimed }) => (kind === "nest" && isTimed ? "Nest" : NAMES[kind]);
 /** What to do about their big attacks, as one would shout it. It is below the name as long as it helps. */
 const SHOUTS = { raider: "Turn the bow to it!", sentinel: "Fly ahead of the beam!", nest: "Break the glowing sacs!", maw: "Burn away from it!", leviathan: "Break a glowing piece!" };
+/** The same while one gets ready for a pulse, which goes out so far (`PULSE_FLIES` times `PULSE_STEP` in live/bosses.blood). Nobody gets away from the leviathan. */
+const PULSE = { shout: "EMP! Get away from it!", held: "EMP! Mind the power!", reach: 180 };
 /** How they look from straight above, with the front to the right: so many pixels for a unit, the pixel that they turn around, and a place that glows, `[x, y, reach]`. They are as large as `build_of` in live/bosses.blood says, and `size` times that. */
 const FOES = {
   raider: { parts: { all: ["raider", 894.7, 392.8] }, scale: 23.667, heat: [-23.97, -10.78, 4.84] },
@@ -35,10 +37,10 @@ const PLACES = [["Camp", "raider", [0, 0, 9]], ["Station", "station", [0, 0, 11]
 const pictureOf = (part) => (part[3] ??= load(part[0] === "maw-asleep" ? "maw-asleep.webp" : `foe-${part[0]}.webp`));
 
 /** The numbers of the bosses, in the order of `put_bosses` in Blood: `x`, `y`, `angle` and `way` count from our deck, and `at` is where it is in space. `act` is 1 while it gets ready for its big attack and 2 while that goes on, `done` how much of
- * that is over, `way` where it goes, `reach` how far the beam gets or how wide the ring is, and `parts` what is left of each sac or piece. */
+ * that is over, `way` where it goes, `reach` how far the beam gets or how wide the ring is, and `parts` what is left of each sac or piece. `pulse` is how far it is with getting ready to take our power, from 0 to 1, and `ring` how far that has gone out. */
 export const readBosses = (next) => Array.from({ length: next() }, () => ({
   id: next(), kind: KINDS[next()], isTimed: next() === 1, isAwake: next() === 1, x: next(), y: next(), vx: next(), vy: next(), angle: next(), hull: next(), at: { x: next(), y: next() },
-  size: next(), act: next(), done: next(), way: next(), reach: next(), parts: [next(), next(), next(), next(), next()], woe: readWoe(next),
+  size: next(), act: next(), done: next(), way: next(), reach: next(), parts: [next(), next(), next(), next(), next()], pulse: next(), ring: next(), woe: readWoe(next),
 }));
 /** The places, which stay where they are in space. */
 export const readPlaces = (next) => Array.from({ length: next() }, () => ({ what: next(), x: next(), y: next(), isGuarded: next() === 1, isKnown: next() === 1 }));
@@ -195,7 +197,56 @@ export function bosses(main, view, { halo, jag }) {
   /** What lies over the ship: where a broadside will go, the beam, and what the maw sucks in. */
   function drawAttacks({ bosses, seconds }, now) {
     for (const boss of bosses) if (boss.act > 0 && boss.hull > 0 && boss.isTimed) ({ raider: drawLanes, sentinel: drawBeam, maw: drawPull })[boss.kind]?.(boss, now, seconds);
+    for (const boss of bosses) if (boss.pulse || boss.ring) drawPulse(boss, now);
     c.globalAlpha = 1;
+  }
+
+  /** Before it, rings in red fall in on whoever does it, and one says how far it will get. Then one torn pale ring goes out, with bolts in it. */
+  function drawPulse({ x, y, pulse, ring }, now) {
+    if (pulse) {
+      c.save();
+      c.strokeStyle = "#ff4258";
+      c.lineWidth = thin(0.3);
+      c.globalAlpha = 0.2 + 0.5 * pulse;
+      c.setLineDash([5, 3]);
+      c.beginPath();
+      c.arc(x, y, PULSE.reach, 0, 7);
+      c.stroke();
+      c.setLineDash([]);
+      for (let i = 0; i < 3; i++) {
+        const part = (pulse * 4 + i / 3) % 1;
+        c.globalAlpha = 0.6 * pulse * part;
+        c.beginPath();
+        c.arc(x, y, 14 + 70 * (1 - part), 0, 7);
+        c.stroke();
+      }
+      c.restore();
+      return light(() => {
+        halo(x, y, 10 + 26 * pulse, "#7fc0ff", 0.7 * pulse);
+        halo(x, y, 4 + 9 * pulse, "#e8f7ff", pulse);
+      });
+    }
+    const left = 1 - ring / PULSE.reach, turns = isStill() ? 0 : Math.floor(now / 45);
+    light(() => {
+      const glow = c.createRadialGradient(x, y, Math.max(0, ring - 26), x, y, ring + 2);
+      glow.addColorStop(0, "#7fc0ff00");
+      glow.addColorStop(1, "#7fc0ff70");
+      c.globalAlpha = 0.35 + 0.65 * left;
+      c.fillStyle = glow;
+      c.beginPath();
+      c.arc(x, y, ring + 2, 0, 7);
+      c.fill();
+      for (const [wide, color, off] of [[1.3, "#7fc0ff", 0], [0.5, "#f2fbff", 0], [0.35, "#bfe9ff", 1]]) {
+        c.strokeStyle = color;
+        c.lineWidth = thin(wide);
+        c.beginPath();
+        for (let i = 0; i <= 90; i++) {
+          const far = ring - off * 7 * dice(i % 90 + turns * 31) + 3 * (dice(i % 90 + turns * 17 + 0.5) - 0.5), way = (i / 90) * Math.PI * 2;
+          c.lineTo(x + Math.cos(way) * far, y + Math.sin(way) * far);
+        }
+        c.stroke();
+      }
+    });
   }
 
   function drawLanes({ x, y, act, done, way }, now) {
@@ -325,6 +376,7 @@ export function bosses(main, view, { halo, jag }) {
         harm.knock(Math.atan2(DEEP / 2 - y, WIDE / 2 - x), 0.6, now);
         play(boom, 0.45);
       });
+      if (one.ring && !was.ring) play(wave, 0.8);
       if (one.kind === "raider" && one.act === 2 && was.act === 1) play(boom, 0.4);
       // It has bitten, or choked on what was in its mouth.
       if (one.kind === "maw" && was.act === 2 && one.act === 0) {
@@ -370,7 +422,7 @@ export function bosses(main, view, { halo, jag }) {
       if (name.textContent !== nameOf(one)) name.textContent = nameOf(one);
       // What beating it adds to the multiplier
       if (stake.textContent !== stakeOf(one)) stake.textContent = stakeOf(one);
-      const says = one.isTimed && (one.act > 0 || (one.kind === "nest" && one.parts.some((left) => left > 0))) ? SHOUTS[one.kind] : "";
+      const says = one.pulse ? (one.kind === "leviathan" ? PULSE.held : PULSE.shout) : one.isTimed && (one.act > 0 || (one.kind === "nest" && one.parts.some((left) => left > 0))) ? SHOUTS[one.kind] : "";
       if (shout.textContent !== says) shout.textContent = says;
       left.style.width = `${Math.min(100, one.hull * 100)}%`;
     });

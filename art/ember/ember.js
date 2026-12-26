@@ -155,6 +155,10 @@ export function emberRooms(kit, furnish, layout) {
     put(x + 0.4, y + 0.2, 0.9, 0.6, 0.435, 0.14, 'bare', 0.03); put(x + 0.78, y + 0.1, 0.14, 0.8, 0.5, 0.12, 'edge', 0.02);
     for (let i = 0; i < 3; i++) { const [a, b] = G([x + 1.7, y + 0.32 + i * 0.26]), [c] = G([x + 3.4, 0]); tube([a, b, 0.5], [c, b, 0.5], [[0, 0.05], [0.7, 0.05], [0.72, 0.036], [1, 0.036]], i === 1 ? 'bone' : 'bare', 10, 'pit'); } }
 
+  // The console for the power, at the wall next to a reactor: three columns of lights, one for the guns, one for the engines and one for the shields, and a lever below each. Two thick cables go to the reactor
+  { const { stand: p, console: [x, y, w, d] } = posts.power; stand(p); cable([[x + 0.3, y + 0.35], [7.5, y + 0.35]]); cable([[x + 0.3, y + d - 0.35], [7.5, y + d - 0.35]]);
+    put(x, y, w, d, 0, 0.46, 'dark', 0.05); put(x + 0.42, y + 0.16, w - 0.56, d - 0.32, 0.46, 0.012, 'well', 0); for (const s of [0, d - 0.12]) put(x + 0.05, y + s, w - 0.1, 0.12, 0.46, 0.05, 'red', 0.02);
+    for (let i = 0; i < 3; i++) { const m = y + d * (i + 0.5) / 3; for (let k = 0; k < 4; k++) put(x + 0.54 + k * 0.19, m - 0.36, 0.12, 0.72, 0.472, 0.01, k < 2 ? 'glowline' : 'pit', 0); put(x + 0.1, m - 0.06, 0.24, 0.12, 0.46, 0.09, 'bone', 0.02); put(x + 0.06, m - 0.2, 0.08, 0.4, 0.55, 0.05, 'red', 0.02); } }
   // The repair station, between the reactors: a console with the ship on its screen
   { const { stand: p, console: [x, y, w, d] } = posts.repair; stand(p); put(x, y, w, d, 0, 0.46, 'dark', 0.05); put(x + 0.12, y + 0.2, 0.95, d - 0.4, 0.46, 0.012, 'well', 0); put(x + 0.2, y + 0.3, 0.8, d - 0.6, 0.472, 0.01, 'screen2', 0); put(x + 0.5, y + 0.6, 0.2, d - 1.2, 0.482, 0.004, 'screen', 0); for (const q of [0.35, 0.62]) for (const s of [-1, 1]) put(x + 0.56, y + d / 2 + s * q - 0.05, 0.36, 0.1, 0.482, 0.004, 'screen', 0); for (let i = 0; i < 6; i++) put(x + 1.2, y + 0.3 + i * 0.45, 0.24, 0.32, 0.46, 0.02, i % 3 === 1 ? 'bone' : 'gun', 0.006); }
 
@@ -182,10 +186,10 @@ function clutter(t, layout) {
   const { PI } = Math, DEEP = layout.deck.deep, [upRow, lowLeft, lowRight, helmUp, helmLow] = layout.piles;
   // ---------- the engine room: two reactors, one for each large engine, and the cables between them
   for (const at of layout.reactors.at) t.reactor(at, layout.reactors.reach);
-  for (const [y, s] of [[0.36, 1], [DEEP - 0.36, -1]]) { t.pipe(7.6, 13.8, y, 0.3, s > 0 ? 'cable' : 'bare', 0.16, 11); t.hose([[13.4, y + s * 0.5], [12.8, y + s * 1.8], [13.2, y + s * 3.6], [13.6, y + s * 5.4]], 0.11, 'hose'); t.hose([[7.7, y + s * 4.6], [9.2, y + s * 4], [9.6, y + s * 2.4], [9.2, y + s * 0.4]], 0.15, 'hose'); }
+  for (const [y, s] of [[0.36, 1], [DEEP - 0.36, -1]]) { t.pipe(7.6, 13.8, y, 0.3, s > 0 ? 'cable' : 'bare', 0.16, 11); t.hose(s > 0 ? [[13.4, y + 0.5], [12.8, y + 1.8], [13.2, y + 3.6], [13.6, y + 5.4]] : [[13.4, y - 0.4], [12.9, y - 1], [13.1, y - 1.7], [13.3, y - 2.3]], 0.11, 'hose'); t.hose([[7.7, y + s * 4.6], [9.2, y + s * 4], [9.6, y + s * 2.4], [9.2, y + s * 0.4]], 0.15, 'hose'); }
   t.loom([[4.2, 7.7], [4.9, 8.6], [4.8, 13.4], [4.2, 14.3]], ['rubber', 'gun', 'rubber'], 0.06); t.loom([[1.4, 9.4], [1.6, 8.6], [2.2, 7.8]], ['rubber', 'gun'], 0.06);
-  t.grate(8.6, 7.9, 0.5, 6.2); t.grate(10, 5.2, 3.4, 0.5); t.grate(10, 16.3, 3.4, 0.5); t.hatch(11.8, 3.6, 1.4, 1.4); t.patch(11.6, 18.6, 1.6, 1.3, 0.05);
-  t.toolbox(13.4, 16.6, PI / 2 + 0.05); t.wrench(12.6, 17.2, 2.4); t.bucket(0.5, 13.4); t.coil(9.2, 20.7, 0.45, 'rope'); t.sack(12.2, 20.6, 0.9, 0.7, 0.3); t.mug(1.3, 9.1); t.stool(9.2, 1.4);
+  t.grate(8.6, 7.9, 0.5, 6.2); t.grate(10, 5.2, 3.4, 0.5); t.grate(10, 16.3, 3.4, 0.5); t.hatch(11.8, 3.6, 1.4, 1.4);
+  t.toolbox(13.4, 6.4, PI / 2 + 0.05); t.wrench(9.4, 15.2, 2.4); t.bucket(0.5, 13.4); t.coil(9.2, 20.7, 0.45, 'rope'); t.sack(12.2, 20.6, 0.9, 0.7, 0.3); t.mug(1.3, 9.1); t.stool(9.2, 1.4);
   // ---------- the airlock: nothing that would be in the way, only hooks and a coil
   t.coil(15.9, 5.5, 0.45, 'rubber'); t.sack(27.2, 5.7, 0.9, 0.7, 0.15); t.patch(20, 3.4, 1.5, 1.2, 0.04); t.hatch(24.6, 3, 1.4, 1.4);
   // ---------- around the bench: spare barrels, papers, and parts

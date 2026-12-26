@@ -9,6 +9,7 @@ export const SIGNS = {
   gun: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v7M12 16v7M1 12h7M16 12h7",
   cannon: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v7M12 16v7M1 12h7M16 12h7",
   bench: "M4 8h11M11 4l4 4-4 4M20 16H9M13 12l-4 4 4 4",
+  power: "M13 2L5 13.5h6L10 22l9-12.5h-6.5z",
   shoot: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v7M12 16v7M1 12h7M16 12h7",
   take: "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6",
   drop: "M12 3v12M7 10l5 5 5-5M4 14v6h16v-6",
@@ -24,7 +25,7 @@ export const SIGNS = {
   leave: "M6 6l12 12M18 6 6 18",
 };
 /** What the button says, in one word. */
-export const WORDS = { steer: "Steer", gun: "Gun", cannon: "Cannon", bench: "Guns", shoot: "Shoot", take: "Take", drop: "Drop", repair: "Repair", spray: "Spray", reload: "Reload", throw: "Throw", dash: "Dash", step: "Aside", leave: "Leave" };
+export const WORDS = { steer: "Steer", gun: "Gun", cannon: "Cannon", bench: "Guns", power: "Power", shoot: "Shoot", take: "Take", drop: "Drop", repair: "Repair", spray: "Spray", reload: "Reload", throw: "Throw", dash: "Dash", step: "Aside", leave: "Leave" };
 
 /** So far the stick goes from its middle, in pixels, and less than this part of it counts as nothing. */
 const FAR = 52, STILL = 0.16;

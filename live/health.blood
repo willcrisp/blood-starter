@@ -10,7 +10,7 @@ pub fn Space.harm(mut s: Space, amount: u64) {
     if s.is_slipping() { return }
     // More on harder maps. What is less than one adds up over the moments.
     let much = (amount * twist_of(s.map).hurts + s.time % 100) / 100
-    let less = std.num.min(s.hull, s.braced(much))
+    let less = std.num.min(s.hull, s.braced(s.warded(much)))
     s.hull -= less
     s.score.lost += less
 }
