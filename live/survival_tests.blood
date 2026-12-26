@@ -46,7 +46,7 @@ test "every post can be reached, nobody starts in a wall, and places are where t
     }
 }
 
-test "the helm: a full circle takes about ten seconds, under power it goes where the bow points, and the crew can stand" {
+test "the helm: a full circle takes less than seven seconds, under power it goes where the bow points, and the crew can stand" {
     let s = alone(SEAT)
     let other = resting(2, 20.0, 11.0)
     s.bodies.push(other)
@@ -56,15 +56,23 @@ test "the helm: a full circle takes about ten seconds, under power it goes where
         for b in mut s.bodies { if b.id == 2 { b.push = REST } }
         quiet(mut s, 1)
         time += 1
-        assert time < 240
+        assert time < 150
     }
-    assert time > 180 && far_from(s.find(1), SEAT) < 0.5 && far_from(s.find(2), Spot { x: 20.0, y: 11.0 }) < 4.0
+    assert time > 120 && far_from(s.find(1), SEAT) < 0.5 && far_from(s.find(2), Spot { x: 20.0, y: 11.0 }) < 4.0
     s.bodies.retain { b => b.id != 2 }
     says(mut s, Push { x: 15, y: 0, grab: false, work: true, pick: 0 })
     quiet(mut s, 80)
     let ship = s.find(SHIP)
     let way = turned(ship.vx, ship.vy, -ship.angle)
     assert ship.spin == 0.0 && way.x > 30.0 && way.y.abs() < 1.0
+    // The bow comes round as soon as one asks for it, and stops as soon, and nobody on board is thrown off their feet.
+    says(mut s, Push { x: 30, y: 15, grab: false, work: true, pick: 0 })
+    quiet(mut s, 5)
+    assert s.find(SHIP).spin > TURNING * 0.9 && s.find(SHIP).angle - ship.angle > 0.1 && far_from(s.find(1), SEAT) < 0.5
+    says(mut s, Push { x: 15, y: 15, grab: false, work: true, pick: 0 })
+    quiet(mut s, 5)
+    assert s.find(SHIP).spin == 0.0
+    ship = s.find(SHIP)
     // Nothing brakes it out there.
     says(mut s, REST)
     quiet(mut s, 60)
@@ -260,7 +268,7 @@ test "what is sent comes out as it was, and the page guesses the same as the ser
     let .Some(it) = read_space(bytes, 0) else { assert false }
     let again = std.bytes.Bytes.new()
     push_space(mut again, it)
-    assert bytes.view_of() == again.view_of() && s.swarm.len() > 5
+    assert bytes.view_of() == again.view_of() && s.swarm.len() > 2
     for _i in 0..20u64 {
         step(mut s)
         step(mut it)

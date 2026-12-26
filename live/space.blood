@@ -18,12 +18,14 @@ pub const THRUST: f64 = 10.0
 /// There is no top speed: as long as the engines burn, it gets faster. Only the brakes stop by themselves, once it goes back this fast, so that whoever holds them ends up nearly still.
 /// While the engines or the brakes burn, small ones at the sides take away what is left of another way, by this much in a second. Without them, it flies on as it did, wherever the bow points.
 const ASTERN: f64 = 4.0
-const SIDEWAYS: f64 = 10.0
-/// How fast it turns at most, in radians a second, so that a full circle takes about 10 seconds, and how much that changes in a second.
-pub const TURNING: f64 = 0.65
-pub const SWING: f64 = 0.8
+const SIDEWAYS: f64 = 16.0
+/// How fast it turns at most, in radians a second, so that a full circle takes less than 7 seconds, and how much that changes in a second. It is at all of it after a fifth of a second, so the bow comes round as soon as one presses the key.
+pub const TURNING: f64 = 0.95
+pub const SWING: f64 = 5.0
 /// How much of all that the crew feels. With all of it, nobody could walk while the helm dodges.
 const FEELS: f64 = 0.4
+/// And they never feel it begin or stop turning harder than this, in radians a second in a second. So nobody is thrown off their feet, however quickly the helm answers.
+const SWING_FELT: f64 = 0.8
 /// Our ship has this number, which nobody gets, and neither any above.
 pub const SHIP: u64 = 64_000
 
@@ -378,12 +380,13 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     let to = Spot { x: (push.x.to_f64() - 15.0) / 15.0, y: (push.y.to_f64() - 15.0) / 15.0 }
     // How much the ship's own speed and turn change, as seen on board.
     let gain = Spot { x: 0.0, y: 0.0 }
-    let swing = 0.0
+    let felt = 0.0
     for b in mut all {
         if b.id != SHIP { continue }
         b.push = push
-        swing = std.num.clamp(to.x * fit.turn() - b.spin, -fit.swing() * seconds, fit.swing() * seconds)
+        let swing = std.num.clamp(to.x * fit.turn() - b.spin, -fit.swing() * seconds, fit.swing() * seconds)
         b.spin += swing
+        felt = std.num.clamp(swing, -SWING_FELT * seconds, SWING_FELT * seconds)
         b.angle += b.spin * seconds
         let v = turned(b.vx, b.vy, -b.angle)
         // Backwards are the brakes, as long as it still flies ahead.
@@ -403,8 +406,8 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     for i in 0..all.len() {
         if is_ship(all[i].id) { continue }
         if !is_loose(all[i].id) {
-            all[i].vx += (all[i].y - DEEP / 2.0) * swing * FEELS - gain.x * FEELS
-            all[i].vy -= (all[i].x - WIDE / 2.0) * swing * FEELS + gain.y * FEELS
+            all[i].vx += (all[i].y - DEEP / 2.0) * felt * FEELS - gain.x * FEELS
+            all[i].vy -= (all[i].x - WIDE / 2.0) * felt * FEELS + gain.y * FEELS
         }
         go(mut all[i], busy.any({ who => who == i }), fit, seconds)
     }
