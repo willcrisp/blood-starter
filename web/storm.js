@@ -74,7 +74,7 @@ export function drawStorm(c, reach, box) {
   c.save();
   const part = partOf(c, reach, box);
   if (part) {
-    const [from, to] = part, picture = paintStorm(), COLUMNS = 16, slot = LONG / COLUMNS / 2400, cut = WIDE / COLUMNS;
+    const [from, to] = part, picture = paintStorm(), COLUMNS = 16, slot = LONG / COLUMNS / 6400, cut = WIDE / COLUMNS;
     // Behind the picture, there is only dark gas.
     c.fillStyle = BURNT;
     c.beginPath();
@@ -99,10 +99,13 @@ export function drawStorm(c, reach, box) {
   c.restore();
 }
 
+/** From how far away one sees it at all. A fast ship needs all of that to turn away. */
+const NEAR = 1000;
+
 /** How it glows on the screen of a ship that is near it, on its side, and how it comes in from all sides once the ship is in there. */
 export function drawGlare(c, view, space, ship, now, still) {
   const far = Math.hypot(ship.x, ship.y) || 1, way = Math.atan2(ship.y, ship.x) - space.heading + view.lean, [dx, dy] = [Math.cos(way), Math.sin(way)], gap = gapTo(space.storm, ship), { width, height } = view;
-  if (gap > 500 || far < 1) return;
+  if (gap > NEAR || far < 1) return;
   const flicker = still ? 1 : 0.88 + 0.08 * Math.sin(now / 90) + 0.04 * Math.sin(now / 37);
   c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   if (gap < 0) {
@@ -113,7 +116,7 @@ export function drawGlare(c, view, space, ship, now, still) {
   } else {
     const long = Math.abs(dx) * width + Math.abs(dy) * height, [x, y] = [width / 2 + (dx * long) / 2, height / 2 + (dy * long) / 2], deep = long * 0.4, light = c.createLinearGradient(x, y, x - dx * deep, y - dy * deep);
     [0.5, 0.15, 0].forEach((alpha, i) => light.addColorStop(i / 2, `rgb(${VIOLET} / ${alpha})`));
-    c.globalAlpha = (1 - gap / 500) ** 2 * flicker;
+    c.globalAlpha = (1 - gap / NEAR) ** 2 * flicker;
     c.fillStyle = light;
   }
   c.fillRect(0, 0, width, height);

@@ -2,13 +2,13 @@
 namespace live
 
 /// How far the radar reaches, in units of space. A guard wakes up when we are much nearer than that (`WAKE`), so one sees who is there before that comes.
-pub const RADAR: f64 = 400.0
+pub const RADAR: f64 = 1000.0
 /// The marks of `Space.trail` are at least so far apart, and all of them together show where the radar has been.
-const MARKS_APART: f64 = 150.0
+const MARKS_APART: f64 = 450.0
 /// How many of them there can be: enough for all of the calm. Each takes two bytes in every message.
 pub const MOST_MARKS: u64 = 255
 /// They lie on a grid of so many units, 127 steps to each side at most, so that they fit into those bytes.
-const MARK_STEP: f64 = 12.0
+const MARK_STEP: f64 = 36.0
 const MARK_FAR: f64 = 127.0
 
 /// Remembers what the radar reaches from where the ship is.

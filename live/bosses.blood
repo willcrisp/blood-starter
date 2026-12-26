@@ -189,7 +189,7 @@ pub const PLACES_AROUND: u64 = 6
 /// Where a place is in a run, always the same for one map and seed: all around the middle, by turns nearer and further out.
 pub fn place_at(map: u64, seed: u64, i: u64) -> Place {
     let way = pick(seed, 70, 628).to_f64() / 100.0 + i.to_f64() * 1.047_2 + pick(seed, 71 + i, 40).to_f64() / 100.0
-    let far = (if i % 2 == 0 { 624.0 } else { 984.0 }) + pick(seed, 80 + i, 120).to_f64()
+    let far = (if i % 2 == 0 { 1872.0 } else { 2952.0 }) + pick(seed, 80 + i, 360).to_f64()
     far *= nearer(map)
     let at = Spot { x: way.cos() * far, y: way.sin() * far }
     let what = (i + pick(seed, 69, PLACES_AROUND)) % PLACES_AROUND

@@ -12,7 +12,7 @@ pub const JUMP: u8 = 130
 const FINER: u64 = 5
 pub const LAST_JUMP: u8 = 154
 /// So far from the middle of space the wormhole can be asked to go, and it never ends nearer to the storm than `JUMP_INSIDE`.
-const JUMP_FAR: f64 = 1500.0
+const JUMP_FAR: f64 = 4500.0
 const JUMP_INSIDE: f64 = 90.0
 
 /// The sidestep: for half of `STEP` moments, the jets make the ship so much faster to one side in each, and for the other half, those across take it away again. So it ends up about 50 units further, as fast as before.

@@ -97,8 +97,8 @@ pub fn Space.gather(mut s: Space, ship: Body) {
     s.mend((s.fit.level - before) * LEVEL_HULL)
 }
 
-/// How places are sent: from the middle of the storm, in steps of 1/16, so up to 2048.
-const OUT_THERE: f64 = 16.0
+/// How places are sent: from the middle of the storm, in steps of 1/7, so up to 4681. It has to be further than `CALM`.
+const OUT_THERE: f64 = 7.0
 
 /// The level isn't sent, as the scrap that we have says it. `Score.scrap` is, in here.
 priv fn push_scrap(mut out: std.bytes.Bytes, s: Space) {

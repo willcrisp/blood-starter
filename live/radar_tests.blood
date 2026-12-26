@@ -45,3 +45,13 @@ test "a run from before the storm got wider has its guards at their places" (ran
     s.settle_guards()
     assert (s.bosses[0].x - home.x).abs() < 0.001 && (s.bosses[0].y - home.y).abs() < 0.001 && s.bosses[0].home.x == home.x && s.bosses[1].x == 50.0
 }
+
+test "what lies anywhere in the calm is sent from where it is" {
+    let s = Space.new(5)
+    s.scraps.push(Scrap { id: 1, x: CALM, y: -CALM, worth: 3, left: 50 })
+    s.boosts.push(Boost { id: 1, kind: .Heal, x: -CALM, y: CALM, left: 50 })
+    let bytes = std.bytes.Bytes.new()
+    push_space(mut bytes, s)
+    let .Some(it) = read_space(bytes, 0) else { assert false }
+    assert (it.scraps[0].x - CALM).abs() < 0.1 && (it.scraps[0].y + CALM).abs() < 0.1 && (it.boosts[0].x + CALM).abs() < 0.1
+}

@@ -4,9 +4,10 @@ namespace live
 
 pub const MINUTE: u64 = 1200
 pub const END: u64 = 36_000
-/// How far the storm is from the middle on most maps, how much nearer it gets in a second after the end, and how near at most.
-pub const CALM: f64 = 1440.0
-const CLOSES: f64 = 14.4
+/// How far the storm is from the middle on most maps, and how much nearer it gets in a second after the end. There is no top speed, so what counts is how long one can burn: from rest in the middle, new engines need 29 seconds to get there, and
+/// time only grows with the root of the distance. `WAKE`, `HUNT` and how far guns reach don't go by this.
+pub const CALM: f64 = 4320.0
+const CLOSES: f64 = 43.2
 /// What it takes from the hull in a moment, and one more for each so many units that one is in it.
 const TEARS: u64 = 1
 const DEEPER: f64 = 120.0

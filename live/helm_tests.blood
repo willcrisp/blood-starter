@@ -121,10 +121,10 @@ test "the wormhole takes the ship to a point on the map, as fast as before, and 
     s.spawn(.Brood, 60.0, 0.0, 0.0, 0.0, .Fly, 0)
     s.spawn(.Clinger, 90.0, 0.0, 0.0, 0.0, .Hold, 20)
     step(mut s)
-    // It is asked for in steps of about 20 units.
+    // It is asked for in steps of about 60 units.
     let ship = s.find(SHIP)
     let to = s.calm_at(Spot { x, y })
-    assert far_from(ship, to) < 17.0 && ship.vy == 12.0 && s.depth_in_storm(ship.x, ship.y) < 0.0 - JUMP_INSIDE + 2.0
+    assert far_from(ship, to) < JUMP_FAR / 154.0 * 1.45 && ship.vy == 12.0 && s.depth_in_storm(ship.x, ship.y) < 0.0 - JUMP_INSIDE + 2.0
     if far_from(ship, Spot { x: 0.0, y: 0.0 }) > 600.0 { assert !s.swarm.any({ one => one.breed == .Brood }) }
     assert s.swarm.any({ one => one.breed == .Clinger })
     // And not again for a good while
@@ -135,7 +135,7 @@ test "the wormhole takes the ship to a point on the map, as fast as before, and 
 
 test "it never ends in the storm, and gets ready sooner" {
     let s = piloted(0, SHORT_NIGHT, 0)
-    asks_for(mut s, 1500.0, 1500.0)
+    asks_for(mut s, JUMP_FAR, JUMP_FAR)
     goes_on_alone(mut s, JUMP_OPENS)
     let ship = s.find(SHIP)
     assert ship.x > 500.0 && s.depth_in_storm(ship.x, ship.y) < 0.0 - JUMP_INSIDE + 1.0
