@@ -19,10 +19,12 @@ export const SIGNS = {
   reload: "M19.5 12a7.5 7.5 0 1 1-2.4-5.5M17.5 2v5h-5",
   throw: "M3 17c3-9 11-12 16-8M15 3.5l4.5 5.5-6.5 1.5M3 21h6",
   dash: "M21 5l-9 7 9 7M14 5l-9 7 9 7M8 9l-6 3 6 3",
+  step: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M3 9v6M21 9v6",
+  jump: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7.5a4.5 4.5 0 1 1-4.5 4.5M12 10.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8",
   leave: "M6 6l12 12M18 6 6 18",
 };
 /** What the button says, in one word. */
-export const WORDS = { steer: "Steer", gun: "Gun", cannon: "Cannon", bench: "Guns", shoot: "Shoot", take: "Take", drop: "Drop", repair: "Repair", spray: "Spray", reload: "Reload", throw: "Throw", dash: "Dash", leave: "Leave" };
+export const WORDS = { steer: "Steer", gun: "Gun", cannon: "Cannon", bench: "Guns", shoot: "Shoot", take: "Take", drop: "Drop", repair: "Repair", spray: "Spray", reload: "Reload", throw: "Throw", dash: "Dash", step: "Aside", leave: "Leave" };
 
 /** So far the stick goes from its middle, in pixels, and less than this part of it counts as nothing. */
 const FAR = 52, STILL = 0.16;
@@ -55,7 +57,7 @@ function pad(name, onpress, onrelease = () => {}) {
   };
 }
 
-/** The stick and the buttons. `onuse` gets what the button said when it was pressed, `onleave` is for the small one above it, at a post or with an extinguisher in our hands, and `onreload` for the one next to it, at the cannon. */
+/** The stick and the buttons. `onuse` gets what the button said when it was pressed, `onleave` is for the small one above it, at a post or with an extinguisher in our hands, and `onreload` for the one next to it, which loads the cannon and throws the ship aside at the helm. */
 export function thumbs(main, { onuse, onleave, onreload }) {
   const knob = el("i", {}), base = el("div", { class: "stick", ariaHidden: "true" }, knob);
   let finger = null, from = [0, 0];
@@ -90,13 +92,13 @@ export function thumbs(main, { onuse, onleave, onreload }) {
       base.style.translate = knob.style.translate = "";
       base.classList.remove("held");
     },
-    /** What the buttons are for now: `use` and `isOff` for the large one, whether we are at a post, can put something down while the large one does something else, need the stick, can load, and whether that is just right now. */
-    show({ use = null, isOff = false, isPost = false, canDrop = false, hasStick = true, canReload = false, isRight = false }) {
+    /** What the buttons are for now: `use` and `isOff` for the large one, whether we are at a post, can put something down while the large one does something else, need the stick, can load, whether that is just right now, and whether the ship can be thrown aside, and not just yet. */
+    show({ use = null, isOff = false, isPost = false, canDrop = false, hasStick = true, canReload = false, isRight = false, canStep = false, isStepOff = false }) {
       main.classList.toggle("touch", self.isTouch);
       base.classList.toggle("gone", !hasStick);
       large.show(use, isOff);
       small.show(isPost ? "leave" : canDrop ? "drop" : null);
-      again.show(canReload ? "reload" : null);
+      again.show(canReload ? "reload" : canStep ? "step" : null, isStepOff);
       again.node.classList.toggle("now", isRight);
     },
   };

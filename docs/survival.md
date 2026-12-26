@@ -29,7 +29,9 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | The vote | `live/vote.blood` | `web/cards.js` | `Space.open` stops everything and lays out three cards, `Space.hold_vote` counts, and `Space.still` counts down the vote and then 3, 2, 1. Votes are `Push.pick`, from `VOTES` + 1 on. |
 | Ship and crew upgrades | `live/fit.blood`, `live/powers.blood` | `web/upgrades.js`, `web/powers.js` | Others ask `Fit` how strong something is. A new one is a row in `UPGRADES`, in `PATHS`, and in `web/upgrades.js` at the same place. The last of each path comes after `FULL_AFTER` steps in it. |
 | Cards for the guns | `live/gun_cards.blood` | `web/gun-cards.js` | `Space.gun_cards` offers three, `Space.take_gun_card` does what one says, `gunCard` is its words and sign |
-| Score | `live/score.blood`, `live/board.blood` | `web/ending.js`, `web/best.js` | `Space.credit` counts what one person did. Whoever damages small ones for a gun has that gunner in `s.score.hand`. Nothing of this but the first three numbers is sent during a run: `Room.sum_up` makes the scoreboard at its end |
+| What a pilot can do | `live/helm.blood` | `web/helm.js` | `Space.man_helm` comes first in each moment, as the wormhole moves the ship. `Fit.pilot` is how deep whoever steers is in each branch, so others ask `s.fit.pilot[ENGINES] >= RAM`. `Space.is_slipping` is whether nothing can hit us now |
+| Points and score | `live/score.blood`, `live/board.blood` | `web/score.js`, `web/ending.js`, `web/best.js` | `Score.points` for kills, `Score.times` for the multiplier, and `Score.worth` for what is left at the end. `Space.credit` counts what one person did. Whoever damages small ones for a gun has that gunner in `s.score.hand`. Only what the page shows is sent during a run: `Room.sum_up` makes the scoreboard at its end |
+| Maps | `live/maps.blood` | `web/maps.js` | `twist_of` is how much harder each one is, in percent, and `twisted` which small ones come sooner on it. Whatever depends on the map asks these with `Space.map`: `hull_at`, `wanted_at`, `for_crew`, `place_at`, `storm_at`, and `Space.harm` for all that hurts us. A new one is a row in both files, and `MAPS` |
 | Map and radar | `live/radar.blood` | `web/map.js` | `Space.look` remembers where the radar has been (`trail`) and which places it has found (`known`). `marksOf` in `web/hold.js` gives the map `{ x, y, name, color, size, isUrgent }` for each thing, or `isHidden` for what nobody has found yet |
 
 `web/hold.js` has the keys, the camera and the order in which all is drawn, and no more. What stays at its place in space, such as scrap or a wreck, is drawn from `drawSpace` there.
@@ -71,6 +73,14 @@ The numbers come from scripted crews of three that played whole runs, as fast as
 - On board: `MENDS` in `live/health.blood`, `BURNS_HULL` in `live/fire.blood`, `FIERY` and `SKIFF_FIERY` in `live/shells.blood`.
 
 A crew of one or two is not measured well: the script leaves one of the two guns empty, and never got further than minute 15.
+
+## What a run is worth
+
+Each kill gives the crew 10 points (`KILL_POINTS`), and nothing else gives any. Each beaten boss raises a multiplier, which starts at 1: by 0.2 for one that came at its time (`TIMED_EXTRA`), and by 0.1 for one at a place on the map (`GUARD_EXTRA`). It is at the top, and next to each boss's name is what it would add. **Only a run that is won gets it.** So whoever goes after one more mini boss risks all of it. What is left at the end is the number on the leaderboard, and everyone's XP.
+
+Of 32 runs of a scripted crew of three, 20 were won, with 2300 to 3400 kills and a multiplier of 2.9 to 4.8: 73,000 to 160,000 points. They clear nearly every place on the map, and people probably won't. Those that were lost after minute 20 had 6,000 to 31,000 points, and those before minute 10 2,000 to 5,000. So a level takes 30,000 (`LEVEL_POINTS` in `live/stoker.blood`): about three for a good win, one for a loss near the end.
+
+Runs on the leaderboard from before there was a multiplier are counted again when the server reads them (`read_board`).
 
 ## Adding a field
 

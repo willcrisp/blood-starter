@@ -1,0 +1,210 @@
+/// What a pilot can do at the helm: the sidestep, the wormhole, and more out of the engines.
+namespace live
+
+/// A run with a pilot at the wheel, so deep in each branch, and nobody around.
+priv fn piloted(thrusters: u64, wormhole: u64, engines: u64) -> Space {
+    let s = Space.new(5)
+    s.bodies.push(resting(1, SEAT.x, SEAT.y))
+    s.enlist(Mate { id: 1, role: .Pilot, talents: Talents { one: thrusters, two: wormhole, three: engines, four: 0 } })
+    s.time = 400
+    s
+}
+
+priv fn helm_does(mut s: Space, x: u8, y: u8, pick: u8) { for b in mut s.bodies { if b.id == 1 { b.push = Push { x, y, grab: false, work: true, pick } } } }
+
+/// Lets time go by without anyone who comes for us.
+priv fn goes_on_alone(mut s: Space, moments: u64) {
+    for _i in 0..moments {
+        s.swarm = []
+        step(mut s)
+    }
+}
+
+/// The push for a point on the map, as `pushOfJump` in `web/helm.js` makes it.
+priv fn asks_for(mut s: Space, x: f64, y: f64) {
+    let i = ((x / JUMP_FAR + 1.0) / 2.0 * 154.0).round().to_u64()
+    let k = ((y / JUMP_FAR + 1.0) / 2.0 * 154.0).round().to_u64()
+    helm_does(mut s, (i / FINER).to_u8(), (k / FINER).to_u8(), (JUMP.to_u64() + i % FINER + k % FINER * FINER).to_u8())
+}
+
+test "the side jets throw the ship to one side, and it flies on as before" {
+    for pick in [STEP_LEFT, STEP_RIGHT] {
+        let s = piloted(1, 0, 0)
+        for b in mut s.bodies { if b.id == SHIP { b.vx = 20.0 } }
+        helm_does(mut s, 15, 15, pick)
+        goes_on_alone(mut s, STEP + 1)
+        let ship = s.find(SHIP)
+        let off = if pick == STEP_LEFT { -ship.y } else { ship.y }
+        assert off > 45.0 && off < 53.0
+        assert (ship.vx - 20.0).abs() < 0.001 && ship.vy.abs() < 0.001 && (ship.x - 15.0).abs() < 0.001
+        // Whoever keeps the key down gets one, and not another one as soon as it is ready.
+        goes_on_alone(mut s, STEP_LOAD * 2)
+        assert (s.find(SHIP).y - ship.y).abs() < 0.001
+        // The crew stays on its feet.
+        assert far_from(s.find(1), SEAT) < 0.5
+    }
+}
+
+test "without the talent, in another role or away from the wheel, there is no sidestep and no wormhole" {
+    let none = piloted(0, 2, 5)
+    let gunner = piloted(5, 3, 0)
+    gunner.enlist(Mate { id: 1, role: .Gunner, talents: Talents { one: 5, two: 3, three: 0, four: 0 } })
+    let away = piloted(5, 3, 0)
+    for b in mut away.bodies { if b.id == 1 { b.x = 50.0 } }
+    for one in [none, gunner, away] {
+        let s = one.clone()
+        helm_does(mut s, 15, 15, STEP_LEFT)
+        goes_on_alone(mut s, 5)
+        asks_for(mut s, 500.0, 0.0)
+        goes_on_alone(mut s, 40)
+        assert s.find(SHIP).x.abs() < 1.0 && s.find(SHIP).y.abs() < 1.0
+    }
+}
+
+test "sidesteps get ready sooner, and then there are two in a row" {
+    for depth in [THRUSTERS + 1, QUICK, TWICE] {
+        let most: u64 = if depth == TWICE { 2 } else { 1 }
+        let s = piloted(depth, 0, 0)
+        let n: u64 = 0
+        for i in 0..60u64 {
+            helm_does(mut s, 15, 15, if i % 2 == 0 { STEP_LEFT } else { 0 })
+            let before = s.helm.step
+            goes_on_alone(mut s, 1)
+            if s.helm.step > before { n += 1 }
+        }
+        assert n == most
+        let more: u64 = 0
+        while !s.can_step() {
+            goes_on_alone(mut s, 1)
+            more += 1
+        }
+        assert more <= (if depth >= QUICK { STEP_LOAD_QUICK } else { STEP_LOAD })
+    }
+}
+
+/// A shell that comes at the hull from above.
+priv fn put_shell(mut s: Space) { s.throw(0.0, -60.0, 0.0, 90.0, 40, false, 50, false) }
+
+test "whoever slips aside isn't hit meanwhile" {
+    for depth in [SLIPS_BY - 1, SLIPS_BY] {
+        let s = piloted(depth, 0, 0)
+        put_shell(mut s)
+        goes_on_alone(mut s, 7)
+        helm_does(mut s, 15, 15, STEP_LEFT)
+        goes_on_alone(mut s, 30)
+        assert (s.hull == HULL) == (depth >= SLIPS_BY)
+    }
+}
+
+test "the jets burn what is next to the ship, and throw it back" {
+    let s = piloted(BACKBLAST, 0, 0)
+    s.swarm = []
+    s.spawn(.Tick, 0.0, 40.0, 0.0, 0.0, .Fly, 0)
+    s.spawn(.Brood, 10.0, 45.0, 0.0, 0.0, .Fly, 0)
+    // To the left, so the flame is on the right first, where they are.
+    helm_does(mut s, 15, 15, STEP_LEFT)
+    for _i in 0..4u64 { step(mut s) }
+    assert s.score.kills == 1 && s.deed_of(1) is .Some(_)
+    let .Some(k) = s.nearest_small(10.0, 60.0, 40.0) else { assert false }
+    assert s.swarm[k].hull < hull_at(s.map, .Brood, s.time) && s.swarm[k].y - s.find(SHIP).y > 55.0
+}
+
+test "the wormhole takes the ship to a point on the map, as fast as before, and leaves behind what is after us" (random: u64) {
+    let s = piloted(0, CAN_JUMP, 0)
+    let x = pick(random % 65_536, 1, 1800).to_f64() - 900.0
+    let y = pick(random % 65_536, 2, 1800).to_f64() - 900.0
+    for b in mut s.bodies { if b.id == SHIP { b.vy = 12.0 } }
+    asks_for(mut s, x, y)
+    for _i in 0..JUMP_OPENS - 1 { goes_on_alone(mut s, 1) }
+    assert s.find(SHIP).x == 0.0 && s.helm.opens == 1
+    s.swarm = []
+    s.spawn(.Brood, 60.0, 0.0, 0.0, 0.0, .Fly, 0)
+    s.spawn(.Clinger, 90.0, 0.0, 0.0, 0.0, .Hold, 20)
+    step(mut s)
+    // It is asked for in steps of about 20 units.
+    let ship = s.find(SHIP)
+    let to = s.calm_at(Spot { x, y })
+    assert far_from(ship, to) < 17.0 && ship.vy == 12.0 && s.depth_in_storm(ship.x, ship.y) < 0.0 - JUMP_INSIDE + 2.0
+    if far_from(ship, Spot { x: 0.0, y: 0.0 }) > 600.0 { assert !s.swarm.any({ one => one.breed == .Brood }) }
+    assert s.swarm.any({ one => one.breed == .Clinger })
+    // And not again for a good while
+    asks_for(mut s, 0.0, 0.0)
+    goes_on_alone(mut s, JUMP_LOAD - JUMP_OPENS * 2)
+    assert far_from(s.find(SHIP), Spot { x: ship.x, y: ship.y }) > 900.0 && s.find(SHIP).x == ship.x
+}
+
+test "it never ends in the storm, and gets ready sooner" {
+    let s = piloted(0, SHORT_NIGHT, 0)
+    asks_for(mut s, 1500.0, 1500.0)
+    goes_on_alone(mut s, JUMP_OPENS)
+    let ship = s.find(SHIP)
+    assert ship.x > 500.0 && s.depth_in_storm(ship.x, ship.y) < 0.0 - JUMP_INSIDE + 1.0
+    helm_does(mut s, 15, 15, 0)
+    goes_on_alone(mut s, JUMP_LOAD_SHORT - JUMP_OPENS + 1)
+    assert s.can_jump()
+}
+
+test "the undertow drags along what is near, and tears it up" {
+    let s = piloted(0, DRAGS_ALONG, 0)
+    asks_for(mut s, 800.0, 0.0)
+    goes_on_alone(mut s, JUMP_OPENS - 1)
+    s.swarm = []
+    for i in 0..5u64 { s.spawn(.Tick, 30.0 + i.to_f64() * 15.0, 50.0, 0.0, 0.0, .Digest, 90) }
+    s.spawn(.Brood, 60.0, -60.0, 0.0, 0.0, .Fly, 0)
+    s.spawn(.Tick, 200.0, 0.0, 0.0, 0.0, .Fly, 0)
+    step(mut s)
+    assert s.score.kills == 5 && s.scraps.len() > 0 && s.scraps[0].x > 700.0
+    assert s.swarm.len() <= 2 && s.swarm[0].breed == .Brood && s.swarm[0].x > 700.0
+}
+
+test "the engines push harder, turn faster and brake harder, and nobody who follows us gets faster" {
+    let plain = piloted(0, 0, 0)
+    let good = piloted(0, 0, HARD_BRAKES)
+    helm_does(mut plain, 15, 15, 0)
+    helm_does(mut good, 15, 15, 0)
+    goes_on_alone(mut plain, 1)
+    goes_on_alone(mut good, 1)
+    assert good.fit.thrust() > plain.fit.thrust() * 1.2 && good.fit.turn() > plain.fit.turn() && good.fit.braking() > plain.fit.braking() * 2.0 && good.fit.engines() == plain.fit.engines()
+    // The afterburner is there from the start.
+    assert good.can_dash() && !plain.can_dash()
+    for b in mut good.bodies { if b.id == 1 { b.push = Push { x: 15, y: 15, grab: true, work: true, pick: 0 } } }
+    goes_on_alone(mut good, DASH)
+    assert good.find(SHIP).vx > 40.0
+    // It goes with them when they leave the wheel.
+    helm_does(mut good, 15, 15, 0)
+    for b in mut good.bodies { if b.id == 1 { b.push = REST } }
+    goes_on_alone(mut good, 1)
+    assert good.fit.thrust() == plain.fit.thrust() && !good.can_dash()
+}
+
+test "at speed, the bow crushes what is in the way, also mines" {
+    for i in 0..3u64 {
+        let depth = if i == 2 { RAM - 1 } else { RAM }
+        let speed: f64 = if i == 1 { 20.0 } else { 60.0 }
+        let s = piloted(0, 0, depth)
+        for b in mut s.bodies { if b.id == SHIP { b.vx = speed } }
+        s.swarm = []
+        s.spawn(.Mine, 90.0, 0.0, 0.0, 0.0, .Fly, 0)
+        helm_does(mut s, 15, 15, 0)
+        for _i in 0..60u64 { step(mut s) }
+        assert (s.hull == HULL) == (depth == RAM && speed > RAMS_FROM)
+    }
+}
+
+test "the page guesses a sidestep and a jump right, and a saved run goes on with them" {
+    let s = piloted(5, 3, 0)
+    for t in 0..70u64 {
+        if t == 5 { helm_does(mut s, 18, 0, STEP_RIGHT) }
+        if t == 25 { asks_for(mut s, -700.0, 300.0) }
+        if t == 35 { helm_does(mut s, 15, 0, 0) }
+        let bytes = std.bytes.Bytes.new()
+        push_space(mut bytes, s)
+        let .Some(it) = read_space(bytes, 0) else { assert false }
+        for _i in 0..4u64 { step(mut it) }
+        let ahead = s.clone()
+        for _i in 0..4u64 { step(mut ahead) }
+        assert far_from(it.find(SHIP), Spot { x: ahead.find(SHIP).x, y: ahead.find(SHIP).y }) < 0.001 && it.helm.load == ahead.helm.load && it.helm.night == ahead.helm.night
+        step(mut s)
+    }
+    assert s.find(SHIP).x < -600.0 && s.has_sound_helm()
+}

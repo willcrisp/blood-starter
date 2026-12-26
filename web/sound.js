@@ -155,6 +155,15 @@ export function burst(on, at, loud, side) {
   tone(on, all, at + 0.02, { from: 140, till: 70, loud: 0.35, long: 0.12 });
 }
 
+/** The jets at the side of the ship: two short pushes, one to go and one to stop, dull through the hull. */
+export function jet(on, at, loud, side) {
+  const all = spot(on, at, 0.9, loud * 0.6, side);
+  for (const [after, much] of [[0, 1], [0.36, 0.7]]) {
+    puff(on, all, at + after, { from: about(1500), till: 300, Q: 0.6, loud: 0.8 * much, long: 0.34, attack: 0.012 });
+    tone(on, all, at + after, { from: 105, till: 46, loud: 0.7 * much, long: 0.3, attack: 0.008 });
+  }
+}
+
 /** It is empty: only the click of the valve, or if that `isNew`, it spits a few times first. */
 export function dry(on, at, loud, side, isNew) {
   const all = spot(on, at, 0.9, loud * 0.4, side);

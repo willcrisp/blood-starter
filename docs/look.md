@@ -12,7 +12,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 - **Warm light burns, pale light looks, violet light ends it all.** There are no other kinds of light.
 - **Everything came from the same yard,** or grew in the same dark. A new thing should look as if it could be bolted to an old one, or have bitten it.
 - **Few words.** No titles, descriptions or explanations over the game. One hint, that goes away once you have done it.
-- **The game has the whole screen.** What lies over it is small. At the top, for everyone: the time, a line with a mark for each boss, what the ship still takes, and below it the name and bar of who is after it.
+- **The game has the whole screen.** What lies over it is small. At the top, for everyone: the time, with the points and the multiplier next to it, a line with a mark for each boss, what the ship still takes, and below it the name and bar of who is after it.
 
 ## Light
 
@@ -75,11 +75,16 @@ Each family has a color of its own, and a shape that can be told from the others
 | A swarm | Many and small, without a name or a bar. Ticks have pale eyes, and glow from inside when they have just bitten. The mine that comes at the hull blinks in ember. Skiffs are ochre splinters that never stop. A shieldback pushes a grey wall ahead of it, and only its back glows. Clingers are pale and all hooks, and hang at the bow and the stern. The brood is a large sack of glowing eggs |
 | Scrap | Bent pieces of plates in a warm glow, larger the more there is. It lies still until the ship is near, and then rushes in. It fills a thin ember bar below the one in bone, with the ship's level next to it |
 | A hit | White for a moment, then a torn cloud of fire that cools to ember and dark smoke. It flies off, away from the hull, with sparks, and pieces of plates that tumble on into space. The ship gets one knock the other way. The hull stays black there for a while, and glows in its cracks at first. `web/damage.js` draws it, and all else that blows up |
+| The multiplier | Quiet at 1, then ember, and whiter the higher it is. It jumps when a boss is beaten, and trembles while the hull is low. When the run is won, it goes into the points. With the ship, it breaks into pieces that fall. `web/score.js` draws it |
 | A gun too hot | Barrels from red to white, then blinking until it has cooled |
 | Fire | Tongues of flame that lick up and away, whitest at their root, with sparks and thin dark smoke, and it lights the floor around it. It starts as a few embers, and creeps on to the floor next to it. Where it was, the floor stays black for a while, with cracks that still glow. Foam turns its smoke white |
 | A post that burns | Its ring is gone, and a flame in ember blinks there. Whoever is at a post and sees the ship from far away gets that flame for one fire in each room. The end of the ship's bar glows and blinks as long as anything burns |
 | Foam | White and soft. It lies on the floor for a while. A thin white line around an extinguisher shows how much is left, red when that is little. Free places in the rack have a drop in them, brighter for whoever carries one |
 | Repair | White-hot sparks at the station in the engine room, and outside at the oldest mark on the hull, which goes sooner. The end of the bar is white meanwhile |
+| A sidestep | The jets on one side flare in ember, and then those across as it stops. At the wheel, one sees the ship slide over the screen. When nothing can hit it meanwhile, it leaves faint pictures of itself behind |
+| The wormhole | Pale, as it is a thing to look through, and never violet. A torn ring opens around the ship, with stars in it that fall to the middle, then the screen lights up, and the ring closes at the other end. On the map, a small pale ring says where it would go |
+| The bow that rams | A thin arc of white heat in front of it |
+| What a pilot can do | Small round signs at the bottom, only for whoever steers, with the key below and a ring around them that fills up until it is ready |
 | The storm | See below |
 
 **The storm** is beautiful and far too large, and the ship is in the calm in its middle. It is the only violet light in the game, so that nobody takes it for a weak spot. `web/storm.js` draws it.
@@ -133,6 +138,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
 | `lift` | The ship flew through a power-up |
+| `jet` | The ship is thrown aside: two dull pushes, one to go and one to stop |
 | `built`, `held` | An upgrade was chosen, and the shields stopped a shell |
 | `cards`, `tick`, `toss`, `wave` | Three cards come out of a crate, a vote or one of the last seconds, someone throws a crate, and the shields break with a shockwave |
 | `hum`, `engine`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust`, `weld` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the storm once it is near, the engines as they burn, and someone who repairs |
@@ -167,12 +173,15 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `.panel` | A plate with something to read or do. `--corner` says how much of its corners is cut off |
 | `button`, `button.main`, `button.link` | A button, the warm one, and one that hardly shows. One `.main` on a screen |
 | `.shout` | Large letters in worn paint. The filter is slow, so never on something that moves |
-| `.crew` | Everyone in the lobby, as their mech with their name below. Who is new drops in |
-| `.back` | The way back to a run that is still there, above the crew in the lobby. While it shows, Rejoin is the warm button, and Start isn't |
+| `.maps` | The five maps, each as the calm seen from far above with who makes it hard, and the storm around it. The chosen one has an edge in bone, and one that nobody here has opened is gray with a lock. One line below says what is different there |
+| `.crew` | Everyone in the lobby, as their mech with their name, role, level and best branch below. Who is new drops in, and who is ready has a warm light and a check mark |
+| `.picks` | Our three roles, each with the sign of its post and our level |
+| `.back` | The way back to a run that is still there, above the maps in the lobby. While it shows, Rejoin is the warm button, and Ready isn't |
 | `.ships` | The two ships in the lobby, from above and as large as they are next to each other. The one that flies has an edge in bone, and the one that isn't there yet lies in the dark and says so |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |
-| `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
-| `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. The lobby's button for it has the points to beat |
+| `scoreboard()` there | Comes after it, over the same picture, darker, and stays until one goes on: the points, how the multiplier made them or was lost, four numbers for the run, and a line for each of the crew. The most of each thing is bright |
+| `.talents` in `web/talents.js` | The talent trees: a plate for each branch, with what it is about at its top, and five tiers on one wire. The small capstone is a diamond, the capstone the largest. What is picked glows, as if the points ran down the wire as heat, a bright edge is what can be picked next, and what the points don't reach is dim |
+| `.best-runs` in `web/best.js` | The leaderboard. The run that one comes from has a bright edge. Each map has its own. The lobby's button for it has the points to beat on the chosen one |
 | `--stars` | A few stars, as a background |
 
 What is outside of a plate's outline is cut off, so shadows and outlines don't show there. The focus is a pale edge instead.

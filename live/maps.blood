@@ -1,0 +1,63 @@
+/// The maps: the same storm, five times, each harder than the one before, and each with something of its own. Whoever wins one opens the next (`docs/progress.md`).
+///
+/// `Space.map` says which one a run is on. All that a map changes is in here: `twist_of` has its numbers, and `twisted` which kinds of small ones come sooner and more often. Names and pictures are in `web/maps.js`, in the same order.
+/// To make another one, add a row to both and raise `MAPS`.
+namespace live
+
+/// Maps are counted from 1.
+pub const MAPS: u64 = 5
+
+/// All but the storm in percent of the first map: what the small ones take, how many of them there are, what bosses and guards take, and all that our hull loses, whatever does it. `calm` is how far from the middle the storm begins.
+@derive(Copy)
+pub struct Twist { pub tough: u64, pub many: u64, pub bosses: u64, pub hurts: u64, pub calm: f64 }
+
+/// Measured with scripted crews of three (`docs/progress.md`): the later ones are for crews that have talents.
+pub fn twist_of(map: u64) -> Twist {
+    match map {
+        // The minefield: mines from the start, and many of them
+        2 => Twist { tough: 110, many: 100, bosses: 115, hurts: 110, calm: CALM }
+        // Raider country: skiffs, and shieldbacks in front of them
+        3 => Twist { tough: 145, many: 110, bosses: 180, hurts: 135, calm: CALM }
+        // The narrows: little room between the storm and whoever is after us
+        4 => Twist { tough: 200, many: 125, bosses: 260, hurts: 165, calm: 960.0 }
+        // Feeding time: all of the Hungry at once
+        5 => Twist { tough: 225, many: 135, bosses: 300, hurts: 170, calm: CALM }
+        _ => Twist { tough: 100, many: 100, bosses: 100, hurts: 100, calm: CALM }
+    }
+}
+
+/// When a kind joins on a map, and how many of it there are.
+priv fn twisted(map: u64, kind: Joins) -> Joins {
+    let out = kind
+    if map == 2 && kind.breed == .Mine {
+        out.from = 0
+        out.often = 35
+        out.most = 12
+        out.more = 1
+    }
+    if map == 3 && kind.breed == .Skiff {
+        out.from = 4
+        out.often = 9
+    }
+    if map == 3 && kind.breed == .Shieldback {
+        out.from = 6
+        out.often = 9
+        out.more = 2
+    }
+    if map == 5 && kind.breed == .Clinger {
+        out.from = 4
+        out.often = 9
+        out.more = 4
+    }
+    if map == 5 && kind.breed == .Brood {
+        out.from = 8
+        out.often = 6
+        out.more = 4
+    }
+    out
+}
+
+/// How far out a place is, on a map where the calm is smaller.
+priv fn nearer(map: u64) -> f64 { twist_of(map).calm / CALM }
+
+pub fn is_map(map: u64) -> bool { map >= 1 && map <= MAPS }

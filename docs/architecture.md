@@ -54,16 +54,17 @@ coming in.
 
 ```
 page    opens a WebSocket at /live
-page    Hello { room, name, pass }
-server  Welcome(your number), then Room, and Sight if it is started
+page    Hello { room, name, pass, key }
+server  Welcome(your number), You(your stoker), then Room, and Sight if it is started
 ```
 
 - **The room** is what stands after the `#` in the address. The first one there makes it. A lobby goes away with the last one, and a run waits for them (see below).
 - **The pass** is a secret that each tab makes up for itself. Who comes back with the same one gets their place back. In the holding screen a place is
   kept for 30 seconds, and in the lobby not at all, because there is nothing to lose there. When a tab is copied, the last copy wins and the
   other one says so.
+- **The key** is the secret of a stoker, what someone keeps between runs. It is the same in every tab of a browser, and [progress.md](progress.md) says more.
 - **A number** (`id`) belongs to one person for as long as they are in the room, and is never used again there.
-- **A round** starts with Start. What someone did in an earlier one doesn't count, however late it comes in.
+- **A round** starts when everyone in the lobby is ready (`Room.start_if_ready`). Whoever changes their role or talents isn't ready any more, and when the map changes or someone leaves, nobody is. What someone did in an earlier one doesn't count, however late it comes in.
 
 ## Leaving and coming back
 
@@ -92,7 +93,7 @@ After an update, the new server reads them, and each run waits for its crew. If 
 ## The end of a run
 
 Some seconds after a run is over, `Room.back` takes everyone to the lobby and leaves a `Tally` in the room: points, numbers, and who did what (`live/score.blood`). The server puts it on the board and adds its place, and then everybody gets it in
-`ToPage.Room`. Each page shows it for as long as one likes, while the room is a lobby already. The next Start takes it away.
+`ToPage.Room`. Each page shows it for as long as one likes, while the room is a lobby already. The next run takes it away.
 
 ## Messages
 
@@ -126,5 +127,5 @@ update while people are playing.
 
 - 16 people in a room (`PEOPLE`), and 4,000 connections. Above some tens in one room, don't send everyone to everyone any more. [movement.md](movement.md) says what to do instead.
 - One process and one thread. More rooms than one core can take means a second server and something in front that sends each room to one of them.
-- No sign-in. Whoever has the link is in, and anyone in a room can press Start.
+- No sign-in. Whoever has a key is that stoker. Whoever has the link is in, and anyone in a lobby can choose the map.
 - Blood calls itself pre-alpha.

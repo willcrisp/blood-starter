@@ -81,9 +81,9 @@ pub fn Space.aftermath(mut s: Space, ship: Body) {
     let storm: Option<u64> = .None
     let spreads: Option<u64> = .None
     for k in 0..s.guns.len() {
-        let gun = s.guns[k]
+        let gun = s.tuned(k)
         if gun.make == .Lightning && gun.path().is_full { storm = .Some(k) }
-        if gun.make == .Flame && gun.path().two > 0 && (if spreads is .Some(other) { s.guns[other].path().two < gun.path().two } else { true }) { spreads = .Some(k) }
+        if gun.make == .Flame && gun.path().two > 0 && (if spreads is .Some(other) { s.tuned(other).path().two < gun.path().two } else { true }) { spreads = .Some(k) }
     }
     if storm.is_none() && spreads.is_none() { return }
     let chains: u64 = 0
@@ -102,7 +102,7 @@ pub fn Space.aftermath(mut s: Space, ship: Body) {
             if one.woe.shock == 0 || chains >= CHAINS { continue }
             chains += 1
             goes_on = true
-            let gun = s.guns[k]
+            let gun = s.tuned(k)
             let struck: Vec<u64> = []
             s.score.hand = s.id_of(worker_at(s.bodies, GUNNERS[k]))
             let _ = s.chain(ship, bolt_of(gun, s.gun_strength(), 99), to_deck(ship, one.x, one.y), .None, mut struck)
@@ -113,7 +113,7 @@ pub fn Space.aftermath(mut s: Space, ship: Body) {
 
 /// Everyone near a place in space catches fire from it.
 priv fn Space.spread_fire(mut s: Space, k: u64, x: f64, y: f64, by: u64) {
-    let gun = s.guns[k]
+    let gun = s.tuned(k)
     let reach = WILDFIRE + WILDFIRE_MORE * gun.path().two.to_f64()
     let flame = flame_of(gun, s.gun_strength())
     for i in 0..s.swarm.len() {

@@ -1,0 +1,90 @@
+/// What players keep between runs.
+namespace live
+
+const ANN: str = "annannannannannannannann"
+
+priv fn veteran(role: Role, levels: u64, maps: u64) -> Stoker {
+    let s = Stoker.new()
+    s.role = role
+    s.maps = maps
+    s.careers[number_of_role(role)].xp = levels * LEVEL_POINTS
+    s
+}
+
+test "a point opens a tier, and nobody has more than their level" {
+    let s = veteran(.Pilot, 3, 1)
+    assert s.pick(.Pilot, Talents { one: 0, two: 3, three: 0, four: 0 }) && s.career(.Pilot).talents.at(WORMHOLE) == 3
+    // Too many, another role, and a branch that isn't there.
+    assert !s.pick(.Pilot, Talents { one: 1, two: 3, three: 0, four: 0 }) && !s.pick(.Gunner, Talents { one: 1, two: 0, three: 0, four: 0 }) && !s.pick(.Pilot, Talents { one: 0, two: 0, three: 0, four: 1 })
+    // All of them come back for free.
+    assert s.pick(.Pilot, NO_TALENTS) && s.career(.Pilot).talents.spent() == 0
+    s.earn(.Pilot, 100 * LEVEL_POINTS, 1, false)
+    assert s.career(.Pilot).level() == MOST_LEVEL && s.career(.Gunner).level() == 0 && s.maps == 1
+    assert !s.pick(.Pilot, Talents { one: 6, two: 0, three: 0, four: 0 }) && s.pick(.Pilot, Talents { one: 5, two: 3, three: 0, four: 0 })
+    assert read_stoker(s.text()) == .Some(s)
+    for bad in ["", "{", "[]", "null"] { assert read_stoker(bad) is .None }
+    // Whatever a file says, nobody has more than they may.
+    let greedy = read_stoker("{\"role\":\"Pilot\",\"maps\":99,\"careers\":[{\"xp\":0,\"talents\":{\"one\":5}}]}") ?? Stoker.new()
+    assert greedy.maps <= MAPS && greedy.careers.len() == ROLES && greedy.careers[0].talents == NO_TALENTS
+}
+
+test "a role and its talents count for the whole run" {
+    let r = Room.new()
+    let ann = veteran(.Pilot, 5, 2)
+    assert ann.pick(.Pilot, Talents { one: 5, two: 0, three: 0, four: 0 })
+    assert r.enter("Ann", "a", ANN, ann) == .Some(1) && r.enter("Bob", "b", "", Stoker.new()) == .Some(2)
+    // Bob may play what Ann has opened.
+    assert r.map == 2 && r.most_maps() == 2
+    r.set_ready(1, true)
+    r.pick_map(1)
+    assert r.map == 1 && !r.people.any({ p => p.is_ready })
+    r.pick_map(3)
+    r.pick_map(0)
+    assert r.map == 1
+    r.set_ready(2, true)
+    assert r.pick_role(2, .Engineer) && !r.pick_role(2, .Engineer) && !r.people[1].is_ready && r.people[1].role == .Engineer
+    r.pick_map(2)
+    r.start()
+    assert r.space.map == 2 && r.space.depth(1, .Pilot, THRUSTERS) == 5 && r.space.depth(1, .Gunner, 0) == 0 && r.space.depth(1, .Pilot, ENGINES) == 0 && r.space.depth(9, .Pilot, 0) == 0
+    // Not in a run.
+    assert !r.pick_role(1, .Gunner) && !r.pick_talents(1, .Pilot, NO_TALENTS)
+    // Meanwhile, Ann picks something else in another tab. Here, all stays as it is.
+    let other = ann.clone()
+    other.role = .Gunner
+    r.know(ANN, other)
+    assert r.people[0].role == .Pilot && r.space.depth(1, .Pilot, THRUSTERS) == 5
+    // It goes on after the server was replaced, and pages know it as well.
+    let .Some(it) = load_room(r.save(5), 5) else { assert false }
+    assert it.keys() == [ANN] && it.space.map == 2 && it.space.depth(1, .Pilot, THRUSTERS) == 5 && it.people[0].role == .Pilot
+    let out = std.bytes.Bytes.new()
+    push_space(mut out, r.space)
+    let .Some(seen) = read_space(out, 0) else { assert false }
+    assert seen.map == 2 && seen.mates == r.space.mates
+}
+
+test "everyone gets the points of a run, once, and a win opens the next map" {
+    for is_won in [true, false] {
+        let r = Room.new()
+        let _ = r.enter("Ann", "a", ANN, veteran(.Pilot, 0, 2))
+        let _ = r.enter("Ann", "tab", ANN, veteran(.Pilot, 0, 2))
+        r.start()
+        // The server was replaced, and doesn't know yet what she picked.
+        r.know(ANN, Stoker.new())
+        r.space.time = 1000
+        // Bob comes in the middle.
+        let _ = r.enter("Bob", "b", "bobbobbobbobbobbobbobbob", Stoker.new())
+        r.space.time = 2000
+        r.space.score.kills = 1000
+        if !is_won { r.space.hull = 0 }
+        r.space.over = 1
+        let points = r.space.score.points()
+        r.back()
+        let .Some(tally) = r.tally.clone() else { assert false }
+        assert points > 0 && r.earned.len() == 2
+        let ann = r.earned[0].stoker.clone()
+        let bob = r.earned[1].stoker.clone()
+        assert ann.career(.Pilot).xp == tally.points && ann.role == .Pilot && ann.maps == (if is_won { 3 } else { 1 }) && r.stoker_of(2) == .Some(ann.clone())
+        assert bob.career(.Gunner).xp > tally.points * 49 / 100 && bob.career(.Gunner).xp < tally.points * 51 / 100 && bob.maps == (if is_won { 3 } else { 1 })
+        assert r.people[0].maps == ann.maps && !r.people[0].is_ready
+    }
+}

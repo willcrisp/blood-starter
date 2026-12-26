@@ -12,8 +12,8 @@ priv struct Here {
 
 priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
 
-@export("live_open") pub fn live_open(room: [u8], name: [u8], pass: [u8]) -> u64 {
-    std.hot.box_new(Here { view: live.View.new(read(room), read(name), read(pass)), answer: std.bytes.Bytes.new() })
+@export("live_open") pub fn live_open(room: [u8], name: [u8], pass: [u8], key: [u8]) -> u64 {
+    std.hot.box_new(Here { view: live.View.new(read(room), read(name), read(pass), read(key)), answer: std.bytes.Bytes.new() })
 }
 
 /// The socket is open, or gone.
@@ -44,7 +44,13 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
     let name = read(name)
     let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.rename(name) })
 }
-@export("live_start") pub fn live_start(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.start() }) }
+/// What we pick in the lobby, by number, as `docs/progress.md` counts them.
+@export("live_role") pub fn live_role(h: u64, role: u32) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.pick_role(role.to_u64()) }) }
+@export("live_talents") pub fn live_talents(h: u64, role: u32, one: u32, two: u32, three: u32, four: u32) {
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.pick_talents(role.to_u64(), live.Talents { one: one.to_u64(), two: two.to_u64(), three: three.to_u64(), four: four.to_u64() }) })
+}
+@export("live_map") pub fn live_map(h: u64, map: u32) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.pick_map(map.to_u64()) }) }
+@export("live_ready") pub fn live_ready(h: u64, is_ready: u32) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.ready(is_ready == 1) }) }
 @export("live_leave") pub fn live_leave(h: u64) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.leave() }) }
 
 /// How we push from now on: 0 to 30 each, with 15 for none, whether we grab, whether we work, and what we choose at the bench (see `Fit.build` in live/fit.blood).
@@ -75,7 +81,10 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
     n
 }
 
-/// Readies `{"online": true, "you": 1, "started": false, "sorry": "", "people": [{"id": 1, "name": "Ann", "color": 0, "here": true}], "tally": null}`, or
+priv fn depths(t: live.Talents) -> str { "[${t.one},${t.two},${t.three},${t.four}]" }
+
+/// Readies `{"online": true, "you": 1, "started": false, "sorry": "", "people": [{"id": 1, "name": "Ann", "color": 0, "here": true, "role": 1, "level": 0, "talents": [0, 0, 0, 0], "maps": 1, "isReady": false}], "map": 1, "mostMaps": 1,
+/// "stoker": {"role": 1, "maps": 1, "careers": [{"xp": 0, "level": 0, "left": 0, "next": 0.5, "talents": [0, 0, 0, 0]}]}, "tally": null}`, or
 /// returns 0 if that is as it was.
 @export("live_news") pub fn live_news(h: u64) -> u32 {
     let n: u32 = 0
@@ -91,9 +100,15 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
             if i > 0 { out.push_byte(',') }
             out.push_str("{\"id\":${who.id},\"name\":")
             std.json.push_str(mut out, who.name)
-            out.push_str(",\"color\":${who.color},\"here\":${who.is_here}}")
+            out.push_str(",\"color\":${who.color},\"here\":${who.is_here},\"role\":${live.number_of_role(who.role)},\"level\":${who.level},\"talents\":${depths(who.talents)},\"maps\":${who.maps},\"isReady\":${who.is_ready}}")
         }
-        out.push_str("],\"tally\":")
+        out.push_str("],\"map\":${p.view.map},\"mostMaps\":${p.view.most_maps},\"stoker\":{\"role\":${live.number_of_role(p.view.stoker.role)},\"maps\":${p.view.stoker.maps},\"careers\":[")
+        for i in 0..p.view.stoker.careers.len() {
+            let it = p.view.stoker.careers[i]
+            if i > 0 { out.push_byte(',') }
+            out.push_str("{\"xp\":${it.xp},\"level\":${it.level()},\"left\":${it.level() - std.num.min(it.talents.spent(), it.level())},\"next\":${it.next()},\"talents\":${depths(it.talents)}}")
+        }
+        out.push_str("]},\"tally\":")
         out.push_str(if p.view.tally is .Some(it) { std.json.encode(it) } else { "null" })
         out.push_byte('}')
         p.answer = move out

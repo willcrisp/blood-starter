@@ -1,7 +1,12 @@
-// How people join: a box for a name on the first visit, and then the lobby, where they wait for each other.
+// How people join: a box for a name on the first visit, and then the lobby, where they meet, choose a map, and each pick a role and talents. The run starts with the last one who is ready.
+// `docs/progress.md` says how all of that goes together. The server decides, and what is on the screen is always what it said last.
 
 import { bestRuns } from "./best.js";
 import { count, el } from "./kit.js";
+import { mapPicker } from "./maps.js";
+import { ROLES, deviceLink } from "./stoker.js";
+import { specialtyOf } from "./talents.js";
+import { SIGNS } from "./use.js";
 
 /** One for each `color` that a person can have (`COLORS` in `live/room.blood`). */
 export const COLORS = ["#ff4258", "#e8b04a", "#c98bff", "#eadccb", "#f0803c", "#ff93ae", "#8fb7a5", "#74b4ff"];
@@ -13,6 +18,16 @@ const title = () => el("h1", { class: "title" }, el("img", { src: "title.webp", 
 const ships = () => el("ul", { class: "ships", "aria-label": "Ships" },
   el("li", { "aria-current": "true" }, el("img", { src: "ember-roof.webp", alt: "", width: 628, height: 230 }), el("b", {}, "3 players")),
   el("li", { class: "later" }, el("img", { src: "cinder-roof.webp", alt: "", width: 1168, height: 208 }), el("b", {}, "5 players"), el("span", {}, "Coming soon")));
+
+/** A sign for each of `ROLES`: what they work at. */
+const ROLE_SIGNS = [SIGNS.steer, SIGNS.gun, SIGNS.repair];
+function roleSign(role) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  path.setAttribute("d", ROLE_SIGNS[role]);
+  svg.append(path);
+  return svg;
+}
 
 /** Asks for a name, and goes away once there is one. */
 export function askName(main, old = "") {
@@ -31,9 +46,9 @@ export function askName(main, old = "") {
   });
 }
 
-/** The lobby. Anyone can start, and that takes everyone along. */
-export function lobby(main, room, { code, rename, last, rejoin, openBest }) {
-  const people = el("ul", { class: "crew", "aria-label": "People here" }), goal = el("p", { class: "goal" });
+/** The lobby. */
+export function lobby(main, room, { code, key, rename, last, rejoin, openBest, openTalents }) {
+  const people = el("ul", { class: "crew", "aria-label": "People here" }), maps = mapPicker((map) => room.pickMap(map));
   /** The mech of each person, by their number, so that only who is new steps in. */
   const crew = new Map();
   const copy = el("button", { onclick: async () => {
@@ -46,7 +61,11 @@ export function lobby(main, room, { code, rename, last, rejoin, openBest }) {
     }
     setTimeout(() => (copy.textContent = "Copy link"), 2000);
   } }, "Copy link");
-  const start = el("button", { class: "main", onclick: () => room.start() }, "Start");
+  const me = () => room.people.find((one) => one.id === room.you);
+  // Our role, with the level that we have in it. Two people can have the same one.
+  const roles = ROLES.map((name, role) => el("button", { type: "button", onclick: () => room.pickRole(role) }, roleSign(role), el("b", {}, name), el("span", {})));
+  const left = el("span"), tree = el("button", { class: "tree", onclick: openTalents }, "Talents", left);
+  const ready = el("button", { class: "ready", onclick: () => room.ready(!me()?.isReady) }), waits = el("p", { class: "waits", role: "status" });
   // For who got the code and not the link. A whole link works too. The page starts again when the address changes.
   const other = el("input", { "aria-label": "Code of another lobby", placeholder: "Have a code?", maxLength: 300, required: true, autocomplete: "off", autocapitalize: "none", spellcheck: false, enterKeyHint: "go" });
   const move = el("form", { class: "row" }, other, el("button", {}, "Join"));
@@ -58,7 +77,8 @@ export function lobby(main, room, { code, rename, last, rejoin, openBest }) {
     other.reportValidity();
   };
   other.oninput = () => other.setCustomValidity("");
-  // The run that we left or fell out of, as long as it is there.
+  // The run that we left or fell out of, as long as it is there. Then the way back is the warm button.
+  let isBack = false;
   const how = el("b"), who = el("span"), back = el("section", { class: "panel back", hidden: true }, el("p", { role: "status" }, how, who), el("button", { class: "main", onclick: () => rejoin(last.get()) }, "Rejoin"));
   async function look() {
     const game = last.get();
@@ -75,35 +95,58 @@ export function lobby(main, room, { code, rename, last, rejoin, openBest }) {
     // Another tab may have begun another one meanwhile.
     if (!found && last.get()?.code === game.code) last.forget();
     back.hidden = !found;
-    start.classList.toggle("main", !found);
+    isBack = Boolean(found);
+    self.update();
     if (!found) return;
     how.textContent = found.names.length ? "Your game is still going" : "Your game is paused";
     who.textContent = found.names.length ? `On board: ${found.names.join(", ")}` : "Nobody is on board";
   }
-  look();
-  const looking = setInterval(look, 4000);
-  // The score to beat, once there is one
+  // The score to beat on this map, once there is one
   const toBeat = el("span"), board = el("button", { class: "best", onclick: openBest }, "Leaderboard", toBeat);
-  bestRuns().then(([first]) => first && (toBeat.textContent = `Best ${count(first.points)}`));
-  main.append(title(), el("section", { class: "lobby" }, back, goal, ships(), people, el("div", { class: "panel" }, el("h2", { class: "shout" }, code), el("div", { class: "row" }, start, copy), move, board)));
-  return {
+  let runs = [];
+  bestRuns().then((all) => ((runs = all), self.update()));
+  main.append(title(), el("section", { class: "lobby" }, back, maps.node, people,
+    el("div", { class: "panel" }, el("div", { class: "picks", role: "group", ariaLabel: "Your role" }, ...roles), tree, ready, waits),
+    el("div", { class: "panel more" }, el("div", { class: "row invite" }, el("h2", { class: "shout" }, code), copy), move, deviceLink(key)),
+    el("div", { class: "aside" }, ships(), board)));
+  const self = {
     stop: () => clearInterval(looking),
     update() {
-      start.disabled = !room.online;
-      goal.textContent = room.goal ?? "";
+      const mine = me(), others = room.people.filter((one) => !one.isReady && one.id !== room.you), isAlone = room.people.length < 2;
+      maps.update(room);
+      const best = runs.find((run) => run.map === room.map);
+      toBeat.textContent = best ? `Best ${count(best.points)}` : "";
+      roles.forEach((button, role) => {
+        button.ariaPressed = String(mine?.role === role);
+        button.querySelector("span").textContent = `Level ${room.stoker?.careers[role].level ?? 0}`;
+      });
+      const points = room.stoker?.careers[mine?.role ?? 0].left ?? 0;
+      left.textContent = points ? `${points} ${points === 1 ? "point" : "points"} to spend` : "";
+      tree.classList.toggle("some", points > 0);
+      ready.disabled = !room.online;
+      ready.textContent = isAlone ? "Start" : mine?.isReady ? "Not ready" : "Ready";
+      ready.classList.toggle("main", !mine?.isReady && !isBack);
+      waits.textContent = isAlone ? "" : others.length ? `Waiting for ${others.map((one) => one.name).join(", ")}` : "Everyone waits for you";
       for (const id of crew.keys()) if (!room.people.some((one) => one.id === id)) {
         crew.get(id).remove();
         crew.delete(id);
       }
       for (const one of room.people) {
         if (!crew.has(one.id)) {
-          crew.set(one.id, el("li", {}, el("i"), el("span"), ...(one.id === room.you ? [el("button", { class: "link", onclick: rename }, "Change")] : [])));
+          const isMe = one.id === room.you;
+          crew.set(one.id, el("li", {}, el("i"), el("span", { class: "name" }), el("p", { class: "role" }), ...(isMe ? [el("p", { class: "mine" }, el("button", { class: "link", onclick: rename }, "Change name"))] : [])));
           people.append(crew.get(one.id));
         }
-        const mech = crew.get(one.id);
+        const mech = crew.get(one.id), role = mech.querySelector(".role");
         mech.style.setProperty("--color", one.color);
-        mech.querySelector("span").textContent = one.name;
+        mech.classList.toggle("ready", one.isReady);
+        mech.querySelector(".name").textContent = one.name;
+        const what = specialtyOf(one.role, one.talents), text = `${ROLES[one.role]} ${one.level}${what}`;
+        if (role.textContent !== text) role.replaceChildren(roleSign(one.role), `${ROLES[one.role]} ${one.level}`, el("small", {}, what));
       }
     },
   };
+  const looking = setInterval(look, 4000);
+  look();
+  return self;
 }

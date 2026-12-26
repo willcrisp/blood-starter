@@ -18,8 +18,10 @@ const OWN_CHANCE_MORE: u64 = 4
 pub fn Space.gun_cards(s: Space, n: u64) -> Vec<u64> {
     for k in 0..s.guns.len() {
         if s.guns[k].is_chosen { continue }
-        // Three of the four makes
-        let without = pick(s.seed + n, 700, 4)
+        // Three of the four makes, and always those that a gunner on board has talents for
+        let unwanted: Vec<u64> = []
+        for i in 0..4u64 { if !s.is_wanted(i) { unwanted.push(i) } }
+        let without = if unwanted.len() > 0 { unwanted[pick(s.seed + n, 700, unwanted.len())] } else { pick(s.seed + n, 700, 4) }
         let cards: Vec<u64> = []
         for i in 0..4u64 { if i != without { cards.push(k * 1000 + i * 100 + MOUNT_CARD) } }
         return cards

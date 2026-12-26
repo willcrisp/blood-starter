@@ -3,6 +3,7 @@
 import { cracks, dice, soot } from "./fire.js";
 import { el } from "./kit.js";
 import { isStill, load } from "./paint.js";
+import { stakeOf } from "./score.js";
 import { DEEP, WIDE } from "./ship.js";
 import { boom, hit, play } from "./sound.js";
 import { readWoe, woes } from "./woe.js";
@@ -354,19 +355,21 @@ export function bosses(main, view, { halo, jag }) {
 
   // Nobody real is in them, and it says so.
   const bars = [0, 1].map(() => {
-    const name = el("span", {}), left = el("i", {}), shout = el("em", { role: "status" }), box = el("section", { class: "threat gone" }, el("p", { role: "status" }, el("b", {}, name), el("small", {}, "NPC")), el("div", { ariaHidden: "true" }, left), shout);
+    const name = el("span", {}), left = el("i", {}), stake = el("strong", {}), shout = el("em", { role: "status" }), box = el("section", { class: "threat gone" }, el("p", { role: "status" }, el("b", {}, name), stake, el("small", {}, "NPC")), el("div", { ariaHidden: "true" }, left), shout);
     main.querySelector(".top").append(box);
-    return { name, left, box, shout };
+    return { name, left, box, shout, stake };
   });
   /** Those that are after us. When there are more than two, the ones that came at their time go first. */
   function update({ bosses, over }) {
     for (const id of shown.keys()) if (!bosses.some((one) => one.id === id)) shown.delete(id);
     const here = over ? [] : bosses.filter(({ isAwake, hull }) => isAwake && hull > 0).sort((a, b) => b.isTimed - a.isTimed);
-    bars.forEach(({ name, left, box, shout }, i) => {
+    bars.forEach(({ name, left, box, shout, stake }, i) => {
       const one = here[i];
       box.classList.toggle("gone", !one);
       if (!one) return;
       if (name.textContent !== nameOf(one)) name.textContent = nameOf(one);
+      // What beating it adds to the multiplier
+      if (stake.textContent !== stakeOf(one)) stake.textContent = stakeOf(one);
       const says = one.isTimed && (one.act > 0 || (one.kind === "nest" && one.parts.some((left) => left > 0))) ? SHOUTS[one.kind] : "";
       if (shout.textContent !== says) shout.textContent = says;
       left.style.width = `${Math.min(100, one.hull * 100)}%`;

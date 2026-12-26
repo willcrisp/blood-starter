@@ -40,7 +40,7 @@ pub struct Boss {
     pub parts: Parts = NO_PARTS
     /// Which place it guards, counted from 1, or 0.
     pub place: u64 = 0
-    /// For how many moments it has been after us.
+    /// For how many moments it has been after us. Only scripts that measure how hard it is ask for this.
     pub seen: u64 = 0
     /// What our guns did to it (`woe.blood`)
     pub woe: Woe = NO_WOE
@@ -175,10 +175,11 @@ priv fn Boss.is_open(b: Boss) -> bool { b.kind == .Maw && b.act == 2 }
 pub struct Place { pub what: u64, pub kind: Kind, pub at: Spot, pub home: Spot }
 pub const PLACES_AROUND: u64 = 6
 
-/// Where a place is in a run, always the same for one seed: all around the middle, by turns nearer and further out.
-pub fn place_at(seed: u64, i: u64) -> Place {
+/// Where a place is in a run, always the same for one map and seed: all around the middle, by turns nearer and further out.
+pub fn place_at(map: u64, seed: u64, i: u64) -> Place {
     let way = pick(seed, 70, 628).to_f64() / 100.0 + i.to_f64() * 1.047_2 + pick(seed, 71 + i, 40).to_f64() / 100.0
     let far = (if i % 2 == 0 { 624.0 } else { 984.0 }) + pick(seed, 80 + i, 120).to_f64()
+    far *= nearer(map)
     let at = Spot { x: way.cos() * far, y: way.sin() * far }
     let what = (i + pick(seed, 69, PLACES_AROUND)) % PLACES_AROUND
     let kind: Kind = match what { 0 => .Raider, 1 => .Sentinel, 2 => .Maw, 3 => .Nest, 4 => .Sentinel, _ => .Raider }
@@ -191,7 +192,7 @@ pub fn place_at(seed: u64, i: u64) -> Place {
 pub fn Space.settle_guards(mut s: Space) {
     for b in mut s.bosses {
         if b.is_timed || b.place == 0 { continue }
-        let home = place_at(s.seed, b.place - 1).home
+        let home = place_at(s.map, s.seed, b.place - 1).home
         if !b.is_awake {
             b.x += home.x - b.home.x
             b.y += home.y - b.home.y
@@ -223,15 +224,15 @@ pub fn Space.bring(mut s: Space, kind: Kind, is_timed: bool, at: Spot, hull: u64
 /// The kinds in the order in which they come.
 pub fn kind_at(n: u64) -> Kind { match n { 0 => .Raider, 1 => .Sentinel, 2 => .Nest, 3 => .Maw, _ => .Leviathan } }
 
-/// A crew of one or two meets weaker ones.
-priv fn Space.for_crew(s: Space, hull: u64) -> u64 { match s.crew() { 0 => hull / 2, 1 => hull / 2, 2 => hull * 3 / 4, _ => hull } }
+/// A crew of one or two meets weaker ones, and harder maps have stronger ones.
+priv fn Space.for_crew(s: Space, hull: u64) -> u64 { (match s.crew() { 0 => hull / 2, 1 => hull / 2, 2 => hull * 3 / 4, _ => hull }) * twist_of(s.map).bosses / 100 }
 
 priv fn guard_at(time: u64) -> u64 { GUARD + GUARD * time / GROWS_IN }
 
 priv fn Space.schedule(mut s: Space, ship: Body) {
     if s.time == 1 {
         for i in 0..PLACES_AROUND {
-            let one = place_at(s.seed, i)
+            let one = place_at(s.map, s.seed, i)
             let n = s.bosses.len()
             s.bring(one.kind, false, one.home, s.for_crew(GUARD), GUARD_CRATES)
             if s.bosses.len() > n { s.bosses[n].place = i + 1 }
@@ -240,7 +241,7 @@ priv fn Space.schedule(mut s: Space, ship: Body) {
     if COMING.any({ at => s.time == at + RETURNS }) {
         // Someone new settles wherever nobody is any more, but never where we can see it.
         for i in 0..PLACES_AROUND {
-            let one = place_at(s.seed, i)
+            let one = place_at(s.map, s.seed, i)
             if s.bosses.any({ b => b.place == i + 1 }) || far_from(ship, one.home) < WAKE * 1.5 { continue }
             let n = s.bosses.len()
             s.bring(one.kind, false, one.home, s.for_crew(guard_at(s.time)), GUARD_CRATES)
@@ -304,7 +305,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
                 crates += b.crates
                 if !b.is_timed { s.leave_relic(b.x, b.y) }
                 s.scatter(b.x, b.y, if b.is_timed { 60 } else { 30 })
-                s.score.beat(b.is_timed, b.seen)
+                s.score.beat(b.is_timed)
                 s.feast()
                 // That was the one that kept us here.
                 if b.kind == .Leviathan && b.is_timed { s.over = std.num.max(s.over, 1) }
@@ -772,7 +773,7 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
     }
     put_n(mut out, PLACES_AROUND)
     for i in 0..PLACES_AROUND {
-        let one = place_at(s.seed, i)
+        let one = place_at(s.map, s.seed, i)
         put_n(mut out, one.what)
         put(mut out, one.at.x)
         put(mut out, one.at.y)

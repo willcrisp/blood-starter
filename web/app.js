@@ -7,21 +7,26 @@ import { askName, lobby } from "./lobby.js";
 import { hold } from "./hold.js";
 import { scoreboard } from "./ending.js";
 import { best } from "./best.js";
+import { talents } from "./talents.js";
 import { el } from "./kit.js";
+import { askReplace, keyOf, remember } from "./stoker.js";
 import { volume } from "./volume.js";
 
 const settings = new URLSearchParams(location.search);
 const main = document.querySelector("main"), state = document.getElementById("state");
 
 const random = (letters, length) => Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => letters[b % letters.length]).join("");
+// A name in the address is only for this tab.
+const given = settings.get("name");
+// Our stoker, for as long as this browser keeps it. A private link brings it from another device, and has to go from the address before that is taken for a room.
+const letters = "abcdefghijklmnopqrstuvwxyz012345";
+const key = await keyOf(given, () => random(letters, 24), () => askReplace(main));
+
 const codeOf = () => location.hash.match(/^#([a-z0-9-]{1,40})$/)?.[1];
 // Short, and without letters that look or sound alike, because people read it to each other.
 if (!codeOf()) history.replaceState(null, "", `#${random("abcdefghkmnprstuvwxyz", 6)}`);
 const code = codeOf();
 addEventListener("hashchange", () => location.reload());
-
-// A name in the address is only for this tab.
-const given = settings.get("name");
 
 // The last run we were in, `{ code, pass }`, also for when this tab is closed. The lobby offers the way back to it.
 const last = {
@@ -35,7 +40,7 @@ const last = {
 // tab can tell that the one before is closed, and be the same person in the same run.
 const lockOf = (pass) => `pass ${pass}`;
 const isFree = async (pass) => (await navigator.locks?.request(lockOf(pass), { ifAvailable: true }, Boolean)) ?? false;
-let pass = sessionStorage.getItem("pass") ?? random("abcdefghijklmnopqrstuvwxyz012345", 24);
+let pass = sessionStorage.getItem("pass") ?? random(letters, 24);
 const before = last.get();
 if (before?.code === code && before.pass !== pass && (await isFree(before.pass))) pass = before.pass;
 sessionStorage.setItem("pass", pass);
@@ -44,7 +49,7 @@ navigator.locks?.request(lockOf(pass), () => new Promise(() => {}));
 const name = given || localStorage.getItem("name") || (await askName(main));
 if (!given) localStorage.setItem("name", name);
 
-const room = await join(code, { name, pass, lag: Number(settings.get("lag")) || 0 });
+const room = await join(code, { name, pass, key, lag: Number(settings.get("lag")) || 0 });
 
 volume();
 
@@ -52,22 +57,24 @@ volume();
 
 // A screen puts itself into `main`, and returns `{ update, stop }`.
 let shown, screen;
-/** In the lobby: how the run ended that we were just in, until we have seen it, and whether the best runs are open. */
-let tally = null, isBestOpen = false, wasStarted = false;
+/** In the lobby: how the run ended that we were just in, until we have seen it, and whether the best runs or our talents are open. */
+let tally = null, isBestOpen = false, isTreeOpen = false, wasStarted = false;
 function show(next) {
   if (next !== shown) {
     screen?.stop?.();
     main.replaceChildren();
-    screen = next(main, room, { code, rename, leave, last, rejoin, tally, openBest, close });
+    screen = next(main, room, { code, key, rename, leave, last, rejoin, tally, openBest, openTalents, close });
     shown = next;
   }
   screen.update?.();
 }
 
 const openBest = () => ((isBestOpen = true), change());
-/** One screen back: from the best runs to where we were, and from the scoreboard to the lobby. */
+const openTalents = () => ((isTreeOpen = true), change());
+/** One screen back: from the best runs or our talents to where we were, and from the scoreboard to the lobby. */
 function close() {
   if (isBestOpen) isBestOpen = false;
+  else if (isTreeOpen) isTreeOpen = false;
   else tally = null;
   change();
 }
@@ -101,17 +108,18 @@ const sorry = (main, room) => {
 };
 
 function change() {
+  remember(given, room.stoker);
   // Once we have heard how the room is
   if (room.online && room.people.length) {
     if (room.isStarted) last.set({ code, pass });
     else if (last.get()?.code === code) last.forget();
   }
-  if (room.isStarted) [tally, isBestOpen] = [null, false];
+  if (room.isStarted) [tally, isBestOpen, isTreeOpen] = [null, false, false];
   else if (wasStarted) tally = room.tally;
   wasStarted = room.isStarted;
   if (room.sorry) show(sorry);
   // Until we know which one it is, there is nothing to show but that we are connecting.
-  else if (room.you) show(room.isStarted ? hold : isBestOpen ? best : tally ? scoreboard : lobby);
+  else if (room.you) show(room.isStarted ? hold : isBestOpen ? best : tally ? scoreboard : isTreeOpen ? talents : lobby);
   if (room.online || room.sorry) {
     clearTimeout(slow);
     slow = 0;

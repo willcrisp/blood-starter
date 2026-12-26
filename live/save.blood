@@ -10,7 +10,7 @@ const FORM: u64 = 2
 const SAVE_EVERY: u64 = 10_000
 
 @derive(std.Json)
-priv struct SavedGuest { id: u64, name: str, color: u8, pass: str }
+priv struct SavedGuest { id: u64, name: str, color: u8, pass: str, key: str = "", since: u64 = 0 }
 
 @derive(std.Json)
 priv struct SavedRoom {
@@ -33,9 +33,9 @@ pub fn Room.save(mut r: Room, now: u64) -> str {
     r.saved_at = now
     r.is_saved = true
     let crew: Vec<SavedGuest> = []
-    for i in 0..r.people.len() { crew.push(SavedGuest { id: r.people[i].id, name: r.people[i].name.clone(), color: r.people[i].color, pass: r.guests[i].pass.clone() }) }
+    for i in 0..r.people.len() { crew.push(SavedGuest { id: r.people[i].id, name: r.people[i].name.clone(), color: r.people[i].color, pass: r.guests[i].pass.clone(), key: r.guests[i].key.clone(), since: r.guests[i].since }) }
     let past: Vec<SavedGuest> = []
-    for one in r.past { past.push(SavedGuest { id: one.who.id, name: one.who.name.clone(), color: one.who.color, pass: one.pass.clone() }) }
+    for one in r.past { past.push(SavedGuest { id: one.who.id, name: one.who.name.clone(), color: one.who.color, pass: one.pass.clone(), key: "", since: one.since }) }
     std.json.encode(SavedRoom { form: FORM, round: r.round, last_id: r.last_id, waited: if r.empty_at > 0 { now - r.empty_at } else { 0 }, crew: move crew, past: move past, space: r.space.clone() })
 }
 
@@ -48,6 +48,7 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
     r.is_started = true
     r.round = saved.round
     r.last_id = saved.last_id
+    r.map = saved.space.map
     r.space = saved.space.clone()
     if !r.space.fits() { return .None }
     r.space.settle_guards()
@@ -55,15 +56,18 @@ pub fn load_room(text: str, now: u64) -> Option<Room> {
     r.saved_at = now
     for one in saved.crew {
         if one.color.to_u64() >= COLORS { return .None }
-        r.people.push(Person { id: one.id, name: one.name.clone(), color: one.color, is_here: false })
-        r.guests.push(Guest { id: one.id, pass: one.pass.clone(), gone_at: now, n: 0, early: ON_TIME, heard_at: 0 })
+        r.people.push(person(one.id, one.name, one.color, false))
+        r.guests.push(Guest { id: one.id, pass: one.pass.clone(), gone_at: now, n: 0, early: ON_TIME, heard_at: 0, key: one.key.clone(), stoker: Stoker.new(), since: one.since })
+        let last = r.people.len() - 1
+        r.show(last)
         if !r.space.bodies.any({ b => b.id == one.id }) { r.place(one.id) }
     }
-    for one in saved.past { if one.color.to_u64() < COLORS { r.past.push(Past { who: Person { id: one.id, name: one.name.clone(), color: one.color, is_here: false }, pass: one.pass.clone() }) } }
+    for one in saved.past { if one.color.to_u64() < COLORS { r.past.push(Past { who: person(one.id, one.name, one.color, false), pass: one.pass.clone(), since: one.since }) } }
     // Everybody on board belongs to someone.
     let ids: Vec<u64> = []
     for one in saved.crew { ids.push(one.id) }
     r.space.bodies.retain { b => b.id >= SHIP || ids.contains(b.id) }
+    r.space.mates.retain { one => ids.contains(one.id) }
     .Some(move r)
 }
 
@@ -84,9 +88,9 @@ priv fn Space.fits(mut s: Space) -> bool {
         // Nobody holds a key down any more.
         b.push = REST
     }
-    if !s.has_sound_boosts() { return false }
+    if !s.has_sound_boosts() || !s.has_sound_helm() { return false }
     if s.known > 255 || s.trail.len() > MOST_MARKS || s.trail.any({ one => !is_sound(one.x) || !is_sound(one.y) || one.x.abs() > MARK_FAR * MARK_STEP || one.y.abs() > MARK_FAR * MARK_STEP }) { return false }
-    if !s.fits_relics() { return false }
+    if !s.fits_relics() || !s.fits_mates() { return false }
     s.sparks = []
     s.bodies.any({ b => b.id == SHIP })
 }

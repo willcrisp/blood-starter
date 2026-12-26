@@ -1,0 +1,163 @@
+/// What the talents of the gunner and of the engineer do in a run. Which ones someone has is in `stoker.blood`, the words for them in `web/talents.js`, and the pilot's have a file of their own.
+///
+/// A gunner's talents work at a gun at the side, as long as it is the make of that branch. An engineer's work at the cannon, at the repair station and with an extinguisher in hand, and a few of them wherever they are on board.
+/// Most of them are a step more on something that crates can raise as well, so they go on top of that: `Space.tuned` lends those to a gun just for what it does now. No clock and no dice.
+namespace live
+
+/// How much further lightning and flames go with the first tier, in percent.
+const LONG_ARMS: u64 = 130
+const LONG_TONGUE: u64 = 125
+/// How far a rail gun can be charged, in percent, and after how many it shoots through the next is ready at once.
+const OVERCHARGE: u64 = 200
+const SWEEP: u64 = 3
+/// How much faster each kill makes a Gatling, in percent, up to `FRENZY_MOST`.
+const FRENZY_KILL: u64 = 25
+/// Every so many strikes, lightning goes to all that are so near to the hull, and one draws no more bolts than this.
+const CLAPS: u64 = 10
+const CLAP_REACH: f64 = 45.0
+/// How much faster the cannon turns and loads, in percent, how many times as long the right moment is, how many little shells come out of each, in groups of `CLUSTER`, and how far apart two shells fly.
+const GREASED: f64 = 1.5
+const FAST_LOADER: u64 = 30
+const STEADY_HANDS: u64 = 2
+const SHRAPNEL: u64 = 1
+const TWINS: f64 = 1.8
+/// How much of the damage is left while an engineer repairs, in percent, how much the hull heals in a second, how much charge each bit of work on a whole hull gives to the shields, and how many there can be then.
+const BRACED: u64 = 75
+const LIVING: u64 = 3
+const OVERWELD: u64 = 60
+const WELDED: u64 = 2
+/// Below one part in `WELD_BELOW` of the hull, it is back at half, and that can happen again after so many moments.
+const WELD_BELOW: u64 = 4
+pub const WELD_AGAIN: u64 = 3600
+/// How much hull a fire gives back that an engineer puts out, and for how many moments all guns do twice as much then.
+const SALVAGE: u64 = 60
+const FIRED_UP: u64 = 120
+
+/// How far the one at a gun is in the branch of what that gun is.
+pub fn Space.gunner(s: Space, k: u64) -> u64 { s.depth(s.id_of(worker_at(s.bodies, GUNNERS[k])), .Gunner, number_of_make(s.guns[k].make)) }
+
+/// A gun with all that its gunner knows. It is only for what the gun does in this moment, and never put back.
+pub fn Space.tuned(s: Space, k: u64) -> Gun {
+    let gun = s.guns[k]
+    let depth = s.gunner(k)
+    if depth == 0 { return gun }
+    let path = gun.path()
+    match gun.make {
+        .Gatling => {
+            gun.stats.damage += 1
+            if depth >= 3 { path.lend(0, 0, 1) }
+            if depth >= 4 { gun.stats.rate += 1 }
+        }
+        .Rail => {
+            gun.stats.rate += 2
+            if depth >= 2 { gun.stats.area += 2 }
+            if depth >= 4 { path.lend(0, 1, 0) }
+        }
+        .Lightning => {
+            gun.far = LONG_ARMS
+            if depth >= 2 { path.lend(1, 0, 0) }
+            if depth >= 3 { path.lend(0, 0, 1) }
+        }
+        .Flame => {
+            gun.far = LONG_TONGUE
+            if depth >= 2 { path.lend(1, 0, 0) }
+            if depth >= 4 { path.lend(0, 0, 1) }
+            if depth >= 5 { path.lend(0, 2, 0) }
+        }
+    }
+    gun.set_path(gun.make, path)
+    gun
+}
+
+/// Steps that a gunner brings along. The gun isn't any further on its path by them.
+priv fn GunPath.lend(mut p: GunPath, one: u64, two: u64, three: u64) {
+    p.one += one
+    p.two += two
+    p.three += three
+    p.lent += one + two + three
+}
+
+/// Rounds of a Gatling have hit someone. Whoever dies of them makes it faster.
+pub fn Space.enrage(mut s: Space, k: u64, mark: u64) {
+    if s.gunner(k) < 5 || !s.swarm.any({ one => one.hull == 0 && mark_of(one) == mark }) { return }
+    s.guns[k].frenzy = std.num.min(s.guns[k].frenzy + FRENZY_KILL, FRENZY_MOST)
+}
+
+/// Lightning has struck. Every tenth time, it goes from the hull to all of the swarm that is near.
+pub fn Space.clap(mut s: Space, ship: Body, k: u64) {
+    if s.gunner(k) < 5 { return }
+    s.guns[k].strikes += 1
+    if s.guns[k].strikes < CLAPS { return }
+    s.guns[k].strikes = 0
+    let bolt = bolt_of(s.tuned(k), s.gun_strength(), pick(s.seed + s.time, 660 + k, 100))
+    for i in 0..s.swarm.len() {
+        let to = to_deck(ship, s.swarm[i].x, s.swarm[i].y)
+        if s.swarm[i].hull == 0 || far_from_hull(to) > CLAP_REACH { continue }
+        s.swarm[i].woe.zap(bolt.soft, bolt.stun)
+        s.hurt(i, bolt.hurts)
+        let x = std.num.clamp(to.x, HULL_LEFT, HULL_RIGHT)
+        let y = DEEP / 2.0 + std.num.clamp(to.y - DEEP / 2.0, -half_of_hull(x), half_of_hull(x))
+        s.sparks.push(Spark { time: s.time, kind: .Bolt, x, y, to, size: 0.0, crits: bolt.crits })
+    }
+}
+
+/// Their shells that fly into a stream of flames are gone.
+pub fn Space.burn_shells(mut s: Space, ship: Body, from: Spot, aim: f64, reach: f64, wide: f64) {
+    let burnt: Vec<Spot> = []
+    for one in mut s.shells {
+        if one.is_ours || one.left == 0 { continue }
+        let there = to_deck(ship, one.x, one.y)
+        let far = far_between(from, there)
+        if far > reach || (there.x - from.x) * aim.cos() + (there.y - from.y) * aim.sin() < far * wide.cos() { continue }
+        one.left = 0
+        burnt.push(Spot { x: one.x, y: one.y })
+    }
+    for at in burnt { s.flash(.Crit, at.x, at.y, 2.0) }
+}
+
+/// How far the engineer who is at the cannon is with it.
+pub fn Space.cannoneer_depth(s: Space) -> u64 { s.depth(s.id_of(cannoneer(s.bodies)), .Engineer, BIG_GUN) }
+/// How much it turns in a moment.
+pub fn Space.cannon_turns(s: Space) -> f64 { s.cannon.turns() * (if s.cannoneer_depth() >= 1 { GREASED } else { 1.0 }) }
+
+/// How far the engineer is who repairs right now, or 0.
+pub fn Space.mender(s: Space) -> u64 { s.depth(s.id_of(worker_at(s.bodies, REPAIR)), .Engineer, MENDER) }
+
+/// What is left of a hit on the hull, always a whole number, and never nothing.
+pub fn Space.braced(s: Space, amount: u64) -> u64 { if s.mates.len() > 0 && s.mender() >= 2 { (amount * BRACED + 99) / 100 } else { amount } }
+
+/// Work on a hull that has nothing left to repair goes into the shields.
+pub fn Space.overweld(mut s: Space) {
+    if s.mender() < 4 || s.hull < s.fit.most_hull() || s.fit.up >= std.num.max(WELDED, s.most_shields()) { return }
+    s.fit.charge += OVERWELD
+    if s.fit.charge < CHARGE { return }
+    s.fit.charge = 0
+    s.fit.up += 1
+}
+
+/// What engineers do for the hull wherever they are: it heals, and once it is nearly gone, a part of it comes back.
+pub fn Space.keep_hull(mut s: Space) {
+    s.weld -= std.num.min(s.weld, 1)
+    if s.hull == 0 { return }
+    let most = s.fit.most_hull()
+    for one in s.mates {
+        let depth = if s.bodies.any({ b => b.id == one.id }) { s.depth(one.id, .Engineer, MENDER) } else { 0 }
+        // Spread over the moments.
+        if depth >= SMALL_CAPSTONE { s.mend((s.time + 1) * LIVING / 20 - s.time * LIVING / 20) }
+        if depth < TIERS || s.weld > 0 || s.hull * WELD_BELOW >= most { continue }
+        s.hull = most / 2
+        s.weld = WELD_AGAIN
+    }
+}
+
+/// An engineer has put out so many fires.
+pub fn Space.put_out(mut s: Space, depth: u64, fires: u64) {
+    if fires == 0 { return }
+    if depth >= 3 { s.mend(SALVAGE * fires) }
+    if depth >= 5 { s.fit.hot = std.num.max(s.fit.hot, FIRED_UP) }
+}
+
+/// The makes that the gunners on board have gone deepest into: a crate that offers what a gun could be always has those.
+pub fn Space.is_wanted(s: Space, make: u64) -> bool {
+    s.mates.any { one => one.role == .Gunner && one.talents.at(make) > 0 && one.talents.at(make) == std.num.max(std.num.max(one.talents.one, one.talents.two), std.num.max(one.talents.three, one.talents.four)) }
+}

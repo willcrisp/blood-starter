@@ -3,6 +3,7 @@
 // Whatever has a place in space can be on it. A file that knows such things gives marks for them, `{ x, y, name, color, size, isUrgent }`, and `hold.js` puts them together (`marksOf` there).
 // What the ship's radar hasn't reached yet is mist, and a mark with `isHidden` is only a dim warmth somewhere near where it is. What the radar knows is in `live/radar.blood`, so everyone's map is the same.
 
+import { drawTarget } from "./helm.js";
 import { isStill } from "./paint.js";
 import { VIOLET } from "./storm.js";
 
@@ -14,8 +15,8 @@ const RADAR = 400;
 const VAGUE = 130, CLEARING = 0.35;
 /** So many milliseconds the radar takes to go round, and the ring around something new to fade. */
 const ROUND = 7000, NEWS = 2600;
-/** From where the storm is said to close in: a bit nearer than `CALM` in live/storm.blood. */
-const CLOSER = 1430;
+/** When the storm begins to close in, in seconds: `END` in live/storm.blood. */
+const CLOSES = 1800;
 const PALE = "191 233 255";
 
 function diceOf(seed) {
@@ -138,10 +139,21 @@ export function map(view, { onPage, drawPanel, say }) {
     c.stroke();
   }
 
+  /** Where the map is on the screen: how large it is, how far it goes from its middle, where that is, and how large a unit of space is. */
+  function frame() {
+    const { width, height } = view, size = Math.min(width - 24, height - (height < 480 ? 20 : 150)), reach = size / 2 - 8;
+    return { size, reach, x: width / 2, y: height < 480 ? height / 2 : height / 2 + 45, one: reach / FAR };
+  }
+
   return {
-    /** Call it for every frame while it is open, with where we are and what else there is. */
-    draw(ship, { heading, storm, trail }, marks, now) {
-      const { width, height } = view, size = Math.min(width - 24, height - (height < 480 ? 20 : 150)), reach = size / 2 - 8, x = width / 2, y = height < 480 ? height / 2 : height / 2 + 45, one = reach / FAR, on = (at) => [x + at.x * one, y + at.y * one], still = isStill();
+    /** Which place in space is there on the screen, or null next to the map. */
+    placeAt([px, py]) {
+      const { x, y, one, reach } = frame();
+      return Math.max(Math.abs(px - x), Math.abs(py - y)) < reach ? { x: (px - x) / one, y: (py - y) / one } : null;
+    },
+    /** Call it for every frame while it is open, with where we are and what else there is. `target` is where whoever steers points with the wormhole, or null. */
+    draw(ship, space, marks, now, target = null) {
+      const { seconds, heading, storm, trail } = space, { width, height } = view, { size, reach, x, y, one } = frame(), on = (at) => [x + at.x * one, y + at.y * one], still = isStill();
       onPage();
       c.fillStyle = "#050507b0";
       c.fillRect(0, 0, width, height);
@@ -197,6 +209,7 @@ export function map(view, { onPage, drawPanel, say }) {
         if (mark.name) say(mark.name.toUpperCase(), mx, my + mark.size + letters * 0.8, letters, mark.color);
       }
       isFirst = false;
+      if (target) drawTarget(c, space, ship, target, on, one, now);
       // Our ship, and where it will be in some seconds if nobody does anything
       const speed = Math.hypot(ship.vx, ship.vy);
       if (speed > 3) {
@@ -221,7 +234,7 @@ export function map(view, { onPage, drawPanel, say }) {
       c.stroke();
       c.fill();
       c.restore();
-      if (storm < CLOSER) say("THE STORM CLOSES IN", x, y - size / 2 + 24, letters * 1.2, `rgb(${VIOLET})`);
+      if (seconds > CLOSES) say("THE STORM CLOSES IN", x, y - size / 2 + 24, letters * 1.2, `rgb(${VIOLET})`);
     },
   };
 }

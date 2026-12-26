@@ -14,6 +14,7 @@ import { readVote } from "./cards.js";
 import { readCrates } from "./crates.js";
 import { readFires } from "./fire.js";
 import { readGuns, readShells } from "./guns.js";
+import { readHelm } from "./helm.js";
 import { readHoles } from "./hole.js";
 import { readRelics } from "./relics.js";
 import { readScrap } from "./scrap.js";
@@ -47,15 +48,15 @@ function lend(parts, use) {
   }
 }
 
-/** Joins a room. Its code is made of a-z, 0-9 and dashes. Who comes back with the same `pass` gets their place back. `lag` delays every
+/** Joins a room. Its code is made of a-z, 0-9 and dashes. Who comes back with the same `pass` gets their place back, and `key` is the secret of their stoker (web/stoker.js). `lag` delays every
  * message by so many milliseconds each way, for testing. */
-export async function join(code, { name, pass, lag = 0 }) {
+export async function join(code, { name, pass, key = "", lag = 0 }) {
   blood ??= await load();
-  return new Room(code, name, pass, lag);
+  return new Room(code, name, pass, key, lag);
 }
 
 class Room {
-  /** Everyone here, also you: `{ id, name, color, here }`. `here` is false while someone's connection is gone or their page is hidden. */
+  /** Everyone here, also you: `{ id, name, color, here, role, level, talents, maps, isReady }`. `role` counts as `ROLES` in web/stoker.js, and `talents` is how deep they are in each branch. `here` is false while someone's connection is gone or their page is hidden. */
   people = [];
   /** Your id in `people`. */
   you = 0;
@@ -64,10 +65,13 @@ class Room {
   isStarted = false;
   /** Why you can't be here, or nothing. */
   sorry = "";
-  /** In the lobby after a run, how it went: `{ isWon, seconds, points, kills, bosses, scrap, place, lines: [{ name, color, kills, crates, mended, doused }] }`, and else null. `place` is where it is among the best runs, or 0. */
+  /** In the lobby after a run, how it went: `{ isWon, seconds, points, plain, times, kills, bosses, scrap, place, map, opened, lines: [{ name, color, kills, crates, mended, doused }] }`, and else null. `points` are `plain` ones for kills, `times` as many in tenths if it was won. `place` is where it is among the best runs on that map, or 0, and `opened` the map that it has opened, or 0. */
   tally = null;
-  /** What everyone is here to do, in one line. */
-  goal = "Survive the storm for 30 minutes";
+  /** Which map is chosen, from 1, and the highest one that this crew can choose. */
+  map = 1;
+  mostMaps = 1;
+  /** What you keep between runs: `{ role, maps, careers: [{ xp, level, left, next, talents }] }`, with a career for each role. `left` is how many points aren't used, and `next` how far it is to the next level, from 0 to 1. */
+  stoker = null;
   /** Called when any of those changed. */
   onchange = () => {};
 
@@ -80,8 +84,8 @@ class Room {
   /** What to do once the connection is gone, if we wanted to go. */
   #left = null;
 
-  constructor(code, name, pass, lag) {
-    this.#room = lend([code, name, pass].map((text) => encoder.encode(text)), blood.live_open);
+  constructor(code, name, pass, key, lag) {
+    this.#room = lend([code, name, pass, key].map((text) => encoder.encode(text)), blood.live_open);
     this.#lag = lag;
     this.#connect();
     // Don't wait for the next try when we can tell that it is worth it.
@@ -99,9 +103,25 @@ class Room {
     this.#work();
   }
 
-  /** Takes everyone to the holding screen. */
-  start() {
-    blood.live_start(this.#room);
+  // In the lobby. What becomes of it comes back in `onchange`.
+  pickRole(role) {
+    blood.live_role(this.#room, role);
+    this.#work();
+  }
+
+  /** All four depths at once, `[3, 0, 5, 0]`. */
+  pickTalents(role, talents) {
+    blood.live_talents(this.#room, role, ...[0, 1, 2, 3].map((branch) => talents[branch] ?? 0));
+    this.#work();
+  }
+
+  pickMap(map) {
+    blood.live_map(this.#room, map);
+    this.#work();
+  }
+
+  ready(isReady) {
+    blood.live_ready(this.#room, isReady ? 1 : 0);
     this.#work();
   }
 
@@ -115,12 +135,12 @@ class Room {
     });
   }
 
-  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, 1 at the cannon, to load it, or what the workstation makes of a gun, as in web/bench.js. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
+  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, 1 at the cannon, to load it, or what the workstation makes of a gun, as in web/bench.js. At the helm, it asks for a sidestep or the wormhole, as in web/helm.js. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
   push(x, y, grab = false, work = false, pick = 0) {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, lifts, boosts, bosses, places, fires, made, opened, vote, waves, trail, relic, isSawing, relics, trails, score }`. `over` counts the moments since the end, `still` is for how many more
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, helm, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, lifts, boosts, bosses, places, fires, made, opened, vote, waves, trail, relic, isSawing, relics, trails, score }`. `over` counts the moments since the end, `still` is for how many more
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. `trail` is where the radar has been. The rest is in the files that read it. */
   space = null;
 
@@ -137,13 +157,14 @@ class Room {
       seconds: next(), over: next(), still: next(), hull: next(), heading: next(), storm: next(),
       // `steps` is how far each upgrade is, in the order of `UPGRADES` in web/upgrades.js.
       fit: { steps: Array.from({ length: 17 }, next), up: next(), mostHull: next(), dash: next(), charge: next(), isBurnt: next() === 1 },
+      ...readHelm(next),
       ...readGuns(next),
       holes: readHoles(next), shells: readShells(next), swarm: readSwarm(next), ...readScrap(next), ...readBoosts(next), bosses: readBosses(next), places: readPlaces(next), fires: readFires(next),
       ...readCrates(next),
       vote: readVote(next), waves: next(),
       trail: Array.from({ length: next() }, () => ({ x: next(), y: next() })),
       ...readRelics(next),
-      score: { kills: next(), bosses: next(), lost: next() },
+      score: { kills: next(), bosses: next(), lost: next(), points: next(), times: next() },
     };
     while (i < n.length) all.push({ id: next(), x: next(), y: next(), vx: next(), vy: next(), px: next(), py: next(), grab: next() === 1, work: next() === 1, breath: next(), isUp: next() === 1, pick: next(), load: next() });
     return all;
@@ -245,8 +266,8 @@ class Room {
   #tell() {
     const length = blood.live_news(this.#room);
     if (!length) return;
-    const { online, you, started, sorry, people, tally } = JSON.parse(decoder.decode(this.#take(length)));
-    Object.assign(this, { online, you, isStarted: started, sorry, people, tally: tally && { ...tally, isWon: tally.is_won } });
+    const { online, you, started, sorry, people, tally, map, mostMaps, stoker } = JSON.parse(decoder.decode(this.#take(length)));
+    Object.assign(this, { online, you, isStarted: started, sorry, people, map, mostMaps, stoker, tally: tally && { ...tally, isWon: tally.is_won } });
     this.onchange();
   }
 }

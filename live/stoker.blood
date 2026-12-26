@@ -1,0 +1,137 @@
+/// What a player keeps between runs: how far they are in each role, their talents there, and which maps they have opened. `docs/progress.md` says how it all goes together.
+///
+/// The server has a file for each stoker (`server/stokers.blood`), and only it counts XP. In a run, `Space.mates` has what counts there: the role that everyone picked, and their talents in it. It can't change until the run is over.
+namespace live
+
+@derive(Copy, Eq, Show, bind.Pack, std.Json)
+pub enum Role { Pilot, Gunner, Engineer }
+pub const ROLES: u64 = 3
+pub fn number_of_role(role: Role) -> u64 { match role { .Pilot => 0, .Gunner => 1, .Engineer => 2 } }
+pub fn role_of(n: u64) -> Role { match n { 0 => .Pilot, 1 => .Gunner, _ => .Engineer } }
+
+/// The branches of each role, by number. Those of the gunner are `number_of_make`.
+pub const THRUSTERS: u64 = 0
+pub const WORMHOLE: u64 = 1
+pub const ENGINES: u64 = 2
+pub const BIG_GUN: u64 = 0
+pub const MENDER: u64 = 1
+pub const FIRE_CREW: u64 = 2
+/// The most branches that a role has.
+pub const BRANCHES: u64 = 4
+pub fn branches_of(role: Role) -> u64 { if role == .Gunner { 4 } else { 3 } }
+/// How deep each branch goes, and which tier has the small capstone. The last one has the capstone.
+pub const TIERS: u64 = 5
+pub const SMALL_CAPSTONE: u64 = 3
+/// Each level is one point to spend in that role, and each point opens one tier.
+pub const MOST_LEVEL: u64 = 8
+/// How many points of a run (`Tally.points`) make a level. Each level takes as many. A run that is won with a multiplier of 3 is worth about 90,000, and one that is lost near the end 30,000 (docs/survival.md, "What a run is worth").
+pub const LEVEL_POINTS: u64 = 30_000
+
+/// How many tiers of each branch someone has opened.
+@derive(Copy, Eq, Show, bind.Pack, std.Json)
+pub struct Talents { pub one: u64 = 0, pub two: u64 = 0, pub three: u64 = 0, pub four: u64 = 0 }
+pub const NO_TALENTS: Talents = Talents { one: 0, two: 0, three: 0, four: 0 }
+
+pub fn Talents.at(t: Talents, branch: u64) -> u64 { match branch { 0 => t.one, 1 => t.two, 2 => t.three, 3 => t.four, _ => 0 } }
+pub fn Talents.spent(t: Talents) -> u64 { t.one + t.two + t.three + t.four }
+/// Whether someone with this level can have them.
+pub fn Talents.fits(t: Talents, role: Role, level: u64) -> bool {
+    for i in 0..BRANCHES { if t.at(i) > (if i < branches_of(role) { TIERS } else { 0 }) { return false } }
+    t.spent() <= level
+}
+
+/// How far someone is in one role.
+@derive(Copy, Eq, Show, bind.Pack, std.Json)
+pub struct Career { pub xp: u64 = 0, pub talents: Talents = NO_TALENTS }
+pub fn Career.level(c: Career) -> u64 { std.num.min(c.xp / LEVEL_POINTS, MOST_LEVEL) }
+/// How far it is to the next level, from 0 to 1.
+pub fn Career.next(c: Career) -> f64 { if c.level() == MOST_LEVEL { 1.0 } else { (c.xp % LEVEL_POINTS).to_f64() / LEVEL_POINTS.to_f64() } }
+
+/// `role` is the one that was picked last, `maps` the highest map that is open, and there is one career for each role.
+@derive(Eq, Show, bind.Pack, std.Json)
+pub struct Stoker { pub role: Role = .Gunner, pub maps: u64 = 1, pub careers: Vec<Career> = [] }
+
+pub fn Stoker.new() -> Stoker { Stoker { role: .Gunner, maps: 1, careers: [Career { xp: 0, talents: NO_TALENTS }, Career { xp: 0, talents: NO_TALENTS }, Career { xp: 0, talents: NO_TALENTS }] } }
+
+pub fn Stoker.career(s: Stoker, role: Role) -> Career { s.careers[number_of_role(role)] }
+/// Whether there is anything to lose. Before that, the server keeps no file.
+pub fn Stoker.is_new(s: Stoker) -> bool { s.maps <= 1 && !s.careers.any({ one => one.xp > 0 }) }
+
+/// Other talents in a role, all at once. Returns whether that is allowed.
+pub fn Stoker.pick(mut s: Stoker, role: Role, talents: Talents) -> bool {
+    if !talents.fits(role, s.career(role).level()) { return false }
+    s.careers[number_of_role(role)].talents = talents
+    true
+}
+
+const MOST_XP: u64 = 1_000_000_000_000
+/// What a run on this map gives.
+pub fn Stoker.earn(mut s: Stoker, role: Role, xp: u64, map: u64, is_won: bool) {
+    let i = number_of_role(role)
+    s.careers[i].xp = std.num.min(s.careers[i].xp + std.num.min(xp, MOST_XP), MOST_XP)
+    if is_won { s.maps = std.num.max(s.maps, std.num.min(map + 1, MAPS)) }
+}
+
+pub fn Stoker.text(s: Stoker) -> str { std.json.encode(s) }
+
+/// Reads what `Stoker.text` wrote, or nothing if it makes no sense. When the rules have changed since, so that the talents don't fit any more, those points are free again.
+pub fn read_stoker(text: str) -> Option<Stoker> {
+    let read: Result<Stoker, std.json.Bad> = try std.json.decode<Stoker>(text)
+    let .Ok(it) = move read else { return .None }
+    let s = Stoker.new()
+    s.role = it.role
+    s.maps = std.num.clamp(it.maps, 1, MAPS)
+    for i in 0..std.num.min(it.careers.len(), ROLES) {
+        s.careers[i].xp = std.num.min(it.careers[i].xp, MOST_XP)
+        let _ = s.pick(role_of(i), it.careers[i].talents)
+    }
+    .Some(move s)
+}
+
+/// The secret by which the server knows a stoker again: letters and digits, and enough of them that nobody guesses one.
+pub fn is_key(key: str) -> bool { key.len() >= 24 && key.len() <= 40 && is_room(key) }
+
+// ---- In a run ----
+
+/// Someone on board: the `id` of their body, their role, and their talents in it.
+@derive(Copy, Eq, std.Json)
+pub struct Mate { pub id: u64, pub role: Role = .Gunner, pub talents: Talents = NO_TALENTS }
+
+/// How many tiers of a branch this person has, or 0 if they play another role now. This is what every rule with a talent asks.
+pub fn Space.depth(s: Space, who: u64, role: Role, branch: u64) -> u64 {
+    for one in s.mates { if one.id == who { return if one.role == role { one.talents.at(branch) } else { 0 } } }
+    0
+}
+
+/// From now on, this one plays with these talents.
+pub fn Space.enlist(mut s: Space, mate: Mate) {
+    s.mates.retain { one => one.id != mate.id }
+    s.mates.push(mate)
+}
+
+/// Whether it makes sense, for a run that was saved.
+pub fn Space.fits_mates(s: Space) -> bool { s.map >= 1 && s.map <= MAPS && s.mates.len() <= PEOPLE && s.weld <= WELD_AGAIN && !s.mates.any({ one => one.id > 65_535 || !one.talents.fits(one.role, MOST_LEVEL) }) }
+
+priv fn push_mates(mut out: std.bytes.Bytes, s: Space) {
+    push_n(mut out, s.map)
+    push_nn(mut out, s.weld)
+    push_n(mut out, s.mates.len())
+    for one in s.mates {
+        push_nn(mut out, one.id)
+        push_n(mut out, number_of_role(one.role))
+        // Each is at most `TIERS`, so two go in a byte.
+        push_n(mut out, one.talents.one + one.talents.two * 16)
+        push_n(mut out, one.talents.three + one.talents.four * 16)
+    }
+}
+priv fn read_mates(bytes: [u8], mut at: u64, mut s: Space) {
+    s.map = read_n(bytes, mut at)
+    s.weld = read_nn(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let id = read_nn(bytes, mut at)
+        let role = role_of(read_n(bytes, mut at))
+        let low = read_n(bytes, mut at)
+        let high = read_n(bytes, mut at)
+        s.mates.push(Mate { id, role, talents: Talents { one: low % 16, two: low / 16, three: high % 16, four: high / 16 } })
+    }
+}

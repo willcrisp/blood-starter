@@ -4,7 +4,8 @@ import { isStill } from "./paint.js";
 import { DEEP, WIDE } from "./ship.js";
 
 /** The same as `WAVE_REACH` there, and `DASH` and `DASH_LOAD` in live/fit.blood, in moments. */
-const WAVE = { reach: 125, long: 650 }, TAIL = { from: -32.5, long: 78 }, DASH = 14, DASH_LOAD = 160;
+const WAVE = { reach: 125, long: 650 }, TAIL = { from: -32.5, long: 78 }, DASH = 14;
+export const DASH_LOAD = 160;
 
 /** Whether the afterburner burns. */
 export const isDashing = ({ dash }) => dash > DASH_LOAD - DASH;

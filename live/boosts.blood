@@ -52,7 +52,7 @@ priv fn Space.float_boost(mut s: Space, ship: Body) {
     let x = ship.x + ship.vx * BOOST_AHEAD + way.cos() * far
     let y = ship.y + ship.vy * BOOST_AHEAD + way.sin() * far
     // Nobody should have to go into the storm for one.
-    let most = std.num.max(storm_at(s.time) - BOOST_INSIDE, 0.0)
+    let most = std.num.max(storm_at(s.map, s.time) - BOOST_INSIDE, 0.0)
     let part = std.num.min(1.0, most / std.num.max((x * x + y * y).sqrt(), 1.0))
     s.boosts.push(Boost { id: n % 65_536, kind: lift_of(s.seed, n), x: x * part, y: y * part, left: BOOST_LASTS })
 }
