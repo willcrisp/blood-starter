@@ -2,8 +2,6 @@
 
 Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoever plays gets better at what they do on board. This page says how, and which file has which part.
 
-**All of it is built on the branch `claude/project-thread-1a0xs5`, and goes to `main` once Will has seen pictures of it.**
-
 ## In short
 
 - **A stoker** is what one player keeps: a level and talents in each role, and the highest map they have opened. There is no logon and no password. The browser holds a secret key, and people only see the name.
