@@ -11,16 +11,16 @@ priv fn veteran(role: Role, levels: u64, maps: u64) -> Stoker {
     s
 }
 
-test "a point opens a tier, and nobody has more than their level" {
+test "a point is one talent, and nobody has more than their level" {
     let s = veteran(.Pilot, 3, 1)
-    assert s.pick(.Pilot, Talents { one: 0, two: 3, three: 0, four: 0 }) && s.career(.Pilot).talents.at(WORMHOLE) == 3
+    assert s.pick(.Pilot, Talents { one: 0, two: ROOT + LEFT + MINI, three: 0, four: 0, mixed: 0 }) && s.career(.Pilot).talents.at(WORMHOLE) == ROOT + LEFT + MINI
     // Too many, another role, and a branch that isn't there.
-    assert !s.pick(.Pilot, Talents { one: 1, two: 3, three: 0, four: 0 }) && !s.pick(.Gunner, Talents { one: 1, two: 0, three: 0, four: 0 }) && !s.pick(.Pilot, Talents { one: 0, two: 0, three: 0, four: 1 })
+    assert !s.pick(.Pilot, Talents { one: 1, two: ROOT + LEFT + MINI, three: 0, four: 0, mixed: 0 }) && !s.pick(.Gunner, Talents { one: 1, two: 0, three: 0, four: 0, mixed: 0 }) && !s.pick(.Pilot, Talents { one: 0, two: 0, three: 0, four: 1, mixed: 0 })
     // All of them come back for free.
     assert s.pick(.Pilot, NO_TALENTS) && s.career(.Pilot).talents.spent() == 0
     s.earn(.Pilot, 100 * LEVEL_POINTS, 1, false)
     assert s.career(.Pilot).level() == MOST_LEVEL && s.career(.Gunner).level() == 0 && s.maps == 1
-    assert !s.pick(.Pilot, Talents { one: 6, two: 0, three: 0, four: 0 }) && s.pick(.Pilot, Talents { one: 5, two: 3, three: 0, four: 0 })
+    assert !s.pick(.Pilot, Talents { one: 256, two: 0, three: 0, four: 0, mixed: 0 }) && s.pick(.Pilot, Talents { one: ALL_LEFT, two: ROOT + LEFT + MINI, three: 0, four: 0, mixed: 0 })
     assert read_stoker(s.text()) == .Some(s)
     for bad in ["", "{", "[]", "null"] { assert read_stoker(bad) is .None }
     // Whatever a file says, nobody has more than they may.
@@ -28,10 +28,46 @@ test "a point opens a tier, and nobody has more than their level" {
     assert greedy.maps <= MAPS && greedy.careers.len() == ROLES && greedy.careers[0].talents == NO_TALENTS
 }
 
+test "talents hang on each other: two ways to the small capstone, and two from there" {
+    for good in [0u64, ROOT, ROOT + LEFT, ROOT + LEFT + RIGHT, ROOT + RIGHT + MINI, ALL_LEFT, ALL_RIGHT, ROOT + LEFT + MINI + LOW_RIGHT + CAP_RIGHT, 255 - RIGHT, 255] { assert (Talents { one: good, two: 0, three: 0, four: 0, mixed: 0 }).fits(.Pilot, MOST_LEVEL) }
+    for bad in [LEFT, MINI, ROOT + MINI, ROOT + LEFT + LOW_LEFT, ROOT + LEFT + MINI + CAP_LEFT, ROOT + LEFT + MINI + LOW_LEFT + CAP_RIGHT, 256] { assert !(Talents { one: bad, two: 0, three: 0, four: 0, mixed: 0 }).fits(.Pilot, MOST_LEVEL) }
+    // A mixed one needs the small capstones on both sides of it.
+    let mini = ROOT + LEFT + MINI
+    assert (Talents { one: mini, two: mini, three: 0, four: 0, mixed: 1 }).fits(.Pilot, 7) && !(Talents { one: mini, two: mini, three: 0, four: 0, mixed: 1 }).fits(.Pilot, 6)
+    assert !(Talents { one: mini, two: mini, three: 0, four: 0, mixed: 2 }).fits(.Pilot, MOST_LEVEL) && !(Talents { one: mini, two: ROOT + LEFT, three: 0, four: 0, mixed: 1 }).fits(.Pilot, MOST_LEVEL)
+    assert (Talents { one: 0, two: 0, three: mini, four: mini, mixed: 4 }).fits(.Gunner, MOST_LEVEL) && !(Talents { one: 0, two: 0, three: mini, four: mini, mixed: 4 }).fits(.Engineer, MOST_LEVEL)
+}
+
+test "talents from when each branch had one way are still there, as many as before" {
+    for role in [Role.Pilot, .Gunner, .Engineer] {
+        for branch in 0..branches_of(role) {
+            for deep in 0..6u64 {
+                let all: [u64; 4] = [0, 0, 0, 0]
+                all[branch] = deep
+                let old = read_stoker("{\"role\":\"Pilot\",\"maps\":2,\"careers\":[${career_text(role, .Pilot, all)},${career_text(role, .Gunner, all)},${career_text(role, .Engineer, all)}]}") ?? Stoker.new()
+                let now = old.career(role).talents
+                assert old.maps == 2 && now.spent() == deep && talents_in(now.at(branch)) == deep && now.mixed == 0 && now.fits(role, deep)
+            }
+        }
+    }
+    // The capstones are the ones that they had, and what is new isn't changed any more.
+    let old = Talents { one: 5, two: 3, three: 0, four: 0, mixed: ONE_WAY }
+    assert knows(old.now(.Pilot).one, BACKBLAST) && knows(old.now(.Pilot).two, CAN_JUMP) && knows(old.now(.Gunner).one, CAP_LEFT) && old.now(.Pilot).now(.Pilot) == old.now(.Pilot)
+    // Also in a run that goes on.
+    let r = Room.new()
+    let _ = r.join("Ann", "a")
+    r.start()
+    r.space.enlist(Mate { id: 1, role: .Pilot, talents: old })
+    let .Some(it) = load_room(r.save(5), 5) else { assert false }
+    assert knows(it.space.picks(1, .Pilot, THRUSTERS), BACKBLAST)
+}
+/// A role as it was saved then. The one that is asked for has 8 levels and talents.
+priv fn career_text(asked: Role, role: Role, all: [u64; 4]) -> str { if role == asked { "{\"xp\":900000,\"talents\":{\"one\":${all[0]},\"two\":${all[1]},\"three\":${all[2]},\"four\":${all[3]}}}" } else { "{\"xp\":0}" } }
+
 test "a role and its talents count for the whole run" {
     let r = Room.new()
     let ann = veteran(.Pilot, 5, 2)
-    assert ann.pick(.Pilot, Talents { one: 5, two: 0, three: 0, four: 0 })
+    assert ann.pick(.Pilot, Talents { one: ALL_LEFT, two: 0, three: 0, four: 0, mixed: 0 })
     assert r.enter("Ann", "a", ANN, ann) == .Some(1) && r.enter("Bob", "b", "", Stoker.new()) == .Some(2)
     // Bob may play what Ann has opened.
     assert r.map == 2 && r.most_maps() == 2
@@ -45,17 +81,17 @@ test "a role and its talents count for the whole run" {
     assert r.pick_role(2, .Engineer) && !r.pick_role(2, .Engineer) && !r.people[1].is_ready && r.people[1].role == .Engineer
     r.pick_map(2)
     r.start()
-    assert r.space.map == 2 && r.space.depth(1, .Pilot, THRUSTERS) == 5 && r.space.depth(1, .Gunner, 0) == 0 && r.space.depth(1, .Pilot, ENGINES) == 0 && r.space.depth(9, .Pilot, 0) == 0
+    assert r.space.map == 2 && r.space.picks(1, .Pilot, THRUSTERS) == ALL_LEFT && r.space.picks(1, .Gunner, 0) == 0 && r.space.picks(1, .Pilot, ENGINES) == 0 && r.space.picks(9, .Pilot, 0) == 0
     // Not in a run.
     assert !r.pick_role(1, .Gunner) && !r.pick_talents(1, .Pilot, NO_TALENTS)
     // Meanwhile, Ann picks something else in another tab. Here, all stays as it is.
     let other = ann.clone()
     other.role = .Gunner
     r.know(ANN, other)
-    assert r.people[0].role == .Pilot && r.space.depth(1, .Pilot, THRUSTERS) == 5
+    assert r.people[0].role == .Pilot && r.space.picks(1, .Pilot, THRUSTERS) == ALL_LEFT
     // It goes on after the server was replaced, and pages know it as well.
     let .Some(it) = load_room(r.save(5), 5) else { assert false }
-    assert it.keys() == [ANN] && it.space.map == 2 && it.space.depth(1, .Pilot, THRUSTERS) == 5 && it.people[0].role == .Pilot
+    assert it.keys() == [ANN] && it.space.map == 2 && it.space.picks(1, .Pilot, THRUSTERS) == ALL_LEFT && it.people[0].role == .Pilot
     let out = std.bytes.Bytes.new()
     push_space(mut out, r.space)
     let .Some(seen) = read_space(out, 0) else { assert false }

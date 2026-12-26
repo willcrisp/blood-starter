@@ -19,25 +19,81 @@ pub const REACTOR: u64 = 2
 /// The most branches that a role has.
 pub const BRANCHES: u64 = 4
 pub fn branches_of(role: Role) -> u64 { if role == .Gunner { 4 } else { 3 } }
-/// How deep each branch goes, and which tier has the small capstone. The last one has the capstone.
-pub const TIERS: u64 = 5
-pub const SMALL_CAPSTONE: u64 = 3
-/// Each level is one point to spend in that role, and each point opens one tier.
+/// Each branch has eight talents, and what somebody has of one is a number with a bit for each of these. It begins at the root, goes one of two ways, or both, to the small capstone, where they meet, and from there one of two ways to a capstone of its own.
+pub const ROOT: u64 = 1
+pub const LEFT: u64 = 2
+pub const RIGHT: u64 = 4
+pub const MINI: u64 = 8
+pub const LOW_LEFT: u64 = 16
+pub const LOW_RIGHT: u64 = 32
+pub const CAP_LEFT: u64 = 64
+pub const CAP_RIGHT: u64 = 128
+/// Between each two branches next to each other is a mixed talent, for whoever has the small capstones of both. Of each role by number: `Talents.mixed` has a bit for each.
+pub const BLINK: u64 = 0
+pub const COMET: u64 = 1
+pub const RAIL_ROUNDS: u64 = 0
+pub const CONDUCTOR: u64 = 1
+pub const PLASMA: u64 = 2
+pub const SCRAP_SHELLS: u64 = 0
+pub const SELF_WELDING: u64 = 1
+/// Each level is one point to spend in that role, and each point is one talent.
 pub const MOST_LEVEL: u64 = 8
 /// How many points of a run (`Tally.points`) make a level. Each level takes as many. A run that is won with a multiplier of 3 is worth about 90,000, and one that is lost near the end 30,000 (docs/survival.md, "What a run is worth").
 pub const LEVEL_POINTS: u64 = 30_000
 
-/// How many tiers of each branch someone has opened.
+/// What someone has of each branch, and of the mixed ones.
 @derive(Copy, Eq, Show, bind.Pack, std.Json)
-pub struct Talents { pub one: u64 = 0, pub two: u64 = 0, pub three: u64 = 0, pub four: u64 = 0 }
-pub const NO_TALENTS: Talents = Talents { one: 0, two: 0, three: 0, four: 0 }
+pub struct Talents { pub one: u64 = 0, pub two: u64 = 0, pub three: u64 = 0, pub four: u64 = 0, pub mixed: u64 = ONE_WAY }
+pub const NO_TALENTS: Talents = Talents { one: 0, two: 0, three: 0, four: 0, mixed: 0 }
+/// Saved before the branches had several ways: then each number is how far someone had come on the only one, up to 5 (`Talents.now`).
+const ONE_WAY: u64 = 99
 
 pub fn Talents.at(t: Talents, branch: u64) -> u64 { match branch { 0 => t.one, 1 => t.two, 2 => t.three, 3 => t.four, _ => 0 } }
-pub fn Talents.spent(t: Talents) -> u64 { t.one + t.two + t.three + t.four }
+priv fn Talents.set(mut t: Talents, branch: u64, picks: u64) {
+    match branch {
+        0 => { t.one = picks }
+        1 => { t.two = picks }
+        2 => { t.three = picks }
+        _ => { t.four = picks }
+    }
+}
+/// Whether one of the talents of a branch is among those that somebody has.
+pub fn knows(picks: u64, one: u64) -> bool { picks / one % 2 == 1 }
+/// How many there are.
+pub fn talents_in(picks: u64) -> u64 {
+    let n: u64 = 0
+    for i in 0..8u64 { n += picks >> i & 1 }
+    n
+}
+pub fn Talents.spent(t: Talents) -> u64 { talents_in(t.one) + talents_in(t.two) + talents_in(t.three) + talents_in(t.four) + talents_in(t.mixed) }
+/// Whether each of them hangs on another one, up to the root.
+priv fn is_grown(picks: u64) -> bool {
+    if picks > 255 { return false }
+    (picks == 0 || knows(picks, ROOT)) && (!knows(picks, MINI) || knows(picks, LEFT) || knows(picks, RIGHT)) && (!knows(picks, LOW_LEFT) && !knows(picks, LOW_RIGHT) || knows(picks, MINI))
+        && (!knows(picks, CAP_LEFT) || knows(picks, LOW_LEFT)) && (!knows(picks, CAP_RIGHT) || knows(picks, LOW_RIGHT))
+}
 /// Whether someone with this level can have them.
 pub fn Talents.fits(t: Talents, role: Role, level: u64) -> bool {
-    for i in 0..BRANCHES { if t.at(i) > (if i < branches_of(role) { TIERS } else { 0 }) { return false } }
+    for i in 0..BRANCHES { if !is_grown(t.at(i)) || i >= branches_of(role) && t.at(i) > 0 { return false } }
+    if t.mixed >> (branches_of(role) - 1) > 0 { return false }
+    for i in 0..branches_of(role) - 1 { if t.mixed >> i & 1 == 1 && !(knows(t.at(i), MINI) && knows(t.at(i + 1), MINI)) { return false } }
     t.spent() <= level
+}
+/// The same talents in the trees as they are now, if they are from before. Everyone keeps their capstones, and as many talents as they had.
+pub fn Talents.now(t: Talents, role: Role) -> Talents {
+    if t.mixed != ONE_WAY { return t }
+    let new = NO_TALENTS
+    for i in 0..branches_of(role) {
+        let deep = t.at(i)
+        if deep > 5 { return NO_TALENTS }
+        // Where the fourth and the last one of that branch are now. The way to a capstone is on its side.
+        let is_right = if deep == 5 { role == .Pilot || role == .Engineer && i == MENDER } else { role == .Gunner && (i == 1 || i == 2) }
+        let ways = [ROOT, LEFT, MINI, if is_right { LOW_RIGHT } else { LOW_LEFT }, if is_right { CAP_RIGHT } else { CAP_LEFT }]
+        let picks: u64 = 0
+        for k in 0..deep { picks += ways[k] }
+        new.set(i, picks)
+    }
+    new
 }
 
 /// How far someone is in one role.
@@ -83,7 +139,7 @@ pub fn read_stoker(text: str) -> Option<Stoker> {
     s.maps = std.num.clamp(it.maps, 1, MAPS)
     for i in 0..std.num.min(it.careers.len(), ROLES) {
         s.careers[i].xp = std.num.min(it.careers[i].xp, MOST_XP)
-        let _ = s.pick(role_of(i), it.careers[i].talents)
+        let _ = s.pick(role_of(i), it.careers[i].talents.now(role_of(i)))
     }
     .Some(move s)
 }
@@ -97,11 +153,20 @@ pub fn is_key(key: str) -> bool { key.len() >= 24 && key.len() <= 40 && is_room(
 @derive(Copy, Eq, std.Json)
 pub struct Mate { pub id: u64, pub role: Role = .Gunner, pub talents: Talents = NO_TALENTS }
 
-/// How many tiers of a branch this person has, or 0 if they play another role now. This is what every rule with a talent asks.
-pub fn Space.depth(s: Space, who: u64, role: Role, branch: u64) -> u64 {
+/// What this person has of a branch, or 0 if they play another role now. This is what every rule with a talent asks: `knows(s.picks(who, .Pilot, ENGINES), LEFT)`.
+pub fn Space.picks(s: Space, who: u64, role: Role, branch: u64) -> u64 {
     for one in s.mates { if one.id == who { return if one.role == role { one.talents.at(branch) } else { 0 } } }
     0
 }
+/// Whether they have a mixed talent.
+pub fn Space.mixes(s: Space, who: u64, role: Role, n: u64) -> bool { s.mates.any({ one => one.id == who && one.role == role && one.talents.mixed >> n & 1 == 1 }) }
+/// The same for whatever works wherever an engineer is on board: what all of them have together.
+pub fn Space.engineers(s: Space, branch: u64) -> u64 {
+    let all: u64 = 0
+    for one in s.mates { if one.role == .Engineer && s.is_aboard_now(one.id) { all = all | one.talents.at(branch) } }
+    all
+}
+pub fn Space.is_aboard_now(s: Space, id: u64) -> bool { s.bodies.any({ b => b.id == id }) }
 
 /// From now on, this one plays with these talents.
 pub fn Space.enlist(mut s: Space, mate: Mate) {
@@ -119,9 +184,7 @@ priv fn push_mates(mut out: std.bytes.Bytes, s: Space) {
     for one in s.mates {
         push_nn(mut out, one.id)
         push_n(mut out, number_of_role(one.role))
-        // Each is at most `TIERS`, so two go in a byte.
-        push_n(mut out, one.talents.one + one.talents.two * 16)
-        push_n(mut out, one.talents.three + one.talents.four * 16)
+        for n in [one.talents.one, one.talents.two, one.talents.three, one.talents.four, one.talents.mixed] { push_n(mut out, n) }
     }
 }
 priv fn read_mates(bytes: [u8], mut at: u64, mut s: Space) {
@@ -130,8 +193,9 @@ priv fn read_mates(bytes: [u8], mut at: u64, mut s: Space) {
     for _i in 0..read_n(bytes, mut at) {
         let id = read_nn(bytes, mut at)
         let role = role_of(read_n(bytes, mut at))
-        let low = read_n(bytes, mut at)
-        let high = read_n(bytes, mut at)
-        s.mates.push(Mate { id, role, talents: Talents { one: low % 16, two: low / 16, three: high % 16, four: high / 16 } })
+        let talents = NO_TALENTS
+        for i in 0..BRANCHES { talents.set(i, read_n(bytes, mut at)) }
+        talents.mixed = read_n(bytes, mut at)
+        s.mates.push(Mate { id, role, talents })
     }
 }

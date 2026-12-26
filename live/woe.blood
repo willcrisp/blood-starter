@@ -48,6 +48,12 @@ pub fn Woe.zap(mut w: Woe, soft: u64, stun: u64) {
     if w.stun == 0 { w.stun = std.num.min(stun, 40) }
 }
 
+/// It is cracked open, and takes so much more from every gun for so many moments.
+pub fn Woe.crack_open(mut w: Woe, open: u64, long: u64) {
+    w.open = std.num.max(if w.crack > 0 { w.open } else { 0 }, open)
+    w.crack = std.num.max(w.crack, long)
+}
+
 priv fn Woe.pass(mut w: Woe) {
     w.shock -= std.num.min(w.shock, 1)
     w.crack -= std.num.min(w.crack, 1)

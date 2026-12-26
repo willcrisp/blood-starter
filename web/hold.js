@@ -157,7 +157,8 @@ export function hold(main, room, { leave }) {
   /** Where the wormhole would go now: on the map, for whoever steers and can open one. */
   function target() {
     const at = isMapOpen && isSteering() && hasJump(room.space) && (!thumb.isTouch || isAiming) && pointer ? chartRoom.placeAt(pointer) : null;
-    return at && calmAt(at, room.space.storm);
+    // The way back goes to one place, wherever one points.
+    return at && calmAt(room.space.helm.again > 0 && room.space.helm.night < 1 ? room.space.helm.back : at, room.space.storm);
   }
   function jump() {
     const to = target();

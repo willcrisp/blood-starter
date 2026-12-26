@@ -16,7 +16,7 @@ pub fn Space.harm(mut s: Space, amount: u64) {
 }
 
 /// A ship that is lost stays lost.
-pub fn Space.mend(mut s: Space, amount: u64) { if s.hull > 0 { s.hull = std.num.min(s.hull + amount, s.fit.most_hull()) } }
+pub fn Space.mend(mut s: Space, amount: u64) { if s.hull > 0 { s.hull = std.num.min(s.hull + amount * s.spares(), s.fit.most_hull()) } }
 
 /// Something is about to hit us. Returns whether the shields held, which costs them one of what they can stop. Nothing hits a ship that slips aside (`helm.blood`).
 pub fn Space.is_shielded(mut s: Space) -> bool {
@@ -24,6 +24,7 @@ pub fn Space.is_shielded(mut s: Space) -> bool {
     if s.fit.up == 0 { return false }
     s.fit.up -= 1
     s.fit.charge = 0
+    s.bulwark()
     if s.fit.up == 0 && s.fit.has(SHOCKWAVE) { s.push_away() }
     true
 }
@@ -33,7 +34,7 @@ pub fn Space.repair(mut s: Space) {
     let .Some(i) = worker_at(s.bodies, REPAIR) else { return }
     let before = s.hull
     // Quick hands do half as much again.
-    s.mend(s.fit.mending() * (if s.mender() >= 1 { 3 } else { 2 }) / 2)
+    s.mend(s.fit.mending() * (if knows(s.mender(), ROOT) { 3 } else { 2 }) / 2)
     s.overweld()
     s.credit(s.bodies[i].id, .Mend, s.hull - before)
 }

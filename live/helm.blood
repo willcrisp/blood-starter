@@ -1,7 +1,7 @@
-/// What a pilot has learned, while they are at the helm: the jets at the sides that throw the ship aside, the wormhole that takes it to a point on the map, and what they get out of the engines. How deep they are in each branch is in `Space.depth`, and
+/// What a pilot has learned, while they are at the helm: the jets at the sides that throw the ship aside, the wormhole that takes it to a point on the map, and what they get out of the engines. What they have of each branch is in `Space.picks`, and
 /// `docs/progress.md` has the talents of all roles.
 ///
-/// `Fit.pilot` is how deep whoever steers now is in `THRUSTERS`, `WORMHOLE` and `ENGINES`, worked out anew in each moment (`Space.man_helm`), so everyone else asks there: `s.fit.pilot[ENGINES] >= 4`. It is 0 with nobody there, or somebody of another role.
+/// `Fit.pilot` is what whoever steers now has of `THRUSTERS`, `WORMHOLE` and `ENGINES`, and then of the mixed talents, worked out anew in each moment (`Space.man_helm`), so everyone else asks there: `knows(s.fit.pilot[ENGINES], RAM)`. It is 0 with nobody there, or somebody of another role.
 /// What they do is in `Push.pick`: `STEP_LEFT`, `STEP_RIGHT`, or a point for the wormhole (`jump_to`). No clock and no dice in here either.
 namespace live
 
@@ -18,6 +18,12 @@ const JUMP_INSIDE: f64 = 90.0
 /// The sidestep: for half of `STEP` moments, the jets make the ship so much faster to one side in each, and for the other half, those across take it away again. So it ends up about 50 units further, as fast as before.
 pub const STEP: u64 = 14
 const STEP_PUSH: f64 = 20.0
+/// A long throw goes so many times as far. With `BLINK`, the ship is so far away at once, and nobody holds on to it.
+const LONG_THROW: f64 = 1.5
+const BLINKS: f64 = 74.0
+/// Each shell that flies through where a dancer is brings the next sidestep nearer by so many moments, in each moment that it is there. And so many flames a hot wake leaves, all along the hull.
+const DODGED: u64 = 8
+const WAKE_FLAMES: u64 = 7
 /// How many moments one takes to be ready again, and with `QUICK`.
 const STEP_LOAD: u64 = 160
 const STEP_LOAD_QUICK: u64 = 100
@@ -32,27 +38,54 @@ const JUMP_LOAD_SHORT: u64 = 1100
 /// From how far around the ship small ones are dragged along, and what that does to them.
 const DRAGS: f64 = 130.0
 const DRAG_HURTS: u64 = 1800
+/// From how far a wide mouth takes scrap and power-ups along. For how many moments the way back is open. And how fast the ship has to come out to land as a comet, how far that burns, and what it does.
+const WIDE_MOUTH: f64 = 260.0
+pub const WAY_BACK: u64 = 200
+const COMET_FROM: f64 = 40.0
+const COMET_REACH: f64 = 90.0
+const COMET_HURTS: u64 = 1500
+const COMET_HOT: u64 = 60
+/// The flames of the engines burn small ones so far behind them, and so far to each side.
+const SCORCHES: f64 = 45.0
+const SCORCHES_WIDE: f64 = 19.0
+/// Whoever brakes at this speed whips around: for `WHIP` moments, the ship turns so many times as fast, and the guns do so much, in percent. It is ready again so long after it began.
+const WHIPS_FROM: f64 = 40.0
+pub const WHIP: u64 = 100
+pub const WHIP_LOAD: u64 = 400
+const WHIPS: f64 = 1.7
+const WHIP_GUNS: u64 = 150
 /// The bow crushes what it touches from this speed on, in units a second, and does so much in a moment. Where it begins, and how far around the hull it reaches.
 const RAMS_FROM: f64 = 40.0
 const RAM_HURTS: u64 = 220
 const RAM_LEFT: f64 = 70.0
 const RAM_REACH: f64 = 9.0
 
-/// From which tier on a branch gives what. The first one of each is what it begins with.
-pub const QUICK: u64 = 2
-pub const SLIPS_BY: u64 = 3
-pub const TWICE: u64 = 4
-pub const BACKBLAST: u64 = 5
-pub const SCRAP_PULL: u64 = 1
-pub const STORM_LEGS: u64 = 2
-pub const CAN_JUMP: u64 = 3
-pub const SHORT_NIGHT: u64 = 4
-pub const DRAGS_ALONG: u64 = 5
-pub const HOT_ENGINES: u64 = 1
-pub const NIMBLE: u64 = 2
-pub const BURNER: u64 = 3
-pub const HARD_BRAKES: u64 = 4
-pub const RAM: u64 = 5
+/// The talents of each branch, as `knows` asks for them.
+pub const QUICK: u64 = LEFT
+pub const LONG_STEP: u64 = RIGHT
+pub const SLIPS_BY: u64 = MINI
+pub const TWICE: u64 = LOW_LEFT
+pub const HOT_WAKE: u64 = LOW_RIGHT
+pub const DANCER: u64 = CAP_LEFT
+pub const BACKBLAST: u64 = CAP_RIGHT
+pub const SCRAP_PULL: u64 = ROOT
+pub const STORM_LEGS: u64 = LEFT
+pub const FAR_SIGHT: u64 = RIGHT
+pub const CAN_JUMP: u64 = MINI
+pub const SHORT_NIGHT: u64 = LOW_LEFT
+pub const TAKES_ALONG: u64 = LOW_RIGHT
+pub const COMES_BACK_HERE: u64 = CAP_LEFT
+pub const DRAGS_ALONG: u64 = CAP_RIGHT
+pub const HOT_ENGINES: u64 = ROOT
+pub const NIMBLE: u64 = LEFT
+pub const SCORCH: u64 = RIGHT
+pub const BURNER: u64 = MINI
+pub const HARD_BRAKES: u64 = LOW_LEFT
+pub const THICK_BOW: u64 = LOW_RIGHT
+pub const WHIP_ROUND: u64 = CAP_LEFT
+pub const RAM: u64 = CAP_RIGHT
+/// Where the mixed ones are in `Fit.pilot`.
+const MIXED: u64 = 3
 
 @derive(Copy, std.Json)
 pub struct Helm {
@@ -66,9 +99,15 @@ pub struct Helm {
     pub night: u64
     pub opens: u64
     pub to: Spot
+    /// For how many more moments one can jump back, to where, and whether the wormhole that opens now goes there.
+    pub again: u64 = 0
+    pub back: Spot = Spot { x: 0.0, y: 0.0 }
+    pub is_back: bool = false
+    /// Moments until the ship can whip around again.
+    pub whip: u64 = 0
 }
 
-pub fn Helm.new() -> Helm { Helm { load: 0, step: 0, way: 0.0, is_asked: false, night: 0, opens: 0, to: Spot { x: 0.0, y: 0.0 } } }
+pub fn Helm.new() -> Helm { Helm { load: 0, step: 0, way: 0.0, is_asked: false, night: 0, opens: 0, to: Spot { x: 0.0, y: 0.0 }, again: 0, back: Spot { x: 0.0, y: 0.0 }, is_back: false, whip: 0 } }
 
 pub fn is_jump(push: Push) -> bool { push.pick >= JUMP && push.pick <= LAST_JUMP }
 /// The point in space that a push asks for.
@@ -79,20 +118,23 @@ pub fn jump_to(push: Push) -> Spot {
 }
 
 /// How long a sidestep takes to be ready again, and how many there can be in a row.
-priv fn Fit.step_load(f: Fit) -> u64 { if f.pilot[THRUSTERS] >= QUICK { STEP_LOAD_QUICK } else { STEP_LOAD } }
-priv fn Fit.steps_in_row(f: Fit) -> u64 { if f.pilot[THRUSTERS] >= TWICE { 2 } else if f.pilot[THRUSTERS] > 0 { 1 } else { 0 } }
+priv fn Fit.step_load(f: Fit) -> u64 { if knows(f.pilot[THRUSTERS], QUICK) { STEP_LOAD_QUICK } else { STEP_LOAD } }
+priv fn Fit.steps_in_row(f: Fit) -> u64 { if knows(f.pilot[THRUSTERS], TWICE) { 2 } else if f.pilot[THRUSTERS] > 0 { 1 } else { 0 } }
 pub fn Space.can_step(s: Space) -> bool { s.fit.pilot[THRUSTERS] > 0 && s.helm.step == 0 && s.helm.load <= s.fit.step_load() * (s.fit.steps_in_row() - 1) }
-pub fn Space.can_jump(s: Space) -> bool { s.fit.pilot[WORMHOLE] >= CAN_JUMP && s.helm.night == 0 && s.helm.opens == 0 }
+pub fn Space.can_jump(s: Space) -> bool { knows(s.fit.pilot[WORMHOLE], CAN_JUMP) && s.helm.night == 0 && s.helm.opens == 0 }
+/// And back again.
+pub fn Space.can_return(s: Space) -> bool { knows(s.fit.pilot[WORMHOLE], COMES_BACK_HERE) && s.helm.again > 0 && s.helm.opens == 0 }
 /// Whether the afterburner is there at all: from the engine room, or from who steers. With both, it is ready twice as soon.
-pub fn Space.can_dash(s: Space) -> bool { s.fit.has(AFTERBURNER) || s.fit.pilot[ENGINES] >= BURNER }
+pub fn Space.can_dash(s: Space) -> bool { s.fit.has(AFTERBURNER) || knows(s.fit.pilot[ENGINES], BURNER) }
 /// During a sidestep of someone who knows how, nothing hits the ship.
-pub fn Space.is_slipping(s: Space) -> bool { s.helm.step > 0 && s.fit.pilot[THRUSTERS] >= SLIPS_BY }
+pub fn Space.is_slipping(s: Space) -> bool { s.helm.step > 0 && knows(s.fit.pilot[THRUSTERS], SLIPS_BY) }
 
-/// How good whoever steers is.
-priv fn Space.pilot(s: Space) -> [u64; 3] {
-    let .Some(i) = worker_at(s.bodies, SEAT) else { return [0, 0, 0] }
+/// What whoever steers has.
+priv fn Space.pilot(s: Space) -> [u64; 4] {
+    let .Some(i) = worker_at(s.bodies, SEAT) else { return [0, 0, 0, 0] }
     let who = s.bodies[i].id
-    [s.depth(who, .Pilot, THRUSTERS), s.depth(who, .Pilot, WORMHOLE), s.depth(who, .Pilot, ENGINES)]
+    let mixed = (if s.mixes(who, .Pilot, BLINK) { 1 << BLINK } else { 0 }) + (if s.mixes(who, .Pilot, COMET) { 1 << COMET } else { 0 })
+    [s.picks(who, .Pilot, THRUSTERS), s.picks(who, .Pilot, WORMHOLE), s.picks(who, .Pilot, ENGINES), mixed]
 }
 
 /// The first thing in each moment, before anyone asks where the ship is, as the wormhole puts it somewhere else.
@@ -101,10 +143,13 @@ pub fn Space.man_helm(mut s: Space) {
     s.fit.pilot = s.pilot()
     let is_fight = s.hull > 0 && s.over == 0
     // A sidestep goes on as it began, also when they let go of the wheel.
-    if s.helm.step > 0 { s.fit.pilot[THRUSTERS] = std.num.max(s.fit.pilot[THRUSTERS], was[THRUSTERS]) }
-    if s.helm.opens > 0 { s.fit.pilot[WORMHOLE] = std.num.max(s.fit.pilot[WORMHOLE], was[WORMHOLE]) }
+    if s.helm.step > 0 { s.fit.pilot[THRUSTERS] = was[THRUSTERS] }
+    if s.helm.opens > 0 { s.fit.pilot[WORMHOLE] = was[WORMHOLE] }
+    if s.helm.step > 0 || s.helm.opens > 0 { s.fit.pilot[MIXED] = was[MIXED] }
     s.helm.load -= std.num.min(s.helm.load, 1)
     s.helm.night -= std.num.min(s.helm.night, 1)
+    s.helm.again -= std.num.min(s.helm.again, 1)
+    s.helm.whip -= std.num.min(s.helm.whip, 1)
     let push = REST
     if worker_at(s.bodies, SEAT) is .Some(i) { push = s.bodies[i].push }
     // What the jets and the undertow kill is theirs.
@@ -115,14 +160,24 @@ pub fn Space.man_helm(mut s: Space) {
         s.helm.is_asked = true
         s.helm.load += s.fit.step_load()
         s.helm.way = s.find(SHIP).angle + (if push.pick == STEP_LEFT { OUTWARD } else { -OUTWARD })
+        s.step_off()
     }
     // Whoever asks a little too early gets it as soon as it is ready, as long as they still ask.
     if !asks { s.helm.is_asked = false }
     if is_fight && is_jump(push) && s.can_jump() {
         s.helm.opens = JUMP_OPENS
-        s.helm.night = if s.fit.pilot[WORMHOLE] >= SHORT_NIGHT { JUMP_LOAD_SHORT } else { JUMP_LOAD }
+        s.helm.night = if knows(s.fit.pilot[WORMHOLE], SHORT_NIGHT) { JUMP_LOAD_SHORT } else { JUMP_LOAD }
         s.helm.to = s.calm_at(jump_to(push))
+        s.helm.is_back = false
+    } else if is_fight && is_jump(push) && s.can_return() {
+        // Wherever they point
+        s.helm.opens = JUMP_OPENS
+        s.helm.to = s.calm_at(s.helm.back)
+        s.helm.is_back = true
+        s.helm.again = 0
     }
+    if is_fight && knows(s.fit.pilot[ENGINES], WHIP_ROUND) && s.helm.whip == 0 && !is_jump(push) && push.y >= 24 && s.find(SHIP).speed_ahead() > WHIPS_FROM { s.helm.whip = WHIP_LOAD }
+    s.fit.is_whipping = s.helm.whip > WHIP_LOAD - WHIP
     if s.helm.opens > 0 {
         s.helm.opens -= 1
         if s.helm.opens == 0 && is_fight { s.go_through() }
@@ -130,6 +185,43 @@ pub fn Space.man_helm(mut s: Space) {
     s.side_jets()
     s.score.hand = 0
 }
+
+/// How fast a ship flies to where its bow points.
+priv fn Body.speed_ahead(b: Body) -> f64 { b.vx * b.angle.cos() + b.vy * b.angle.sin() }
+
+/// How much more our guns do while the ship whips around, in percent.
+pub fn Space.whip_guns(s: Space) -> u64 { if s.fit.is_whipping { WHIP_GUNS } else { 100 } }
+
+/// What is left of what mines, jaws and coils do to the hull, with a thick bow.
+pub fn Space.bowed(s: Space, amount: u64) -> u64 { if knows(s.fit.pilot[ENGINES], THICK_BOW) { (amount + 1) / 2 } else { amount } }
+
+/// A sidestep begins: it leaves a hot wake where the ship was, and goes through a wormhole of its own if the pilot has learned that.
+priv fn Space.step_off(mut s: Space) {
+    let ship = s.find(SHIP)
+    if knows(s.fit.pilot[THRUSTERS], HOT_WAKE) {
+        for i in 0..WAKE_FLAMES {
+            if s.trails.len() >= EMBERS_MOST { break }
+            let at = to_space(ship, HULL_LEFT + (i.to_f64() + 0.5) / WAKE_FLAMES.to_f64() * (HULL_RIGHT - HULL_LEFT), DEEP / 2.0)
+            s.trails.push(Ember { x: at.x, y: at.y, left: EMBER_LASTS })
+        }
+    }
+    if !knows(s.fit.pilot[MIXED], 1 << BLINK) { return }
+    let off = turned(BLINKS * s.fit.throws_far(), 0.0, s.helm.way)
+    for one in mut s.swarm {
+        if one.does != .Hold { continue }
+        one.does = .Digest
+        one.left = DAZED
+    }
+    for b in mut s.bodies {
+        if b.id != SHIP { continue }
+        b.x += off.x
+        b.y += off.y
+    }
+}
+priv fn Fit.throws_far(f: Fit) -> f64 { if knows(f.pilot[THRUSTERS], LONG_STEP) { LONG_THROW } else { 1.0 } }
+
+/// One of their shells flies through where the ship slips aside.
+pub fn Space.dodge(mut s: Space) { if knows(s.fit.pilot[THRUSTERS], DANCER) { s.helm.load -= std.num.min(s.helm.load, DODGED) } }
 
 /// The same place, or the nearest one that isn't too close to the storm.
 pub fn Space.calm_at(s: Space, at: Spot) -> Spot {
@@ -143,7 +235,23 @@ priv fn Space.go_through(mut s: Space) {
     let ship = s.find(SHIP)
     let x = s.helm.to.x - ship.x
     let y = s.helm.to.y - ship.y
-    let drags = s.fit.pilot[WORMHOLE] >= DRAGS_ALONG
+    let drags = knows(s.fit.pilot[WORMHOLE], DRAGS_ALONG)
+    if s.helm.is_back { s.helm.is_back = false } else if knows(s.fit.pilot[WORMHOLE], COMES_BACK_HERE) {
+        s.helm.back = Spot { x: ship.x, y: ship.y }
+        s.helm.again = WAY_BACK
+    }
+    if knows(s.fit.pilot[WORMHOLE], TAKES_ALONG) {
+        for one in mut s.scraps {
+            if far_from(ship, Spot { x: one.x, y: one.y }) > WIDE_MOUTH { continue }
+            one.x += x
+            one.y += y
+        }
+        for one in mut s.boosts {
+            if far_from(ship, Spot { x: one.x, y: one.y }) > WIDE_MOUTH { continue }
+            one.x += x
+            one.y += y
+        }
+    }
     for i in 0..s.swarm.len() {
         let one = s.swarm[i]
         let is_dragged = drags && far_from(ship, Spot { x: one.x, y: one.y }) < DRAGS
@@ -159,6 +267,30 @@ priv fn Space.go_through(mut s: Space) {
     if drags { for i in 0..s.swarm.len() { if far_from(s.find(SHIP), Spot { x: s.swarm[i].x, y: s.swarm[i].y }) < DRAGS { s.hurt_through(i, DRAG_HURTS) } } }
     // The flames that the engines left are sent as places near the ship.
     s.trails = []
+    if knows(s.fit.pilot[MIXED], 1 << COMET) && s.find(SHIP).speed_ahead() > COMET_FROM { s.land_as_comet() }
+}
+
+/// All around where the ship comes out burns.
+priv fn Space.land_as_comet(mut s: Space) {
+    let ship = s.find(SHIP)
+    for i in 0..s.swarm.len() {
+        if far_from(ship, Spot { x: s.swarm[i].x, y: s.swarm[i].y }) > COMET_REACH { continue }
+        s.swarm[i].woe.kindle(COMET_HOT, 4, 100, s.score.hand)
+        s.hurt_through(i, COMET_HURTS)
+    }
+    for k in 0..s.bosses.len() { if s.is_near_boss(k, ship.x, ship.y, COMET_REACH) { s.wound(k, COMET_HURTS) } }
+    s.flash(.Blast, ship.x, ship.y, COMET_REACH)
+}
+
+/// The flames of the engines burn small ones right behind them, as long as they push.
+pub fn Space.scorch_behind(mut s: Space, ship: Body) {
+    if !knows(s.fit.pilot[ENGINES], SCORCH) || ship.push.y >= 15 || s.fit.drive == 0 || s.time % EMBER_EVERY != 0 { return }
+    let hot = part_of(EMBER_HOT, s.gun_strength())
+    let hand = s.id_of(worker_at(s.bodies, SEAT))
+    for one in mut s.swarm {
+        let at = to_deck(ship, one.x, one.y)
+        if one.hull > 0 && at.x < HULL_LEFT + 4.0 && at.x > HULL_LEFT - SCORCHES && (at.y - DEEP / 2.0).abs() < SCORCHES_WIDE { one.woe.kindle(hot, EMBER_FLAMES, 100, hand) }
+    }
 }
 
 /// The jets at the sides, one moment of a sidestep. The crew hardly feels it, or nobody could stay on their feet.
@@ -166,14 +298,15 @@ priv fn Space.side_jets(mut s: Space) {
     if s.helm.step == 0 { return }
     s.helm.step -= 1
     let is_first = s.helm.step >= STEP / 2
-    let push = if is_first { STEP_PUSH } else { -STEP_PUSH }
+    // Whoever blinked is there already.
+    let push = if knows(s.fit.pilot[MIXED], 1 << BLINK) { 0.0 } else { (if is_first { STEP_PUSH } else { -STEP_PUSH }) * s.fit.throws_far() }
     let way = turned(1.0, 0.0, s.helm.way)
     for b in mut s.bodies {
         if b.id != SHIP { continue }
         b.vx += way.x * push
         b.vy += way.y * push
     }
-    if s.fit.pilot[THRUSTERS] < BACKBLAST || s.hull == 0 { return }
+    if !knows(s.fit.pilot[THRUSTERS], BACKBLAST) || s.hull == 0 { return }
     // The flame goes the other way than the push.
     let ship = s.find(SHIP)
     let off = turned(way.x, way.y, -ship.angle)
@@ -197,7 +330,7 @@ priv fn is_in_jet(at: Spot, is_left: bool) -> bool {
 }
 
 /// Whether the bow is fast enough to crush something.
-pub fn Space.is_ramming(s: Space, ship: Body) -> bool { s.fit.pilot[ENGINES] >= RAM && s.hull > 0 && s.over == 0 && ship.vx * ship.angle.cos() + ship.vy * ship.angle.sin() > RAMS_FROM }
+pub fn Space.is_ramming(s: Space, ship: Body) -> bool { knows(s.fit.pilot[ENGINES], RAM) && s.hull > 0 && s.over == 0 && ship.speed_ahead() > RAMS_FROM }
 
 /// Everything small in front of the bow is crushed, before it can bite or go off there.
 pub fn Space.ram(mut s: Space, ship: Body) {
@@ -213,17 +346,20 @@ pub fn Space.ram(mut s: Space, ship: Body) {
 
 /// Whether what a saved run says about it can be.
 pub fn Space.has_sound_helm(s: Space) -> bool {
-    s.helm.load <= STEP_LOAD * 2 && s.helm.step <= STEP && s.helm.night <= JUMP_LOAD && s.helm.opens <= JUMP_OPENS && is_sound(s.helm.way) && is_sound(s.helm.to.x) && is_sound(s.helm.to.y)
+    s.helm.load <= STEP_LOAD * 2 && s.helm.step <= STEP && s.helm.night <= JUMP_LOAD && s.helm.opens <= JUMP_OPENS && is_sound(s.helm.way) && is_sound(s.helm.to.x) && is_sound(s.helm.to.y) && s.helm.again <= WAY_BACK && s.helm.whip <= WHIP_LOAD && is_sound(s.helm.back.x) && is_sound(s.helm.back.y)
 }
 
 priv fn push_helm(mut out: std.bytes.Bytes, s: Space) {
     push_nn(mut out, s.helm.load)
     push_n(mut out, s.helm.step + (if s.helm.is_asked { 128 } else { 0 }))
     push_nn(mut out, s.helm.night)
-    push_n(mut out, s.helm.opens)
+    push_n(mut out, s.helm.opens + (if s.helm.is_back { 128 } else { 0 }))
+    push_n(mut out, s.helm.again)
+    push_nn(mut out, s.helm.whip)
     // Most of the time, there is nothing more to say.
     if s.helm.step > 0 { push_exact(mut out, s.helm.way) }
     if s.helm.opens > 0 { for x in [s.helm.to.x, s.helm.to.y] { push_exact(mut out, x) } }
+    if s.helm.again > 0 { for x in [s.helm.back.x, s.helm.back.y] { push_exact(mut out, x) } }
     // What goes on without its pilot
     for n in s.fit.pilot { push_n(mut out, n) }
 }
@@ -233,25 +369,38 @@ priv fn read_helm(bytes: [u8], mut at: u64, mut s: Space) {
     s.helm.step = step % 128
     s.helm.is_asked = step >= 128
     s.helm.night = read_nn(bytes, mut at)
-    s.helm.opens = read_n(bytes, mut at)
+    let opens = read_n(bytes, mut at)
+    s.helm.opens = opens % 128
+    s.helm.is_back = opens >= 128
+    s.helm.again = read_n(bytes, mut at)
+    s.helm.whip = read_nn(bytes, mut at)
     if s.helm.step > 0 { s.helm.way = read_exact(bytes, mut at) }
     if s.helm.opens > 0 {
         let x = read_exact(bytes, mut at)
         s.helm.to = Spot { x, y: read_exact(bytes, mut at) }
     }
-    for i in 0..3u64 { s.fit.pilot[i] = read_n(bytes, mut at) }
+    if s.helm.again > 0 {
+        let x = read_exact(bytes, mut at)
+        s.helm.back = Spot { x, y: read_exact(bytes, mut at) }
+    }
+    for i in 0..4u64 { s.fit.pilot[i] = read_n(bytes, mut at) }
 }
-/// How deep the one at the helm is in each branch, how many sidesteps are ready and how far the next one is, the one that goes on (from 1 to 0, and whether it goes to the left), how far the wormhole is, from 0 to 1, and how far it is open, and whether the bow rams.
+/// What the one at the helm has of each branch and of the mixed ones, how many sidesteps are ready and how far the next one is, the one that goes on (from 1 to 0, and whether it goes to the left), how far the wormhole is, from 0 to 1, and how far it is open, whether the bow rams, whether the afterburner is there, how much is left of the way back, from 1 to 0, and where that goes, how far the ship is from whipping around again, and whether it does so now.
 priv fn put_helm(mut out: std.bytes.Bytes, s: Space, f: Frame) {
-    for n in s.fit.pilot { put_n(mut out, n) }
+    for i in 0..MIXED { put_n(mut out, s.fit.pilot[i]) }
     let one = s.fit.step_load()
     let wait = std.num.min(s.helm.load, one * s.fit.steps_in_row())
     put_n(mut out, s.fit.steps_in_row() - (wait + one - 1) / one)
     put(mut out, if wait == 0 { 1.0 } else { 1.0 - ((wait - 1) % one + 1).to_f64() / one.to_f64() })
     put(mut out, (s.helm.step.to_f64() + (if s.helm.step > 0 { f.early / MOMENT } else { 0.0 })) / STEP.to_f64())
     put_flag(mut out, (s.helm.way - f.ship.angle).sin() < 0.0)
-    put(mut out, 1.0 - s.helm.night.to_f64() / (if s.fit.pilot[WORMHOLE] >= SHORT_NIGHT { JUMP_LOAD_SHORT } else { JUMP_LOAD }).to_f64())
+    put(mut out, 1.0 - s.helm.night.to_f64() / (if knows(s.fit.pilot[WORMHOLE], SHORT_NIGHT) { JUMP_LOAD_SHORT } else { JUMP_LOAD }).to_f64())
     put(mut out, if s.helm.opens == 0 { 0.0 } else { 1.0 - (s.helm.opens.to_f64() + f.early / MOMENT) / JUMP_OPENS.to_f64() + 0.001 })
     put_flag(mut out, s.is_ramming(f.ship))
     put_flag(mut out, s.can_dash())
+    put(mut out, if s.can_return() { s.helm.again.to_f64() / WAY_BACK.to_f64() } else { 0.0 })
+    put(mut out, s.helm.back.x)
+    put(mut out, s.helm.back.y)
+    put(mut out, 1.0 - s.helm.whip.to_f64() / WHIP_LOAD.to_f64())
+    put_flag(mut out, s.fit.is_whipping)
 }

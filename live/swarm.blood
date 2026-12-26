@@ -270,7 +270,7 @@ priv fn Space.trip(mut s: Space, ship: Body, mut one: Small, deck: Spot) {
     one.hull = 0
     one.does = .Spent
     if s.is_shielded() { return }
-    s.harm(bite_at(.Mine, s.time))
+    s.harm(s.bowed(bite_at(.Mine, s.time)))
     let x = WIDE / 2.0 - deck.x
     let y = DEEP / 2.0 - deck.y
     let far = std.num.max((x * x + y * y).sqrt(), 0.001)

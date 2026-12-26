@@ -46,8 +46,8 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
 }
 /// What we pick in the lobby, by number, as `docs/progress.md` counts them.
 @export("live_role") pub fn live_role(h: u64, role: u32) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.pick_role(role.to_u64()) }) }
-@export("live_talents") pub fn live_talents(h: u64, role: u32, one: u32, two: u32, three: u32, four: u32) {
-    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.pick_talents(role.to_u64(), live.Talents { one: one.to_u64(), two: two.to_u64(), three: three.to_u64(), four: four.to_u64() }) })
+@export("live_talents") pub fn live_talents(h: u64, role: u32, one: u32, two: u32, three: u32, four: u32, mixed: u32) {
+    let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.pick_talents(role.to_u64(), live.Talents { one: one.to_u64(), two: two.to_u64(), three: three.to_u64(), four: four.to_u64(), mixed: mixed.to_u64() }) })
 }
 @export("live_map") pub fn live_map(h: u64, map: u32) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.pick_map(map.to_u64()) }) }
 @export("live_ready") pub fn live_ready(h: u64, is_ready: u32) { let _ = std.hot.try_with_box_mut<Here, ()>(h, { mut p => p.view.ready(is_ready == 1) }) }
@@ -81,10 +81,10 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
     n
 }
 
-priv fn depths(t: live.Talents) -> str { "[${t.one},${t.two},${t.three},${t.four}]" }
+priv fn depths(t: live.Talents) -> str { "[${t.one},${t.two},${t.three},${t.four},${t.mixed}]" }
 
-/// Readies `{"online": true, "you": 1, "started": false, "sorry": "", "people": [{"id": 1, "name": "Ann", "color": 0, "here": true, "role": 1, "level": 0, "talents": [0, 0, 0, 0], "maps": 1, "isReady": false}], "map": 1, "mostMaps": 1,
-/// "stoker": {"role": 1, "maps": 1, "careers": [{"xp": 0, "level": 0, "left": 0, "next": 0.5, "talents": [0, 0, 0, 0]}]}, "tally": null}`, or
+/// Readies `{"online": true, "you": 1, "started": false, "sorry": "", "people": [{"id": 1, "name": "Ann", "color": 0, "here": true, "role": 1, "level": 0, "talents": [0, 0, 0, 0, 0], "maps": 1, "isReady": false}], "map": 1, "mostMaps": 1,
+/// "stoker": {"role": 1, "maps": 1, "careers": [{"xp": 0, "level": 0, "left": 0, "next": 0.5, "talents": [0, 0, 0, 0, 0]}]}, "tally": null}`, or
 /// returns 0 if that is as it was.
 @export("live_news") pub fn live_news(h: u64) -> u32 {
     let n: u32 = 0

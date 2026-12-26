@@ -41,8 +41,8 @@ pub struct Gun {
     pub mark: u64 = NOBODY, pub streak: u64 = 0, pub frenzy: u64 = 0
     /// The rail gun: how many shots of this charge are still to come, moments until the next of them, and moments until the last one comes back.
     pub again: u64 = 0, pub gap: u64 = 0, pub back: u64 = 0
-    /// With talents (`talents.blood`): how strong the last charge of a rail gun was, in percent, whether its next one is ready at once, how often lightning struck since its last thunderclap, and how far rounds, lightning and flames go, in percent, which is only for `Space.tuned`.
-    pub over: u64 = 100, pub is_ready: bool = false, pub strikes: u64 = 0, pub far: u64 = 100
+    /// With talents (`talents.blood`): how strong the last charge of a rail gun was, in percent, whether its next one is ready at once, how often lightning struck since its last thunderclap, and how far rounds, lightning and flames go, in percent, and how wide flames are, which are only for `Space.tuned`. Two more use what the Gatling has: for lightning, `mark` is whom it struck first and `streak` how often in a row, and for flames `streak` is how long they have burned.
+    pub over: u64 = 100, pub is_ready: bool = false, pub strikes: u64 = 0, pub far: u64 = 100, pub broad: u64 = 100
 }
 
 /// What each step of `Stats` gives, in percent, and what there is without any. A crit does `CRIT_BASE` percent of the damage. A chance above 100 gives some of them twice, which adds as much again.
@@ -200,7 +200,7 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
         pulls = s.bodies[i].push.grab && !gun.is_jammed && s.power.is_on(AT_GUNS)
     }
     let shoots: u64 = 0
-    let depth = s.gunner(k)
+    let has = s.gunner(k)
     let rate = s.tuned(k).rate()
     let path = gun.path()
     gun.frenzy -= std.num.min(gun.frenzy, 1)
@@ -214,14 +214,16 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
                     shoots += 1
                 }
                 gun.load -= std.num.min(gun.load, due)
-                if gun.load <= ROUND && s.time % 4 == 0 && !path.is_full { gun.heat += if path.grade() > 0 { GATLING_HEAT_CHANGED } else { GATLING_HEAT } }
+                // A big drum leaves some of it out, and a grinder all, as long as it is on the same one.
+                let is_cool = path.is_full || knows(has, RIGHT) && s.time / 4 % DRUM < DRUM_TAKES || knows(has, CAP_RIGHT) && gun.streak >= ZEROED_MOST && s.has_mark(gun.mark)
+                if gun.load <= ROUND && s.time % 4 == 0 && !is_cool { gun.heat += if path.grade() > 0 { GATLING_HEAT_CHANGED } else { GATLING_HEAT } }
             } else { gun.load = SPIN }
         }
         .Rail => {
             if pulls {
                 if gun.is_ready { gun.load = std.num.max(gun.load, RAIL_CHARGE) }
                 gun.is_ready = false
-                gun.load = std.num.min(gun.load + rate, if depth >= 3 { RAIL_CHARGE * OVERCHARGE / 100 } else { RAIL_CHARGE })
+                gun.load = std.num.min(gun.load + rate, if knows(has, MINI) { RAIL_CHARGE * OVERCHARGE / 100 } else { RAIL_CHARGE })
             } else {
                 if is_manned && s.power.is_on(AT_GUNS) && gun.load >= RAIL_CHARGE {
                     shoots = 1
@@ -255,7 +257,10 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
             gun.load -= std.num.min(gun.load, rate)
             if pulls && gun.load == 0 { shoots = 1 }
             if shoots > 0 { gun.load = FLAME_LOAD }
-            if pulls { gun.heat += FLAME_HEAT }
+            // How long it has burned, for a dragon, which doesn't get hot so fast once it breathes
+            let is_dragon = knows(has, CAP_RIGHT) && gun.streak >= ZEROED_MOST
+            if !pulls { gun.streak = 0 } else if s.time % 3 == 0 { gun.streak = std.num.min(gun.streak + 1, ZEROED_MOST) }
+            if pulls { gun.heat += if is_dragon { FLAME_HEAT / 2 } else { FLAME_HEAT } }
         }
     }
     if !pulls && shoots == 0 {
@@ -266,11 +271,17 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
     s.guns[k] = gun
     for n in 0..shoots {
         match gun.make {
-            .Gatling => s.shoot(ship, k, n)
-            .Rail => s.pierce(ship, k)
+            .Gatling => {
+                s.shoot(ship, k, n)
+                if s.gunner_mixes(k, RAIL_ROUNDS) {
+                    s.guns[k].strikes = (s.guns[k].strikes + 1) % RAIL_ROUND
+                    if s.guns[k].strikes == 0 { s.pierce(ship, k, RAIL_ROUND_PART) }
+                }
+            }
+            .Rail => s.pierce(ship, k, 100)
             // The faster it is, the less hot each bolt makes it.
             .Lightning => if s.strike(ship, k) {
-                s.guns[k].heat += LIGHTNING_HEAT * 100 / rate / (if depth >= 4 { 2 } else { 1 })
+                s.guns[k].heat += LIGHTNING_HEAT * 100 / rate / (if knows(has, LOW_RIGHT) { 2 } else { 1 })
                 s.clap(ship, k)
             }
             .Flame => s.scorch(ship, k)
@@ -289,7 +300,7 @@ pub fn Space.work_bench(mut s: Space) {
 }
 
 /// How much all our guns do, in percent: more with each level of the ship, and twice as much with a power-up, or in the storm with the storm glass, and as much as the power says that they have. What still does something without any, such as a flame that burns already, does as much as with one bar.
-pub fn Space.gun_strength(s: Space) -> u64 { (100 + LEVEL_DAMAGE * s.fit.level) * (if s.fit.hot > 0 { HOTTER } else { 1 }) * s.glass() * std.num.max(s.power.much(AT_GUNS), 75) / 100 }
+pub fn Space.gun_strength(s: Space) -> u64 { (100 + LEVEL_DAMAGE * s.fit.level) * (if s.fit.hot > 0 { HOTTER } else { 1 }) * s.glass() * std.num.max(s.power.much(AT_GUNS), 75) / 100 * s.whip_guns() / 100 }
 
 /// The end of a gun's barrel, counted from our corner.
 priv fn muzzle(k: u64, aim: f64) -> Spot { Spot { x: PIVOTS[k].x + aim.cos() * BARREL, y: PIVOTS[k].y + aim.sin() * BARREL } }
@@ -316,6 +327,7 @@ priv fn Space.shoot(mut s: Space, ship: Body, k: u64, n: u64) {
     let path = gun.path()
     let many = 1 + gun.stats.shots
     let chance = chance_of(gun.stats) + ZEROED * path.one * std.num.min(gun.streak, ZEROED_MOST)
+    let power = power_of(gun.stats, path.grade(), s.gun_strength()) * (if knows(s.gunner(k), LOW_RIGHT) { 1000 + SAME_SPOT * std.num.min(gun.streak, ZEROED_MOST) } else { 1000 }) / 1000
     for i in 0..many {
         // Always another way, but the same on both sides.
         let way = gun.aim + ((s.shots * 7 % 11).to_f64() - 5.0) / 5.0 * SPREAD + (i.to_f64() - (many - 1).to_f64() / 2.0) * 0.035
@@ -326,7 +338,7 @@ priv fn Space.shoot(mut s: Space, ship: Body, k: u64, n: u64) {
         // The second one of a moment is a little behind the first.
         let from = to_space(ship, at.x - x * n.to_f64() * 1.2, at.y - y * n.to_f64() * 1.2)
         let crits = crits_of(chance, pick(s.seed + s.time, 200 + k * 50 + n * 9 + i, 100))
-        let hurts = with_crits(part_of(GATLING_DAMAGE, power_of(gun.stats, path.grade(), s.gun_strength())), gun.stats, crits)
+        let hurts = with_crits(part_of(GATLING_DAMAGE, power), gun.stats, crits)
         s.fire(Shell { id: 0, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: gun.flies(), is_ours: true, hurts, is_big: false, gun: k + 1, crits, jumps: path.three, pierce: gun.stats.pierce })
     }
     s.shove(-gun.aim.cos() * KICK, -gun.aim.sin() * KICK)
@@ -354,10 +366,11 @@ pub fn Space.rounds_hit(mut s: Space, one: Shell, mark: u64) {
 @derive(Copy)
 priv struct Pierced { far: f64, is_boss: bool, i: u64, is_weak: bool }
 
-/// The rail gun shoots through everything on its way, first through what is nearest.
-priv fn Space.pierce(mut s: Space, ship: Body, k: u64) {
+/// The rail gun shoots through everything on its way, first through what is nearest. A Gatling can do the same with `part` of the damage, in percent.
+pub fn Space.pierce(mut s: Space, ship: Body, k: u64, part: u64) {
     let gun = s.tuned(k)
-    let path = gun.path()
+    let path = gun.rail
+    let has = if gun.make == .Rail { s.gunner(k) } else { 0 }
     let reach = if path.is_full { LANCE_REACH } else { RAIL_REACH }
     let wide = RAIL_WIDTH * area_of(gun.stats) * (if path.grade() > 0 { 1.5 } else { 1.0 })
     let many = 1 + gun.stats.shots
@@ -389,25 +402,50 @@ priv fn Space.pierce(mut s: Space, ship: Body, k: u64) {
         all.sort_by({ a, b => if a.far < b.far { .Less } else if a.far > b.far { .Greater } else { .Equal } })
         let crits = crits_of(chance_of(gun.stats), pick(s.seed + s.time, 300 + k * 50 + n, 100))
         let hurts = with_crits(part_of(RAIL_DAMAGE, power_of(gun.stats, path.grade(), s.gun_strength())), gun.stats, crits)
-        hurts = part_of(hurts, gun.over)
+        hurts = part_of(hurts, gun.over * part / 100)
         let kills: u64 = 0
         for j in 0..all.len() {
             let one = all[j]
             let more = part_of(hurts, (100 + SKEWERS * path.one * j) * (if one.is_weak { 1 + path.two } else { 1 }))
-            if one.is_boss { s.wound(one.i, more) } else {
+            if one.is_boss {
+                s.wound(one.i, more)
+                if knows(has, CAP_RIGHT) && one.is_weak && gun.over >= OVERCHARGE { s.wound(one.i, s.bosses[one.i].hull * KILL_SHOT / 100) }
+                if knows(has, RIGHT) { s.bosses[one.i].woe.crack_open(HARD_CORE, HARD_CORE_FOR) }
+            } else {
                 s.hurt_through(one.i, more)
                 if s.swarm[one.i].hull == 0 { kills += 1 }
+                if knows(has, RIGHT) { s.swarm[one.i].woe.crack_open(HARD_CORE, HARD_CORE_FOR) }
             }
         }
-        if kills >= SWEEP && s.gunner(k) >= 5 { s.guns[k].is_ready = true }
+        if kills >= SWEEP && knows(has, CAP_LEFT) { s.guns[k].is_ready = true }
+        if knows(has, LOW_LEFT) {
+            let left = SPLINTERS_MOST
+            for one in all {
+                if one.is_boss || left == 0 { continue }
+                left -= 1
+                let at = s.swarm[one.i]
+                s.splash(at.x, at.y, SPLINTERS, part_of(hurts, SPLINTERS_PART), mark_of(at), true)
+                s.flash(.Crit, at.x, at.y, SPLINTERS)
+            }
+        }
+        if gun.make == .Rail && s.gunner_mixes(k, CONDUCTOR) {
+            // Lightning goes on from the first few, to others.
+            let struck: Vec<u64> = []
+            for one in all { if !one.is_boss { struck.push(one.i) } }
+            for j in 0..std.num.min(all.len(), CONDUCTS_FROM) {
+                let there = Spot { x: from.x + x * all[j].far, y: from.y + y * all[j].far }
+                let _ = s.chain(ship, bolt_of(gun, s.gun_strength(), 99), there, .None, mut struck)
+            }
+        }
         s.sparks.push(Spark { time: s.time, kind: .Rail, x: from.x, y: from.y, to: Spot { x: from.x + x * reach, y: from.y + y * reach }, size: wide, crits })
     }
-    s.shove(-gun.aim.cos() * RAIL_KICK, -gun.aim.sin() * RAIL_KICK)
+    let kick = RAIL_KICK * part.to_f64() / 100.0
+    s.shove(-gun.aim.cos() * kick, -gun.aim.sin() * kick)
 }
 
-/// What a bolt of lightning is like: what it does, how many it hits, how far it goes to the first, how far around each it burns, and what it leaves.
+/// What a bolt of lightning is like: what it does, how many it hits, how far it goes to the first, how far around each it burns, and what it leaves. `first` is how much of that the first one takes, in percent, `held` the one that it goes to first if it can, and `is_plasma` whether those who burn explode.
 @derive(Copy)
-priv struct Bolt { hurts: u64, crits: u64, jumps: u64, reach: f64, around: f64, is_shock: bool, soft: u64, stun: u64 }
+priv struct Bolt { hurts: u64, crits: u64, jumps: u64, reach: f64, around: f64, is_shock: bool, soft: u64, stun: u64, first: u64, held: u64, is_plasma: bool }
 
 priv fn bolt_of(gun: Gun, strength: u64, dice: u64) -> Bolt {
     let path = gun.lightning
@@ -415,95 +453,127 @@ priv fn bolt_of(gun: Gun, strength: u64, dice: u64) -> Bolt {
     Bolt {
         hurts: with_crits(part_of(LIGHTNING_DAMAGE, power_of(gun.stats, path.grade(), strength)), gun.stats, crits), crits, jumps: LIGHTNING_JUMPS + FORKS * path.one, reach: (if path.grade() > 0 { LIGHTNING_REACH * 1.3 } else { LIGHTNING_REACH }) * gun.far.to_f64() / 100.0
         around: 3.0 * gun.stats.area.to_f64(), is_shock: path.two > 0 || path.is_full, soft: CONDUCTS * path.two, stun: if path.three > 0 { 4 + STUNS * path.three } else { 0 }
+        first: 100, held: NOBODY, is_plasma: false
     }
 }
 
 /// Bolts leave a gun. Returns whether there was anything to hit.
 priv fn Space.strike(mut s: Space, ship: Body, k: u64) -> bool {
     let gun = s.tuned(k)
+    let has_learned = s.gunner(k)
+    let is_leash = knows(has_learned, CAP_RIGHT)
+    let is_plasma = s.gunner_mixes(k, PLASMA)
     let is_any = false
     let struck: Vec<u64> = []
     for n in 0..1 + gun.stats.shots {
         let bolt = bolt_of(gun, s.gun_strength(), pick(s.seed + s.time, 400 + k * 50 + n, 100))
-        let has = s.chain(ship, bolt, muzzle(k, gun.aim), .Some(gun.aim), mut struck)
-        // Each goes to others, as long as there are any.
-        if !has && n > 0 {
-            struck = []
-            has = s.chain(ship, bolt, muzzle(k, gun.aim), .Some(gun.aim), mut struck)
+        bolt.is_plasma = is_plasma
+        bolt.first = 100 + (if knows(has_learned, RIGHT) { HIGH_VOLTAGE } else { 0 })
+        if is_leash && n == 0 {
+            bolt.held = gun.mark
+            bolt.first += LEASH * std.num.min(gun.streak, ZEROED_MOST)
         }
-        if has { is_any = true }
+        let first = s.chain(ship, bolt, muzzle(k, gun.aim), .Some(gun.aim), mut struck)
+        // Each goes to others, as long as there are any.
+        if first.is_none() && n > 0 {
+            struck = []
+            first = s.chain(ship, bolt, muzzle(k, gun.aim), .Some(gun.aim), mut struck)
+        }
+        let .Some(mark) = first else { continue }
+        is_any = true
+        if is_leash && n == 0 {
+            s.guns[k].streak = if mark == gun.mark && mark != NOBODY { std.num.min(gun.streak + 1, ZEROED_MOST) } else { 0 }
+            s.guns[k].mark = mark
+        }
     }
     is_any
 }
 
-/// A bolt goes to what is nearest to a place, and from there to what is nearest to that, never twice to the same: large ones, small ones, and shells, which burst. From a gun, the first has to be where that points. Returns whether there was
-/// anything. `struck` are the small ones that it can't go to any more.
-pub fn Space.chain(mut s: Space, ship: Body, bolt: Bolt, from: Spot, aim: Option<f64>, mut struck: Vec<u64>) -> bool {
+/// A bolt goes to what is nearest to a place, and from there to what is nearest to that, never twice to the same: large ones, small ones, and shells, which burst. From a gun, the first has to be where that points. Returns the mark of the first, or
+/// `NOBODY` for a shell, and nothing if there was none. `struck` are the small ones that it can't go to any more.
+pub fn Space.chain(mut s: Space, ship: Body, bolt: Bolt, from: Spot, aim: Option<f64>, mut struck: Vec<u64>) -> Option<u64> {
     let at = from
     let marked: Vec<u64> = []
+    let first: Option<u64> = .None
     for n in 0..bolt.jumps {
         let way: Option<f64> = if n == 0 { aim } else { .None }
         let best = if way.is_some() { bolt.reach } else { LEAP }
         let shell: Option<u64> = .None
-        let to = at
-        for i in 0..s.shells.len() {
-            let one = s.shells[i]
-            if one.is_ours || one.left == 0 { continue }
-            let there = to_deck(ship, one.x, one.y)
-            let far = far_between(at, there)
-            if far >= best || !is_that_way(way, at, there) { continue }
-            best = far
-            shell = .Some(i)
-            to = there
-        }
         let small: Option<u64> = .None
-        for i in 0..s.swarm.len() {
-            let one = s.swarm[i]
-            if one.hull == 0 || struck.any({ k => k == i }) { continue }
-            let there = to_deck(ship, one.x, one.y)
-            let far = far_between(at, there)
-            if far >= best || !is_that_way(way, at, there) { continue }
-            best = far
-            shell = .None
-            small = .Some(i)
-            to = there
-        }
         let large: Option<u64> = .None
-        for i in 0..s.bosses.len() {
-            let b = s.bosses[i]
-            if !b.is_there() || marked.contains(i) { continue }
-            let mid = turned(b.build().mid, 0.0, b.angle)
-            let there = to_deck(ship, b.x + mid.x, b.y + mid.y)
-            // The leviathan is all around us, so to it, it goes outwards.
-            let turns = if b.kind == .Leviathan { way ?? (at.y - DEEP / 2.0).atan2(at.x - WIDE / 2.0) } else { (there.y - at.y).atan2(there.x - at.x) }
-            let far = s.far_to_boss(i, ship, at, turns, best, 0.0)
-            let edge = Spot { x: at.x + turns.cos() * far, y: at.y + turns.sin() * far }
-            if far >= best || !is_that_way(way, at, edge) { continue }
-            best = far
-            large = .Some(i)
-            to = edge
+        let to = at
+        // First the one that it holds on to, and then anyone.
+        for only in [if n == 0 { bolt.held } else { NOBODY }, NOBODY] {
+            if small.is_some() || large.is_some() { break }
+            for i in 0..s.shells.len() {
+                let one = s.shells[i]
+                if only != NOBODY || one.is_ours || one.left == 0 { continue }
+                let there = to_deck(ship, one.x, one.y)
+                let far = far_between(at, there)
+                if far >= best || !is_that_way(way, at, there) { continue }
+                best = far
+                shell = .Some(i)
+                to = there
+            }
+            for i in 0..s.swarm.len() {
+                let one = s.swarm[i]
+                if one.hull == 0 || only != NOBODY && mark_of(one) != only || struck.any({ k => k == i }) { continue }
+                let there = to_deck(ship, one.x, one.y)
+                let far = far_between(at, there)
+                if far >= best || !is_that_way(way, at, there) { continue }
+                best = far
+                shell = .None
+                small = .Some(i)
+                to = there
+            }
+            for i in 0..s.bosses.len() {
+                let b = s.bosses[i]
+                if !b.is_there() || only != NOBODY && BOSS_MARK + b.id != only || marked.contains(i) { continue }
+                let mid = turned(b.build().mid, 0.0, b.angle)
+                let there = to_deck(ship, b.x + mid.x, b.y + mid.y)
+                // The leviathan is all around us, so to it, it goes outwards.
+                let turns = if b.kind == .Leviathan { way ?? (at.y - DEEP / 2.0).atan2(at.x - WIDE / 2.0) } else { (there.y - at.y).atan2(there.x - at.x) }
+                let far = s.far_to_boss(i, ship, at, turns, best, 0.0)
+                let edge = Spot { x: at.x + turns.cos() * far, y: at.y + turns.sin() * far }
+                if far >= best || !is_that_way(way, at, edge) { continue }
+                best = far
+                large = .Some(i)
+                to = edge
+            }
         }
         let mark = NOBODY
+        let hurts = if n == 0 { part_of(bolt.hurts, bolt.first) } else { bolt.hurts }
         if large is .Some(i) {
             marked.push(i)
             let there = to_space(ship, to.x, to.y)
-            s.wound_at(i, there.x, there.y, bolt.hurts)
+            s.wound_at(i, there.x, there.y, hurts)
+            if bolt.is_plasma && s.bosses[i].woe.burn > 0 {
+                s.bosses[i].woe.burn = 0
+                s.wound_at(i, there.x, there.y, part_of(hurts, EXPLODES_PART))
+                s.explode(there.x, there.y, hurts)
+            }
             if bolt.is_shock { s.bosses[i].woe.zap(bolt.soft, 0) }
         } else if small is .Some(i) {
             struck.push(i)
             mark = mark_of(s.swarm[i])
             // Shocked before it is hurt, so that whoever dies of it was.
             if bolt.is_shock || bolt.stun > 0 { s.swarm[i].woe.zap(bolt.soft, bolt.stun) }
-            s.hurt(i, bolt.hurts)
-        } else if shell is .Some(i) { s.shells[i].left = 0 } else { return n > 0 }
+            let burns = s.swarm[i].woe.burn > 0
+            s.hurt(i, hurts)
+            if bolt.is_plasma && burns {
+                s.swarm[i].woe.burn = 0
+                s.explode(s.swarm[i].x, s.swarm[i].y, hurts)
+            }
+        } else if shell is .Some(i) { s.shells[i].left = 0 } else { return first }
+        if n == 0 { first = .Some(if large is .Some(i) { BOSS_MARK + s.bosses[i].id } else { mark }) }
         s.sparks.push(Spark { time: s.time, kind: .Bolt, x: at.x, y: at.y, to, size: bolt.around, crits: bolt.crits })
         if bolt.around > 0.0 {
             let there = to_space(ship, to.x, to.y)
-            s.splash(there.x, there.y, bolt.around, part_of(bolt.hurts, HOT_ROUND_PART), mark, false)
+            s.splash(there.x, there.y, bolt.around, part_of(hurts, HOT_ROUND_PART), mark, false)
         }
         at = to
     }
-    true
+    first
 }
 
 /// What a puff of flame is like: what it does at once, what each flame that stays does at a time, how many of those there can be, what is left of their speed, and how far it goes and how wide it is.
@@ -516,7 +586,7 @@ priv fn flame_of(gun: Gun, strength: u64) -> Puff {
     let area = (area_of(gun.stats) - 1.0) * 0.6 + 1.0
     Puff {
         hurts, hot: part_of(hurts, EMBERS), most: std.num.min(1 + STICKS * path.one, 250), tar: if path.three > 0 { 100 * TAR / (TAR + 45 * path.three) } else { 100 }
-        reach: FLAME_REACH * area * (if path.grade() > 0 { 1.25 } else { 1.0 }) * gun.far.to_f64() / 100.0, wide: std.num.min(FLAME_WIDTH * area, 0.9)
+        reach: FLAME_REACH * area * (if path.grade() > 0 { 1.25 } else { 1.0 }) * gun.far.to_f64() / 100.0, wide: std.num.min(FLAME_WIDTH * area * gun.broad.to_f64() / 100.0, 0.9)
     }
 }
 
@@ -527,13 +597,21 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
     let many = 1 + gun.stats.shots
     let crits = crits_of(chance_of(gun.stats), pick(s.seed + s.time, 500 + k, 100))
     let hurts = with_crits(puff.hurts, gun.stats, crits)
+    let has = s.gunner(k)
+    let is_plasma = s.gunner_mixes(k, PLASMA)
     for n in 0..many {
         let aim = gun.aim + (n.to_f64() - (many - 1).to_f64() / 2.0) * puff.wide * 1.7
         let from = muzzle(k, aim)
-        if s.gunner(k) >= 3 { s.burn_shells(ship, from, aim, puff.reach, puff.wide) }
+        if knows(has, MINI) { s.burn_shells(ship, from, aim, puff.reach, puff.wide) }
         for i in 0..s.bosses.len() {
-            if ![-1.0f64, -0.5, 0.0, 0.5, 1.0].any({ part => s.far_to_boss(i, ship, from, aim + part * puff.wide, puff.reach, 0.0) <= puff.reach }) { continue }
-            s.wound(i, hurts)
+            let near = puff.reach + 1.0
+            for part in [-1.0f64, -0.5, 0.0, 0.5, 1.0] { near = std.num.min(near, s.far_to_boss(i, ship, from, aim + part * puff.wide, puff.reach, 0.0)) }
+            if near > puff.reach { continue }
+            if is_plasma && s.bosses[i].woe.shock > 0 {
+                s.bosses[i].woe.shock = 0
+                s.wound(i, part_of(hurts, EXPLODES_PART))
+            }
+            s.wound(i, hotter(hurts, has, near / puff.reach))
             s.bosses[i].woe.kindle(puff.hot, puff.most, 100, s.score.hand)
         }
         for i in 0..s.swarm.len() {
@@ -544,7 +622,11 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
             // Its side counts too, not only its middle.
             if far >= puff.reach + edge || ahead < far * puff.wide.cos() - edge { continue }
             s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar, s.score.hand)
-            s.hurt(i, hurts)
+            s.hurt(i, hotter(hurts, has, far / puff.reach))
+            if is_plasma && s.swarm[i].woe.shock > 0 {
+                s.swarm[i].woe.shock = 0
+                s.explode(s.swarm[i].x, s.swarm[i].y, hurts)
+            }
         }
     }
     if !gun.flame.is_full { return }
@@ -554,6 +636,9 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
         s.hurt(i, part_of(hurts, FURNACE_PART))
     }
 }
+
+/// With white heat, a flame does up to twice as much, the nearer someone is: `far` is from 0 to 1.
+priv fn hotter(hurts: u64, has: u64, far: f64) -> u64 { if knows(has, LOW_RIGHT) { part_of(hurts, 100 + ((1.0 - std.num.clamp(far, 0.0, 1.0)) * 100.0).to_u64()) } else { hurts } }
 
 /// How far a place is from the hull, about.
 priv fn far_from_hull(at: Spot) -> f64 {
@@ -587,7 +672,7 @@ priv fn read_stats(bytes: [u8], mut at: u64) -> Stats {
 /// Whether nothing of it is out of hand, for a run that was saved.
 priv fn is_sane(x: Stats) -> bool { ![x.damage, x.rate, x.chance, x.crit, x.shots, x.pierce, x.area].any({ n => n > STEPS }) }
 pub fn Gun.fits(g: Gun) -> bool {
-    if !is_sound(g.aim) || !is_sane(g.stats) || g.heat > HOT || g.load > RAIL_CHARGE * OVERCHARGE / 100 || g.over > OVERCHARGE || g.strikes > CLAPS || g.far != 100 || g.streak > ZEROED_MOST || g.frenzy > FRENZY_MOST || g.again > STEPS || g.gap > STEPS || g.back > 2000 || g.mark > NOBODY { return false }
+    if !is_sound(g.aim) || !is_sane(g.stats) || g.heat > HOT || g.load > RAIL_CHARGE * OVERCHARGE / 100 || g.over > OVERCHARGE || g.strikes > RAIL_ROUND || g.far != 100 || g.broad != 100 || g.streak > ZEROED_MOST || g.frenzy > FRENZY_MOST || g.again > STEPS || g.gap > STEPS || g.back > 2000 || g.mark > NOBODY { return false }
     for path in [g.gatling, g.rail, g.lightning, g.flame] { if path.lent > 0 || path.one > STEPS || path.two > STEPS || path.three > STEPS { return false } }
     true
 }

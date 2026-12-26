@@ -22,6 +22,7 @@ export const SIGNS = {
   dash: "M21 5l-9 7 9 7M14 5l-9 7 9 7M8 9l-6 3 6 3",
   step: "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M3 9v6M21 9v6",
   jump: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7.5a4.5 4.5 0 1 1-4.5 4.5M12 10.6a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8",
+  whip: "M20 12a8 8 0 1 0-3 6.2M20 5v7h-7",
   leave: "M6 6l12 12M18 6 6 18",
 };
 /** What the button says, in one word. */

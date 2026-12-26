@@ -87,7 +87,10 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
         s.shells[i].y += s.shells[i].vy * MOMENT
         let one = s.shells[i]
         // It flies on through where the ship just slipped away.
-        if s.is_slipping() { continue }
+        if s.is_slipping() {
+            if is_in_hull(to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)) { s.dodge() }
+            continue
+        }
         // Where the ship is at the end of this moment, as the shell is there already.
         let at = to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)
         if s.fit.up > 0 && is_in_shield(at) {

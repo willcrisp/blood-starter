@@ -57,7 +57,7 @@ export async function join(code, { name, pass, key = "", lag = 0 }) {
 }
 
 class Room {
-  /** Everyone here, also you: `{ id, name, color, here, role, level, talents, maps, isReady }`. `role` counts as `ROLES` in web/stoker.js, and `talents` is how deep they are in each branch. `here` is false while someone's connection is gone or their page is hidden. */
+  /** Everyone here, also you: `{ id, name, color, here, role, level, talents, maps, isReady }`. `role` counts as `ROLES` in web/stoker.js, and `talents` is what they have of each branch, with a bit for each talent, and then of the mixed ones, as in web/talents.js. `here` is false while someone's connection is gone or their page is hidden. */
   people = [];
   /** Your id in `people`. */
   you = 0;
@@ -112,7 +112,7 @@ class Room {
 
   /** All four depths at once, `[3, 0, 5, 0]`. */
   pickTalents(role, talents) {
-    blood.live_talents(this.#room, role, ...[0, 1, 2, 3].map((branch) => talents[branch] ?? 0));
+    blood.live_talents(this.#room, role, ...[0, 1, 2, 3, 4].map((branch) => talents[branch] ?? 0));
     this.#work();
   }
 

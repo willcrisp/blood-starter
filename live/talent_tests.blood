@@ -1,12 +1,22 @@
 /// What the talents of the gunner and of the engineer change, each next to the same without it.
 namespace live
 
-/// The one from `alone` or `at_gun`, with a role and so many tiers of one of its branches.
-priv fn skilled(s: Space, role: Role, branch: u64, depth: u64) -> Space {
+/// All the talents on one side of a branch.
+const ALL_LEFT: u64 = 91
+const ALL_RIGHT: u64 = 173
+
+/// The one from `alone` or `at_gun`, with a role and these talents of one of its branches.
+priv fn skilled(s: Space, role: Role, branch: u64, picks: u64) -> Space {
     let all: [u64; 4] = [0, 0, 0, 0]
-    all[branch] = depth
+    all[branch] = picks
     let it = s.clone()
-    it.enlist(Mate { id: 1, role, talents: Talents { one: all[0], two: all[1], three: all[2], four: all[3] } })
+    it.enlist(Mate { id: 1, role, talents: Talents { one: all[0], two: all[1], three: all[2], four: all[3], mixed: 0 } })
+    it
+}
+/// The same with a mixed talent, and nothing else.
+priv fn mixing(s: Space, role: Role, n: u64) -> Space {
+    let it = s.clone()
+    it.enlist(Mate { id: 1, role, talents: Talents { one: 0, two: 0, three: 0, four: 0, mixed: 1 << n } })
     it
 }
 /// How much the ones in front of the gun have lost.
@@ -19,11 +29,11 @@ priv fn lost(s: Space, of: u64) -> u64 {
 test "talents only help at the make of their branch, and whoever plays that role" {
     let s = at_gun(.Gatling, NO_GUN_PATH)
     assert s.tuned(0).stats == s.guns[0].stats && s.tuned(0).far == 100
-    let knows = skilled(s, .Gunner, 0, 5)
-    assert knows.gunner(0) == 5 && knows.gunner(1) == 0 && knows.tuned(0).stats.damage == 1 && knows.tuned(0).gatling.three == 1 && knows.tuned(0).path().steps() == 0
+    let knows = skilled(s, .Gunner, 0, ALL_LEFT)
+    assert knows.gunner(0) == ALL_LEFT && knows.gunner(1) == 0 && knows.tuned(0).stats.damage == 1 && knows.tuned(0).gatling.three == 1 && knows.tuned(0).path().steps() == 0
     knows.guns[0].mount(.Rail)
     assert knows.gunner(0) == 0
-    assert skilled(s, .Engineer, 0, 5).gunner(0) == 0
+    assert skilled(s, .Engineer, 0, ALL_LEFT).gunner(0) == 0
 }
 
 test "each make gets better with its branch" {
@@ -32,12 +42,12 @@ test "each make gets better with its branch" {
         let s = at_gun(make, NO_GUN_PATH)
         crowd(mut s, [Spot { x: 12.0, y: 0.0 }, Spot { x: 16.0, y: 1.0 }, Spot { x: 20.0, y: -1.0 }, Spot { x: 24.0, y: 1.0 }, Spot { x: 28.0, y: 0.0 }], MANY)
         let before: u64 = 0
-        for depth in [0u64, 2, 5] {
+        for depth in [0u64, ROOT + LEFT, ALL_LEFT] {
             let it = skilled(s, .Gunner, i, depth)
             holds(mut it, SHOOTS, 200)
             let now = lost(it, MANY)
             // The last tiers of the flames help others, and not against one that doesn't die.
-            assert now > before || make == .Flame && depth == 5 && now == before
+            assert now > before || make == .Flame && depth == ALL_LEFT && now == before
             before = now
             assert it.guns[0].path() == NO_GUN_PATH && it.guns[0].stats == NO_STATS && it.guns[0].far == 100
         }
@@ -47,8 +57,8 @@ test "each make gets better with its branch" {
 test "a Gatling shoots further, faster, and gets faster with each kill" {
     let plain = at_gun(.Gatling, NO_GUN_PATH)
     let far: Vec<Spot> = [Spot { x: 98.0, y: 0.0 }]
-    let long = skilled(plain, .Gunner, 0, 2)
-    let fast = skilled(plain, .Gunner, 0, 4)
+    let long = skilled(plain, .Gunner, 0, ROOT + LEFT)
+    let fast = skilled(plain, .Gunner, 0, ALL_LEFT - CAP_LEFT)
     crowd(mut plain, far, MANY)
     crowd(mut long, far, MANY)
     holds(mut plain, SHOOTS, 60)
@@ -56,14 +66,14 @@ test "a Gatling shoots further, faster, and gets faster with each kill" {
     holds(mut fast, SHOOTS, 60)
     assert lost(plain, MANY) == 0 && lost(long, MANY) > 0
     assert fast.shots * 100 > plain.shots * 125
-    let kills = skilled(at_gun(.Gatling, NO_GUN_PATH), .Gunner, 0, 5)
+    let kills = skilled(at_gun(.Gatling, NO_GUN_PATH), .Gunner, 0, ALL_LEFT)
     crowd(mut kills, [Spot { x: 8.0, y: 0.0 }], 10)
     holds(mut kills, SHOOTS, 12)
     assert kills.swarm.len() == 0 && kills.guns[0].frenzy > 0
 }
 
 test "a rail gun holds twice as much, and three kills make the next shot ready" {
-    let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, 5)
+    let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, ALL_LEFT)
     says(mut s, SHOOTS)
     for _i in 0..150u64 { step(mut s) }
     assert s.guns[0].load == RAIL_CHARGE * 2
@@ -83,24 +93,24 @@ test "a rail gun holds twice as much, and three kills make the next shot ready" 
 }
 
 test "the tenth strike of lightning goes to all that are near, also behind the ship" {
-    for depth in [4u64, 5] {
+    for depth in [ALL_LEFT - CAP_LEFT, ALL_LEFT] {
         let s = skilled(at_gun(.Lightning, NO_GUN_PATH), .Gunner, 2, depth)
         // The first is before the gun, and the other on the other side of the ship.
         crowd(mut s, [Spot { x: 12.0, y: 0.0 }, Spot { x: -50.0, y: 0.0 }], MANY)
         holds(mut s, SHOOTS, 130)
-        assert (left_of(s, 1) < MANY) == (depth == 5)
+        assert (left_of(s, 1) < MANY) == knows(depth, CAP_LEFT)
     }
 }
 
 test "shells burn up in the flames" {
-    for depth in [2u64, 3] {
+    for depth in [ROOT + LEFT, ROOT + LEFT + MINI] {
         let s = skilled(at_gun(.Flame, NO_GUN_PATH), .Gunner, 3, depth)
         let ship = s.find(SHIP)
         let at = to_space(ship, PIVOTS[0].x, PIVOTS[0].y - 25.0)
         s.throw(at.x, at.y, ship.vx, ship.vy, 200, false, 50, false)
         says(mut s, SHOOTS)
         for _i in 0..20u64 { step(mut s) }
-        assert s.shells.any({ one => !one.is_ours }) == (depth < 3)
+        assert s.shells.any({ one => !one.is_ours }) == !knows(depth, MINI)
     }
 }
 
@@ -110,41 +120,41 @@ test "a crate always offers what the gunner is best at" (random: u64) {
     let make = rand.next() % 4
     let one = resting(1, 20.0, 10.0)
     s.bodies.push(one)
-    let knows = skilled(s, .Gunner, make, 1 + rand.next() % 5)
+    let knows = skilled(s, .Gunner, make, [ROOT, ROOT + RIGHT, ALL_LEFT, ALL_RIGHT, 255][rand.next() % 5])
     let cards = knows.gun_cards(rand.next() % 50)
     assert cards.len() == 3 && cards.contains(make * 100 + MOUNT_CARD)
 }
 
 /// An engineer at the cannon.
-priv fn engineer(depth: u64) -> Space { skilled(at_cannon(), .Engineer, BIG_GUN, depth) }
+priv fn engineer(picks: u64) -> Space { skilled(at_cannon(), .Engineer, BIG_GUN, picks) }
 
 test "the cannon turns and loads faster, its right moment is longer, and after a perfect reload it shoots two shells" {
     let plain = engineer(0)
-    let good = engineer(5)
+    let good = engineer(ALL_LEFT)
     assert good.cannon_turns() > plain.cannon_turns() * 1.4
-    for depth in [0u64, 5] {
+    for depth in [0u64, ALL_LEFT] {
         let s = engineer(depth)
         says(mut s, SHOOTS)
         while s.cannon.shots > 0 { step(mut s) }
-        assert s.cannon.long == (if depth == 5 { CANNON_LOAD * 100 / 130 } else { CANNON_LOAD }) && s.cannon.window == (if depth == 5 { RIGHT * 2 } else { RIGHT })
+        assert s.cannon.long == (if depth > 0 { CANNON_LOAD * 100 / 130 } else { CANNON_LOAD }) && s.cannon.window == (if depth > 0 { RIGHT_MOMENT * 2 } else { RIGHT_MOMENT })
         s.cannon.fill(true)
         s.shells = []
         step(mut s)
-        assert s.shells.len() == (if depth == 5 { 2 } else { 1 })
+        assert s.shells.len() == (if depth > 0 { 2 } else { 1 })
     }
 }
 
 test "shells of an engineer burst into small ones" {
-    for depth in [2u64, 3] {
+    for depth in [ROOT + LEFT, ROOT + LEFT + MINI] {
         let s = engineer(depth)
         s.go_off(s.find(SHIP), Shell { id: 0, x: 500.0, y: 0.0, vx: 0.0, vy: 0.0, left: 0, is_ours: true, hurts: 1600, is_big: true, gun: 3, burst: BURST }, .None, 1)
-        assert s.shells.len() == (if depth == 3 { CLUSTER } else { 0 })
+        assert s.shells.len() == (if knows(depth, MINI) { CLUSTER } else { 0 })
     }
 }
 
 test "an engineer repairs faster, takes less, makes shields, and brings the hull back once" {
     let plain = alone(REPAIR)
-    let good = skilled(plain, .Engineer, MENDER, 2)
+    let good = skilled(plain, .Engineer, MENDER, ROOT + LEFT)
     plain.hull = 500
     good.hull = 500
     quiet(mut plain, 40)
@@ -152,11 +162,11 @@ test "an engineer repairs faster, takes less, makes shields, and brings the hull
     assert plain.hull == 540 && good.hull == 560
     good.harm(100)
     assert good.hull == 485
-    let welds = skilled(alone(REPAIR), .Engineer, MENDER, 4)
+    let welds = skilled(alone(REPAIR), .Engineer, MENDER, ALL_LEFT - CAP_LEFT)
     quiet(mut welds, 500)
     assert welds.fit.up == 2
     // Not at the station
-    let last = skilled(alone(Spot { x: 30.0, y: 11.0 }), .Engineer, MENDER, 5)
+    let last = skilled(alone(Spot { x: 30.0, y: 11.0 }), .Engineer, MENDER, ALL_RIGHT)
     says(mut last, REST)
     last.hull = 240
     quiet(mut last, 1)
@@ -167,21 +177,201 @@ test "an engineer repairs faster, takes less, makes shields, and brings the hull
 }
 
 test "what talents change is sent, and a run with it can be saved" {
-    let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, 5)
+    let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, ALL_LEFT)
     s.guns[0].over = 180
     s.guns[0].is_ready = true
     s.guns[0].strikes = 7
     s.guns[0].load = RAIL_CHARGE + 900
-    s.cannon.window = RIGHT * 2
+    s.cannon.window = RIGHT_MOMENT * 2
     s.weld = 3000
+    s.cannon.giant = 3
+    s.enlist(Mate { id: 1, role: .Gunner, talents: Talents { one: 255, two: ALL_LEFT, three: 0, four: 9, mixed: 5 } })
     let out = std.bytes.Bytes.new()
     push_space(mut out, s)
     let .Some(it) = read_space(out.view_of(), 0) else { assert false; return }
-    assert it.guns[0].over == 180 && it.guns[0].is_ready && it.guns[0].strikes == 7 && it.guns[0].load == s.guns[0].load && it.cannon.window == RIGHT * 2 && it.weld == 3000 && it.gunner(0) == 5
+    assert it.guns[0].over == 180 && it.guns[0].is_ready && it.guns[0].strikes == 7 && it.guns[0].load == s.guns[0].load && it.cannon.window == RIGHT_MOMENT * 2 && it.weld == 3000 && it.cannon.giant == 3 && it.mates == s.mates && it.gunner(0) == ALL_LEFT
     let r = Room.new()
     let _ = r.join("Ann", "a")
     r.start()
+    s.enlist(Mate { id: 1, role: .Gunner, talents: Talents { one: 0, two: ALL_LEFT, three: 0, four: 0, mixed: 0 } })
     r.space = s
     let text = r.save(20_000)
     assert load_room(text, 5000) is .Some(_)
+}
+
+/// How hot a gun is after it has shot for so long.
+priv fn heat_after(s: Space, moments: u64) -> u64 {
+    let it = s.clone()
+    holds(mut it, SHOOTS, moments)
+    it.guns[0].heat
+}
+
+test "a big drum gets hot later, and a grinder never, as long as it stays on one" {
+    let plain = at_gun(.Gatling, NO_GUN_PATH)
+    crowd(mut plain, [Spot { x: 10.0, y: 0.0 }], MANY)
+    let drum = skilled(plain, .Gunner, 0, ROOT + RIGHT)
+    let grinder = skilled(plain, .Gunner, 0, CAP_RIGHT)
+    assert heat_after(drum, 140) * 100 < heat_after(plain, 140) * 80 && heat_after(grinder, 150) < heat_after(plain, 150) / 2 && heat_after(grinder, 150) == heat_after(grinder, 100)
+    // Nobody is there any more.
+    let alone = grinder.clone()
+    holds(mut alone, SHOOTS, 60)
+    let before = alone.guns[0].heat
+    alone.swarm = []
+    quiet(mut alone, 40)
+    assert alone.guns[0].heat > before
+    // And each hit in a row does more.
+    let same = skilled(plain, .Gunner, 0, LOW_RIGHT)
+    let other = skilled(plain, .Gunner, 0, CAP_LEFT)
+    holds(mut same, SHOOTS, 100)
+    holds(mut other, SHOOTS, 100)
+    assert lost(same, MANY) * 100 > lost(other, MANY) * 125
+}
+
+test "a rail gun cracks what it hits, throws splinters, and takes a part of a boss" {
+    let plain = at_gun(.Rail, NO_GUN_PATH)
+    crowd(mut plain, [Spot { x: 12.0, y: 0.0 }, Spot { x: 14.0, y: 5.5 }], MANY)
+    for has in [0u64, RIGHT, LOW_LEFT] {
+        let s = skilled(plain, .Gunner, 1, has)
+        holds(mut s, SHOOTS, 60)
+        assert left_of(s, 0) < MANY && (s.swarm[0].woe.weakness() > 100) == (has == RIGHT) && (left_of(s, 1) < MANY) == (has == LOW_LEFT)
+    }
+    let taken: Vec<u64> = []
+    for has in [MINI, MINI + CAP_RIGHT] {
+        let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, has)
+        let ship = s.find(SHIP)
+        s.swarm = []
+        // So that its warm spot is right ahead of the gun
+        let at = to_space(ship, PIVOTS[0].x, PIVOTS[0].y - 60.0)
+        s.bring(.Sentinel, true, at, 1_000_000, 0)
+        let k = s.bosses.len() - 1
+        s.bosses[k].x += build_of(.Sentinel).heat.x * -1.5
+        s.guns[0].load = RAIL_CHARGE * 2
+        s.guns[0].over = OVERCHARGE
+        s.pierce(ship, 0, 100)
+        taken.push(1_000_000 - s.bosses[k].hull)
+    }
+    assert taken[0] > 0 && taken[1] > taken[0] + 25_000
+}
+
+test "lightning strikes the first one harder, hits those next to it, and holds on to one" {
+    let plain = at_gun(.Lightning, NO_GUN_PATH)
+    crowd(mut plain, [Spot { x: 12.0, y: 0.0 }], MANY)
+    let hard = skilled(plain, .Gunner, 2, RIGHT)
+    let leash = skilled(plain, .Gunner, 2, CAP_RIGHT)
+    let short = plain.clone()
+    holds(mut short, SHOOTS, 25)
+    holds(mut hard, SHOOTS, 25)
+    assert lost(hard, MANY) * 100 > lost(short, MANY) * 135
+    holds(mut plain, SHOOTS, 200)
+    holds(mut leash, SHOOTS, 200)
+    assert lost(leash, MANY) * 100 > lost(plain, MANY) * 150 && leash.guns[0].streak > 10
+    // Somebody else comes nearer, and it stays with the first.
+    let mark = leash.guns[0].mark
+    crowd(mut leash, [Spot { x: 20.0, y: 0.0 }, Spot { x: 8.0, y: 0.0 }], MANY)
+    leash.guns[0].mark = mark_of(leash.swarm[0])
+    holds(mut leash, SHOOTS, 15)
+    assert leash.guns[0].mark == mark_of(leash.swarm[0])
+}
+
+test "flames get wider, hotter from near by, and a dragon breathes twice as far" {
+    let plain = at_gun(.Flame, NO_GUN_PATH)
+    let puff = flame_of(plain.tuned(0), 100)
+    assert flame_of(skilled(plain, .Gunner, 3, RIGHT).tuned(0), 100).wide > puff.wide * 1.45
+    let far = skilled(plain, .Gunner, 3, CAP_RIGHT)
+    says(mut far, SHOOTS)
+    for _i in 0..30u64 { step(mut far) }
+    let before = flame_of(far.tuned(0), 100).reach
+    for _i in 0..35u64 { step(mut far) }
+    assert flame_of(far.tuned(0), 100).reach > before * 1.9
+    says(mut far, WORKS)
+    step(mut far)
+    assert flame_of(far.tuned(0), 100).reach == before
+    assert hotter(100, LOW_RIGHT, 0.0) == 200 && hotter(100, LOW_RIGHT, 1.0) == 100 && hotter(100, 0, 0.0) == 100
+}
+
+test "mixed talents: a Gatling shoots rails, a rail gun passes on lightning, and those who burn explode" {
+    let gatling = at_gun(.Gatling, NO_GUN_PATH)
+    let rounds = mixing(gatling, .Gunner, RAIL_ROUNDS)
+    crowd(mut gatling, [Spot { x: 10.0, y: 0.0 }], MANY)
+    crowd(mut rounds, [Spot { x: 10.0, y: 0.0 }], MANY)
+    holds(mut gatling, SHOOTS, 100)
+    holds(mut rounds, SHOOTS, 100)
+    assert lost(rounds, MANY) > lost(gatling, MANY) + 1400 && rounds.guns[0].strikes < RAIL_ROUND
+    let rail = at_gun(.Rail, NO_GUN_PATH)
+    crowd(mut rail, [Spot { x: 12.0, y: 0.0 }, Spot { x: 14.0, y: 15.0 }], MANY)
+    for has in [false, true] {
+        let s = if has { mixing(rail, .Gunner, CONDUCTOR) } else { rail.clone() }
+        holds(mut s, SHOOTS, 60)
+        assert left_of(s, 0) < MANY && (left_of(s, 1) < MANY) == has
+    }
+    let bolt = at_gun(.Lightning, NO_GUN_PATH)
+    crowd(mut bolt, [Spot { x: 12.0, y: 0.0 }], MANY)
+    let left: Vec<u64> = []
+    for has in [false, true] {
+        let s = if has { mixing(bolt, .Gunner, PLASMA) } else { bolt.clone() }
+        s.swarm[0].woe.kindle(1, 1, 100, 1)
+        holds(mut s, SHOOTS, 25)
+        assert (s.swarm[0].woe.burn == 0) == has
+        left.push(left_of(s, 0))
+    }
+    assert left[1] < left[0]
+}
+
+test "shells of the cannon fly further, go off wider, and each fifth is a giant" {
+    assert engineer(RIGHT).cannon_flies() > engineer(0).cannon_flies() * 5 / 4 && engineer(LOW_RIGHT).cannon_burst() == engineer(0).cannon_burst() * 1.5
+    let s = engineer(CAP_RIGHT)
+    let sizes: Vec<u64> = []
+    says(mut s, SHOOTS)
+    for _i in 0..10u64 {
+        s.cannon.shots = 2
+        s.cannon.load = 0
+        s.shells = []
+        step(mut s)
+        sizes.push(s.shells[0].hurts)
+    }
+    let giants: u64 = 0
+    for one in sizes { if one >= 4500 { giants += 1 } }
+    assert giants == 2
+}
+
+test "each shell that hits mends the hull with scrap shells, and only then" {
+    for is_hit in [true, false] {
+        let s = mixing(at_cannon(), .Engineer, SCRAP_SHELLS)
+        s.hull = 600
+        s.swarm = []
+        if is_hit { s.spawn(.Brood, 505.0, 0.0, 0.0, 0.0, .Fly, 0) }
+        s.go_off(s.find(SHIP), Shell { id: 0, x: 500.0, y: 0.0, vx: 0.0, vy: 0.0, left: 0, is_ours: true, hurts: 1600, is_big: true, gun: 3, burst: BURST, by: 1 }, .None, 1)
+        assert s.hull == (if is_hit { 600 + SCRAPS_BACK } else { 600 })
+    }
+}
+
+test "foam boots put out fires, spare plates mend twice as much, and a bulwark strikes back" {
+    let at = Spot { x: 30.0, y: 11.0 }
+    for has in [0u64, RIGHT] {
+        let s = skilled(alone(at), .Engineer, MENDER, has)
+        says(mut s, REST)
+        s.fires = [Fire { x: at.x + 1.5, y: at.y, size: 100 }]
+        quiet(mut s, 40)
+        assert (s.fires.len() == 0) == (has > 0)
+    }
+    let spare = skilled(alone(REPAIR), .Engineer, MENDER, LOW_RIGHT)
+    spare.hull = 200
+    quiet(mut spare, 20)
+    assert spare.hull == 240
+    spare.hull = 700
+    quiet(mut spare, 20)
+    assert spare.hull == 720
+    for has in [0u64, CAP_LEFT] {
+        let s = skilled(alone(at), .Engineer, MENDER, has)
+        s.swarm = []
+        s.spawn(.Tick, 0.0, 30.0, 0.0, 0.0, .Fly, 0)
+        s.fit.up = 1
+        assert s.is_shielded() && (s.swarm[0].hull == 0) == (has > 0) && s.fit.up == 0
+    }
+    // One for each bar in the shields
+    let welds = mixing(alone(at), .Engineer, SELF_WELDING)
+    says(mut welds, REST)
+    welds.hull = 600
+    quiet(mut welds, 20)
+    assert welds.hull == 602
 }
