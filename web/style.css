@@ -239,13 +239,13 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .times strong { display: inline-block; font-weight: 400; transform-origin: 100% 50%; }
 .times em { position: absolute; top: 0; right: 100%; margin-right: 8px; color: var(--hottest); font-style: normal; opacity: 0; }
 .times.up strong { animation: raised 1s cubic-bezier(.2, .8, .3, 1); }
-.times.up em { animation: extra 2.6s; }
+.times.up em { animation: extra 3s; }
 .times.risk strong { animation: risk .22s infinite linear; }
 .times.won strong { animation: raised 1.3s infinite; }
 .times.lost strong { opacity: 0; }
 .times i { position: absolute; inset: 0; font-style: normal; }
 @keyframes raised { from { transform: scale(2.1); filter: brightness(2.4); text-shadow: 0 0 22px var(--hot); } }
-@keyframes extra { from { opacity: 0; transform: translateX(-16px); } 12%, 70% { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(22px); } }
+@keyframes extra { from, 18% { opacity: 0; transform: translateX(-16px); } 30%, 75% { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(22px); } }
 @keyframes risk { 25% { transform: translate(-1px, 1px) rotate(-2deg); } 75% { transform: translate(1px, -1px) rotate(2deg); } }
 .head b { font: 400 26px/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
 .head b.late { color: var(--blast); }
