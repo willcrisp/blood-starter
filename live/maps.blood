@@ -19,7 +19,7 @@ pub fn twist_of(map: u64) -> Twist {
         // Raider country: skiffs, and shieldbacks in front of them
         3 => Twist { tough: 145, many: 110, bosses: 180, hurts: 135, calm: CALM }
         // The narrows: little room between the storm and whoever is after us
-        4 => Twist { tough: 200, many: 125, bosses: 260, hurts: 165, calm: 960.0 }
+        4 => Twist { tough: 200, many: 125, bosses: 260, hurts: 165, calm: 2880.0 }
         // Feeding time: all of the Hungry at once
         5 => Twist { tough: 225, many: 135, bosses: 300, hurts: 170, calm: CALM }
         _ => Twist { tough: 100, many: 100, bosses: 100, hurts: 100, calm: CALM }

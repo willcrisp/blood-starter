@@ -27,7 +27,7 @@ test "a power-up comes now and then, near enough to fly to, out of the storm, an
     let s = Space.new(random % 65_536)
     // Anywhere in the calm, as fast as one likes
     let way = pick(s.seed, 1, 628).to_f64() / 100.0
-    let far = pick(s.seed, 2, 1440).to_f64()
+    let far = pick(s.seed, 2, CALM.to_u64()).to_f64()
     for b in mut s.bodies {
         if b.id != SHIP { continue }
         b.x = way.cos() * far
@@ -41,7 +41,7 @@ test "a power-up comes now and then, near enough to fly to, out of the storm, an
     let one = s.boosts[0]
     assert s.depth_in_storm(one.x, one.y) < 0.0 - BOOST_INSIDE + 1.0
     let away = far_from(ship, Spot { x: one.x, y: one.y })
-    assert away < 400.0 && (far > 1000.0 || away > 60.0)
+    assert away < 400.0 && (far > CALM - 440.0 || away > 60.0)
     // It stays there, and nobody waits for it forever.
     for b in mut s.bodies {
         b.x = 0.0

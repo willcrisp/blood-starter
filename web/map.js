@@ -8,11 +8,11 @@ import { isStill } from "./paint.js";
 import { VIOLET } from "./storm.js";
 
 /** How far the map goes from the middle, in units of space, and how much further than that the storm is painted. */
-const FAR = 1596;
+const FAR = 4788;
 /** `RADAR` in live/radar.blood. */
-const RADAR = 400;
+const RADAR = 1000;
 /** How far from the truth a warmth seems to be at most, in units of space, and how much of that is left for each unit until the radar has it. */
-const VAGUE = 130, CLEARING = 0.35;
+const VAGUE = 390, CLEARING = 0.35;
 /** So many milliseconds the radar takes to go round, and the ring around something new to fade. */
 const ROUND = 7000, NEWS = 2600;
 /** When the storm begins to close in, in seconds: `END` in live/storm.blood. */
@@ -108,7 +108,7 @@ export function map(view, { onPage, drawPanel, say }) {
   /** Something warm, and nobody knows what. The nearer we are, the better one knows where. */
   function drawHidden(mark, ship, [x, y], one, now) {
     const far = Math.hypot(mark.x - ship.x, mark.y - ship.y), off = Math.min(VAGUE, Math.max(0, far - RADAR) * CLEARING), way = diceOf(mark.x + mark.y * 3)() * 7, blur = off / VAGUE;
-    const [hx, hy] = [x + (mark.x + Math.cos(way) * off) * one, y + (mark.y + Math.sin(way) * off) * one], reach = (26 + blur * 18) * Math.min(1, Math.max(0.6, one * 3.4));
+    const [hx, hy] = [x + (mark.x + Math.cos(way) * off) * one, y + (mark.y + Math.sin(way) * off) * one], reach = (26 + blur * 18) * Math.min(1, Math.max(0.6, one * 10.2));
     for (let k = 0; k < 3; k++) {
       const turn = now / (5200 + k * 1700) + mark.x + k * 2.1, px = hx + Math.cos(turn) * reach * 0.3, py = hy + Math.sin(turn * 1.3) * reach * 0.3, light = c.createRadialGradient(px, py, 0, px, py, reach);
       ["rgb(255 130 70 / 0.26)", "rgb(217 74 36 / 0.16)", "rgb(217 74 36 / 0)"].forEach((color, i) => light.addColorStop([0, 0.3, 1][i], color));

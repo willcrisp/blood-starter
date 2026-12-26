@@ -4,7 +4,7 @@ import { isStill } from "./paint.js";
 import { DEEP, WIDE } from "./ship.js";
 
 /** What `pick` says for each, how many columns and rows of the map a push can name, how many parts each of those has, and how far from the middle of space that goes: `STEP_LEFT`, `STEP_RIGHT`, `JUMP`, `MOST`, `FINER` and `JUMP_FAR` in Blood. */
-const STEP_LEFT = 126, STEP_RIGHT = 127, JUMP = 130, MOST = 30, FINER = 5, FAR = 1500;
+const STEP_LEFT = 126, STEP_RIGHT = 127, JUMP = 130, MOST = 30, FINER = 5, FAR = 4500;
 /** And `JUMP_INSIDE`: how near to the storm it can end. */
 const INSIDE = 90;
 /** From which tier on the ship slips through what flies at it, the jets burn, and the wormhole and its undertow are there, as in Blood. */

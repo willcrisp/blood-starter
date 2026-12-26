@@ -75,6 +75,8 @@ The numbers come from scripted crews of three that played whole runs, as fast as
 
 - The side guns, in `live/guns.blood`. With both of them a Gatling from the start, a crew whose hands shake won 12 of 16 runs, and 11 of 16 with lightning. Before the Gatling got faster rounds, a higher rate and 8 seconds until it is too hot, and all guns turned faster, that was 3 of 16 and 7 of 15. The careful crew won 23 of 32 runs with this, and 17 before. The other two makes haven't been measured.
 
+The calm got three times as wide after that. The same crew, which flies faster between places since then, won 9 of 16 runs, and 8 of 16 in the old size.
+
 A crew of one or two is not measured well: the script leaves one of the two guns empty, and never got further than minute 15.
 
 ## What a run is worth
@@ -98,4 +100,4 @@ Runs on the leaderboard from before there was a multiplier are counted again whe
 
 ## Measures
 
-A moment is 50 ms, `MINUTE` is 1200 of them. Someone on foot is 1.8 units wide. The deck counts from the ship's upper left corner, 76 long and 22 deep, with the bow to the right. Space counts from the middle of the storm. `to_deck` and `to_space` go between them.
+A moment is 50 ms, `MINUTE` is 1200 of them. Someone on foot is 1.8 units wide. The deck counts from the ship's upper left corner, 76 long and 22 deep, with the bow to the right. Space counts from the middle of the storm. That begins 4320 units away (`CALM`), 2880 in the narrows: 29 seconds of burning from the middle, from rest, with new engines. When that changes, places, `RADAR`, `MARK_STEP`, `JUMP_FAR`, `OUT_THERE` and the map in `web/map.js` have to go along. `to_deck` and `to_space` go between them.
