@@ -72,9 +72,11 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
         if s.fit.up > 0 && is_in_shield(at) {
             s.shells[i].left = 0
             let _ = s.is_shielded()
+            s.mirror(one)
         } else if is_in_hull(at) {
             s.shells[i].left = 0
             let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
+            s.mirror(one)
             s.land(behind_hull(at), v, one.hurts, if one.is_big { SKIFF_FIERY } else if one.is_fiery { FIERIER } else { FIERY })
         }
     }

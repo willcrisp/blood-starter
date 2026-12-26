@@ -237,6 +237,10 @@ priv fn busy(seed: u64) -> Space {
     s.load(3)
     for i in 0..UPGRADES { s.fit.steps[i] = pick(seed, i, most_steps(i) + 1) % 7 }
     s.fit.steps[SHIELD] = 1
+    s.relic = seed / 5 % (RELICS + 1)
+    s.leave_relic(90.0, -300.0)
+    s.leave_relic(-700.0, 20.0)
+    s.relics[1].is_shut = true
     s.bring(.Maw, false, Spot { x: 500.0, y: 20.0 }, 5000, 2)
     s.bring(.Raider, true, Spot { x: 200.0, y: 20.0 }, 70_000, 2)
     for k in 0..GUNNERS.len() { s.guns[k].make = make_of(seed / 7 % 4) }

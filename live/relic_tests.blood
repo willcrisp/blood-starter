@@ -1,0 +1,154 @@
+/// Relics: how the ship gets one, and what each does.
+namespace live
+
+/// A run with someone at the helm, and a relic on board.
+priv fn bearing(what: u64) -> Space {
+    let s = alone(SEAT)
+    s.relic = what
+    says(mut s, REST)
+    s
+}
+priv fn steers(mut s: Space, x: u8, y: u8, moments: u64) {
+    says(mut s, Push { x, y, grab: false, work: true, pick: 0 })
+    quiet(mut s, moments)
+}
+/// A small one at a place counted from our corner, which goes along with us.
+priv fn put_along(mut s: Space, breed: Breed, x: f64, y: f64) {
+    let ship = s.find(SHIP)
+    let at = to_space(ship, x, y)
+    s.spawn(breed, at.x, at.y, ship.vx, ship.vy, .Fly, 0)
+}
+
+test "guards leave a different relic each, until there is one of all of them" (random: u64) {
+    let s = bearing(1 + random % RELICS)
+    s.seed = random % 65_536
+    for i in 0..8u64 {
+        s.time = i * 37
+        s.leave_relic(1000.0, i.to_f64() * 50.0)
+    }
+    assert s.relics.len() == RELICS - 1
+    for what in 1..=RELICS {
+        let n: u64 = 0
+        for one in s.relics { if one.what == what { n += 1 } }
+        assert n == (if s.relic == what { 0 } else { 1 })
+    }
+}
+
+test "the ship takes the one that it flies through, leaves its own there, and only gets that back after it was away" {
+    let s = bearing(0)
+    s.relics.push(Relic { what: SAW, x: 200.0, y: 0.0, is_shut: false })
+    quiet(mut s, 5)
+    assert s.relic == 0
+    s.relics[0].x = 10.0
+    quiet(mut s, 1)
+    assert s.relic == SAW && s.relics.len() == 0
+    s.relics.push(Relic { what: MIRROR, x: 10.0, y: 0.0, is_shut: false })
+    quiet(mut s, 50)
+    assert s.relic == MIRROR && s.relics.len() == 1 && s.relics[0].what == SAW && s.relics[0].is_shut
+    // Away, and back again
+    for b in mut s.bodies { if b.id == SHIP { b.x = 300.0 } }
+    quiet(mut s, 2)
+    assert s.relic == MIRROR && !s.relics[0].is_shut
+    for b in mut s.bodies { if b.id == SHIP { b.x = 0.0 } }
+    quiet(mut s, 2)
+    assert s.relic == SAW && s.relics[0].what == MIRROR
+}
+
+test "burning trail: engines leave flames that stay, burn whoever flies through them, and go out" {
+    let s = bearing(TRAIL)
+    quiet(mut s, 20)
+    assert s.trails.len() == 0
+    steers(mut s, 15, 0, 60)
+    assert s.trails.len() == 19
+    let one = s.trails[18]
+    s.swarm = []
+    s.spawn(.Brood, one.x, one.y, 0.0, 0.0, .Fly, 0)
+    let hull = s.swarm[0].hull
+    for _i in 0..30u64 { step(mut s) }
+    assert s.swarm.any({ who => who.breed == .Brood && who.woe.burn > 0 && who.hull < hull })
+    steers(mut s, 15, 15, EMBER_LASTS + 1)
+    assert s.trails.len() == 0
+    // The same without it
+    let other = bearing(0)
+    steers(mut other, 15, 0, 60)
+    assert other.trails.len() == 0
+}
+
+test "living foam: one more shell for the shields, and foam on a fire charges them" {
+    let slow = bearing(LIVING_FOAM)
+    quiet(mut slow, 40)
+    assert slow.most_shields() == 1 && slow.fit.up == 0 && slow.fit.charge == 40 * CHARGES
+    let s = bearing(LIVING_FOAM)
+    for b in mut s.bodies {
+        if b.id == 1 {
+            b.x = 34.0
+            b.y = 4.0
+        }
+        if b.id == CAN {
+            b.x = 34.0
+            b.y = 5.0
+        }
+    }
+    assert s.kindle(37.0, 4.0, FULL)
+    says(mut s, Push { x: 15, y: 15, grab: true, work: false, pick: 1 })
+    quiet(mut s, 60)
+    assert s.fires.len() == 0 && s.fit.up == 1
+    // It goes when that goes.
+    s.relics.push(Relic { what: SAW, x: 0.0, y: 0.0, is_shut: false })
+    quiet(mut s, 1)
+    assert s.fit.up == 0 && s.relic == SAW
+}
+
+test "mirror plates: what hits us flies back at who shot it" {
+    for what in [0u64, MIRROR] {
+        let s = bearing(what)
+        s.bring(.Raider, false, Spot { x: 0.0, y: -90.0 }, 9000, 0)
+        s.bosses[0].is_awake = true
+        let ship = s.find(SHIP)
+        s.throw_at(ship, Spot { x: 0.0, y: -60.0 }, Spot { x: 0.0, y: 0.0 }, 28.0, 14)
+        quiet(mut s, 100)
+        assert s.hull < HULL && (s.bosses[0].hull < 9000) == (what == MIRROR)
+    }
+}
+
+test "saw ring: whoever is near is cut while the ship spins, and only then" {
+    let s = bearing(SAW)
+    put_along(mut s, .Brood, 40.0, -22.0)
+    let hull = s.swarm[0].hull
+    for _i in 0..5u64 { step(mut s) }
+    assert s.swarm[0].hull == hull
+    steers(mut s, 30, 15, 40)
+    assert s.find(SHIP).spin > SAWS
+    put_along(mut s, .Brood, 40.0, -14.0)
+    put_along(mut s, .Brood, 40.0, -90.0)
+    let _ = s.swarm.len()
+    says(mut s, Push { x: 30, y: 15, grab: false, work: true, pick: 0 })
+    for _i in 0..5u64 { step(mut s) }
+    let far = s.swarm.filter({ who => who.breed == .Brood && who.hull == hull_at(.Brood, 1) }).len()
+    let cut = s.swarm.filter({ who => who.breed == .Brood && who.hull < hull_at(.Brood, 1) }).len()
+    assert far == 1 && cut == 1
+}
+
+test "scrap gun: what comes on board is shot at whoever is near, and waits when nobody is" {
+    let s = bearing(SCRAP_GUN)
+    s.leave_scrap(0.0, 0.0, 9)
+    quiet(mut s, 20)
+    assert s.flak == 9 && s.shells.len() == 0 && s.score.scrap == 9
+    put_along(mut s, .Brood, 40.0, -70.0)
+    let hull = s.swarm[0].hull
+    for _i in 0..50u64 { step(mut s) }
+    assert s.flak == 0 && s.swarm.any({ who => who.breed == .Brood && who.hull + FLAK * 4 <= hull })
+}
+
+test "storm glass: in the storm, guns do twice as much, and it takes half" {
+    let lost: Vec<u64> = []
+    for what in [0u64, STORM_GLASS] {
+        let s = bearing(what)
+        assert s.gun_strength() == 100
+        for b in mut s.bodies { if b.id == SHIP { b.x = CALM + 60.0 } }
+        assert s.gun_strength() == (if what == 0 { 100 } else { 200 })
+        quiet(mut s, 100)
+        lost.push(HULL - s.hull)
+    }
+    assert lost[0] == 100 && lost[1] == 50
+}

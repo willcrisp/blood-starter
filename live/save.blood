@@ -85,6 +85,7 @@ priv fn Space.fits(mut s: Space) -> bool {
         b.push = REST
     }
     if s.known > 255 || s.trail.len() > MOST_MARKS || s.trail.any({ one => !is_sound(one.x) || !is_sound(one.y) || one.x.abs() > MARK_FAR * MARK_STEP || one.y.abs() > MARK_FAR * MARK_STEP }) { return false }
+    if !s.fits_relics() { return false }
     s.sparks = []
     s.bodies.any({ b => b.id == SHIP })
 }

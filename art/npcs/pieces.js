@@ -227,6 +227,45 @@ function mine() {
   return [done('mine')];
 }
 
+// ---------------------------------------------------------------- relics: parts of the old fleet, still warm. All of them sit in the same clamp, and the one large shape in it says which one it is
+const relic = (n) => () => {
+  reseed(70 + n);
+  // The clamp: a ring of dark steel with four jaws, two in the red and two in the bone of the fleet
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * 2 * PI; block(world(cos(a) * 1.72, sin(a) * 1.72, -0.2, a), rect(0.36, 0.5), 0.3, i % 6 === 3 ? 'bare' : 'dark', 0.05); }
+  for (let i = 0; i < 4; i++) { const a = ((i + 0.5) / 4) * 2 * PI, f = world(cos(a) * 1.78, sin(a) * 1.78, 0.08, a); block(f, [[-0.62, -0.26], [0.2, -0.46], [0.46, -0.3], [0.46, 0.3], [0.2, 0.46], [-0.62, 0.26]], 0.3, i % 2 ? 'red' : 'bone', 0.05); block(shift(f, 0.08, 0, 0.3), rect(0.26, 0.3, 0.05), 0.07, 'gun', 0.02); }
+  tube([0, 0, -0.35], [0, 0, 0.02], [[0, 1.5], [1, 1.5]], 'pit', 28);
+  if (n === 1) { // Burning trail: a nozzle, with the fire still in it
+    tube([0, 0, 0], [0, 0, 1.0], [[0, 0.8], [0.35, 0.86], [1, 1.24]], 'gun', 28, 'pit');
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * PI; block(world(cos(a) * 1.16, sin(a) * 1.16, 0.98, a), rect(0.22, 0.34), 0.14, i % 2 ? 'bare' : 'dark', 0.03); }
+    for (const [r, z, key] of [[0.96, 1.01, 'ember'], [0.68, 1.04, 'hot'], [0.36, 1.07, 'hottest']]) tube([0, 0, z - 0.02], [0, 0, z], [[0, r], [1, r]], key, 28);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * 2 * PI; block(world(cos(a) * 0.72, sin(a) * 0.72, 1.06, a), rect(0.5, 0.06), 0.05, 'pit', 0.01); }
+  }
+  if (n === 2) { // Living foam: a flask in a cage, and it wells up out of it
+    tube([0, 0, 0], [0, 0, 0.5], [[0, 1.2], [1, 1.12]], 'bare', 24);
+    for (const [x, y, r] of [[0, 0, 0.72], [0.62, 0.3, 0.46], [-0.55, 0.42, 0.5], [-0.35, -0.6, 0.52], [0.45, -0.55, 0.42], [0.1, 0.78, 0.36], [0.95, -0.12, 0.28], [-0.95, -0.12, 0.3], [0.05, -0.98, 0.26]]) ball(30, 18, (d) => r * (1 + 0.07 * clouds(d[0] * 3 + x * 5, d[1] * 3 + y, d[2] * 3, 3)), 'foam', [x, y, 0.55 + r * 0.25]);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * PI + 0.3; tube([cos(a) * 1.35, sin(a) * 1.35, 0.7], [cos(a) * 1.02, sin(a) * 1.02, 1.05], [[0, 0.1], [1, 0.08]], 'red', 8); tube([-cos(a) * 1.35, -sin(a) * 1.35, 0.7], [-cos(a) * 1.02, -sin(a) * 1.02, 1.05], [[0, 0.1], [1, 0.08]], 'red', 8); }
+  }
+  if (n === 3) { // Mirror plates: polished, like an open fan
+    for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 6; i++) { const a = ((i + ring * 0.5) / 6) * 2 * PI, r = ring ? 0.46 : 0.88, tip = ring ? 0.3 : 0.18, u = [cos(a), sin(a), -tip], f = frame([cos(a) * r, sin(a) * r, 0.35 + ring * 0.32], u, [-sin(a), cos(a), 0]), l = ring ? 0.44 : 0.5; block(f, [[-l, -0.12], [l * 0.55, -0.46], [l, 0], [l * 0.55, 0.46], [-l, 0.12]], 0.07, 'mirror', 0.03); }
+    tube([0, 0, 0.6], [0, 0, 1.0], [[0, 0.3], [0.6, 0.26], [1, 0.16]], 'bone', 12, 'hot');
+  }
+  if (n === 4) { // Saw ring: a blade with long teeth
+    const teeth = 14; block(world(0, 0, 0.25), [...Array(teeth * 2).keys()].map((i) => { const a = ((i + (i % 2 ? 0.95 : 0)) / (teeth * 2)) * 2 * PI, r = i % 2 ? 1.62 : 1.18; return [cos(a) * r, sin(a) * r]; }), 0.16, 'mirror', 0.04);
+    tube([0, 0, 0.4], [0, 0, 0.52], [[0, 0.98], [1, 0.9]], 'dark', 24); for (let i = 0; i < 5; i++) { const a = (i / 5) * 2 * PI; block(world(cos(a) * 0.62, sin(a) * 0.62, 0.5, a + 0.5), rect(0.4, 0.24, 0.06), 0.05, 'ember', 0.01); }
+    tube([0, 0, 0.5], [0, 0, 0.82], [[0, 0.32], [1, 0.24]], 'red', 6, 'bare');
+  }
+  if (n === 5) { // Scrap gun: a bundle of short wide barrels that look up, with something in each
+    tube([0, 0, 0], [0, 0, 0.35], [[0, 1.25], [1, 1.2]], 'dark', 24);
+    for (let i = 0; i < 7; i++) { const a = (i / 6) * 2 * PI, r = i === 6 ? 0 : 0.8, at = [cos(a) * r, sin(a) * r]; tube([...at, 0.3], [...at, 1.1 + (i === 6 ? 0.15 : 0)], [[0, 0.3], [0.7, 0.3], [0.72, 0.38], [1, 0.36]], i % 2 ? 'bone' : 'bare', 14, 'pit'); tube([...at, 1.1], [...at, 1.13 + (i === 6 ? 0.15 : 0)], [[0, 0.24], [1, 0.24]], i === 6 ? 'hottest' : i % 2 ? 'hot' : 'pit', 12); }
+  }
+  if (n === 6) { // Storm glass: a bit of the storm in a lens. The only violet that there is outside of it
+    tube([0, 0, 0], [0, 0, 0.55], [[0, 1.25], [0.6, 1.25], [1, 1.12]], 'bone', 28);
+    ball(64, 40, (d) => 0.98, 'storm', [0, 0, 0.35]);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * 2 * PI + 0.5; horn([[cos(a) * 1.15, sin(a) * 1.15, 0.6], [cos(a) * 0.98, sin(a) * 0.98, 1.1], [cos(a) * 0.62, sin(a) * 0.62, 1.32]], (t) => 0.13 * (1 - 0.6 * t), 'bare', { n: 8, m: 14 }); }
+  }
+  return [done(`relic${n}`)];
+};
+
 // ---------------------------------------------------------------- salvage: a cargo pod of the old fleet that broke open, with one warm light still on
 function pod() {
   reseed(58);
@@ -332,6 +371,7 @@ export const pieces = {
   raider: { make: raider, units: 75 }, sentinel: { make: sentinel, units: 50 }, leviathan: { make: leviathan, units: 200, split: true }, tick: { make: tick(false), units: 7 }, 'tick-fed': { make: tick(true), units: 7 },
   maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, nest: { make: nest(false), units: 26 }, 'nest-torn': { make: nest(true), units: 26 }, skiff: { make: skiff, units: 15 }, shieldback: { make: shieldback, units: 14 }, clinger: { make: clinger, units: 15 }, brood: { make: brood, units: 30 },
   scrap1: { make: scrap(1), units: 3 }, scrap2: { make: scrap(2), units: 4 }, scrap3: { make: scrap(3), units: 5.5 }, pod: { make: pod, units: 18 },
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`relic${n}`, { make: relic(n), units: 9 }])),
 };
 /** The leviathan along a bent line, for pictures. */
 export function pose(parts, { n = 9, amp = 0.32, phase = 0 } = {}) {

@@ -27,6 +27,7 @@ pub fn push_space(mut out: std.bytes.Bytes, s: Space) {
     push_vote(mut out, s)
     push_n(mut out, s.waves)
     push_radar(mut out, s)
+    push_relics(mut out, s)
     push_score(mut out, s)
 }
 
@@ -57,6 +58,7 @@ pub fn read_space(bytes: [u8], at: u64) -> Option<Space> {
     read_vote(bytes, mut at, mut s)
     s.waves = read_n(bytes, mut at)
     read_radar(bytes, mut at, mut s)
+    read_relics(bytes, mut at, mut s)
     read_score(bytes, mut at, mut s)
     if at == bytes.len() { .Some(move s) } else { .None }
 }
@@ -77,6 +79,7 @@ pub fn put_space(mut out: std.bytes.Bytes, s: Space, f: Frame, passed: f64) {
     put_vote(mut out, s)
     put_n(mut out, s.waves)
     put_radar(mut out, s)
+    put_relics(mut out, s, f)
     put_score(mut out, s)
 }
 

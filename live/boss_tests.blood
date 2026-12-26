@@ -220,6 +220,8 @@ test "each place on the map has a guard that sleeps, chases whoever comes near, 
     s.wound(k, 1_000_000)
     let _ = endure(mut s, BURNS)
     assert s.made == made + 1 && s.over == 0 && !s.bosses.any({ b => b.place == k + 1 })
+    // And a relic, right where it was.
+    assert s.relics.len() == 1 && (s.relics[0].x - home.x).abs() < 20.0 && (s.relics[0].y - home.y).abs() < 20.0
 }
 
 test "a page knows all of the large ones as they are, in the middle of what they do" (random: u64) {

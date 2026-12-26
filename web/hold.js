@@ -1,4 +1,4 @@
-// The screen of a run: this file reads the keys, moves the camera, and puts everything together. What there is to see is in a file for each area: `ship.js`, `guns.js`, `swarm.js`, `scrap.js`, `bosses.js`, `storm.js`, `fire.js`,
+// The screen of a run: this file reads the keys, moves the camera, and puts everything together. What there is to see is in a file for each area: `ship.js`, `guns.js`, `swarm.js`, `scrap.js`, `relics.js`, `bosses.js`, `storm.js`, `fire.js`,
 // `crates.js`, `crew.js`, `damage.js`, `clock.js` and `map.js`. What moves and how is in `live/`. docs/survival.md says where something new goes.
 
 import { bench } from "./bench.js";
@@ -17,6 +17,7 @@ import { map as chart } from "./map.js";
 import { menu } from "./menu.js";
 import { brush, isStill, turn } from "./paint.js";
 import { isDashing, powers } from "./powers.js";
+import { relicMarks, relics } from "./relics.js";
 import { scrap, scrapMarks } from "./scrap.js";
 import { CANNON, DEEP, DROPS, GUNS, REACTORS, REPAIR, REPAIR_DESK, SEAT, SEAT_REACH, STAIRS, WHEEL, WIDE, isOnStairs, isOpen, roomAt, ship as hull } from "./ship.js";
 import { blast, boom, built, burst, cards as cardsOut, collapse, drop, dry, hit, hole as opens, keep, play, shot, held as stopped, take, tick, toss, wave } from "./sound.js";
@@ -73,7 +74,7 @@ export function hold(main, room, { leave }) {
   /** The nearest of them, as loud as it is for us. */
   const nearestOf = (all, far) => all.map((one) => from(one, far)).reduce((a, b) => (b[0] > a[0] ? b : a), [0, 0]);
   let me = null, mates = [];
-  const paint = brush(c), sounds = { play, from }, top = clock(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), chartRoom = chart(view, paint), workbench = bench(main);
+  const paint = brush(c), sounds = { play, from }, top = clock(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), treasure = relics(view, main, { drawRing, onfound: () => play(built, 1) }), chartRoom = chart(view, paint), workbench = bench(main);
 
   /** The cards from a crate. */
   const deal = cards(main, room, { onopen: () => play(cardsOut, 0.9), onchoose: () => play(built, 1), ontick: (left) => play(tick, 0.7, 0, left === 1) });
@@ -452,6 +453,7 @@ export function hold(main, room, { leave }) {
     top.update(space, isMending);
     foes.update(space);
     finds.update(space);
+    treasure.update(space, now);
     workbench.update(space, Boolean(me) && me === smith && job?.kind === "bench" && !space.over);
     mates = people.filter((one) => one !== me && !one.isUp);
     deal.update(space, people);
@@ -472,6 +474,7 @@ export function hold(main, room, { leave }) {
     for (const one of space.bosses) foes.drawBoss(one, now);
 
     aboard();
+    treasure.drawTrail(space, now);
     deck.drawHull(space.hull === 0 ? Math.max(0, 1 - space.over / 90) : 1);
     harm.drawMarks(now);
     const known = new Map(room.people.map((one) => [one.id, one])), inHands = new Set(people.flatMap(heldBy));
@@ -512,6 +515,7 @@ export function hold(main, room, { leave }) {
     for (const one of loose) if (isCrate(one) && !one.isFree) hands.drawCrate(one, now);
     hands.drawFlyingFoam();
     finds.draw(space, now);
+    treasure.draw(space, now);
     pests.draw(space, now);
     bend(space, now);
     GUNS.forEach((gun, i) => arms.drawGun(gun, space.guns[i], arms.barrels[i], gunners[i], gunners[i] === me, seconds, now));
@@ -523,7 +527,8 @@ export function hold(main, room, { leave }) {
     }
     for (const one of here) if (one.isUp || isOnStairs(one)) drawOne(one, one.isUp ? loft + (1 - loft) * (1 - 0.6 * Math.min(1, (STAIRS.halfway - one.x) / 3)) : 1);
     arms.drawCannon(space.cannon, { gunner: cannoneer, isMine: myGun === CANNON, wanted: cannonWay, roof }, seconds, now);
-    deck.drawShield(space.fit, now);
+    deck.drawShield(space, now);
+    treasure.drawAround(space, ship, now, seconds);
     might.draw(space, now, seconds);
     for (const shell of space.shells) arms.drawShell(shell);
     for (const spark of space.sparks) arms.drawSpark(spark, now);
@@ -535,7 +540,10 @@ export function hold(main, room, { leave }) {
     if (gapTo(space.storm, ship) < 0) drawGlare(c, view, space, ship, now, isStill());
     if (isHelm) drawDrift(ship, space.heading);
     if (!space.over) {
-      if (isHelm || myGun) foes.drawEdges(space, now);
+      if (isHelm || myGun) {
+        foes.drawEdges(space, now);
+        treasure.drawWords(space);
+      }
       else drawAlarms(space, now);
       if (isMapOpen) chartRoom.draw(ship, space, marksOf(space), now);
     }
@@ -547,7 +555,7 @@ export function hold(main, room, { leave }) {
   }
 
   /** Everything on the map but our ship and the storm. Whoever has more of it adds it here. */
-  const marksOf = (space) => [...scrapMarks(space), ...bossMarks(space)];
+  const marksOf = (space) => [...scrapMarks(space), ...bossMarks(space), ...relicMarks(space)];
 
   /** What there is to do where we are, for E and the button, and what to say about it. */
   function serve(me, { near, posts, people, loose, heldBy, space }) {
