@@ -14,7 +14,7 @@ export function clock(main) {
     return mark;
   });
   const left = el("i", {}), lost = el("em", {}), health = el("div", { class: "health", role: "meter", ariaLabel: "Hull", ariaValueMin: "0" }, lost, left);
-  main.append(el("section", { class: "top" }, time, el("div", { class: "line", ariaHidden: "true" }, done, ...marks), health));
+  main.append(el("section", { class: "top" }, el("div", { class: "head" }, time), el("div", { class: "line", ariaHidden: "true" }, done, ...marks), health));
   let was = null, shown = "";
   return {
     /** Call it for every frame. `isMending` is whether someone is at the repair station and there is something to do. */

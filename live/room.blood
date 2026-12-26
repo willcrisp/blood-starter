@@ -245,7 +245,8 @@ priv fn Room.sum_up(r: Room) -> Tally {
         let did = r.space.deed_of(one.id) ?? Deed { who: one.id, kills: 0, crates: 0, mended: 0, doused: 0 }
         lines.push(Line { name: one.name.clone(), color: one.color, kills: did.kills, crates: did.crates, mended: did.mended, doused: did.doused })
     }
-    Tally { is_won: r.space.hull > 0, seconds: (r.space.time - std.num.min(r.space.over, r.space.time)) / (1000 / MOMENT_MS.to_u64()), points: score.points(), kills: score.kills, bosses: score.bosses, scrap: score.scrap, place: 0, lines: move lines }
+    let is_won = r.space.hull > 0
+    Tally { is_won, seconds: (r.space.time - std.num.min(r.space.over, r.space.time)) / (1000 / MOMENT_MS.to_u64()), points: score.worth(is_won), plain: score.points(), times: score.times(), kills: score.kills, bosses: score.bosses, scrap: score.scrap, place: 0, lines: move lines }
 }
 
 /// Everyone goes back to the lobby.
