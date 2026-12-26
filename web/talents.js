@@ -13,21 +13,21 @@ const TRUSTS = 1500;
 const ROLES = [
   { name: "Pilot", branches: [
     { name: "Thrusters", picture: "url(ember-roof.webp) 50% 50% / 84% auto", tiers: [
-      ["Sidestep", "Q and E throw the ship to the side", "M3 12h13M11 7l5 5-5 5M20 5v14"],
-      ["Quick jets", "Ready again sooner", "M4 5l7 7-7 7M12 5l7 7-7 7"],
+      ["Sidestep", "At the wheel, Space throws the ship aside", "M3 12h13M11 7l5 5-5 5M20 5v14"],
+      ["Quick jets", "Ready after 5 seconds, not 8", "M4 5l7 7-7 7M12 5l7 7-7 7"],
       ["Slip", "Nothing hits the ship during a sidestep", "M4 4l3.5 3.5M20 4l-3.5 3.5M4 20l3.5-3.5M20 20l-3.5-3.5M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M9.5 12h5M12.5 10l2 2-2 2"],
       ["Twice", "Two sidesteps in a row", "M3 8h15M14 4l4.5 4L14 12M6 16h15M17 12l4.5 4-4.5 4"],
-      ["Backblast", "The jets burn and throw back all on their side", "M3 4v16M7 9c5-5 9 1 14-3M7 12.5h14M7 16c5 5 9-1 14 3"],
+      ["Backblast", "The jets burn and throw back what is close by", "M3 4v16M7 9c5-5 9 1 14-3M7 12.5h14M7 16c5 5 9-1 14 3"],
     ] },
     { name: "Wormhole", picture: "radial-gradient(closest-side, #050506 34%, #bfe9ff 38%, #7fc0ff70 48%, #7fc0ff18 72%, #0000) 50% 50% / 96px 96px", tiers: [
       ["Scrap pull", "Scrap comes from half as far again", "M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4zM5 8h4M15 8h4"],
       ["Storm legs", "The storm does half the damage", "M4 7h11a3 3 0 1 0-3-3M3 12h15.5a3 3 0 1 1-3 3M5 17h6a2.5 2.5 0 1 1-2.5 2.5"],
-      ["Wormhole", "Pick a point on the map, and the ship jumps there", "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 4c6 0 9 4 9 8M12 20c-6 0-9-4-9-8M21 12c0 5-4 9-8 9.5M3 12c0-5 4-9 8-9.5"],
-      ["Short night", "Ready again sooner", "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 8v4l3 2"],
+      ["Wormhole", "Click on the map, and the ship jumps there", "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 4c6 0 9 4 9 8M12 20c-6 0-9-4-9-8M21 12c0 5-4 9-8 9.5M3 12c0-5 4-9 8-9.5"],
+      ["Short night", "Ready after 55 seconds, not 90", "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 8v4l3 2"],
       ["Undertow", "Small enemies nearby are dragged along and torn up", "M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5M2 2l5.5 5.5M7.5 3.5v4h-4M22 2l-5.5 5.5M16.5 3.5v4h4M2 22l5.5-5.5M7.5 20.5v-4h-4M22 22l-5.5-5.5M16.5 20.5v-4h4"],
     ] },
     { name: "Engines", picture: "url(ember-ship.webp) 4% 50% / 250% auto", tiers: [
-      ["Hot engines", "More thrust", "M20 6h-7l-3 6 3 6h7zM10 9l-7 3 7 3"],
+      ["Hot engines", "+25% thrust", "M20 6h-7l-3 6 3 6h7zM10 9l-7 3 7 3"],
       ["Nimble", "The ship turns faster", "M5 19V12a6 6 0 0 1 6-6h8M15 2l4 4-4 4"],
       ["Afterburner", "There from the start of each run", "M21 5l-9 7 9 7M14 5l-9 7 9 7M8 9l-6 3 6 3"],
       ["Hard brakes", "Brakes and side jets are twice as strong", "M8.5 3h7L21 8.5v7L15.5 21h-7L3 15.5v-7zM8 12h8"],

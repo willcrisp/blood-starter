@@ -58,6 +58,23 @@ After a run, `tally.points` is what everyone got as XP. Who came late gets the p
 - Only the server counts XP and levels. A page can ask for talents, and gets no more than its level allows.
 - Two tabs of the same browser are the same stoker, who gets XP once.
 
+## What a pilot learns
+
+It counts while they are at the helm. The numbers are at the top of `live/helm.blood`, and a first guess.
+
+| Tier | Thrusters | Wormhole | Engines |
+|---|---|---|---|
+| 1 | **Sidestep**: Space throws the ship 49 units to one side in 0.7 seconds, and it flies on as before. Ready again after 8 seconds | **Scrap pull**: scrap comes from half as far again | **Hot engines**: a quarter more thrust, also for the brakes |
+| 2 | **Quick jets**: ready after 5 seconds | **Storm legs**: the storm takes half as much | **Nimble**: turns faster |
+| 3 | **Slip**: nothing hits the ship during a sidestep | **Wormhole**: M, and a click on the map. It opens for 1.2 seconds, and the ship comes out there, as fast as before. Ready again after 90 seconds | **Afterburner** from the start. With the one from the engine room too, it is ready twice as soon |
+| 4 | **Twice**: two sidesteps in a row | **Short night**: ready after 55 seconds | **Hard brakes**: brakes and side jets twice as strong |
+| 5 | **Backblast**: the jets burn what is next to the ship and throw it back, first on one side, then on the other | **Undertow**: small ones within 130 units are dragged along and torn up | **Ram**: from 40 units a second on, the bow crushes small ones and mines |
+
+- The sidestep goes to where the mouse is, or to the side of A or D while one is held. On a phone, it is a button, and the stick says the side.
+- The wormhole never ends in the storm. It leaves behind everyone who is after us, but what holds on to the hull comes along, and bosses follow. It is also a way out of the leviathan's ring.
+- On a phone, a finger on the map points, and the jump begins when it goes up.
+- The jets and the wormhole are asked for with `Push.pick`, and the point on the map goes in `x` and `y` of the same push, in steps of 19 units.
+
 ## The gunner's and the engineer's talents
 
 `live/talents.blood` has all their numbers, and `web/talents.js` the words. Nobody has balanced them yet.

@@ -80,6 +80,10 @@ Each family has a color of its own, and a shape that can be told from the others
 | A post that burns | Its ring is gone, and a flame in ember blinks there. Whoever is at a post and sees the ship from far away gets that flame for one fire in each room. The end of the ship's bar glows and blinks as long as anything burns |
 | Foam | White and soft. It lies on the floor for a while. A thin white line around an extinguisher shows how much is left, red when that is little. Free places in the rack have a drop in them, brighter for whoever carries one |
 | Repair | White-hot sparks at the station in the engine room, and outside at the oldest mark on the hull, which goes sooner. The end of the bar is white meanwhile |
+| A sidestep | The jets on one side flare in ember, and then those across as it stops. At the wheel, one sees the ship slide over the screen. When nothing can hit it meanwhile, it leaves faint pictures of itself behind |
+| The wormhole | Pale, as it is a thing to look through, and never violet. A torn ring opens around the ship, with stars in it that fall to the middle, then the screen lights up, and the ring closes at the other end. On the map, a small pale ring says where it would go |
+| The bow that rams | A thin arc of white heat in front of it |
+| What a pilot can do | Small round signs at the bottom, only for whoever steers, with the key below and a ring around them that fills up until it is ready |
 | The storm | See below |
 
 **The storm** is beautiful and far too large, and the ship is in the calm in its middle. It is the only violet light in the game, so that nobody takes it for a weak spot. `web/storm.js` draws it.
@@ -133,6 +137,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
 | `lift` | The ship flew through a power-up |
+| `jet` | The ship is thrown aside: two dull pushes, one to go and one to stop |
 | `built`, `held` | An upgrade was chosen, and the shields stopped a shell |
 | `cards`, `tick`, `toss`, `wave` | Three cards come out of a crate, a vote or one of the last seconds, someone throws a crate, and the shields break with a shockwave |
 | `hum`, `engine`, `fire`, `spray`, `gatling`, `charge`, `flame`, `roar`, `thrust`, `weld` | As long as they last: the ship, the engine room, which swells and falls and is only heard from nearby, a fire, an extinguisher, a Gatling with the long roar of a CIWS, a rail gun that charges and rises until it is full, a flamethrower, the storm once it is near, the engines as they burn, and someone who repairs |

@@ -340,7 +340,7 @@ priv fn fly(mut all: Vec<Body>, fit: Fit, seconds: f64) {
     let push = REST
     let at_helm = worker_at(all, SEAT)
     let busy = at_posts(all)
-    if at_helm is .Some(i) { push = all[i].push }
+    if at_helm is .Some(i) { push = if is_jump(all[i].push) { REST } else { all[i].push } }
     // Both keys at once count in full: it turns as fast under power as without.
     let to = Spot { x: (push.x.to_f64() - 15.0) / 15.0, y: (push.y.to_f64() - 15.0) / 15.0 }
     // How much the ship's own speed and turn change, as seen on board.
