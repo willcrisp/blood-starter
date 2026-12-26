@@ -5,6 +5,8 @@ time here.
 
 **Before you make a picture, a model, a mission or any words for the screen, read `docs/world.md` and `docs/look.md`.** For pictures and models, also `art/README.md`. Baku's own guide is `skills/baku/SKILL.md`.
 
+Before you touch roles, talents, XP, maps or the lobby, read `docs/progress.md`.
+
 Read `README.md` first, then `docs/survival.md`, which says who owns which file and how to add a field, then `docs/architecture.md`, and `docs/movement.md` before you touch anything that moves.
 
 - `live/` has no sockets, clock or files. Keep it that way: it is what lets the tests play out whole rooms with slow connections, different for
