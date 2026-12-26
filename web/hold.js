@@ -643,6 +643,8 @@ export function hold(main, room, { leave }) {
     skills.drawLight(now);
     if (!space.over) {
       if (isHelm) {
+        // Below the arrows at the edge
+        if (!isMapOpen) chartRoom.drawSmall(ship, space, marksOf(space), now);
         drums.drawEdges(space, now);
         if (!isMapOpen) skills.drawSigns(space, DASH_LOAD, thumb.isTouch);
       }
