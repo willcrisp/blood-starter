@@ -52,6 +52,8 @@ pub struct Space {
     /// The relic that our ship has, or 0, those that lie in space, the flames that its engines left, and the scrap that waits to be shot (`relics.blood`).
     pub relic: u64 = 0
     pub relics: Vec<Relic> = []
+    /// For how many more moments the saw ring runs. It only counts down on board.
+    pub saw_left: u64 = SAW_LASTS
     pub trails: Vec<Ember> = []
     pub flak: u64 = 0
     /// The sidestep and the wormhole of whoever steers.
