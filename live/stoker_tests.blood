@@ -11,7 +11,7 @@ priv fn veteran(role: Role, levels: u64, maps: u64) -> Stoker {
     s
 }
 
-test "each level takes more than the one before, and a run that someone won alone gives three" {
+test "each level takes more than the one before, and three runs that are won reach a capstone" {
     let it = Career { xp: 0, talents: NO_TALENTS }
     assert it.level() == 0 && it.next() == 0.0 && it.needs() == LEVEL_POINTS
     for i in 1..=MOST_LEVEL {
@@ -27,7 +27,36 @@ test "each level takes more than the one before, and a run that someone won alon
     score.kills = 279
     score.extra = 13
     it.xp = score.worth(true)
-    assert it.xp == 6417 && it.level() == 3
+    assert score.worth(true) == 6417
+    it.xp = xp_of(6417, true)
+    assert it.level() == 3
+    it.xp = 3 * xp_of(6417, true)
+    assert it.level() == 5
+    // And the first crew of three
+    let levels: Vec<u64> = []
+    for i in 1..=3u64 {
+        it.xp = i * xp_of(58_482, true)
+        levels.push(it.level())
+    }
+    assert levels == [3, 4, 5]
+    // A lost run gives its points, and no more.
+    it.xp = xp_of(570, false)
+    assert it.xp == 570 && it.level() == 0
+}
+
+test "whoever had levels before they took more keeps them" {
+    let before = [(0u64, 0u64), (999, 0), (1000, 1), (6417, 3), (15_000, 5), (58_482, 8), (900_000, 8)]
+    for one in before {
+        let (xp, level) = one
+        let s = read_stoker("{\"role\":\"Gunner\",\"maps\":2,\"careers\":[{\"xp\":0},{\"xp\":$xp,\"talents\":{\"one\":${if level == 8 { ALL_LEFT } else { 0 }},\"mixed\":0}}]}") ?? Stoker.new()
+        let it = s.career(.Gunner)
+        assert it.level() == level && it.xp >= xp && it.talents.spent() == (if level == 8 { 5 } else { 0 }) && s.career(.Pilot).xp == 0
+        // Only once
+        assert read_stoker(s.text()) == .Some(s)
+    }
+    let new = veteran(.Gunner, 0, 1)
+    new.careers[1].xp = 6417
+    assert (read_stoker(new.text()) ?? Stoker.new()).career(.Gunner).level() == 1
 }
 
 test "a point is one talent, and nobody has more than their level" {
@@ -37,7 +66,7 @@ test "a point is one talent, and nobody has more than their level" {
     assert !s.pick(.Pilot, Talents { one: 1, two: ROOT + LEFT + MINI, three: 0, four: 0, mixed: 0 }) && !s.pick(.Gunner, Talents { one: 1, two: 0, three: 0, four: 0, mixed: 0 }) && !s.pick(.Pilot, Talents { one: 0, two: 0, three: 0, four: 1, mixed: 0 })
     // All of them come back for free.
     assert s.pick(.Pilot, NO_TALENTS) && s.career(.Pilot).talents.spent() == 0
-    s.earn(.Pilot, 100 * LEVEL_POINTS, 1, false)
+    s.earn(.Pilot, xp_for(MOST_LEVEL), 1, false)
     assert s.career(.Pilot).level() == MOST_LEVEL && s.career(.Gunner).level() == 0 && s.maps == 1
     assert !s.pick(.Pilot, Talents { one: 256, two: 0, three: 0, four: 0, mixed: 0 }) && s.pick(.Pilot, Talents { one: ALL_LEFT, two: ROOT + LEFT + MINI, three: 0, four: 0, mixed: 0 })
     assert read_stoker(s.text()) == .Some(s)
@@ -135,11 +164,12 @@ test "everyone gets the points of a run, once, and a win opens the next map" {
         let points = r.space.score.points()
         r.back()
         let .Some(tally) = r.tally.clone() else { assert false }
+        let xp = xp_of(tally.points, is_won)
         assert points > 0 && r.earned.len() == 2
         let ann = r.earned[0].stoker.clone()
         let bob = r.earned[1].stoker.clone()
-        assert ann.career(.Pilot).xp == tally.points && ann.role == .Pilot && ann.maps == (if is_won { 3 } else { 1 }) && r.stoker_of(2) == .Some(ann.clone())
-        assert bob.career(.Gunner).xp > tally.points * 49 / 100 && bob.career(.Gunner).xp < tally.points * 51 / 100 && bob.maps == (if is_won { 3 } else { 1 })
+        assert ann.career(.Pilot).xp == xp && ann.role == .Pilot && ann.maps == (if is_won { 3 } else { 1 }) && r.stoker_of(2) == .Some(ann.clone())
+        assert bob.career(.Gunner).xp > xp * 49 / 100 && bob.career(.Gunner).xp < xp * 51 / 100 && bob.maps == (if is_won { 3 } else { 1 })
         assert r.people[0].maps == ann.maps && !r.people[0].is_ready
     }
 }

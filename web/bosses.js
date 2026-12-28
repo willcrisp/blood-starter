@@ -16,7 +16,7 @@ const nameOf = ({ kind, isTimed, rank }) => (kind === "nest" && isTimed ? "Nest"
 /** What to do about their big attacks, as one would shout it. It is below the name as long as it helps. */
 const SHOUTS = { raider: "Shoot the missiles!", sentinel: "Fly ahead of the beam!", nest: "Break the glowing sacs!", maw: "Burn away from it!", leviathan: "Break a glowing piece!" };
 /** The same while one gets ready for a pulse, which goes out so far (`PULSE_FLIES` times `PULSE_STEP` in live/bosses.blood). Nobody gets away from the leviathan. */
-const PULSE = { shout: "EMP! Get away from it!", held: "EMP! Mind the power!", reach: 180 };
+const PULSE = { shout: "EMP! Get away from it!", held: "EMP! Hold on!", reach: 180 };
 /** How they look from straight above, with the front to the right: so many pixels for a unit, the pixel that they turn around, and a place that glows, `[x, y, reach]`. They are as large as `build_of` in live/bosses.blood says, and `size` times that. */
 const FOES = {
   raider: { parts: { all: ["raider", 894.7, 392.8] }, scale: 23.667, heat: [-23.97, -10.78, 4.84] },
@@ -39,7 +39,7 @@ const PLACES = [["Camp", "raider", [0, 0, 9]], ["Station", "station", [0, 0, 11]
 const pictureOf = (part) => (part[3] ??= load(part[0] === "maw-asleep" ? "maw-asleep.webp" : `foe-${part[0]}.webp`));
 
 /** The numbers of the bosses, in the order of `put_bosses` in Blood: `x`, `y`, `angle` and `way` count from our deck, and `at` is where it is in space. `act` is 1 while it gets ready for its big attack and 2 while that goes on, `done` how much of
- * that is over, `way` where it goes, `reach` how far the beam gets or how wide the ring is, and `parts` what is left of each sac or piece. `pulse` is how far it is with getting ready to take our power, from 0 to 1, and `ring` how far that has gone out. */
+ * that is over, `way` where it goes, `reach` how far the beam gets or how wide the ring is, and `parts` what is left of each sac or piece. `pulse` is how far it is with getting ready to turn something of ours off, from 0 to 1, and `ring` how far that has gone out. */
 export const readBosses = (next) => Array.from({ length: next() }, () => ({
   id: next(), kind: KINDS[next()], isTimed: next() === 1, isAwake: next() === 1, rank: next(), x: next(), y: next(), vx: next(), vy: next(), angle: next(), hull: next(), at: { x: next(), y: next() },
   size: next(), act: next(), done: next(), way: next(), reach: next(), parts: [next(), next(), next(), next(), next()], pulse: next(), ring: next(), woe: readWoe(next),
