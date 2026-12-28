@@ -61,8 +61,10 @@ test "plain steps: more damage, faster, more crits, and more rounds, and nothing
                     other.guns[0].stats.raise(2)
                 }
             }
-            crowd(mut s, [Spot { x: 25.0, y: 0.0 }, Spot { x: 25.0, y: 5.0 }], MANY)
-            crowd(mut other, [Spot { x: 25.0, y: 0.0 }, Spot { x: 25.0, y: 5.0 }], MANY)
+            // The extra stream of a flamethrower fans out to the side, so put one on its way.
+            let spots: Vec<Spot> = if what == 4 && make == .Flame { [Spot { x: 20.0, y: 0.0 }, Spot { x: 14.14, y: -14.14 }] } else { [Spot { x: 25.0, y: 0.0 }, Spot { x: 25.0, y: 5.0 }] }
+            crowd(mut s, spots, MANY)
+            crowd(mut other, spots, MANY)
             holds(mut s, SHOOTS, 90)
             holds(mut other, SHOOTS, 90)
             let mine = MANY * 2 - left_of(s, 0) - left_of(s, 1)
@@ -130,17 +132,23 @@ test "the Gatling shoots at once and for long, and its rounds fly through nobody
     }
 }
 
-test "the rail gun: each it goes through adds damage, weak spots, more shots for a charge, and the lance comes back" {
-    let row: Vec<Spot> = [Spot { x: 20.0, y: 2.0 }, Spot { x: 30.0, y: 2.0 }, Spot { x: 40.0, y: 2.0 }, Spot { x: 200.0, y: 2.0 }]
+test "the rail gun: each it goes through adds damage, weak spots, more shots for a charge, far reach, and the sunburst burns" {
+    // The last one is far beyond the old reaches, and is still on the line. (The swarm forgets ones past `FORGETS`, so it stays near enough for a whole charge.)
+    let row: Vec<Spot> = [Spot { x: 20.0, y: 2.0 }, Spot { x: 30.0, y: 2.0 }, Spot { x: 40.0, y: 2.0 }, Spot { x: 380.0, y: 2.0 }]
     let once = at_gun(.Rail, NO_GUN_PATH)
     crowd(mut once, row, MANY)
     holds(mut once, SHOOTS, 60)
     let plain = MANY - left_of(once, 0)
-    assert plain > 0 && left_of(once, 2) == left_of(once, 0) && left_of(once, 3) == MANY
+    assert plain > 0 && left_of(once, 2) == left_of(once, 0) && left_of(once, 3) == left_of(once, 0)
+    // And it goes all the way to its reach, far past what the swarm comes from.
+    let beyond = at_gun(.Rail, NO_GUN_PATH)
+    crowd(mut beyond, [Spot { x: RAIL_REACH - 50.0, y: 0.0 }], MANY)
+    beyond.pierce(beyond.find(SHIP), 0, 100)
+    assert left_of(beyond, 0) < MANY
     let skewer = at_gun(.Rail, GunPath { one: 2, two: 0, three: 0 })
     crowd(mut skewer, row, MANY)
     holds(mut skewer, SHOOTS, 60)
-    assert MANY - left_of(skewer, 0) == plain && MANY - left_of(skewer, 1) == plain * 150 / 100 && MANY - left_of(skewer, 2) == plain * 2
+    assert MANY - left_of(skewer, 0) == plain && MANY - left_of(skewer, 1) == plain * 150 / 100 && MANY - left_of(skewer, 2) == plain * 2 && MANY - left_of(skewer, 3) == plain * 250 / 100
     let weak = at_gun(.Rail, GunPath { one: 0, two: 1, three: 0 })
     crowd(mut weak, [Spot { x: 20.0, y: 0.0 }, Spot { x: 30.0, y: 2.0 }], MANY)
     holds(mut weak, SHOOTS, 60)
@@ -149,12 +157,21 @@ test "the rail gun: each it goes through adds damage, weak spots, more shots for
     crowd(mut twice, row, MANY)
     holds(mut twice, SHOOTS, 66)
     assert MANY - left_of(twice, 0) >= plain * 2
-    let lance = at_gun(.Rail, GunPath { one: 0, two: 0, three: 0, is_full: true })
-    crowd(mut lance, row, MANY)
-    holds(mut lance, SHOOTS, 47)
-    let first = left_of(lance, 3)
-    holds(mut lance, WORKS, 12)
-    assert first < MANY && left_of(lance, 3) < first
+    // At full power, everything on the far line burns, and goes on burning.
+    let sunburst = at_gun(.Rail, GunPath { one: 0, two: 0, three: 0, is_full: true })
+    crowd(mut sunburst, row, MANY)
+    holds(mut sunburst, SHOOTS, 47)
+    assert left_of(sunburst, 3) < MANY && sunburst.swarm[3].woe.burn > 0 && sunburst.swarm[3].woe.fires == 1 && sunburst.swarm[3].woe.hot == part_of(SUNBURST_HOT, sunburst.gun_strength()) && sunburst.swarm[3].woe.tar == SUNBURST_TAR && sunburst.swarm[3].woe.by == 1
+    let was = left_of(sunburst, 3)
+    holds(mut sunburst, WORKS, 20)
+    assert left_of(sunburst, 3) < was
+    // Bosses that it goes through catch fire as well.
+    let boss = at_gun(.Rail, GunPath { one: 0, two: 0, three: 0, is_full: true })
+    let ship = boss.find(SHIP)
+    boss.bring(.Sentinel, true, to_space(ship, PIVOTS[0].x, PIVOTS[0].y - 60.0), MANY, 0)
+    boss.guns[0].over = 100
+    boss.pierce(ship, 0, 100)
+    assert boss.bosses[0].hull < MANY && boss.bosses[0].woe.burn > 0 && boss.bosses[0].woe.fires == 1
 }
 
 test "lightning: more jumps, shocked ones take more from every gun and can't move, and the tempest goes on from the dead" {
@@ -212,6 +229,42 @@ test "flames: more of them on one, they spread when someone dies, slow down, and
     crowd(mut furnace, [Spot { x: -40.0, y: 0.0 }], MANY)
     holds(mut furnace, SHOOTS, 40)
     assert left_of(furnace, 0) < MANY
+}
+
+test "flames: extra streams fan out left, then right, and never stack on one target" {
+    let left = at_gun(.Flame, NO_GUN_PATH)
+    left.guns[0].stats.shots = 1
+    crowd(mut left, [Spot { x: 20.0, y: 0.0 }, Spot { x: 14.14, y: -14.14 }, Spot { x: 14.14, y: 14.14 }], MANY)
+    left.guns[0].load = 0
+    holds(mut left, SHOOTS, 1)
+    // The first extra stream goes to the left only.
+    assert left_of(left, 0) < MANY && left_of(left, 1) < MANY && left_of(left, 2) == MANY
+    let both = at_gun(.Flame, NO_GUN_PATH)
+    both.guns[0].stats.shots = 2
+    crowd(mut both, [Spot { x: 20.0, y: 0.0 }, Spot { x: 14.14, y: -14.14 }, Spot { x: 14.14, y: 14.14 }], MANY)
+    both.guns[0].load = 0
+    holds(mut both, SHOOTS, 1)
+    assert left_of(both, 0) < MANY && left_of(both, 1) < MANY && left_of(both, 2) < MANY
+    // More streams go on at 45 degree steps to either side, up to the most there are.
+    let wide = at_gun(.Flame, NO_GUN_PATH)
+    wide.guns[0].stats.shots = 20
+    crowd(mut wide, [Spot { x: 20.0, y: 0.0 }, Spot { x: 14.14, y: -14.14 }, Spot { x: 14.14, y: 14.14 }, Spot { x: 0.0, y: -24.0 }, Spot { x: 0.0, y: 24.0 }], MANY)
+    wide.guns[0].load = 0
+    holds(mut wide, SHOOTS, 1)
+    for i in 0..PLUMES_MOST { assert left_of(wide, i) < MANY }
+    // Wide flames overlap, but one target still takes one stream's hits and one flame in a volley.
+    let one = at_gun(.Flame, NO_GUN_PATH)
+    let many = at_gun(.Flame, NO_GUN_PATH)
+    for _i in 0..28u64 { one.guns[0].stats.raise(6) }
+    for _i in 0..28u64 { many.guns[0].stats.raise(6) }
+    many.guns[0].stats.shots = 4
+    crowd(mut one, [Spot { x: 20.0, y: 0.0 }], MANY)
+    crowd(mut many, [Spot { x: 20.0, y: 0.0 }], MANY)
+    one.guns[0].load = 0
+    many.guns[0].load = 0
+    holds(mut one, SHOOTS, 1)
+    holds(mut many, SHOOTS, 1)
+    assert left_of(many, 0) == left_of(one, 0) && many.swarm[0].woe.fires == one.swarm[0].woe.fires && many.swarm[0].woe.fires == 1
 }
 
 /// Someone at the cannon, which points up.

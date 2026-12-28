@@ -60,7 +60,7 @@ const PATHS = [
 const CANNONS = [["Turntable", null, null, "turn"], ["Undertow", "Blasts pull enemies together", "Pulls from further away", "pull"], ["Cracked open", "Bosses that are hit take 25% more from every gun", null, "crack"], ["Cluster", "Bursts into three small blasts", "Three more small blasts", "cluster"], ["Deep magazine", "One more shot in each load", null, "deep"]];
 /** Seconds for a full turn of the cannon. */
 const TURNS = [12, 8, 6, 4];
-const FULLS = [["Shredder", "Never gets hot. Each crit makes it faster", "gatling"], ["Lance", "Crosses the whole screen and comes back", "rail"], ["Tempest", "Every shocked kill sets off another chain", "lightning"], ["Furnace", "Fire all around the ship", "flames"], ["Black hole", "The last shot of each load pulls everything in", "hole"]];
+const FULLS = [["Shredder", "Never gets hot. Each crit makes it faster", "gatling"], ["Sunburst", "Everything it goes through catches fire", "rail"], ["Tempest", "Every shocked kill sets off another chain", "lightning"], ["Furnace", "Fire all around the ship", "flames"], ["Black hole", "The last shot of each load pulls everything in", "hole"]];
 const MOUNTS = ["gatling", "rail", "lightning", "flames"];
 
 /** `rank` is 0 for a common one, 1 for a rare one and 2 for full power. `steps` is how far this path is, and `more` how far the card takes it. Those that aren't on a path have neither. */

@@ -37,6 +37,9 @@ const TURRET = { pictures: graded("cannon"), scale: 60 };
 export const HEARS = { gun: 60, charge: 30 };
 /** After so long, in milliseconds, one hears a Gatling that stops. */
 const ECHOES = 300;
+/** The flamethrower's extra streams fan out by 45 degrees, left then right in turn, until there are five: `PLUME_FAN` and `PLUMES_MOST` in live/guns.blood. */
+const PLUME_FAN = Math.PI / 4, PLUMES_MOST = 5;
+const plumeOffsets = (shots) => Array.from({ length: Math.min(1 + shots, PLUMES_MOST) }, (_, n) => (n === 0 ? 0 : (n % 2 ? -1 : 1) * Math.ceil(n / 2) * PLUME_FAN));
 
 /** Where one of their shells will hit our hull, `[x, y, seconds]`, or null if it flies past. */
 export function landingOf({ x, y, vx, vy, left }) {
@@ -134,7 +137,7 @@ export function armory(view, { halo, jag }, { play, from }) {
     // Nothing comes back from only a few rounds. Right after the trigger, the server can also be a moment behind us.
     if (shown.isRoaring && !isRoaring && now - shown.roarAt > ECHOES) play(echo, ...from(gun, HEARS.gun));
     Object.assign(shown, { heat, load, make, isRoaring, charge: full, isBurning: pulls && make === FLAMES });
-    drawFlame(gun, shown, reach - BARREL, flares * 2, seconds, now);
+    drawFlame(gun, shown, reach - BARREL, flares * 2, seconds, now, one.stats.shots);
     drawFurnace(shown, shown.isBurning && grade === 2, seconds, now);
     const back = isRoaring ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
     const [tx, ty] = [gun.x + Math.cos(shown.aim) * (BARREL - 0.4), gun.y + Math.sin(shown.aim) * (BARREL - 0.4)];
@@ -307,10 +310,13 @@ export function armory(view, { halo, jag }, { play, from }) {
     }
   }
 
-  /** The flames of a gun: puffs that fly as far as it reaches, whiter near the nozzle and redder far away. They are only for the eye, `scorch` in live/guns.blood goes by the cone. */
-  function drawFlame(gun, shown, reach, wide, seconds, now) {
-    const LONG = 480;
-    if (shown.isBurning) for (let n = seconds * 170; n > 0; n--) if (n >= 1 || Math.random() < n) shown.flames.push({ way: shown.aim + (Math.random() + Math.random() - 1) * wide * 0.5, far: reach * (0.75 + Math.random() * 0.25), at: now - Math.random() * seconds * 1000, turn: Math.random() * 6 });
+  /** The flames of a gun: puffs that fly as far as it reaches, whiter near the nozzle and redder far away, in a fan of streams as `scorch` in live/guns.blood makes them. They are only for the eye. */
+  function drawFlame(gun, shown, reach, wide, seconds, now, shots) {
+    const LONG = 480, offsets = plumeOffsets(shots);
+    if (shown.isBurning) for (let n = seconds * 170; n > 0; n--) if (n >= 1 || Math.random() < n) {
+      const way = shown.aim + offsets[Math.floor(Math.random() * offsets.length)] + (Math.random() + Math.random() - 1) * wide * 0.5;
+      shown.flames.push({ way, far: reach * (0.75 + Math.random() * 0.25), at: now - Math.random() * seconds * 1000, turn: Math.random() * 6 });
+    }
     shown.flames = shown.flames.filter(({ at }) => now - at < LONG);
     if (!shown.flames.length) return;
     c.save();
@@ -319,19 +325,24 @@ export function armory(view, { halo, jag }, { play, from }) {
       const part = (now - at) / LONG, long = BARREL + far * (1 - (1 - part) ** 1.4), size = 0.75 + far * (wide * 0.3 + 0.05) * part, x = gun.x + Math.cos(way) * long, y = gun.y + Math.sin(way) * long + Math.sin(turn + part * 5) * 0.3 * part;
       glow(part < 0.34 ? "white" : part < 0.5 ? "yellow" : "ember", x, y, size * 1.1, 0.42 * (1 - part ** 3));
     }
-    // Where it comes out, it is one jet.
+    // Where each comes out, one jet of its own.
     if (shown.isBurning) {
-      const long = reach * (0.3 + 0.06 * Math.random()), jet = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
-      ["#fff", "#ffe2b8", "#ff9a4a80", "#ff4a2600"].forEach((color, i) => jet.addColorStop(i / 3, color));
-      c.globalAlpha = 0.85;
       c.translate(gun.x, gun.y);
-      c.rotate(shown.aim);
-      c.fillStyle = jet;
-      c.beginPath();
-      c.moveTo(BARREL - 0.3, -0.35);
-      c.quadraticCurveTo(BARREL + long * 0.6, -long * wide * 0.35, BARREL + long, 0);
-      c.quadraticCurveTo(BARREL + long * 0.6, long * wide * 0.35, BARREL - 0.3, 0.35);
-      c.fill();
+      for (const offset of offsets) {
+        const long = reach * (0.3 + 0.06 * Math.random());
+        c.save();
+        c.rotate(shown.aim + offset);
+        const jet = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
+        ["#fff", "#ffe2b8", "#ff9a4a80", "#ff4a2600"].forEach((color, i) => jet.addColorStop(i / 3, color));
+        c.globalAlpha = 0.85;
+        c.fillStyle = jet;
+        c.beginPath();
+        c.moveTo(BARREL - 0.3, -0.35);
+        c.quadraticCurveTo(BARREL + long * 0.6, -long * wide * 0.35, BARREL + long, 0);
+        c.quadraticCurveTo(BARREL + long * 0.6, long * wide * 0.35, BARREL - 0.3, 0.35);
+        c.fill();
+        c.restore();
+      }
     }
     c.restore();
   }
