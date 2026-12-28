@@ -130,7 +130,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 - **From where it is.** Everything gets quieter with distance and comes from its side.
 - **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, and nothing from outside but what hits the hull, and the engines, which are heard through it.
 - **The engines are a rocket, dull from far away.** They get louder and clearer as they burn, nearer to the stern, and for whoever steers.
-- **Mixed for the middle** of the two sliders, one for sounds and one for music (`web/volume.js`), where they start. Whoever wants more or less has room both ways.
+- **Mixed for the middle** of the three sliders, for sounds, for all weapons and for music (`web/volume.js`), where they start. Whoever wants more or less has room both ways.
 - **Drops for picking.** A button outside of a run answers with one soft drop, and a talent with a note: lower the further down it is, and one after another for a whole way.
 - **Music builds up, and then leaves room.** `web/music.js` plays it. Before a run and while flying it is soft, with silence between two pieces. Each of the large ones has a track of its own, which begins before it comes and breaks loose as it does, and nobody else gets that one. The smaller ones at places share one. The leviathan comes out of five seconds of silence.
 

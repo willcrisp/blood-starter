@@ -1209,14 +1209,18 @@ const tests = {
   },
 
   async "the volume, with a finger and with keys, is remembered"() {
-    const { page } = await phone("volume"), slider = page.getByLabel("Sounds"), music = page.getByLabel("Music");
+    const { page } = await phone("volume"), slider = page.getByLabel("Sounds"), music = page.getByLabel("Music"), guns = page.getByRole("slider", { name: "Guns", includeHidden: true });
     assert.equal(await slider.isVisible(), false);
     await page.tap(".volume button");
     const { x, y, width, height } = await slider.boundingBox();
     await page.touchscreen.tap(x + width - 4, y + height / 2);
     assert.equal(await slider.inputValue(), "100");
     assert.ok((await sounds(page, "take")) > 0);
-    // The music has one of its own.
+    // The weapons and the music have their own.
+    const arms = await guns.boundingBox();
+    await page.touchscreen.tap(arms.x + arms.width - 4, arms.y + arms.height / 2);
+    assert.equal(await guns.inputValue(), "100");
+    assert.ok((await sounds(page, "shell")) > 0);
     assert.equal(await music.inputValue(), "50");
     const other = await music.boundingBox();
     await page.touchscreen.tap(other.x + 4, other.y + other.height / 2);
@@ -1235,6 +1239,7 @@ const tests = {
     await until("the page to be back", () => page.evaluate(() => window.room?.isStarted));
     assert.equal(await slider.inputValue(), "0");
     assert.equal(await music.inputValue(), "0");
+    assert.equal(await guns.inputValue(), "100");
   },
 
   async "each fight has its music, which begins before it, and the lobby has some too"() {
