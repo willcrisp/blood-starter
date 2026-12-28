@@ -16,7 +16,8 @@ priv fn says(mut s: Space, push: Push) { for b in mut s.bodies { if b.id < SHIP 
 /// Lets time go by without anyone who comes for us.
 priv fn quiet(mut s: Space, moments: u64) {
     for _i in 0..moments {
-        s.swarm = []
+        // Missiles belong to who shot them.
+        s.swarm.retain { one => one.breed == .Missile }
         step(mut s)
     }
 }

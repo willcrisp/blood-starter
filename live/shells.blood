@@ -1,13 +1,13 @@
 /// Everything that flies and hits: rounds of our Gatlings, shells of our cannon, and what the large ones throw at us.
 namespace live
 
-/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull, and an `is_fiery` one often starts a fire. One of theirs that `is_big`, as those of skiffs, always does. It is gone after `left` moments if it doesn't hit.
+/// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull, and now and then starts a fire. One of theirs that `is_big`, as those of skiffs, does so more often. It is gone after `left` moments if it doesn't hit.
 ///
 /// The rest is only for ours. `by` is who shot it, which pages don't hear. `gun` is 1 and 2 for the guns at the sides, 3 for the cannon, and 0 for others. `crits` is how many times over it is a crit, which is in `hurts` already. It bounces off whoever it hits `jumps` times (`Space.bounce`), and goes on
 /// through `pierce` of them, but never hits the `last` one again. What goes off does so as far as `burst`, and `is_last` is the shell that opens a black hole.
 @derive(Copy, std.Json)
 pub struct Shell {
-    pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool, pub is_fiery: bool = false
+    pub id: u64, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub left: u64, pub is_ours: bool, pub hurts: u64, pub is_big: bool
     pub gun: u64 = 0, pub crits: u64 = 0, pub jumps: u64 = 0, pub pierce: u64 = 0, pub last: u64 = NOBODY, pub burst: f64 = 0.0, pub is_last: bool = false
     /// Who shot it, which pages don't hear.
     pub by: u64 = 0
@@ -21,9 +21,8 @@ priv fn mark_of(one: Small) -> u64 { one.id }
 const SHELLS: u64 = 250
 /// Moments that theirs still fly past the place that they were aimed at, so they also hit a ship that got away from there, but not far.
 const FLIES_ON: u64 = 20
-/// One hit in so many starts a fire (`Space.ignite`), and more of the fiery ones.
+/// One hit in so many starts a fire (`Space.ignite`), and more of those of skiffs.
 const FIERY: u64 = 5
-const FIERIER: u64 = 2
 const SKIFF_FIERY: u64 = 4
 /// How much of its speed a shell that hits gives to our ship, and one of ours to a large one, and a round of a Gatling, which is faster and one of many.
 const HIT: f64 = 0.04
@@ -100,7 +99,7 @@ pub fn Space.move_shells(mut s: Space, ship: Body) {
             s.shells[i].left = 0
             let v = turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle)
             s.mirror(one)
-            s.land(behind_hull(at), v, one.hurts, if one.is_big { SKIFF_FIERY } else if one.is_fiery { FIERIER } else { FIERY })
+            s.land(behind_hull(at), v, one.hurts, if one.is_big { SKIFF_FIERY } else { FIERY })
         }
     }
     s.shells.retain { one => one.left > 0 }
@@ -209,7 +208,7 @@ priv fn out_of_round(at: Spot, v: Spot, reach: f64) -> Spot {
 }
 
 /// One of theirs goes off on the hull, next to a place on the deck. Nothing comes through but, now and then, fire.
-priv fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64, fiery: u64) {
+pub fn Space.land(mut s: Space, inside: Spot, v: Spot, hurts: u64, fiery: u64) {
     s.harm(hurts)
     s.shove(v.x * HIT, v.y * HIT)
     if pick(s.seed + s.time, 90, fiery) > 0 { return }
@@ -232,7 +231,7 @@ priv fn push_shells(mut out: std.bytes.Bytes, s: Space) {
         push_nn(mut out, one.id)
         for x in [one.x, one.y, one.vx, one.vy] { push_exact(mut out, x) }
         push_n(mut out, one.left)
-        push_n(mut out, (if one.is_ours { 1 } else { 0 }) + (if one.is_big { 2 } else { 0 }) + (if one.is_last || one.is_fiery { 4 } else { 0 }) + one.gun * 8)
+        push_n(mut out, (if one.is_ours { 1 } else { 0 }) + (if one.is_big { 2 } else { 0 }) + (if one.is_last { 4 } else { 0 }) + one.gun * 8)
         if one.gun == 0 { push_nn(mut out, one.hurts) } else {
             push_lots(mut out, one.hurts)
             push_lots(mut out, one.last)
@@ -252,7 +251,7 @@ priv fn read_shells(bytes: [u8], mut at: u64, mut s: Space) {
         let vy = read_exact(bytes, mut at)
         let left = read_n(bytes, mut at)
         let is = read_n(bytes, mut at)
-        let one = Shell { id, x, y, vx, vy, left, is_ours: is % 2 == 1, hurts: 0, is_big: is / 2 % 2 == 1, is_last: is % 2 == 1 && is / 4 % 2 == 1, is_fiery: is % 2 == 0 && is / 4 % 2 == 1, gun: std.num.min(is / 8, 3) }
+        let one = Shell { id, x, y, vx, vy, left, is_ours: is % 2 == 1, hurts: 0, is_big: is / 2 % 2 == 1, is_last: is / 4 % 2 == 1, gun: std.num.min(is / 8, 3) }
         if one.gun == 0 { one.hurts = read_nn(bytes, mut at) } else {
             one.hurts = read_lots(bytes, mut at)
             one.last = read_lots(bytes, mut at)
