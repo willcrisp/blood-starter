@@ -531,7 +531,7 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
 .card .votes span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--color); }
 .legendary .card.up { animation: deal .3s cubic-bezier(.2, .9, .3, 1.15) var(--after) backwards, over .42s calc(var(--after) + .12s) backwards, shine 3.2s linear infinite; }
 @keyframes shine { to { background-position: 150% 0; } }
-.card.mine { scale: 1.05; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); }
+.card.mine { scale: 1.05; background: linear-gradient(var(--paper), var(--paper)) 0 0 / 100% var(--band) no-repeat #fff; }
 .cards.done .card { pointer-events: none; }
 .cards.done .card.lost { opacity: .22; scale: .92; filter: grayscale(.8); }
 .cards.done .card.mine { scale: 1.1; }
