@@ -43,7 +43,8 @@ test "the large ones come at their times, follow wherever we fly, leave crates, 
         for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, 0.0, 0.0) } }
         let before = s.made
         let level = s.fit.level
-        s.wound(0, 1_000_000)
+        s.bosses[0].stage = SECTIONS - 1
+        s.wound(0, 10_000_000)
         let _ = endure(mut s, BURNS)
         assert s.bosses.len() == 0 && s.made == before + build_of(kind_at(k)).crates + (s.fit.level - level) * LEVEL_CRATES && s.score.bosses == k + 1
         s.shells = []
@@ -94,6 +95,7 @@ test "the beam of the sentinel burns whoever stays, and nobody who flies on ahea
 
 test "a nest lets out ticks as long as it has sacs, and each one that breaks makes it fewer" {
     let s = facing(.Nest, Spot { x: 0.0, y: -90.0 })
+    s.bosses[0].stage = SECTIONS - 1
     let bred: [u64; 3] = [0, 0, 0]
     for k in 0..3u64 {
         let before = s.bred
@@ -155,6 +157,7 @@ test "the maw bites whoever lets it, not who burns away from it, and chokes on a
 
 test "the leviathan closes in around us and presses, until one of its pieces breaks, and then it lets go" {
     let s = facing(.Leviathan, Spot { x: 0.0, y: -104.0 })
+    s.bosses[0].stage = SECTIONS - 1
     let _ = endure(mut s, 45)
     assert s.bosses[0].act == 2
     let _ = endure(mut s, 330)
@@ -193,6 +196,93 @@ test "the leviathan closes in around us and presses, until one of its pieces bre
     // With nothing left to hold us, it only swims around.
     let _ = endure(mut s, 400)
     assert s.bosses[0].act == 0 && s.bosses[0].ring > 100.0
+}
+
+test "one that came at its time has three sections, and only what breaks its shield opens the next one" {
+    for kind in [Kind.Raider, Kind.Sentinel, Kind.Nest, Kind.Maw, Kind.Leviathan] {
+        let s = facing(kind, Spot { x: 0.0, y: -100.0 })
+        let most = s.bosses[0].most
+        for n in 1..SECTIONS {
+            // However strong the guns are, the rest of it is lost.
+            s.wound(0, most * 10)
+            let up = s.bosses[0]
+            assert up.stage == n && up.shut == SHUT_FOR && up.hull == most * (SECTIONS - n) / SECTIONS && up.pulse == PULSE_FLIES + PULSE_READY
+            // What isn't soft takes nothing.
+            s.wound_at(0, up.x + 500.0, up.y, most)
+            assert s.bosses[0].hull == up.hull && s.bosses[0].shut > 0
+            match kind {
+                .Raider => { for _i in 0..LAUNCHERS {
+                    assert s.bosses[0].shut > 0
+                    s.wound(0, most)
+                } }
+                .Nest => { for _i in 0..PARTS_OF_BOSS {
+                    assert s.bosses[0].shut > 0
+                    s.wound(0, most)
+                } }
+                .Leviathan => { for _i in 0..LINKS {
+                    let shown: u64 = 0
+                    for i in 0..PARTS_OF_BOSS { if s.bosses[0].parts.left(i) > 0 { shown += 1 } }
+                    assert s.bosses[0].shut > 0 && shown == 1
+                    s.wound(0, most)
+                } }
+                .Sentinel => {
+                    // It looks at us, and then away.
+                    s.bosses[0].angle = -OUTWARD
+                    s.wound(0, most)
+                    assert s.bosses[0].shut > 0
+                    s.bosses[0].angle = OUTWARD
+                    s.wound(0, most)
+                }
+                .Maw => {
+                    s.wound(0, most)
+                    assert s.bosses[0].shut > 0 && s.choke(0) == 1
+                    s.bosses[0].act = 2
+                    assert s.bosses[0].is_fed(s.bosses[0].x + 12.0, s.bosses[0].y, 8.0) && s.choke(0) == CHOKES
+                }
+            }
+            let open = s.bosses[0]
+            assert open.shut == 0 && open.hull == up.hull && open.weak == WEAK_FOR && open.woe.stun > 0
+            // It is weak now.
+            s.wound_at(0, open.x + 500.0, open.y, 100)
+            assert s.bosses[0].hull == open.hull - WEAK_TAKES
+        }
+        s.bosses[0].weak = 0
+        s.wound(0, most * 10)
+        assert s.bosses[0].hull == 0 && s.bosses[0].stage == SECTIONS - 1
+    }
+}
+
+test "a shield that nobody breaks is gone after a while, and its pulse goes out once" {
+    for kind in [Kind.Raider, Kind.Maw] {
+        let s = facing(kind, Spot { x: 0.0, y: -80.0 })
+        s.wound(0, s.bosses[0].most)
+        let dark: u64 = 0
+        for _i in 0..SHUT_FOR - 1 {
+            let was = s.power.out
+            let _ = endure(mut s, 1)
+            s.swarm = []
+            if s.power.out > was { dark += 1 }
+        }
+        assert s.bosses[0].shut > 0 && dark == 1
+        let _ = endure(mut s, 1)
+        assert s.bosses[0].shut == 0 && s.bosses[0].weak == 0 && s.bosses[0].parts.left(0) == 0
+    }
+}
+
+test "a raider behind its shield lets missiles out of the launchers that are left" {
+    let s = facing(.Raider, Spot { x: 0.0, y: -80.0 })
+    s.wound(0, s.bosses[0].most)
+    let _ = endure(mut s, PULSE_READY + PULSE_FLIES)
+    for left in [LAUNCHERS, 1] {
+        while s.bosses[0].parts.left(0) + s.bosses[0].parts.left(1) + s.bosses[0].parts.left(2) + s.bosses[0].parts.left(3) > left * s.bosses[0].most / part_share(.Raider) { s.wound(0, s.bosses[0].most) }
+        let missiles: u64 = 0
+        for _i in 0..LAUNCHES {
+            s.swarm = []
+            let _ = endure(mut s, 1)
+            for one in s.swarm { if one.breed == .Missile { missiles += 1 } }
+        }
+        assert missiles == left
+    }
 }
 
 test "each place on the map has a guard that sleeps, chases whoever comes near, can be outrun, heals at home, and leaves a crate" (random: u64) {

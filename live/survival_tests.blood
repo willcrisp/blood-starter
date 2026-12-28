@@ -172,7 +172,7 @@ test "every make of gun hurts small ones and large ones" {
             says(mut s, Push { x: 15, y: 15, grab: make != .Rail || i % 70 < 65, work: true, pick: 0 })
             s.bosses[0].x = PIVOTS[0].x - WIDE / 2.0
             s.bosses[0].y = -45.0
-            s.swarm = [Small { id: 1, breed: .Tick, x: PIVOTS[0].x - WIDE / 2.0 + 1.0, y: -27.0, vx: 0.0, vy: 0.0, hull: 100, does: .Fly, left: 0 }]
+            s.swarm = [Small { id: 1, breed: .Tick, x: PIVOTS[0].x - WIDE / 2.0 + 1.0, y: -27.0, vx: 0.0, vy: 0.0, hull: 80, does: .Fly, left: 0 }]
             if i > 100 { s.swarm = [] }
             step(mut s)
         }

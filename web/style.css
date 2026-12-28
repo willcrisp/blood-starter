@@ -419,6 +419,8 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .threat { margin-top: 3px; transition: opacity .6s; }
 .threat p { color: var(--bone); font: 17px/1.3 Anton, Impact, sans-serif; letter-spacing: .06em; text-align: center; text-transform: uppercase; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
 .threat p b { font-weight: 400; }
+.threat .good { margin-left: 10px; color: var(--bone); }
+.threat .good .suit { width: 17px; margin-right: 4px; vertical-align: -2px; filter: drop-shadow(0 1px 2px #000); }
 .threat strong { margin-left: 8px; color: var(--hottest); font-weight: 400; }
 .threat small { margin-left: 8px; color: var(--quiet); font: 600 11px "IBM Plex Mono", monospace; letter-spacing: 0; }
 .threat div { height: 9px; padding: 2px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; }
@@ -444,9 +446,9 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .swap button b { font-weight: 400; }
 .swap kbd { position: absolute; top: 5px; left: 9px; font: 600 13px/1 "IBM Plex Mono", monospace; color: var(--bone); }
 .touch .swap kbd { display: none; }
-.swap .picture { width: min(100%, 84px); aspect-ratio: 896 / 384; overflow: hidden; opacity: .6; }
+.swap .suit { width: 34px; margin: 2px 0; opacity: .75; }
 .swap button.on { color: var(--ink); background: var(--bone); --fill: linear-gradient(170deg, #40434d, #23262d 60%, #1b1d23); }
-.swap button.on .picture { opacity: 1; }
+.swap button.on .suit { opacity: 1; }
 .swap .left { position: absolute; z-index: -1; inset: 0; background: #c8401c; opacity: .75; scale: 0 1; transform-origin: 0 50%; }
 .swap .path { display: flex; gap: 2px; height: 5px; }
 .swap .path i { width: 7px; background: #0b0c0f; box-shadow: inset 0 0 0 1px #5b606d; }
@@ -480,8 +482,9 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
 .legendary { --paper: #ffd34d; --glow: #ffb61ee0; --far: 20px; --dark: #2b1a05; --stock: linear-gradient(90deg, #d98f0c, #ffe680 22%, #f5b41c 40%, #fff7c9 52%, #e09a10 68%, #ffe272 86%, #d98f0c) 0 0 / 300% 100%; }
 .slot > .card { flex: 1 0 auto; }
 .slot h3 { display: flex; align-items: center; justify-content: center; gap: 7px; align-self: center; height: 40px; min-width: 62%; margin: 0 0 6px; padding: 0 12px; background: linear-gradient(160deg, #f4e8d6, #d9c8b0 45%, #b7a48c); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); color: #1a1112; font: 400 clamp(17px, 2.7dvh, 25px)/1 Anton, Impact, sans-serif; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; animation: appear .2s backwards; }
-.slot .sign { flex: none; width: clamp(56px, 9dvh, 84px); margin-left: -4px; aspect-ratio: 672 / 304; }
-.slot .wide .sign { aspect-ratio: 1176 / 480; }
+.suit { flex: none; width: 24px; aspect-ratio: 1; fill: currentColor; }
+.slot h3:has(.suit) { align-self: stretch; height: 54px; gap: 11px; font-size: clamp(22px, 3.6dvh, 32px); }
+.slot h3 .suit { width: 42px; }
 .slot::after { position: absolute; right: 3px; color: var(--paper); font: 400 0/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; content: attr(data-tier) / ""; }
 .cards.done .slot:not(:has(.mine))::after, .cards.done .slot:not(:has(.mine)) h3 { opacity: .22; }
 /* An edge and a band at the top in the color of its tier, with the print a little smaller. */
@@ -497,7 +500,9 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
 .card > .tier { align-self: center; color: #120b0d; font: 400 21px/1 Anton, Impact, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .card > kbd { position: absolute; top: 12px; right: 14px; min-width: 20px; padding: 3px 0; box-shadow: inset 0 0 0 1.5px #1a1112b0; border-radius: 3px; font: 600 13px/1 "IBM Plex Mono", monospace; color: #1a1112; }
 .touch .card > kbd { display: none; }
-.card > img { display: block; width: var(--wide); height: auto; aspect-ratio: 3 / 4; box-shadow: 0 0 0 1.5px var(--paper); }
+/* The picture has the shape of its suit (`web/suits.js`), with an edge around it. */
+.frame { display: block; width: var(--wide); height: auto; aspect-ratio: 3 / 4; background: var(--paper); clip-path: var(--frame); }
+.frame img { display: block; width: 100%; height: 100%; clip-path: var(--frame, inset(0)); scale: .972 .979; }
 .card b { position: relative; margin-top: -17px; padding: 3px 14px 4px; background: var(--stock); clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); color: #1a1112; font: 400 clamp(17px, 2.8dvh, 23px)/1.2 Anton, Impact, sans-serif; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
 .card b em { font-style: normal; }
 :is(.rare, .epic) .card b { color: #fff; text-shadow: 0 1px 2px #000a; }
@@ -527,10 +532,12 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
   .cards .row { --wide: clamp(84px, 16.5dvh, 126px); flex-direction: column; gap: 8px; width: 100%; max-width: 420px; }
   .slot { --band: 0px; }
   .slot::after { top: 3px; font-size: 21px; }
-  .slot h3 { align-self: start; min-width: 0; height: 28px; margin: 0 0 3px; font-size: 18px; }
+  .slot h3, .slot h3:has(.suit) { align-self: start; min-width: 0; height: 28px; margin: 0 0 3px; font-size: 18px; }
+  .slot h3:has(.suit) { height: 32px; gap: 8px; font-size: 21px; }
+  .slot h3 .suit { width: 25px; }
   .card { grid-template: "art name" auto "art says" 1fr "art path" 8px "art votes" 22px / var(--wide) 1fr; justify-items: start; gap: 3px 12px; width: 100%; padding: 10px 12px 10px 11px; text-align: left; }
   .card > :is(kbd, .number, .tier) { display: none; }
-  .card > img { grid-area: art; align-self: center; }
+  .card > .frame { grid-area: art; align-self: center; }
   .card b { grid-area: name; margin: 0; font-size: 18px; }
   .card .says { grid-area: says; min-height: 0; max-width: none; align-content: start; font-size: 13px; }
   .card .change { margin-top: 1px; font-size: 21px; }
@@ -545,10 +552,11 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
   .cards .row { --wide: clamp(66px, 26dvh, 110px); gap: 8px; width: 100%; }
   .slot { --band: 0px; flex: 1 1 0; max-width: 280px; }
   .slot::after { top: 5px; font-size: 17px; }
-  .slot h3 { align-self: start; min-width: 0; height: 28px; margin: 0 0 3px; font-size: 17px; }
+  .slot h3, .slot h3:has(.suit) { align-self: start; min-width: 0; height: 28px; margin: 0 0 3px; gap: 7px; font-size: 17px; }
+  .slot h3 .suit { width: 22px; }
   .card { grid-template: "art name" auto "art says" 1fr "art path" 7px "art votes" auto / var(--wide) 1fr; justify-items: start; gap: 2px 8px; width: 100%; padding: 9px; text-align: left; }
   .card > :is(kbd, .number, .tier) { display: none; }
-  .card > img { grid-area: art; align-self: center; }
+  .card > .frame { grid-area: art; align-self: center; }
   .card b { grid-area: name; margin: 0; padding: 2px 9px; font-size: 14px; }
   .card .says { grid-area: says; min-height: 0; font-size: 11.5px; }
   .card .change { margin-top: 0; font-size: 18px; }
@@ -585,6 +593,7 @@ main:has(.talents)::after { background-color: #060607c8; }
 .heads { display: grid; grid-template-columns: repeat(var(--branches), minmax(0, 1fr)); }
 .heads h3 { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 10px; margin: 0; color: var(--bone); font: 400 21px/1.2 Anton, Impact, sans-serif; letter-spacing: .03em; text-transform: uppercase; }
 .heads .picture { flex: 0 0 100%; height: clamp(44px, 9dvh, 96px); overflow: hidden; mask: linear-gradient(90deg, #0000, #000 14% 86%, #0000); }
+.heads .suit { align-self: center; width: 22px; margin-right: -2px; }
 .heads span { color: var(--quiet); font: 400 13px "IBM Plex Mono", monospace; }
 .heads .full, .heads .full span { color: var(--hottest); }
 

@@ -496,7 +496,7 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
         if one.breed == .Clinger { at = holds_at(one.id) }
         if one.is_hanging() {
             at = hangs_at(one.id, s.time, is_lower)
-            one.left = if far_from(ship, Spot { x: one.x, y: one.y }) > HURRIES { 0 } else if is_fight { one.left + 1 } else { one.left }
+            one.left = if far_from(ship, Spot { x: one.x, y: one.y }) > HURRIES { 0 } else if is_fight && one.woe.stun == 0 { one.left + 1 } else { one.left }
         }
         let gap = (deck.x - at.x) * (deck.x - at.x) + (deck.y - at.y) * (deck.y - at.y)
         // A clinger flies past the end of the ship first, so that it never hangs on the wrong side of the hull.
@@ -513,7 +513,7 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
             let way = s.time.to_f64() * MOMENT * CIRCLES * (if one.id % 2 == 0 { 1.0 } else { -1.0 }) + (one.id * 37 % 100).to_f64() * 0.0628
             at = Spot { x: WIDE / 2.0 + way.cos() * SKIFF_LONG, y: DEEP / 2.0 + way.sin() * SKIFF_WIDE }
             one.left -= std.num.min(one.left, 1)
-            if is_fight && one.left == 0 && (one.x - ship.x) * (one.x - ship.x) + (one.y - ship.y) * (one.y - ship.y) < AIMS * AIMS {
+            if is_fight && one.left == 0 && one.woe.stun == 0 && (one.x - ship.x) * (one.x - ship.x) + (one.y - ship.y) * (one.y - ship.y) < AIMS * AIMS {
                 one.left = SKIFF_LOAD
                 s.snipe(ship, one)
             }

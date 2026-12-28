@@ -271,6 +271,13 @@ export function charged(on, at, loud, side) {
   for (const [after, from] of [[0, 660], [0.07, 990]]) tone(on, all, at + after, { type: "triangle", from, loud: 0.7, long: 0.16, attack: 0.01 });
 }
 
+/** A round bounces off armor: thin, and higher or lower each time. */
+export function ping(on, at, loud, side) {
+  const all = spot(on, at, 0.3, loud * 0.12, side, guns(on)), from = about(2600, 0.25);
+  tone(on, all, at, { from, till: from * 0.55, loud: 0.5, long: 0.16, attack: 0.002 });
+  puff(on, all, at, { from: 4200, Q: 3, loud: 0.5, long: 0.025, attack: 0.001 });
+}
+
 /** Lightning: a dry snap, with a few smaller ones after it. */
 export function bolt(on, at, loud, side) {
   if (clip(on, at, ["bolt-1", "bolt-2", "bolt-3"], loud * 0.3, side, 0.04, 1, guns(on))) return;

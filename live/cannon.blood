@@ -23,7 +23,7 @@ const RIGHT_MOMENT: u64 = 9
 const RIGHT_FROM: u64 = 28
 const RIGHT_TO: u64 = 62
 const STRONG: u64 = 150
-/// What a shot does, in hundredths of a hit. Armor doesn't matter. Everyone within `BURST` of where it goes off is hit as well.
+/// What a shot does, in hundredths of a hit, before armor. Everyone within `BURST` of where it goes off is hit as well.
 const CANNON_DAMAGE: u64 = 1600
 const BURST: f64 = 10.0
 /// Its shells leave from the end of the barrels, fly a little slower than rounds of the Gatling, and go off after so many moments.
@@ -158,11 +158,13 @@ pub fn Space.work_cannon(mut s: Space, ship: Body) {
 pub fn Space.go_off(mut s: Space, ship: Body, one: Shell, on: Option<u64>, more: u64) {
     let c = s.cannon
     if one.is_big && s.mates.len() > 0 && s.mixes(one.by, .Engineer, SCRAP_SHELLS) && (on.is_some() || s.swarm.any({ who => who.hull > 0 && (who.x - one.x) * (who.x - one.x) + (who.y - one.y) * (who.y - one.y) < one.burst * one.burst })) { s.mend(SCRAPS_BACK) }
-    s.splash(one.x, one.y, one.burst, one.hurts, NOBODY, true)
+    s.splash(one.x, one.y, one.burst, .Cannon, one.hurts, NOBODY, true)
     for k in 0..s.bosses.len() {
         if !(if on is .Some(hit) { hit == k } else { false }) && !s.is_near_boss(k, one.x, one.y, one.burst * 0.6) { continue }
         let times = if one.is_big && s.bosses[k].is_fed(one.x, one.y, one.burst * 0.6) { s.choke(k) } else { more }
-        s.wound_at(k, one.x, one.y, one.hurts * times)
+        // Best where it is soft: on a sac or a piece, or in an open mouth
+        let is_soft = times > 1 || s.bosses[k].near_part(one.x, one.y, 2.0).is_some()
+        s.wound_by(k, if is_soft { .Soft } else { .Cannon }, .Some(Spot { x: one.x, y: one.y }), one.hurts * times)
         if one.is_big && c.cracks > 0 {
             s.bosses[k].woe.open = std.num.max(if s.bosses[k].woe.crack > 0 { s.bosses[k].woe.open } else { 0 }, CRACKS_OPEN * c.cracks)
             s.bosses[k].woe.crack = CRACKS

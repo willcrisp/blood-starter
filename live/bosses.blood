@@ -688,7 +688,7 @@ priv fn Space.shoot_at_us(mut s: Space, ship: Body, mut b: Boss) {
 pub fn Boss.is_there(b: Boss) -> bool { b.hull > 0 }
 
 /// The part that is still whole and nearest to a place in space, if there is one within `reach` of its edge.
-priv fn Boss.near_part(b: Boss, x: f64, y: f64, reach: f64) -> Option<u64> {
+pub fn Boss.near_part(b: Boss, x: f64, y: f64, reach: f64) -> Option<u64> {
     let best = b.reach_of_part() + reach
     let found: Option<u64> = .None
     for i in 0..PARTS_OF_BOSS {
