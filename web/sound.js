@@ -1,4 +1,4 @@
-// The sounds of the game. The guns, the engines, the engine room and the steps are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
+// The sounds of the game. The music is in `music.js`. The guns, the engines, the engine room, the steps and the drops are recordings, and all else is made of noise and plain waves. All of them are soft, a touch and not a show: the steps of the crew are the quietest, and only a hit on the
 // hull may startle. A browser only lets a page be heard after somebody touched it or pressed a key.
 
 let context = null;
@@ -35,21 +35,33 @@ function hiss(on) {
 
 /** What someone set, from 0 to 1. In the middle, everything is as loud as it was made, and at 1 it is 9 dB louder. */
 let volume = 0.5;
-const strength = () => 2.83 * volume ** 1.5;
+const curve = (part) => 2.83 * part ** 1.5, strength = () => curve(volume);
 export function setVolume(part) {
   volume = part;
   // Not at once, or it clicks.
   outs.get(context)?.level.gain.setTargetAtTime(strength(), context.currentTime, 0.03);
 }
 
+/** The same for the music, which has a slider of its own. */
+let music = 0.5;
+export function setMusic(part) {
+  music = part;
+  outs.get(context)?.music.gain.setTargetAtTime(curve(music), context.currentTime, 0.03);
+}
+/** Where the music goes. It is held down together with all else only when both would be too loud. */
+export const musicOf = (on) => (out(on), outs.get(on).music);
+/** What music can be played on, once the page may be heard, and whether nobody wants any. */
+export const hears = () => (context?.state === "running" ? { on: context, isMute: music === 0 } : null);
+
 const outs = new WeakMap();
 /** Where every sound goes. When many come together, they are held down, so that nothing ever gets loud, and at the end nothing gets so loud that it breaks. */
 export function out(on) {
   if (!outs.has(on)) {
-    const all = new DynamicsCompressorNode(on, { threshold: -20, knee: 12, ratio: 6, attack: 0.004, release: 0.2 }), level = new GainNode(on, { gain: strength() }), end = new DynamicsCompressorNode(on, { threshold: -4, knee: 0, ratio: 20, attack: 0.001, release: 0.1 });
+    const all = new DynamicsCompressorNode(on, { threshold: -20, knee: 12, ratio: 6, attack: 0.004, release: 0.2 }), level = new GainNode(on, { gain: strength() }), tunes = new GainNode(on, { gain: curve(music) }), end = new DynamicsCompressorNode(on, { threshold: -4, knee: 0, ratio: 20, attack: 0.001, release: 0.1 });
     // Both also make everything louder, which this takes back.
     all.connect(new GainNode(on, { gain: 0.5 })).connect(level).connect(end).connect(on.destination);
-    outs.set(on, { all, level });
+    tunes.connect(end);
+    outs.set(on, { all, level, music: tunes });
   }
   return outs.get(on).all;
 }
@@ -96,7 +108,7 @@ function puff(on, to, at, { type = "bandpass", from, till = from, Q = 1, loud, l
 
 /** The recordings, from `web/sound-NAME.mp3`. docs/sounds.md says where they are from. */
 const STEPS = [1, 2, 3, 4, 5, 6].map((n) => `step-${n}`);
-export const CLIPS = [...STEPS, "gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "charge", "engine", "thrust"];
+export const CLIPS = [...STEPS, "gatling", "echo", "rail", "bolt-1", "bolt-2", "bolt-3", "boom", "flame", "charge", "engine", "thrust", "drip"];
 const clips = new Map();
 let loading = null;
 /** Loads the recordings. Until one is there, its sound is made of noise and waves, or for steps and what goes on and on, there is none. */
@@ -125,6 +137,11 @@ const about = (x, part = 0.1) => x * (1 + (Math.random() * 2 - 1) * part);
 /** A foot comes down on a steel floor, any of six, and lower for who carries something. It is very soft, because it is heard all the time. */
 export function step(on, at, loud, side, isHeavy = false) {
   clip(on, at, STEPS, loud * 0.049, side, 0.03, isHeavy ? 0.85 : 1);
+}
+
+/** Drops of water, one after another, each a note: so many half tones from the lowest one, for what somebody picks. */
+export function drip(on, at, loud, side, notes = [0]) {
+  notes.forEach((note, i) => clip(on, at + i * 0.11, ["drip"], loud * 0.12, side, 0, 0.5 * 2 ** (note / 12)));
 }
 
 /** Hands close around something heavy: a small double click. An extinguisher is hollow, so its steel rings a bit. */

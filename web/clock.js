@@ -5,7 +5,8 @@ import { el } from "./kit.js";
 import { clockOf } from "./paint.js";
 
 /** When a run is over, and when each of the large ones comes, in seconds. */
-const END = 1800, COMING = [300, 600, 900, 1200, 1500];
+const END = 1800;
+export const COMING = [300, 600, 900, 1200, 1500];
 
 export function clock(main) {
   const time = el("b", { role: "timer" }), done = el("i", {}), marks = COMING.map((at) => {

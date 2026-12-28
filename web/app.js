@@ -10,6 +10,8 @@ import { best } from "./best.js";
 import { talents } from "./talents.js";
 import { el } from "./kit.js";
 import { askReplace, keyOf, remember } from "./stoker.js";
+import { tune } from "./music.js";
+import { drip, play } from "./sound.js";
 import { volume } from "./volume.js";
 
 const settings = new URLSearchParams(location.search);
@@ -46,12 +48,18 @@ if (before?.code === code && before.pass !== pass && (await isFree(before.pass))
 sessionStorage.setItem("pass", pass);
 navigator.locks?.request(lockOf(pass), () => new Promise(() => {}));
 
+volume();
+tune("menu");
+// Every button answers with a drop, but not during a run, where hands are busy and other things are heard.
+addEventListener("click", ({ target }) => {
+  const button = target.closest?.("button");
+  if (button && !button.matches(".talent, .volume button") && (!document.querySelector("canvas") || button.closest(".menu"))) play(drip, 0.6);
+});
+
 const name = given || localStorage.getItem("name") || (await askName(main));
 if (!given) localStorage.setItem("name", name);
 
 const room = await join(code, { name, pass, key, lag: Number(settings.get("lag")) || 0 });
-
-volume();
 
 // ---- One screen at a time ----
 
@@ -62,6 +70,8 @@ let tally = null, isBestOpen = false, isTreeOpen = false, wasStarted = false;
 function show(next) {
   if (next !== shown) {
     screen?.stop?.();
+    // A run has its own.
+    if (next !== hold) tune(next === sorry ? null : "menu");
     main.replaceChildren();
     screen = next(main, room, { code, key, rename, leave, last, rejoin, tally, openBest, openTalents, close });
     shown = next;

@@ -9,7 +9,7 @@ import { boom, hit, play, wave } from "./sound.js";
 import { readWoe, woes } from "./woe.js";
 
 /** The kinds, in the order of `Kind` in live/bosses.blood, and how they are called, as in docs/world.md. */
-const KINDS = ["raider", "sentinel", "nest", "maw", "leviathan"], NAMES = { raider: "Raider", sentinel: "Sentinel", nest: "Ticks", maw: "Maw", leviathan: "Leviathan" };
+export const KINDS = ["raider", "sentinel", "nest", "maw", "leviathan"], NAMES = { raider: "Raider", sentinel: "Sentinel", nest: "Ticks", maw: "Maw", leviathan: "Leviathan" };
 const nameOf = ({ kind, isTimed }) => (kind === "nest" && isTimed ? "Nest" : NAMES[kind]);
 /** What to do about their big attacks, as one would shout it. It is below the name as long as it helps. */
 const SHOUTS = { raider: "Turn the bow to it!", sentinel: "Fly ahead of the beam!", nest: "Break the glowing sacs!", maw: "Burn away from it!", leviathan: "Break a glowing piece!" };
