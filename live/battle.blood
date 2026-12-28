@@ -65,7 +65,7 @@ pub struct Space {
     pub mates: Vec<Mate> = []
     /// Moments until the hull can come back once more when it is nearly gone (`talents.blood`).
     pub weld: u64 = 0
-    /// How much power guns, engines and shields have.
+    /// What a pulse has turned off, and the overcharge of the guns.
     pub power: Power = Power.new()
 }
 
@@ -103,7 +103,7 @@ pub fn step(mut s: Space) {
     }
     s.time += 1
     s.sparks.retain { one => one.time + SPARKLE > s.time }
-    s.route_power()
+    s.run_power()
     s.man_helm()
     let ship = s.find(SHIP)
     s.clear_posts()

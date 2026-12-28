@@ -361,7 +361,6 @@ priv fn at_posts(all: Vec<Body>) -> Vec<u64> {
     let busy: Vec<u64> = []
     if worker_at(all, SEAT) is .Some(i) { busy.push(i) }
     if worker_at(all, REPAIR) is .Some(i) { busy.push(i) }
-    if worker_at(all, POWER) is .Some(i) { busy.push(i) }
     if cannoneer(all) is .Some(i) { busy.push(i) }
     for post in GUNNERS { if worker_at(all, post) is .Some(i) { busy.push(i) } }
     busy

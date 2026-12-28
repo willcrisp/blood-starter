@@ -78,7 +78,7 @@ pub struct Fit {
     pub is_whipping: bool = false
     /// Whether the autobrake slows the ship down right now (`helm.blood`). The same.
     pub is_stopping: bool = false
-    /// How much the engines do with the power that they have, in percent. That is worked out anew too (`Space.route_power`).
+    /// How much the engines do, in percent of what they were built for, or 0 while a pulse has turned them off. That is worked out anew too (`Space.run_power`).
     pub drive: u64 = 100
 }
 
@@ -109,12 +109,12 @@ pub fn Fit.is_open(f: Fit, upgrade: u64) -> bool {
 
 /// How much faster the engines make the ship in a second, how fast it turns, in radians a second, how much that changes in a second, and how much speed the brakes and the jets at the sides take away in one.
 pub fn Fit.thrust(f: Fit) -> f64 { f.engines() * f.rush() * f.driven() }
-/// As a part of what they do with the power that they were built for.
+/// As a part of what they were built for.
 pub fn Fit.driven(f: Fit) -> f64 { f.drive.to_f64() / 100.0 }
-/// The same without a power-up, whatever the power is, and without what a pilot gets out of them. Whoever follows us goes by this one, or it would be of no use.
+/// The same without a power-up, whatever the reactors give, and without what a pilot gets out of them. Whoever follows us goes by this one, or it would be of no use.
 pub fn Fit.engines(f: Fit) -> f64 { THRUST * (1.0 + 0.2 * f.part(PUSH_AHEAD)) }
 priv fn Fit.rush(f: Fit) -> f64 { (if f.fast > 0 { FASTER } else { 1.0 }) * (if knows(f.pilot[ENGINES], HOT_ENGINES) { 1.25 } else { 1.0 }) }
-/// The jets that turn it feel only half of what power does, but without any there is nothing.
+/// The jets that turn it feel only half of what the reactors do, but without them there is nothing.
 pub fn Fit.turn(f: Fit) -> f64 { (TURNING + 0.14 * f.part(TURNS) + (if knows(f.pilot[ENGINES], NIMBLE) { 0.15 } else { 0.0 })) * (if f.drive == 0 { 0.0 } else { 0.5 + f.driven() / 2.0 }) * (if f.is_whipping { WHIPS } else { 1.0 }) }
 pub fn Fit.swing(f: Fit) -> f64 { (SWING + 0.3 * f.part(TURNS) + (if knows(f.pilot[ENGINES], NIMBLE) { 0.4 } else { 0.0 })) * (if f.is_whipping { WHIPS } else { 1.0 }) }
 pub fn Fit.braking(f: Fit) -> f64 { f.thrust() * f.grip() }
@@ -146,7 +146,7 @@ pub fn Space.keep_fit(mut s: Space) {
     // Between two flames, a ship that has it twice gets ready twice as fast.
     s.fit.dash -= std.num.min(s.fit.dash, if !s.fit.is_dashing() && s.fit.has(AFTERBURNER) && knows(s.fit.pilot[ENGINES], BURNER) { 2 } else { 1 })
     if s.fit.up < s.most_shields() {
-        s.fit.charge += (CHARGES + CHARGES_MORE * s.fit.steps[RECHARGE]) * s.power.much(AT_SHIELDS) / 100
+        s.fit.charge += (CHARGES + CHARGES_MORE * s.fit.steps[RECHARGE]) * s.much(AT_SHIELDS) / 100
         if s.fit.charge >= CHARGE {
             s.fit.charge = 0
             s.fit.up += 1
