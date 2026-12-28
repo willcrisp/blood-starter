@@ -38,10 +38,18 @@ pub const SCRAP_SHELLS: u64 = 0
 pub const SELF_WELDING: u64 = 1
 /// Each level is one point to spend in that role, and each point is one talent.
 pub const MOST_LEVEL: u64 = 8
-/// How many points of a run (`Tally.points`) make the first level. Each one after it takes so many more than the one before: 1000, 2000, 3000. So one good run alone gives three levels, and a crew that shoots ten times as much doesn't get everything at once (docs/survival.md, "What a run is worth").
+/// The XP of the first level. All that a level takes from the start is this times its cube: 1000, 8000, 27,000, 64,000, 125,000 for the first capstone, and 512,000 for all eight. So a small crew gets somewhere with its first points, and one that shoots ten times as much doesn't get everything at once (docs/survival.md, "What a run is worth").
 pub const LEVEL_POINTS: u64 = 1000
 /// All the XP that a level takes, from the start.
-pub fn xp_for(level: u64) -> u64 { LEVEL_POINTS * level * (level + 1) / 2 }
+pub fn xp_for(level: u64) -> u64 { LEVEL_POINTS * level * level * level }
+/// A run that is won gives at least so much, however few enemies a small crew had. So three of them reach the first capstone.
+pub const WIN_XP: u64 = 42_000
+/// What a run with so many points (`Tally.points`) gives.
+pub fn xp_of(points: u64, is_won: bool) -> u64 { if is_won { std.num.max(points, WIN_XP) } else { points } }
+/// Which rule for the levels a saved stoker goes by (`Stoker.rule`). Raise it when `xp_for` changes, and let `read_stoker` keep the levels that people have.
+const RULE: u64 = 1
+/// What a level took under rule 0, until 2026-12-28.
+priv fn old_xp_for(level: u64) -> u64 { 500 * level * (level + 1) }
 
 /// What someone has of each branch, and of the mixed ones.
 @derive(Copy, Eq, Show, bind.Pack, std.Json)
@@ -109,13 +117,13 @@ pub fn Career.level(c: Career) -> u64 {
 /// How much XP is missing for the next level, or 0 at the last one.
 pub fn Career.needs(c: Career) -> u64 { if c.level() == MOST_LEVEL { 0 } else { xp_for(c.level() + 1) - c.xp } }
 /// How far it is to the next level, from 0 to 1.
-pub fn Career.next(c: Career) -> f64 { if c.level() == MOST_LEVEL { 1.0 } else { 1.0 - c.needs().to_f64() / ((c.level() + 1) * LEVEL_POINTS).to_f64() } }
+pub fn Career.next(c: Career) -> f64 { if c.level() == MOST_LEVEL { 1.0 } else { 1.0 - c.needs().to_f64() / (xp_for(c.level() + 1) - xp_for(c.level())).to_f64() } }
 
-/// `role` is the one that was picked last, `maps` the highest map that is open, and there is one career for each role.
+/// `role` is the one that was picked last, `maps` the highest map that is open, and there is one career for each role. `rule` is `RULE`, or an older one in a file from before.
 @derive(Eq, Show, bind.Pack, std.Json)
-pub struct Stoker { pub role: Role = .Gunner, pub maps: u64 = 1, pub careers: Vec<Career> = [] }
+pub struct Stoker { pub role: Role = .Gunner, pub maps: u64 = 1, pub careers: Vec<Career> = [], pub rule: u64 = 0 }
 
-pub fn Stoker.new() -> Stoker { Stoker { role: .Gunner, maps: 1, careers: [Career { xp: 0, talents: NO_TALENTS }, Career { xp: 0, talents: NO_TALENTS }, Career { xp: 0, talents: NO_TALENTS }] } }
+pub fn Stoker.new() -> Stoker { Stoker { role: .Gunner, maps: 1, careers: [Career { xp: 0, talents: NO_TALENTS }, Career { xp: 0, talents: NO_TALENTS }, Career { xp: 0, talents: NO_TALENTS }], rule: RULE } }
 
 pub fn Stoker.career(s: Stoker, role: Role) -> Career { s.careers[number_of_role(role)] }
 /// Whether there is anything to lose. Before that, the server keeps no file.
@@ -138,7 +146,7 @@ pub fn Stoker.earn(mut s: Stoker, role: Role, xp: u64, map: u64, is_won: bool) {
 
 pub fn Stoker.text(s: Stoker) -> str { std.json.encode(s) }
 
-/// Reads what `Stoker.text` wrote, or nothing if it makes no sense. When the rules have changed since, so that the talents don't fit any more, those points are free again.
+/// Reads what `Stoker.text` wrote, or nothing if it makes no sense. When the rules have changed since, so that the talents don't fit any more, those points are free again. When levels got more expensive, everyone keeps those that they had.
 pub fn read_stoker(text: str) -> Option<Stoker> {
     let read: Result<Stoker, std.json.Bad> = try std.json.decode<Stoker>(text)
     let .Ok(it) = move read else { return .None }
@@ -147,6 +155,7 @@ pub fn read_stoker(text: str) -> Option<Stoker> {
     s.maps = std.num.clamp(it.maps, 1, MAPS)
     for i in 0..std.num.min(it.careers.len(), ROLES) {
         s.careers[i].xp = std.num.min(it.careers[i].xp, MOST_XP)
+        if it.rule == 0 { for level in 1..=MOST_LEVEL { if it.careers[i].xp >= old_xp_for(level) { s.careers[i].xp = std.num.max(s.careers[i].xp, xp_for(level)) } } }
         let _ = s.pick(role_of(i), it.careers[i].talents.now(role_of(i)))
     }
     .Some(move s)
