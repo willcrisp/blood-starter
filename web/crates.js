@@ -7,10 +7,10 @@ const CRATE_PICTURE = { picture: load("crate.webp"), wide: 2 }, CAN_PICTURE = { 
 /** Foam: how fast it flies, how long, how long it lies on the floor, in seconds, and how much of it there is at most. What it gets to in `live/fire.blood` goes by how far and wide it flies here, so change both. */
 const FOAM = { speed: 17, flies: 0.33, lies: 6, most: 700, each: 0.011 };
 
-/** So near to the gun workstation, an extinguisher fills up: `POUR_REACH` in live/fire.blood. */
-const POUR_REACH = 4.5;
-export const REFILL = DROPS[1];
-export const isFilling = (can) => can.breath < 1 && Math.hypot(can.x - REFILL.x, can.y - REFILL.y) < POUR_REACH;
+/** Where extinguishers fill up: the middle of the rack. */
+export const REFILL = RACK[1];
+/** Whether one that nobody holds fills up now. */
+export const isFilling = (can) => can.isFree !== false && can.breath < 1 && RACK.some(({ x, y }) => Math.hypot(can.x - x, can.y - y) < 0.5);
 
 /** The same as `THROWN` and `FLIGHT` in live/crates.blood, and `THROWING` in live/fit.blood. */
 const FLIGHT = { speed: 21, moments: 11 }, THROWING = 13;
@@ -29,17 +29,16 @@ export const readCrates = (next) => ({ made: next(), opened: next() });
 export function cargo(view, { drawRing, drawSign }, { arriving }) {
   const { c } = view;
 
-  /** Where a crate can go. While someone carries one, all of them call for it (`hasCrate`), and that of the guns also calls for an extinguisher that isn't full (`canFill`). */
-  function drawStations(hasCrate, canFill, now) {
-    for (const one of DROPS) {
-      const { x, y, at } = one, isRefill = canFill && one === REFILL, isWanted = hasCrate || isRefill, name = isRefill ? "Refill" : one.name;
+  /** Where a crate can go. While someone carries one, all of them call for it (`hasCrate`). */
+  function drawStations(isWanted, now) {
+    for (const { x, y, name, at } of DROPS) {
       c.fillStyle = "#050507a0";
       c.beginPath();
       c.arc(x, y, 1.3, 0, 7);
       c.fill();
       // Without a crate, one can still work at that of the guns.
-      const isBench = one === REFILL && !isWanted;
-      drawSign(isRefill ? "spray" : isBench ? "bench" : "crate", x, y, 1.4, isWanted ? "#fff" : isBench ? "#eadccb" : "#eadccb90");
+      const isBench = name === "Guns" && !isWanted;
+      drawSign(isBench ? "bench" : "crate", x, y, 1.4, isWanted ? "#fff" : isBench ? "#eadccb" : "#eadccb90");
       drawRing(x, y, 1.3, isWanted, isWanted || isBench);
       // Slowly, because only what is urgent blinks.
       if (isWanted) drawRing(x, y, 1.75 + (isStill() ? 0 : 0.2 * Math.sin(now / 300)), false);
@@ -74,8 +73,8 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
     // On the floor it comes to lie along the ship again, to whichever side is nearest.
     else look.turn = turn(look.turn, Math.round(look.turn / (Math.PI / 2)) * (Math.PI / 2), part);
   }
-  /** The free places in the rack. They call for whoever brings an extinguisher back. */
-  function drawRack(cans, isWanted) {
+  /** The free places in the rack. They call for whoever brings an extinguisher back, and with a word if it isn't full (`canFill`). */
+  function drawRack(cans, isWanted, canFill, now) {
     for (const { x, y } of RACK) {
       if (cans.some((one) => Math.hypot(one.x - x, one.y - y) < 1)) continue;
       c.fillStyle = "#050507a0";
@@ -84,7 +83,14 @@ export function cargo(view, { drawRing, drawSign }, { arriving }) {
       c.fill();
       drawSign("spray", x, y, 1.05, isWanted ? "#fff" : "#eadccb60");
       drawRing(x, y, 0.85, isWanted, isWanted);
+      if (canFill) drawRing(x, y, 1.15 + (isStill() ? 0 : 0.15 * Math.sin(now / 300)), false);
     }
+    if (!canFill) return;
+    c.font = "1.3px Anton, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#fff";
+    c.fillText("REFILL", REFILL.x, REFILL.y + 2.3);
   }
 
   /** A crate. When it has just come through the hatch, it still slides in. */
