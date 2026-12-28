@@ -49,6 +49,12 @@ pub struct Boss {
     pub is_spent: bool = false
     /// What our guns did to it (`woe.blood`)
     pub woe: Woe = NO_WOE
+    /// How many shields it has raised so far, for how many more moments the one that it has now holds if nobody breaks it, or 0, and for how many it is weak after one broke.
+    pub stage: u64 = 0
+    pub shut: u64 = 0
+    pub weak: u64 = 0
+    /// How many pieces of the leviathan still have to break before its shield does.
+    pub links: u64 = 0
 }
 
 /// What a kind is like: `long` and `deep` say how far it reaches from `mid`, which is on the line from its tail to its head, and `heat` is its warm spot, `hot` wide. All of it counts from what it turns
@@ -86,6 +92,8 @@ pub fn Boss.build(b: Boss) -> Build {
     one.heat = Spot { x: one.heat.x * n, y: one.heat.y * n }
     one.hot *= n
     one.mouth = Spot { x: one.mouth.x * n, y: one.mouth.y * n }
+    // Behind a shield nothing is soft but what breaks that.
+    if b.shut > 0 { one.hot = 0.0 }
     // As long as it has sacs, nothing else on a nest is soft.
     if b.kind == .Nest && !b.parts.are_gone() { one.hot = 0.0 }
     // A maw that sucks us in has its whole mouth open.
@@ -129,6 +137,28 @@ const BURNS: u64 = 60
 /// How much of a shell is left for one that is hit where it isn't warm.
 pub const ARMOR: u64 = 3
 
+/// The hull of one that came at its time has so many sections. When one is empty, whatever else would have hit it is lost, and it raises a shield, which nothing goes through, and throws a pulse. Only what `Space.wound_shut` asks for breaks
+/// that, and then it is dazed, and takes so much more from everything, in percent, for `WEAK_FOR`. So nobody can skip the fight, however strong the guns are. A shield that nobody breaks is gone after `SHUT_FOR`, and then it isn't weak.
+pub const SECTIONS: u64 = 3
+const SHUT_FOR: u64 = 1800
+const WEAK_FOR: u64 = 160
+const WEAK_TAKES: u64 = 150
+/// Behind its shield it begins its attack again so soon, and the beam of the sentinel goes all the way around, so that its back comes by.
+const SHUT_RESTS: u64 = 50
+const ALL_AROUND: u64 = 530
+/// The launchers of the raider: how many, how far from each other along its hull and how wide, before `Boss.size`, and how many moments until each lets out another missile. The same in `web/bosses.js`.
+const LAUNCHERS: u64 = 4
+const LAUNCHER_APART: f64 = 11.0
+const LAUNCHER_REACH: f64 = 3.4
+const LAUNCHES: u64 = 100
+/// The leviathan shows only one of its pieces at a time behind its shield, and so many have to break, one after another, each `NEXT_LINK` further.
+const LINKS: u64 = 3
+const NEXT_LINK: u64 = 2
+/// While the sentinel turns or the maw sucks behind its shield, it comes after whoever is further away than this, so that we can get at what breaks that.
+const STAYS_BY: f64 = 130.0
+/// We are behind the sentinel when this is the cosine of the way to us, or less. The same in `web/bosses.js`.
+const BEHIND_IT: f64 = -0.35
+
 /// Moments between two big attacks. They only begin when we are nearer than `NEAR`, and end when we are further away than `GETS_AWAY`.
 const RESTS: u64 = 220
 const NEAR: f64 = 170.0
@@ -149,8 +179,9 @@ const SWEEPS: f64 = 0.24
 const BEHIND_US: f64 = 1.1
 const BEAM_EVERY: u64 = 5
 const BEAM_HURTS: u64 = 20
-/// Each sac of the nest lets out a tick every `HATCHES` moments, as long as there are fewer than `CROWD` around. They sit so far from its middle, and reach so far, before `Boss.size`. The same as in `web/bosses.js`.
+/// Each sac of the nest lets out a tick every `HATCHES` moments, or `POURS` behind its shield, as long as there are fewer than `CROWD` around. They sit so far from its middle, and reach so far, before `Boss.size`. The same as in `web/bosses.js`.
 const HATCHES: u64 = 100
+const POURS: u64 = 60
 const CROWD: u64 = 100
 const SAC_OFF: f64 = 8.5
 const SAC_REACH: f64 = 3.3
@@ -175,11 +206,11 @@ const PIECE_REACH: f64 = 16.0
 const PRESS_EVERY: u64 = 5
 const PRESSES: u64 = 14
 const SHOVES: f64 = 16.0
-/// A part takes one of so many shares of the whole hull, and when it breaks, that costs it one of so many more. The leviathan's pieces come round to each gun only now and then, so they break sooner.
-priv fn part_share(kind: Kind) -> u64 { if kind == .Leviathan { 16 } else { 8 } }
+/// A part takes one of so many shares of the whole hull, and when it breaks while there is no shield, that costs it one of so many more.
+priv fn part_share(kind: Kind) -> u64 { match kind { .Raider => 48, .Sentinel => 12, .Nest => 20, .Maw => 1, .Leviathan => 16 } }
 priv fn breaks(kind: Kind) -> u64 { if kind == .Leviathan { 12 } else { 20 } }
 
-/// Sentinel, nest and leviathan also throw a pulse that takes power from the ship: every so many moments, and the first one so long after they came. It gets ready for `PULSE_READY`, while they stop following and do nothing else, and then a ring goes out from them
+/// Each of them throws a pulse that takes power from the ship when it raises a shield. Sentinel, nest and leviathan also do it every so many moments, and the first time so long after they came. It gets ready for `PULSE_READY`, while they stop following and do nothing else, and then a ring goes out from them
 /// for `PULSE_FLIES`, by `PULSE_STEP` in each. So whoever flies on gets away from the first two, and shields or a well timed slip help against all.
 pub const PULSE_EVERY: u64 = 900
 const PULSE_FIRST: u64 = 400
@@ -191,6 +222,10 @@ const STUNNED: u64 = 100
 
 /// How long one of a kind gets ready for its big attack, and how long that goes on.
 priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (80, LANES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
+
+/// How long an attack goes on: behind its shield, a sentinel turns all the way around.
+priv fn Boss.lasts(b: Boss) -> u64 { if b.kind == .Sentinel && b.shut > 0 { ALL_AROUND } else { lasts_of(b.kind).1 } }
+priv fn Boss.rests(b: Boss) -> u64 { if b.shut > 0 { SHUT_RESTS } else { RESTS } }
 
 /// Whether the maw has its mouth open.
 priv fn Boss.is_open(b: Boss) -> bool { b.kind == .Maw && b.act == 2 }
@@ -232,9 +267,9 @@ pub fn Space.bring(mut s: Space, kind: Kind, is_timed: bool, at: Spot, hull: u64
     let ship = s.find(SHIP)
     let b = Boss {
         id: s.brought % 256, kind, is_timed, x: at.x, y: at.y, vx: if is_timed { ship.vx } else { 0.0 }, vy: if is_timed { ship.vy } else { 0.0 }, angle: 0.0, hull, most: hull
-        load: PEACE, volley: false, is_awake: is_timed, burns: 0, home: at, crates, act: 0, left: RESTS, way: 0.0, is_left: false, ring: 0.0, parts: NO_PARTS, place: 0, pulse: PULSE_FIRST
+        load: PEACE, volley: false, is_awake: is_timed, burns: 0, home: at, crates, act: 0, left: RESTS, way: 0.0, is_left: false, ring: 0.0, parts: NO_PARTS, place: 0, pulse: if has_pulses(kind) { PULSE_FIRST } else { 0 }
     }
-    if is_timed && (kind == .Nest || kind == .Leviathan) { for i in 0..PARTS_OF_BOSS { b.parts.set(i, std.num.max(hull / part_share(kind), 1)) } }
+    if is_timed && (kind == .Nest || kind == .Leviathan) { b.grow_parts() }
     if kind == .Leviathan {
         b.way = (at.y - ship.y).atan2(at.x - ship.x)
         b.ring = std.num.max(far_from(ship, at), TIGHT)
@@ -332,6 +367,8 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
     for k in 0..s.bosses.len() {
         let b = s.bosses[k]
         if b.is_awake && b.hull > 0 { b.seen += 1 }
+        b.weak -= std.num.min(b.weak, 1)
+        if b.shut == 1 { b.open_up(false) } else if b.shut > 0 { b.shut -= 1 }
         if b.hull == 0 {
             b.burns += 1
             if b.burns >= BURNS {
@@ -351,7 +388,8 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
         } else if b.is_awake {
             // While the sentinel turns with its beam and the maw sucks, they only drift on.
             let drifts = b.act > 0 && (b.kind == .Sentinel || b.kind == .Maw) || b.is_charging() || b.woe.stun > 0
-            if !drifts { b.fly(b.station(ship, s.time), Spot { x: ship.vx, y: ship.vy }, if b.is_timed { quick * std.num.max(far_from(ship, Spot { x: b.x, y: b.y }) / GETS_AWAY, 1.0) } else { BOSS_THRUST }) }
+            let is_left_behind = b.shut > 0 && b.act > 0 && b.woe.stun == 0 && far_from(ship, Spot { x: b.x, y: b.y }) > STAYS_BY
+            if !drifts || is_left_behind { b.fly(b.station(ship, s.time), Spot { x: ship.vx, y: ship.vy }, if b.is_timed { quick * std.num.max(far_from(ship, Spot { x: b.x, y: b.y }) / GETS_AWAY, 1.0) } else { BOSS_THRUST }) }
             if b.act > 0 && b.kind == .Sentinel {
                 if b.act == 1 { b.look(b.way.cos(), b.way.sin()) }
             } else if b.build().looks { b.look(ship.x - b.x, ship.y - b.y) } else { b.look(ship.y - b.y, b.x - ship.x) }
@@ -409,7 +447,8 @@ pub fn Boss.is_resting(b: Boss) -> bool { !b.is_awake && !b.is_timed && b.hull =
 priv fn Space.attack(mut s: Space, ship: Body, mut b: Boss) {
     if b.woe.stun > 0 { return }
     if b.kind == .Nest { return s.let_out(ship, b) }
-    let (ready, lasts) = lasts_of(b.kind)
+    if b.kind == .Raider && b.shut > 0 { return s.launch_all(ship, b) }
+    let ready = lasts_of(b.kind).0
     if b.act == 0 {
         if b.is_charging() { return }
         if b.left > 1 {
@@ -434,7 +473,7 @@ priv fn Space.attack(mut s: Space, ship: Body, mut b: Boss) {
         b.left -= 1
         if b.left > 0 { return }
         b.act = 2
-        b.left = lasts
+        b.left = b.lasts()
     }
     // Whoever is that far away has got away from it, and it comes after them again.
     if b.kind != .Leviathan && far_from(ship, Spot { x: b.x, y: b.y }) > GETS_AWAY { b.left = 1 }
@@ -448,13 +487,25 @@ priv fn Space.attack(mut s: Space, ship: Body, mut b: Boss) {
     b.left -= std.num.min(b.left, 1)
     if b.left == 0 {
         b.act = 0
-        b.left = RESTS
+        b.left = b.rests()
+    }
+}
+
+/// Each launcher that is left lets out a missile now and then, never all at once.
+priv fn Space.launch_all(mut s: Space, ship: Body, b: Boss) {
+    if b.is_charging() || far_from(ship, Spot { x: b.x, y: b.y }) > GETS_AWAY { return }
+    for i in 0..LAUNCHERS {
+        if b.parts.left(i) == 0 || (s.time + i * LAUNCHES / LAUNCHERS) % LAUNCHES != 0 { continue }
+        let at = b.part_at(i)
+        s.launch(at, b.vx, b.vy, (ship.y - at.y).atan2(ship.x - at.x), BOSS_HURTS)
     }
 }
 
 /// Whether it gets ready for a pulse.
 priv fn Boss.is_charging(b: Boss) -> bool { b.has_pulse() && b.pulse > PULSE_FLIES && b.pulse <= PULSE_FLIES + PULSE_READY }
-priv fn Boss.has_pulse(b: Boss) -> bool { b.is_timed && (b.kind == .Sentinel || b.kind == .Nest || b.kind == .Leviathan) }
+priv fn Boss.has_pulse(b: Boss) -> bool { b.is_timed && (has_pulses(b.kind) || b.stage > 0 && b.pulse > 0) }
+/// Whether one of a kind throws them all the time, and not only with its shield.
+priv fn has_pulses(kind: Kind) -> bool { kind == .Sentinel || kind == .Nest || kind == .Leviathan }
 
 /// Its pulse: it waits, gets ready, and then the ring goes out.
 priv fn Space.pulse(mut s: Space, ship: Body, mut b: Boss) {
@@ -518,22 +569,32 @@ priv fn Space.sweep(mut s: Space, ship: Body, mut b: Boss) {
     }
 }
 
-/// Where the sacs of a nest and the pieces of the leviathan are in space.
+/// Where the sacs of a nest, the pieces of the leviathan, the launchers of a raider and the back of a sentinel are in space.
 pub fn Boss.part_at(b: Boss, i: u64) -> Spot {
     if b.kind == .Leviathan {
         let way = b.way - (PIECE_FIRST + PIECE_NEXT * i.to_f64()) / b.ring
         let mid = b.middle()
         return Spot { x: mid.x + way.cos() * b.ring, y: mid.y + way.sin() * b.ring }
     }
-    let at = turned(SAC_OFF * b.size(), 0.0, b.angle + i.to_f64() * 1.256_637)
+    let at = match b.kind {
+        .Raider => turned((i.to_f64() - (LAUNCHERS - 1).to_f64() / 2.0) * LAUNCHER_APART * b.size(), 0.0, b.angle)
+        .Sentinel => turned(build_of(.Sentinel).heat.x * b.size(), 0.0, b.angle)
+        _ => turned(SAC_OFF * b.size(), 0.0, b.angle + i.to_f64() * 1.256_637)
+    }
     Spot { x: b.x + at.x, y: b.y + at.y }
 }
-priv fn Boss.reach_of_part(b: Boss) -> f64 { if b.kind == .Leviathan { PIECE_REACH } else { SAC_REACH * b.size() } }
+priv fn Boss.reach_of_part(b: Boss) -> f64 { match b.kind { .Leviathan => PIECE_REACH, .Raider => LAUNCHER_REACH * b.size(), .Sentinel => build_of(.Sentinel).hot * b.size(), _ => SAC_REACH * b.size() } }
+/// How many parts it has when all are whole.
+priv fn parts_of(kind: Kind) -> u64 { match kind { .Raider => LAUNCHERS, .Sentinel => 1, .Maw => 0, _ => PARTS_OF_BOSS } }
+priv fn Boss.grow_parts(mut b: Boss) { for i in 0..parts_of(b.kind) { b.parts.set(i, std.num.max(b.most / part_share(b.kind), 1)) } }
+/// Whether we are where a sentinel is open.
+priv fn Boss.is_behind(b: Boss, ship: Body) -> bool { turned(ship.x - b.x, ship.y - b.y, -b.angle).x < BEHIND_IT * far_from(ship, Spot { x: b.x, y: b.y }) }
 
 priv fn Space.let_out(mut s: Space, ship: Body, b: Boss) {
     if far_from(ship, Spot { x: b.x, y: b.y }) > NEAR || s.swarm.len() >= CROWD { return }
     for i in 0..PARTS_OF_BOSS {
-        if b.parts.left(i) == 0 || (s.time + i * HATCHES / PARTS_OF_BOSS) % HATCHES != 0 { continue }
+        let every = if b.shut > 0 { POURS } else { HATCHES }
+        if b.parts.left(i) == 0 || (s.time + i * every / PARTS_OF_BOSS) % every != 0 { continue }
         let at = b.part_at(i)
         s.hatch(.Tick, at.x, at.y, b.vx, b.vy, 1)
     }
@@ -550,7 +611,7 @@ priv fn Space.suck(mut s: Space, ship: Body, mut b: Boss) {
     s.harm(s.bowed(BITES))
     s.shove(-to.x * SPITS, -to.y * SPITS)
     b.act = 0
-    b.left = RESTS
+    b.left = b.rests()
 }
 
 /// The middle of the leviathan's ring, how fast its head goes around that, and how fast the ring gets wider.
@@ -604,7 +665,7 @@ pub fn Boss.is_on(b: Boss, at: Spot) -> bool {
 /// It shoots at one place on board after another, and counts on us going on as we do now, so it misses when we don't.
 priv fn Space.shoot_at_us(mut s: Space, ship: Body, mut b: Boss) {
     // Nobody does two things at once, and a nest has something better to throw.
-    if b.act > 0 || b.woe.stun > 0 || b.is_timed && b.kind == .Nest { return }
+    if b.act > 0 || b.woe.stun > 0 || b.is_timed && b.kind == .Nest || b.shut > 0 && b.kind == .Raider { return }
     b.load -= std.num.min(b.load, 1)
     if b.load > 0 { return }
     let build = b.build()
@@ -650,7 +711,7 @@ pub fn Boss.struck(b: Boss, x: f64, y: f64, vx: f64, vy: f64, is_big: bool) -> S
     let along = (at.x - build.mid) / build.long
     if along * along + (at.y / build.deep) * (at.y / build.deep) > 1.0 { return .Miss }
     // One that is on its way to the warm spot goes on to there, over the plates. So it can be hit from both sides. A large one bursts on the first plate, unless a whole mouth is open for it.
-    if is_big && !b.is_open() { return .Plate }
+    if is_big && !b.is_open() && b.shut == 0 { return .Plate }
     let v = turned(vx - b.vx, vy - b.vy, -b.angle)
     if build.hot > 0.0 && is_ahead_of(v, gx, gy, build.hot) { return .Passing }
     for i in 0..PARTS_OF_BOSS {
@@ -697,16 +758,22 @@ pub fn Space.wound_at(mut s: Space, k: u64, x: f64, y: f64, damage: u64) {
 /// All damage to them ends here, and what our guns did to one before counts.
 priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, hits: u64) {
     let b = s.bosses[k]
-    let damage = hits * b.woe.weakness() / 100
-    let less = std.num.min(b.hull, damage)
+    let damage = hits * b.woe.weakness() / 100 * (if b.weak > 0 { WEAK_TAKES } else { 100 }) / 100
+    b.is_awake = true
+    if b.shut > 0 {
+        b.wound_shut(part, damage, s.find(SHIP))
+        s.bosses[k] = b
+        return
+    }
+    let floor = b.floor()
+    let less = std.num.min(b.hull - std.num.min(b.hull, floor), damage)
     b.hull -= less
     s.drink(less)
-    b.is_awake = true
     if part is .Some(i) {
         let left = b.parts.left(i)
         b.parts.set(i, left - std.num.min(left, damage))
         if left <= damage {
-            b.hull -= std.num.min(b.hull, b.most / breaks(b.kind))
+            b.hull -= std.num.min(b.hull - std.num.min(b.hull, floor), b.most / breaks(b.kind))
             // That hurts so much that it lets go of us.
             if b.kind == .Leviathan {
                 b.act = 0
@@ -714,14 +781,70 @@ priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, hits: u64) {
             }
         }
     }
+    if b.hull > 0 && b.hull <= floor { b.shut_up() }
     s.bosses[k] = b
+}
+
+/// Below what its hull can't go before it has raised its next shield.
+priv fn Boss.floor(b: Boss) -> u64 { if b.is_timed && b.stage + 1 < SECTIONS { b.most * (SECTIONS - 1 - b.stage) / SECTIONS } else { 0 } }
+
+/// A section is empty: it raises its shield, throws a pulse, and whatever breaks the shield is whole again.
+priv fn Boss.shut_up(mut b: Boss) {
+    b.stage += 1
+    b.shut = SHUT_FOR
+    b.weak = 0
+    b.woe = NO_WOE
+    b.act = 0
+    b.left = SHUT_RESTS
+    b.pulse = PULSE_FLIES + PULSE_READY
+    b.is_spent = false
+    b.grow_parts()
+    if b.kind == .Leviathan {
+        b.links = LINKS
+        b.show_link(b.stage)
+    }
+}
+
+/// Only this one of the leviathan's pieces is there to be broken.
+priv fn Boss.show_link(mut b: Boss, i: u64) {
+    b.parts = NO_PARTS
+    b.parts.set(i % PARTS_OF_BOSS, std.num.max(b.most / part_share(b.kind), 1))
+}
+
+/// The shield is gone. If we broke it, it is dazed, only drifts, and is weak.
+priv fn Boss.open_up(mut b: Boss, is_broken: bool) {
+    b.shut = 0
+    b.act = 0
+    b.left = RESTS
+    b.links = 0
+    if b.kind == .Raider || b.kind == .Sentinel { b.parts = NO_PARTS }
+    if b.kind == .Leviathan { b.grow_parts() }
+    if !is_broken { return }
+    b.weak = WEAK_FOR
+    b.woe.stun = WEAK_FOR
+}
+
+/// A hit while its shield is up, which counts only for what breaks that: all launchers of the raider, the back of the sentinel, for whoever is behind it, all sacs of the nest, or `LINKS` pieces of the leviathan, which lets go of us each time. The maw has to choke (`Space.choke`).
+priv fn Boss.wound_shut(mut b: Boss, part: Option<u64>, damage: u64, ship: Body) {
+    let .Some(i) = part else { return }
+    if b.kind == .Sentinel && !b.is_behind(ship) { return }
+    let left = b.parts.left(i)
+    b.parts.set(i, left - std.num.min(left, damage))
+    if !b.parts.are_gone() { return }
+    if b.links < 2 { return b.open_up(true) }
+    b.links -= 1
+    b.show_link(i + NEXT_LINK)
+    b.act = 0
+    b.left = SHUT_RESTS
 }
 
 /// A shell of the main cannon in the open mouth of a maw. Returns how much more it does there, and shuts it.
 pub fn Space.choke(mut s: Space, k: u64) -> u64 {
     if !s.bosses[k].is_open() { return 1 }
-    s.bosses[k].act = 0
-    s.bosses[k].left = RESTS
+    if s.bosses[k].shut > 0 { s.bosses[k].open_up(true) } else {
+        s.bosses[k].act = 0
+        s.bosses[k].left = RESTS
+    }
     CHOKES
 }
 
@@ -788,6 +911,10 @@ priv fn push_bosses(mut out: std.bytes.Bytes, s: Space) {
         for x in [b.x, b.y, b.vx, b.vy, b.angle, b.way, b.ring] { push_exact(mut out, x) }
         out.push_u32_le(b.hull.to_u32())
         for i in 0..PARTS_OF_BOSS { out.push_u32_le(b.parts.left(i).to_u32()) }
+        push_n(mut out, b.stage)
+        push_nn(mut out, b.shut)
+        push_n(mut out, b.weak)
+        push_n(mut out, b.links)
         push_woe(mut out, b.woe)
     }
 }
@@ -832,6 +959,10 @@ priv fn read_bosses(bytes: [u8], mut at: u64, mut s: Space) {
             b.ring = read_exact(bytes, mut at)
             b.hull = read_long(bytes, mut at)
             for i in 0..PARTS_OF_BOSS { b.parts.set(i, read_long(bytes, mut at)) }
+            b.stage = read_n(bytes, mut at)
+            b.shut = read_nn(bytes, mut at)
+            b.weak = read_n(bytes, mut at)
+            b.links = read_n(bytes, mut at)
             b.woe = read_woe(bytes, mut at)
         }
         s.bosses.push(b)
@@ -856,9 +987,8 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put(mut out, b.y)
         put(mut out, b.size())
         put_n(mut out, b.act)
-        let (ready, lasts) = lasts_of(b.kind)
         // How much of what it does now is over, up to 1
-        put(mut out, if b.act == 0 { 0.0 } else { std.num.clamp(1.0 - (b.left.to_f64() + f.early / MOMENT) / (if b.act == 1 { ready } else { lasts }).to_f64(), 0.0, 1.0) })
+        put(mut out, if b.act == 0 { 0.0 } else { std.num.clamp(1.0 - (b.left.to_f64() + f.early / MOMENT) / (if b.act == 1 { lasts_of(b.kind).0 } else { b.lasts() }).to_f64(), 0.0, 1.0) })
         put(mut out, b.way - f.ship.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
         put(mut out, if is_ring { b.ring - widens * f.early } else if b.act == 2 && b.kind == .Sentinel { b.beam(s, f.ship).0 } else { 0.0 })
         for i in 0..PARTS_OF_BOSS { put(mut out, b.parts.left(i).to_f64() / std.num.max(b.most / part_share(b.kind), 1).to_f64()) }
@@ -866,6 +996,10 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         let left = b.pulse.to_f64() + f.early / MOMENT
         put(mut out, if b.is_charging() && b.hull > 0 { std.num.clamp(1.0 - (left - PULSE_FLIES.to_f64()) / PULSE_READY.to_f64(), 0.01, 1.0) } else { 0.0 })
         put(mut out, if b.has_pulse() && b.pulse < PULSE_FLIES && b.pulse > 0 && b.hull > 0 { std.num.max((PULSE_FLIES.to_f64() - left) * PULSE_STEP, 0.0) } else { 0.0 })
+        // How many shields it has raised, whether the last one is still up, and how much of the time that it is weak is left
+        put_n(mut out, b.stage)
+        put_flag(mut out, b.shut > 0)
+        put(mut out, b.weak.to_f64() / WEAK_FOR.to_f64())
         put_woe(mut out, b.woe)
     }
     put_n(mut out, PLACES_AROUND)
