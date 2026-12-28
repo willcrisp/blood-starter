@@ -50,7 +50,7 @@ Three families, and everything belongs to one of them. The same storm holds all 
 
 | | Who they are | What they want | How they behave |
 |---|---|---|---|
-| **Raiders** | People like you, on ships put together from other ships | Your reactors, to get away themselves | They circle, shoot, and run away when it goes badly. Skiffs are their young ones, who want to show something, and shieldbacks open the way for them |
+| **Raiders** | People like you, on ships put together from other ships | Your reactors, to get away themselves | They circle, shoot missiles, and run away when it goes badly. Skiffs are their young ones, who want to show something, and shieldbacks open the way for them |
 | **Sentinels** | Machines of the old fleet, from the same yard as the Ember. No one told them that it is over | To guard what they were told to guard: old wrecks, and what is in them | They stand still until you come too close. Slow, exact, and they never give up. Mines are the smallest of them, and lie around what is worth having until somebody comes for it |
 | **The Hungry** | Animals of the deep dark, that lived on the light of the star. Now it is gone, and they flee from what is left of it | To eat | They come to what is hottest. Ticks come in swarms, hang around until nobody minds them, then bite into the hull and drink until fire gets them off, spitters keep away and spit what burns in them, clingers hook themselves to it until they are thrown off, a brood carries its young to the meal, some lie still and look like rocks, and leviathans are what ticks are afraid of |
 

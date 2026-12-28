@@ -14,7 +14,7 @@ export const KINDS = ["raider", "sentinel", "nest", "maw", "leviathan"], NAMES =
 const rankOf = (rank) => (rank ? ` ${["", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][rank] ?? rank + 1}` : "");
 const nameOf = ({ kind, isTimed, rank }) => (kind === "nest" && isTimed ? "Nest" : NAMES[kind]) + rankOf(rank);
 /** What to do about their big attacks, as one would shout it. It is below the name as long as it helps. */
-const SHOUTS = { raider: "Turn the bow to it!", sentinel: "Fly ahead of the beam!", nest: "Break the glowing sacs!", maw: "Burn away from it!", leviathan: "Break a glowing piece!" };
+const SHOUTS = { raider: "Shoot the missiles!", sentinel: "Fly ahead of the beam!", nest: "Break the glowing sacs!", maw: "Burn away from it!", leviathan: "Break a glowing piece!" };
 /** The same while one gets ready for a pulse, which goes out so far (`PULSE_FLIES` times `PULSE_STEP` in live/bosses.blood). Nobody gets away from the leviathan. */
 const PULSE = { shout: "EMP! Get away from it!", held: "EMP! Mind the power!", reach: 180 };
 /** How they look from straight above, with the front to the right: so many pixels for a unit, the pixel that they turn around, and a place that glows, `[x, y, reach]`. They are as large as `build_of` in live/bosses.blood says, and `size` times that. */
@@ -29,8 +29,8 @@ const FOES = {
 const LONG = 470, FIRST = 58, NEXT = 72, WARM = 10, STEP = 24, LARGE = 1.72, TAIL = 418;
 /** Where the sacs of a nest are, as `SAC_OFF` and `SAC_REACH` there. */
 const SAC_OFF = 8.5, SAC_REACH = 3.3;
-/** The shells of the raider's broadside, as `LANES` and `APART` there, how far the mouth of a sentinel is from its middle, and how far its beam can get. */
-const LANES = 6, APART = 17, EYE = 17.7, BEAM = 240, SWEEPS = 0.24 * 11.5;
+/** The tubes of the raider, as `TUBES`, `APART` and `FANS` there, how far the mouth of a sentinel is from its middle, and how far its beam can get. */
+const TUBES = 6, APART = 17, FANS = 1, EYE = 17.7, BEAM = 240, SWEEPS = 0.24 * 11.5;
 /** How many ticks a small nest is at the start. */
 const TICKS = 13;
 /** The places on the map, in the order of `what` in `place_at` there, 16 pixels for a unit, with the lamp that is on as long as someone guards it: `[x, y, reach]`. */
@@ -196,9 +196,9 @@ export function bosses(main, view, { halo, jag }) {
   /** So thick that one can see it from out here. */
   const thin = (units) => Math.max(units, 1.4 / view.scale);
 
-  /** What lies over the ship: where a broadside will go, the beam, and what the maw sucks in. */
+  /** What lies over the ship: the raider's tubes, the beam, and what the maw sucks in. */
   function drawAttacks({ bosses, seconds }, now) {
-    for (const boss of bosses) if (boss.act > 0 && boss.hull > 0 && boss.isTimed) ({ raider: drawLanes, sentinel: drawBeam, maw: drawPull })[boss.kind]?.(boss, now, seconds);
+    for (const boss of bosses) if (boss.act > 0 && boss.hull > 0 && boss.isTimed) ({ raider: drawTubes, sentinel: drawBeam, maw: drawPull })[boss.kind]?.(boss, now, seconds);
     for (const boss of bosses) if (boss.pulse || boss.ring) drawPulse(boss, now);
     c.globalAlpha = 1;
   }
@@ -251,29 +251,26 @@ export function bosses(main, view, { halo, jag }) {
     });
   }
 
-  function drawLanes({ x, y, act, done, way }, now) {
+  /** The tubes of a raider get hot before its missiles come out, and a short dashed line says where each will fly first. */
+  function drawTubes({ x, y, act, done, way }, now) {
     const [dx, dy] = [-Math.cos(way), -Math.sin(way)], blinks = act === 1 && done > 0.7 && !isStill() ? 0.6 + 0.4 * Math.sin(now / 35) : 1;
     c.save();
     c.lineCap = "butt";
-    for (let i = 0; i < LANES; i++) {
-      // Those that are shot already are not to come any more.
-      if (act === 2 && done * LANES > i + 0.2) continue;
-      const aside = (i - (LANES - 1) / 2) * APART, [px, py] = [x - dy * aside, y + dx * aside], beam = c.createLinearGradient(px, py, px + dx * 170, py + dy * 170);
-      beam.addColorStop(0, "#ff4258");
-      beam.addColorStop(1, "#ff425800");
-      c.strokeStyle = beam;
-      const comes = act === 2 ? 1 : done;
-      // It gets narrower until it goes off.
-      c.globalAlpha = 0.1 * comes;
-      c.lineWidth = 1 + 9 * (1 - comes);
+    c.lineWidth = thin(0.3);
+    for (let i = 0; i < TUBES; i++) {
+      // Those that are out already are not to come any more.
+      if (act === 2 && done * TUBES > i + 0.2) continue;
+      const part = (i / (TUBES - 1)) * 2 - 1, aside = (part * (TUBES - 1) * APART) / 2, [px, py] = [x - dy * aside, y + dx * aside], to = Math.atan2(dy, dx) + part * FANS, comes = act === 2 ? 1 : done, long = 10 + 26 * comes, [ex, ey] = [px + Math.cos(to) * long, py + Math.sin(to) * long];
+      const line = c.createLinearGradient(px, py, ex, ey);
+      line.addColorStop(0, "#ff4258");
+      line.addColorStop(1, "#ff425800");
+      c.strokeStyle = line;
+      c.globalAlpha = (0.15 + 0.6 * comes) * blinks;
+      c.setLineDash([3, 2]);
+      c.lineDashOffset = -now / 60;
       c.beginPath();
       c.moveTo(px, py);
-      c.lineTo(px + dx * 170, py + dy * 170);
-      c.stroke();
-      c.globalAlpha = (0.15 + 0.6 * comes) * blinks;
-      c.lineWidth = thin(0.25);
-      c.setLineDash([5, 3]);
-      c.lineDashOffset = -now / 60;
+      c.lineTo(ex, ey);
       c.stroke();
       c.setLineDash([]);
       c.globalCompositeOperation = "lighter";

@@ -52,18 +52,30 @@ test "the large ones come at their times, follow wherever we fly, leave crates, 
     assert s.hull > 0
 }
 
-test "the broadside of the raider hits all along our side, and mostly misses whoever turns the bow to it" {
-    let hurt: [u64; 2] = [0, 0]
-    for k in 0..2u64 {
-        let s = facing(.Raider, Spot { x: 0.0, y: -138.0 })
-        // A quarter of a circle
-        says(mut s, Push { x: if k == 0 { 15 } else { 30 }, y: 15, grab: false, work: true, pick: 0 })
-        hurt[k] = endure(mut s, 33)
-        says(mut s, REST)
-        hurt[k] += endure(mut s, 107)
-        assert s.bosses[0].act == 0
+/// A raider next to us lets out all its missiles, while whoever is at the helm does `push`. Returns how much they took.
+priv fn salvo(push: Push, vx: f64) -> u64 {
+    let s = facing(.Raider, Spot { x: 0.0, y: -110.0 })
+    for b in mut s.bodies { if b.id == SHIP { b.vx = vx } }
+    s.bosses[0].vx = vx
+    let most: u64 = 0
+    says(mut s, REST)
+    let hurt = endure(mut s, 80)
+    says(mut s, push)
+    for _i in 0..(TUBES * SALVO + FUEL + 10) {
+        s.bosses[0].load = 250
+        s.bosses[0].left = std.num.max(s.bosses[0].left, if s.bosses[0].act == 0 { 100 } else { 0 })
+        hurt += endure(mut s, 1)
+        most = std.num.max(most, s.swarm.filter({ one => one.breed == .Missile }).len())
     }
-    assert hurt[0] >= LANES * LANE_HURTS && hurt[1] <= 3 * LANE_HURTS + 5
+    // All of them came, none is left, and nobody got anything for them.
+    assert most > 1 && !s.swarm.any({ one => one.breed == .Missile }) && s.shells.len() == 0 && s.score.kills == 0
+    hurt
+}
+
+test "the missiles of the raider all turn after a ship that lies still or only flies on, and miss one that burns away" {
+    assert salvo(REST, 0.0) == TUBES * SALVO_HURTS
+    assert salvo(REST, 30.0) >= (TUBES - 1) * SALVO_HURTS
+    assert salvo(Push { x: 15, y: 0, grab: false, work: true, pick: 0 }, 30.0) <= 2 * SALVO_HURTS
 }
 
 test "the beam of the sentinel burns whoever stays, and nobody who flies on ahead of it" {
