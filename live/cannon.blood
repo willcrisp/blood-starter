@@ -161,9 +161,10 @@ pub fn Space.go_off(mut s: Space, ship: Body, one: Shell, on: Option<u64>, more:
     s.splash(one.x, one.y, one.burst, .Cannon, one.hurts, NOBODY, true)
     for k in 0..s.bosses.len() {
         if !(if on is .Some(hit) { hit == k } else { false }) && !s.is_near_boss(k, one.x, one.y, one.burst * 0.6) { continue }
+        let times = if one.is_big && s.bosses[k].is_fed(one.x, one.y, one.burst * 0.6) { s.choke(k) } else { more }
         // Best where it is soft: on a sac or a piece, or in an open mouth
-        let is_soft = more > 1 || s.bosses[k].near_part(one.x, one.y, 2.0).is_some()
-        s.wound_by(k, if is_soft { .Soft } else { .Cannon }, .Some(Spot { x: one.x, y: one.y }), one.hurts * more)
+        let is_soft = times > 1 || s.bosses[k].near_part(one.x, one.y, 2.0).is_some()
+        s.wound_by(k, if is_soft { .Soft } else { .Cannon }, .Some(Spot { x: one.x, y: one.y }), one.hurts * times)
         if one.is_big && c.cracks > 0 {
             s.bosses[k].woe.open = std.num.max(if s.bosses[k].woe.crack > 0 { s.bosses[k].woe.open } else { 0 }, CRACKS_OPEN * c.cracks)
             s.bosses[k].woe.crack = CRACKS

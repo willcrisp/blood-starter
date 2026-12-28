@@ -1099,7 +1099,7 @@ const tests = {
     await until("the leviathan", async () => (await run(ann)).bosses.some(({ kind }) => kind === "leviathan"));
     await change([ann], (space, who) => {
       const ship = space.bodies.find(({ id }) => id === 64_000);
-      Object.assign(space.bosses.find(({ kind }) => kind === "Leviathan"), { hull: 1, ring: 100, way: Math.PI / 2, x: ship.x, y: ship.y + 100, vx: -28, vy: 0 });
+      Object.assign(space.bosses.find(({ kind }) => kind === "Leviathan"), { hull: 1, stage: 2, ring: 100, way: Math.PI / 2, x: ship.x, y: ship.y + 100, vx: -28, vy: 0 });
       Object.assign(ship, { vx: 0, vy: 0, angle: 0, spin: 0 });
       Object.assign(who("Ann"), { x: 42, y: 18.5 });
       space.swarm = [];
@@ -1430,9 +1430,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([73, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([74, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [73, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [74, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

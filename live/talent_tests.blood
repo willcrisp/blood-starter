@@ -243,6 +243,7 @@ test "a rail gun cracks what it hits, throws splinters, and finishes off a boss 
         s.bring(.Sentinel, true, at, 1_000_000, 0)
         let k = s.bosses.len() - 1
         s.bosses[k].hull = left
+        s.bosses[k].stage = SECTIONS - 1
         s.guns[0].load = RAIL_CHARGE * 2
         s.guns[0].over = OVERCHARGE
         s.pierce(ship, 0, 100)

@@ -34,8 +34,13 @@ pub fn through(by: By, armor: Armor) -> u64 {
 /// What the small ones have.
 pub fn armor_of(breed: Breed) -> Armor { match breed { .Tick => .Light, .Mine => .Light, .Missile => .Light, .Skiff => .Medium, .Shieldback => .Medium, .Clinger => .Medium, .Brood => .Medium, .Spitter => .Medium } }
 
-/// What a large one has where it is hit: `part` is one of its sacs or pieces, if it is one of those.
-pub fn Boss.armor(b: Boss, _part: Option<u64>) -> Armor { if b.is_timed { .Heavy } else { .Medium } }
+/// What a large one has where it is hit: `part` is one of its sacs or pieces, if it is one of those. What breaks a shield is softer than the rest, as every
+/// crew has to get through that. `SOFT` in `web/bosses.js` is the same.
+pub fn Boss.armor(b: Boss, part: Option<u64>) -> Armor {
+    if !b.is_timed { return .Medium }
+    if b.shut == 0 || part.is_none() { return .Heavy }
+    if b.kind == .Raider || b.kind == .Nest { .Light } else { .Medium }
+}
 
 /// One of our guns hits a small one, and `is_through` says that the wall of a shieldback doesn't help.
 pub fn Space.hurt_by(mut s: Space, i: u64, by: By, damage: u64, is_through: bool) {

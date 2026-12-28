@@ -13,8 +13,8 @@ export const SUITS = [
   "M12 0c4 2.8 6 6.6 6 11.5H6C6 6.6 8 2.8 12 0zM6 13.5h12V19H6zM4.5 21h15v3h-15z",
 ];
 export const CANNON_SUIT = 4;
-/** Those that do well against bosses that come at their time, which are heavy, and against the guards of places, which are medium. Lightning isn't there, for it only holds them. */
-export const GOOD = { heavy: [1, 4], medium: [1, 0, 4] };
+/** Those that do well against bosses that come at their time, which are heavy, and against the guards of places, which are medium. The other two are for what breaks a shield: `light` is what every gun gets through, and `mouth` that of a maw. Lightning isn't there, for it only holds them. */
+export const GOOD = { heavy: [1, 4], medium: [1, 0, 4], light: [0, 3, 2], mouth: [CANNON_SUIT] };
 
 const around = (n, at) => Array.from({ length: n + 1 }, (_, i) => at(i / n));
 const polygon = (points) => `polygon(${points.map((point) => point.map((part) => `${part.toFixed(1)}%`).join(" ")).join()})`;
