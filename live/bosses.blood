@@ -59,11 +59,11 @@ pub struct Build { pub mid: f64, pub long: f64, pub deep: f64, pub heat: Spot, p
 /// The leviathan is a ring and not a box, so for it only the last few count.
 pub fn build_of(kind: Kind) -> Build {
     match kind {
-        .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 15_000, crates: 3 }
-        .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 18_000, crates: 4 }
-        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 40_000, crates: 5 }
-        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 50_000, crates: 6 }
-        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 300_000, crates: 0 }
+        .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 30_000, crates: 3 }
+        .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 36_000, crates: 4 }
+        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 80_000, crates: 5 }
+        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 100_000, crates: 6 }
+        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 600_000, crates: 0 }
     }
 }
 
@@ -98,7 +98,7 @@ const HUNT: f64 = 420.0
 const HUNTS: f64 = 46.0
 const GUARD_HEALS: u64 = 100
 /// What one at a place takes at the start, and so much more every so many moments, for as long as nobody has woken it up.
-const GUARD: u64 = 7000
+const GUARD: u64 = 14_000
 const GROWS_IN: u64 = 7200
 /// How many crates one at a place leaves, and how long after each of the timed ones comes the places that we have cleared get a new guard.
 const GUARD_CRATES: u64 = 1
