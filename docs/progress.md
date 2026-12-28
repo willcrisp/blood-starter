@@ -118,7 +118,7 @@ Mixed: **Rail rounds**, **Conductor** and **Plasma** for the gunner, **Scrap she
 
 There was a console once, where the crew moved bars of power between guns, engines and shields. Will had it removed on 2026-12-28: "remove the whole concept of routing power, EMP stays". So all three always run, and nobody has to look after them.
 
-- **The EMP** (`Space.pulse`): the Sentinel, the Nest and the Leviathan throw one 20 seconds or so after they came and then about every 45. For 3 seconds, one sees it coming and how far it will get. It turns off **one** of the three for 5 seconds, never the same one twice in a row (`Space.blackout`). Flying away helps against the first two, and a shield or Slip against all.
+- **The EMP** (`Space.pulse`): the Sentinel, the Nest and the Leviathan throw one 20 seconds or so after they came and then about every 45, and all five throw one when they raise a shield. For 3 seconds, one sees it coming and how far it will get. It turns off **one** of the three for 5 seconds, never the same one twice in a row (`Space.blackout`). Flying away helps against the first two, and a shield or Slip against all.
 - Without guns, nobody can shoot, and the cannon is a gun too. Without engines, the ship only drifts and can't turn. Without shields, they don't charge, and the hull takes 160 % of each hit.
 - How strong a system is: `Space.much`, in percent. Bosses that follow us don't count what an engineer gives our engines.
 

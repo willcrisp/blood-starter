@@ -1099,7 +1099,7 @@ const tests = {
     await until("the leviathan", async () => (await run(ann)).bosses.some(({ kind }) => kind === "leviathan"));
     await change([ann], (space, who) => {
       const ship = space.bodies.find(({ id }) => id === 64_000);
-      Object.assign(space.bosses.find(({ kind }) => kind === "Leviathan"), { hull: 1, ring: 100, way: Math.PI / 2, x: ship.x, y: ship.y + 100, vx: -28, vy: 0 });
+      Object.assign(space.bosses.find(({ kind }) => kind === "Leviathan"), { hull: 1, stage: 2, ring: 100, way: Math.PI / 2, x: ship.x, y: ship.y + 100, vx: -28, vy: 0 });
       Object.assign(ship, { vx: 0, vy: 0, angle: 0, spin: 0 });
       Object.assign(who("Ann"), { x: 42, y: 18.5 });
       space.swarm = [];

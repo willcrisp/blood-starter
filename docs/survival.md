@@ -58,6 +58,18 @@ Each of the timed ones has one big attack. `Boss.act` is 0 while it only shoots,
 
 Six places are on the map (`place_at`, other ones in each run), each with one of these, smaller and without its big attack. It sleeps until we are `WAKE` near, gives up when we are `HUNT` far from its home, heals there, and leaves a crate. The longer it is left alone, the more it takes. Two to five minutes after it is beaten (`RETURNS`, `RETURNS_WITHIN`), it comes back to the same place, but never where we can see it. Each time (`Boss.rank`, and `Den` counts them) it has half its first hull more, hurts a quarter more and is a little larger, and its name gets a Roman number. A crew of one or two meets bosses with less hull (`Space.for_crew`).
 
+**Shields.** The hull of a timed one has three sections (`SECTIONS`). When one is empty, whatever else would have hit it is lost. It raises a shield (`Boss.shut_up`), throws an EMP, and takes nothing until the crew has done one thing (`Boss.wound_shut`, `Space.choke`). So no gun, however strong, skips the fight. Then it is dazed and takes half as much again for 8 seconds (`WEAK_FOR`, `WEAK_TAKES`). A shield that nobody breaks is gone after 90 seconds (`SHUT_FOR`), without that. Behind it, all but the leviathan come nearer. Guards of places have none.
+
+| Who | Behind its shield | What breaks it |
+|---|---|---|
+| Raider | Missiles, one after another | All four launchers on its back. Every gun is good for that |
+| Sentinel | Its beam goes all the way around | Its warm back, but only while we are behind it. Gatling, rail gun or cannon |
+| Nest | It turns, and ticks pour out | All five sacs, which are whole again. Every gun |
+| Maw | It sucks again and again | One cannon shell in the open mouth, which draws in those that come near and lets them past small ones |
+| Leviathan | It closes the ring | Three glowing pieces, one shown at a time. Each lets the ring go for a moment |
+
+`Boss.stage` counts its shields, `shut` and `weak` are the moments left, `links` the pieces to go, and `parts` what is left of the launchers, the back, the sacs or the pieces. A test that wants to beat one at once sets `stage` to 2.
+
 `parts` are the sacs and the pieces. The leviathan is a ring: `x`, `y` is its head, `way` where on the ring that is, `ring` how wide. Everything else is counted from there, so ask `Boss.part_at`, `Boss.is_on` and `Space.far_to_boss`, never its `x` and `y`.
 
 ## How many small ones there can be
@@ -100,6 +112,8 @@ Then came armor, as Will asked for: "when it's weak, it should really be weak". 
 | Cannon | a third | good | more than half |
 
 The nest has 300,000 since then, the maw 500,000 and the leviathan 4,000,000, as a rail gun with many upgrades beat them in 10 to 30 seconds. A crew with 8 talents each that changes to rail guns for these bosses won 7 of 16 runs. In half of the fights it needed more than 55 seconds for the raider, 80 for the sentinel, 55 for the nest, 75 for the maw and 30 for the leviathan. With Gatlings only, which leaves these bosses to the cannon, the raider took two to four times as long.
+
+Then the timed ones got their shields, and other hulls: raider 45,000, sentinel 60,000, nest 260,000, maw 450,000 and leviathan 5,000,000. Will wants 2 to 3 minutes with a good crew, and longer for the last one. A crew with 8 talents each that changes guns won 17 of 48 runs. In half of the fights it won, it needed more than 1:49 for the raider, 2:50 for the sentinel, 1:59 for the nest, 1:24 for the maw and 2:51 for the leviathan. The same crew without shields won 16 of 48, in 1:25, 1:41, 0:42, 1:37 and 0:32. Crews of one or two were not measured, and the leviathan is still shorter than it should be.
 
 A crew of one or two is not measured well: the script leaves one of the two guns empty, and never got further than minute 15.
 
