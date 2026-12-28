@@ -12,6 +12,12 @@ priv fn at_gun(make: Make, path: GunPath) -> Space {
     s.guns[0].set_path(make, path)
     s
 }
+/// One step up on something plain, for whatever make the upper gun is.
+priv fn Space.improve(mut s: Space, what: u64) {
+    let path = s.guns[0].path()
+    path.stats.raise(what)
+    s.set_paths(s.guns[0].make, path)
+}
 /// Small ones at places before the upper gun: how far ahead and how far aside each is.
 priv fn crowd(mut s: Space, all: Vec<Spot>, hull: u64) {
     s.swarm = []
@@ -53,12 +59,12 @@ test "plain steps: more damage, faster, more crits, and more rounds, and nothing
         for make in [Make.Gatling, .Rail, .Lightning, .Flame] {
             let s = at_gun(make, NO_GUN_PATH)
             let other = at_gun(make, NO_GUN_PATH)
-            for _i in 0..30u64 { if what < 10 { other.guns[0].stats.raise(what) } }
+            for _i in 0..30u64 { if what < 10 { other.improve(what) } }
             if what == 3 {
                 // Crits have to come at all.
                 for _i in 0..5u64 {
-                    s.guns[0].stats.raise(2)
-                    other.guns[0].stats.raise(2)
+                    s.improve(2)
+                    other.improve(2)
                 }
             }
             crowd(mut s, [Spot { x: 25.0, y: 0.0 }, Spot { x: 25.0, y: 5.0 }], MANY)
@@ -125,13 +131,13 @@ test "the Gatling: crits get likelier on one target, crits go off, rounds go thr
     assert s.guns[0].streak == ZEROED_MOST && s.guns[0].mark == 0
     // Crits hurt those around.
     let bursts = at_gun(.Gatling, GunPath { one: 0, two: 2, three: 0 })
-    for _i in 0..5u64 { bursts.guns[0].stats.raise(2) }
+    for _i in 0..5u64 { bursts.improve(2) }
     crowd(mut bursts, [Spot { x: 30.0, y: 0.0 }, Spot { x: 30.0, y: 7.0 }], MANY)
     holds(mut bursts, SHOOTS, 60)
     assert left_of(bursts, 1) < MANY
     // Through one, to the one behind it
     let through = at_gun(.Gatling, NO_GUN_PATH)
-    through.guns[0].stats.raise(5)
+    through.improve(5)
     let behind: Vec<Spot> = [Spot { x: 20.0, y: 0.0 }, Spot { x: 40.0, y: 0.0 }]
     let stops = at_gun(.Gatling, NO_GUN_PATH)
     crowd(mut through, behind, MANY)
@@ -154,7 +160,6 @@ test "the Gatling shoots at once and for long, and its rounds fly through nobody
     // Wherever someone is, each round stops there.
     for far in 10..70u64 {
         let one = at_gun(.Gatling, NO_GUN_PATH)
-        one.guns[0].stats.damage = 0
         crowd(mut one, [Spot { x: far.to_f64(), y: 1.2 }], MANY)
         holds(mut one, SHOOTS, 20)
         says(mut one, WORKS)
@@ -364,41 +369,70 @@ test "the black hole: the last shell of a load opens it, the swarm spirals in, t
 
 test "switching at the workstation is free, forgets nothing, and only works there" {
     let s = alone(DROPS[1])
-    s.guns[1].gatling.two = 4
-    s.guns[1].stats.raise(0)
+    s.set_paths(.Gatling, GunPath { one: 0, two: 4, three: 0 })
+    s.improve(0)
     let pick = Push { x: 15, y: 15, grab: false, work: true, pick: 6 }
     says(mut s, pick)
     quiet(mut s, 2)
-    assert s.guns[1].make == .Rail && s.guns[0].make == .Gatling && s.guns[1].path().steps() == 0 && s.guns[1].stats.damage == 1
+    assert s.guns[1].make == .Rail && s.guns[0].make == .Gatling && s.guns[1].path().steps() == 0 && s.guns[1].path().stats.damage == 0
     says(mut s, Push { pick: 5, ..pick })
     quiet(mut s, 2)
-    assert s.guns[1].make == .Gatling && s.guns[1].path().two == 4
+    assert s.guns[1].make == .Gatling && s.guns[1].path().two == 4 && s.guns[1].path().stats.damage == 1
     let far = alone(SEAT)
     says(mut far, pick)
     quiet(mut far, 2)
     assert far.guns[1].make == .Gatling
 }
 
-test "cards: the first ones choose the guns, then there is one for each weapon, and full power comes once, after eight steps" (random: u64) {
+test "cards: the first ones choose the guns, then they are for three kinds of weapon, and full power comes once, after eight steps" (random: u64) {
     let s = Space.new(random % 65_536)
     let full: u64 = 0
-    for n in 0..120u64 {
+    let seen: [bool; 5] = [false, false, false, false, false]
+    for n in 0..200u64 {
         let cards = s.gun_cards(n)
         assert cards.len() == 3
+        let has_mounted = false
         for i in 0..3u64 {
             let card = cards[i]
+            let kind = kind_of(card)
             assert card < 65_536 && (n < 2) == (card % 100 == MOUNT_CARD)
-            if n < 2 { assert card / 1000 == n } else { assert card / 1000 == i }
+            for k in 0..i { assert kind_of(cards[k]) != kind }
+            if n < 2 {
+                assert card / 1000 == n
+                continue
+            }
+            seen[kind] = true
+            if kind != CANNON_KIND && s.guns.any({ gun => number_of_make(gun.make) == kind }) { has_mounted = true }
             if card % 100 != FULL_CARD { continue }
-            let steps = if i == CANNON_CARD { s.cannon.steps() } else { s.guns[i].path().steps() }
-            assert steps >= FULL_GUN_AFTER && !(if i == CANNON_CARD { s.cannon.is_full } else { s.guns[i].path().is_full })
+            let path = s.guns[0].path_of(make_of(kind))
+            assert if kind == CANNON_KIND { s.cannon.steps() >= FULL_GUN_AFTER && !s.cannon.is_full } else { path.steps() >= FULL_GUN_AFTER && !path.is_full }
             full += 1
         }
+        assert n < 2 || has_mounted
         s.take_gun_card(cards[pick(random % 65_536 + n, 5, 3)])
-        assert n >= 2 || s.guns[n].is_chosen && s.guns[n].path().steps() == 1
+        assert n >= 2 || s.guns[n].is_chosen && s.guns[n].path().steps() >= 1
+        // Both guns know the same.
+        for k in 0..4u64 { assert s.guns[0].path_of(make_of(k)) == s.guns[1].path_of(make_of(k)) }
         assert s.cannon.turning <= TURN_STEPS && s.cannon.fits() && s.guns[0].fits() && s.guns[1].fits()
     }
-    assert full > 0 && s.guns[0].path().is_full && s.guns[1].path().is_full && s.cannon.is_full
+    assert full > 0
+    for is in seen { assert is }
+}
+
+test "an upgrade is for all guns of its make, and one from when each gun had its own is kept for its make" {
+    let s = Space.new(1)
+    s.take_gun_card(130)
+    s.take_gun_card(1130)
+    s.take_gun_card(100)
+    s.take_gun_card(312)
+    for gun in s.guns { assert gun.make == .Rail && gun.path().one == 2 && gun.path().stats.damage == 1 && gun.flame.three == 1 && gun.flame.stats == NO_STATS }
+    let old = Space.new(1)
+    old.guns[0].mount(.Lightning)
+    old.guns[0].lightning.two = 2
+    old.guns[0].stats.raise(0)
+    old.guns[1].gatling.one = 3
+    old.share_paths()
+    for gun in old.guns { assert gun.lightning.two == 2 && gun.lightning.stats.damage == 1 && gun.gatling.one == 3 && gun.gatling.stats == NO_STATS && gun.stats == NO_STATS }
 }
 
 /// A run late on, with everyone at the guns, all of them with random upgrades, and a crowd.

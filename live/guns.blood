@@ -4,14 +4,14 @@
 /// is for one perfect shot. Lightning finds what is near where the gun points, and jumps on from there, also to shells that come for us: it is for crowds. The flamethrower burns all that is close in front of it. Armor stops most of what a
 /// Gatling does, and nothing of the others.
 ///
-/// A gun has `Stats`, which stay with it whatever its make is, and a `GunPath` for each make, which it keeps when it is something else for a while. None of them has an upper limit. `gun_cards.blood` hands them out, `woe.blood` has what goes on
+/// Upgrades belong to a make, not to one gun: each make has a `GunPath`, with its `Stats`, and all our guns of that make are as good as that. Every gun carries the paths of all four, so that it can become another make, and they are always the same in all guns (`Space.set_paths`). None of them has an upper limit. `gun_cards.blood` hands them out, `woe.blood` has what goes on
 /// after a hit, and `shells.blood` what rounds do. All damage counts in hundredths of a hit. No clock and no dice in here either.
 namespace live
 
 @derive(Copy, Eq, std.Json)
 pub enum Make { Gatling, Rail, Lightning, Flame }
 
-/// How many steps up everything is that all guns have. What a step gives is in the functions of `Gun`.
+/// How many steps up everything is that every make can have. What a step gives is in the functions of `Gun`.
 @derive(Copy, Eq, std.Json)
 pub struct Stats { pub damage: u64 = 0, pub rate: u64 = 0, pub chance: u64 = 0, pub crit: u64 = 0, pub shots: u64 = 0, pub pierce: u64 = 0, pub area: u64 = 0 }
 pub const NO_STATS: Stats = Stats { damage: 0, rate: 0, chance: 0, crit: 0, shots: 0, pierce: 0, area: 0 }
@@ -23,8 +23,8 @@ pub const NO_STATS: Stats = Stats { damage: 0, rate: 0, chance: 0, crit: 0, shot
 /// - Flames: more of them burn on one, who burns sets others alight when it dies, and they slow down. At full power there is fire all around the ship.
 /// `lent` of the steps are only from the talents of whoever is at the gun (`Space.tuned`), and don't count for how far it has come. None are, in a gun that is kept.
 @derive(Copy, Eq, std.Json)
-pub struct GunPath { pub one: u64 = 0, pub two: u64 = 0, pub three: u64 = 0, pub is_full: bool = false, pub lent: u64 = 0 }
-pub const NO_GUN_PATH: GunPath = GunPath { one: 0, two: 0, three: 0, is_full: false, lent: 0 }
+pub struct GunPath { pub one: u64 = 0, pub two: u64 = 0, pub three: u64 = 0, pub is_full: bool = false, pub lent: u64 = 0, pub stats: Stats = NO_STATS }
+pub const NO_GUN_PATH: GunPath = GunPath { one: 0, two: 0, three: 0, is_full: false, lent: 0, stats: NO_STATS }
 /// After so many steps on its path, a gun changes, and after so many, the last card can come.
 pub const CHANGES: u64 = 3
 pub const FULL_GUN_AFTER: u64 = 8
@@ -34,7 +34,7 @@ pub fn GunPath.steps(p: GunPath) -> u64 { p.one + p.two + p.three - p.lent }
 @derive(Copy, std.Json)
 pub struct Gun {
     pub aim: f64, pub heat: u64, pub is_jammed: bool, pub load: u64, pub make: Make
-    pub stats: Stats = NO_STATS, pub gatling: GunPath = NO_GUN_PATH, pub rail: GunPath = NO_GUN_PATH, pub lightning: GunPath = NO_GUN_PATH, pub flame: GunPath = NO_GUN_PATH
+    pub gatling: GunPath = NO_GUN_PATH, pub rail: GunPath = NO_GUN_PATH, pub lightning: GunPath = NO_GUN_PATH, pub flame: GunPath = NO_GUN_PATH
     /// Whether the crew has said what it should be. Until then, it is a Gatling.
     pub is_chosen: bool = false
     /// The Gatling: whom it hit last (see `mark_of`), how often in a row, and how much faster crits have made it, in percent.
@@ -43,6 +43,8 @@ pub struct Gun {
     pub again: u64 = 0, pub gap: u64 = 0, pub back: u64 = 0
     /// With talents (`talents.blood`): how strong the last charge of a rail gun was, in percent, whether its next one is ready at once, how often lightning struck since its last thunderclap, and how far rounds, lightning and flames go, in percent, how wide flames are, and how far they have become a `jet`, up to `FOCUSED`, which are only for `Space.tuned`. Two more use what the Gatling has: for lightning, `mark` is whom it struck first and `streak` how often in a row, and for flames `streak` is how long they have burned.
     pub over: u64 = 100, pub is_ready: bool = false, pub strikes: u64 = 0, pub far: u64 = 100, pub broad: u64 = 100, pub jet: u64 = 0
+    /// Only in runs that were saved when each gun had upgrades of its own. `Space.share_paths` gives them to the make.
+    pub stats: Stats = NO_STATS
 }
 
 /// What each step of `Stats` gives, in percent, and what there is without any. A crit does `CRIT_BASE` percent of the damage. A chance above 100 gives some of them twice, which adds as much again.
@@ -155,6 +157,28 @@ pub fn Gun.set_path(mut g: Gun, make: Make, path: GunPath) {
         .Flame => g.flame = path
     }
 }
+/// How far a make has come, for all our guns.
+pub fn Space.set_paths(mut s: Space, make: Make, path: GunPath) { for gun in mut s.guns { gun.set_path(make, path) } }
+/// The same for a run from when each gun had its own: whatever any of them had is there for all.
+pub fn Space.share_paths(mut s: Space) {
+    for gun in mut s.guns {
+        let path = gun.path()
+        path.stats = best_of(path.stats, gun.stats)
+        gun.set_path(gun.make, path)
+        gun.stats = NO_STATS
+    }
+    for i in 0..4u64 {
+        let all = NO_GUN_PATH
+        for gun in s.guns {
+            let one = gun.path_of(make_of(i))
+            all = GunPath { one: std.num.max(all.one, one.one), two: std.num.max(all.two, one.two), three: std.num.max(all.three, one.three), is_full: all.is_full || one.is_full, stats: best_of(all.stats, one.stats) }
+        }
+        s.set_paths(make_of(i), all)
+    }
+}
+priv fn best_of(a: Stats, b: Stats) -> Stats {
+    Stats { damage: std.num.max(a.damage, b.damage), rate: std.num.max(a.rate, b.rate), chance: std.num.max(a.chance, b.chance), crit: std.num.max(a.crit, b.crit), shots: std.num.max(a.shots, b.shots), pierce: std.num.max(a.pierce, b.pierce), area: std.num.max(a.area, b.area) }
+}
 /// How it looks: 0 at first, 1 once it has changed, 2 at full power.
 pub fn GunPath.grade(p: GunPath) -> u64 { if p.is_full { 2 } else if p.steps() >= CHANGES { 1 } else { 0 } }
 
@@ -186,7 +210,7 @@ priv fn chance_of(stats: Stats) -> u64 { CHANCE_BASE + PER_CHANCE * stats.chance
 /// How large an area is, compared to that without upgrades.
 priv fn area_of(stats: Stats) -> f64 { (100 + PER_AREA * stats.area).to_f64() / 100.0 }
 /// How fast it is, in percent.
-pub fn Gun.rate(g: Gun) -> u64 { 100 + PER_RATE * g.stats.rate + (if g.make == .Gatling { g.frenzy } else if g.make == .Rail && g.rail.grade() > 0 { 25 } else { 0 }) }
+pub fn Gun.rate(g: Gun) -> u64 { 100 + PER_RATE * g.path().stats.rate + (if g.make == .Gatling { g.frenzy } else if g.make == .Rail && g.rail.grade() > 0 { 25 } else { 0 }) }
 
 /// Whoever works a gun turns it, and shoots while they also grab. Whenever nobody shoots, it cools down.
 pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
@@ -327,9 +351,9 @@ pub fn Space.splash(mut s: Space, x: f64, y: f64, reach: f64, damage: u64, but: 
 priv fn Space.shoot(mut s: Space, ship: Body, k: u64, n: u64) {
     let gun = s.tuned(k)
     let path = gun.path()
-    let many = 1 + gun.stats.shots
-    let chance = chance_of(gun.stats) + ZEROED * path.one * std.num.min(gun.streak, ZEROED_MOST)
-    let power = power_of(gun.stats, path.grade(), s.gun_strength()) * (if knows(s.gunner(k), LOW_RIGHT) { 1000 + SAME_SPOT * std.num.min(gun.streak, ZEROED_MOST) } else { 1000 }) / 1000
+    let many = 1 + path.stats.shots
+    let chance = chance_of(path.stats) + ZEROED * path.one * std.num.min(gun.streak, ZEROED_MOST)
+    let power = power_of(path.stats, path.grade(), s.gun_strength()) * (if knows(s.gunner(k), LOW_RIGHT) { 1000 + SAME_SPOT * std.num.min(gun.streak, ZEROED_MOST) } else { 1000 }) / 1000
     for i in 0..many {
         // Always another way, but the same on both sides.
         let way = gun.aim + ((s.shots * 7 % 11).to_f64() - 5.0) / 5.0 * SPREAD + (i.to_f64() - (many - 1).to_f64() / 2.0) * 0.035
@@ -340,8 +364,8 @@ priv fn Space.shoot(mut s: Space, ship: Body, k: u64, n: u64) {
         // The second one of a moment is a little behind the first.
         let from = to_space(ship, at.x - x * n.to_f64() * 1.2, at.y - y * n.to_f64() * 1.2)
         let crits = crits_of(chance, pick(s.seed + s.time, 200 + k * 50 + n * 9 + i, 100))
-        let hurts = with_crits(part_of(GATLING_DAMAGE, power), gun.stats, crits)
-        s.fire(Shell { id: 0, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: gun.flies(), is_ours: true, hurts, is_big: false, gun: k + 1, crits, jumps: path.three, pierce: gun.stats.pierce })
+        let hurts = with_crits(part_of(GATLING_DAMAGE, power), path.stats, crits)
+        s.fire(Shell { id: 0, x: from.x, y: from.y, vx: ship.vx + v.x, vy: ship.vy + v.y, left: gun.flies(), is_ours: true, hurts, is_big: false, gun: k + 1, crits, jumps: path.three, pierce: path.stats.pierce })
     }
     s.shove(-gun.aim.cos() * KICK, -gun.aim.sin() * KICK)
 }
@@ -358,7 +382,7 @@ pub fn Space.rounds_hit(mut s: Space, one: Shell, mark: u64) {
     if one.crits > 0 && path.is_full { gun.frenzy = std.num.min(gun.frenzy + FRENZY, FRENZY_MOST) }
     s.guns[one.gun - 1] = gun
     let reach = if one.crits > 0 && path.two > 0 { HOT_ROUND + HOT_ROUND_MORE * path.two.to_f64() } else { 0.0 }
-    if gun.stats.area > 0 { reach = std.num.max(reach * area_of(gun.stats), 1.5 + 1.5 * gun.stats.area.to_f64()) }
+    if path.stats.area > 0 { reach = std.num.max(reach * area_of(path.stats), 1.5 + 1.5 * path.stats.area.to_f64()) }
     if reach > 0.0 { s.splash(one.x, one.y, reach, part_of(one.hurts, HOT_ROUND_PART), mark, false) }
     if one.crits > 0 { s.flash(.Crit, one.x, one.y, std.num.max(reach, 2.0)) }
     s.enrage(one.gun - 1, mark)
@@ -374,8 +398,8 @@ pub fn Space.pierce(mut s: Space, ship: Body, k: u64, part: u64) {
     let path = gun.rail
     let has = if gun.make == .Rail { s.gunner(k) } else { 0 }
     let reach = if path.is_full { LANCE_REACH } else { RAIL_REACH }
-    let wide = RAIL_WIDTH * area_of(gun.stats) * (if path.grade() > 0 { 1.5 } else { 1.0 })
-    let many = 1 + gun.stats.shots
+    let wide = RAIL_WIDTH * area_of(path.stats) * (if path.grade() > 0 { 1.5 } else { 1.0 })
+    let many = 1 + path.stats.shots
     for n in 0..many {
         let aim = gun.aim + (n.to_f64() - (many - 1).to_f64() / 2.0) * 0.07
         let from = muzzle(k, aim)
@@ -402,8 +426,8 @@ pub fn Space.pierce(mut s: Space, ship: Body, k: u64, part: u64) {
             if s.swarm[i].hull > 0 && !s.swarm[i].is_clasped() && ahead > 0.0 && ahead < reach && aside < wide + traits_of(s.swarm[i].breed).reach { all.push(Pierced { far: ahead, is_boss: false, i, is_weak: aside < DEAD_CENTER * traits_of(s.swarm[i].breed).reach / SMALL_REACH }) }
         }
         all.sort_by({ a, b => if a.far < b.far { .Less } else if a.far > b.far { .Greater } else { .Equal } })
-        let crits = crits_of(chance_of(gun.stats), pick(s.seed + s.time, 300 + k * 50 + n, 100))
-        let hurts = with_crits(part_of(RAIL_DAMAGE, power_of(gun.stats, path.grade(), s.gun_strength())), gun.stats, crits)
+        let crits = crits_of(chance_of(path.stats), pick(s.seed + s.time, 300 + k * 50 + n, 100))
+        let hurts = with_crits(part_of(RAIL_DAMAGE, power_of(path.stats, path.grade(), s.gun_strength())), path.stats, crits)
         hurts = part_of(hurts, gun.over * part / 100)
         let kills: u64 = 0
         for j in 0..all.len() {
@@ -451,10 +475,10 @@ priv struct Bolt { hurts: u64, crits: u64, jumps: u64, reach: f64, around: f64, 
 
 priv fn bolt_of(gun: Gun, strength: u64, dice: u64) -> Bolt {
     let path = gun.lightning
-    let crits = crits_of(chance_of(gun.stats), dice)
+    let crits = crits_of(chance_of(path.stats), dice)
     Bolt {
-        hurts: with_crits(part_of(LIGHTNING_DAMAGE, power_of(gun.stats, path.grade(), strength)), gun.stats, crits), crits, jumps: LIGHTNING_JUMPS + FORKS * path.one, reach: (if path.grade() > 0 { LIGHTNING_REACH * 1.3 } else { LIGHTNING_REACH }) * gun.far.to_f64() / 100.0
-        around: 3.0 * gun.stats.area.to_f64(), is_shock: path.two > 0 || path.is_full, soft: CONDUCTS * path.two, stun: if path.three > 0 { 4 + STUNS * path.three } else { 0 }
+        hurts: with_crits(part_of(LIGHTNING_DAMAGE, power_of(path.stats, path.grade(), strength)), path.stats, crits), crits, jumps: LIGHTNING_JUMPS + FORKS * path.one, reach: (if path.grade() > 0 { LIGHTNING_REACH * 1.3 } else { LIGHTNING_REACH }) * gun.far.to_f64() / 100.0
+        around: 3.0 * path.stats.area.to_f64(), is_shock: path.two > 0 || path.is_full, soft: CONDUCTS * path.two, stun: if path.three > 0 { 4 + STUNS * path.three } else { 0 }
         first: 100, held: NOBODY, is_plasma: false
     }
 }
@@ -467,7 +491,7 @@ priv fn Space.strike(mut s: Space, ship: Body, k: u64) -> bool {
     let is_plasma = s.gunner_mixes(k, PLASMA)
     let is_any = false
     let struck: Vec<u64> = []
-    for n in 0..1 + gun.stats.shots {
+    for n in 0..1 + gun.lightning.stats.shots {
         let bolt = bolt_of(gun, s.gun_strength(), pick(s.seed + s.time, 400 + k * 50 + n, 100))
         bolt.is_plasma = is_plasma
         bolt.first = 100 + (if knows(has_learned, RIGHT) { HIGH_VOLTAGE } else { 0 })
@@ -584,8 +608,8 @@ priv struct Puff { hurts: u64, hot: u64, most: u64, tar: u64, reach: f64, wide: 
 
 priv fn flame_of(gun: Gun, strength: u64) -> Puff {
     let path = gun.flame
-    let hurts = part_of(FLAME_DAMAGE, power_of(gun.stats, path.grade(), strength) * gun.jet_power() / 100)
-    let area = (area_of(gun.stats) - 1.0) * 0.6 + 1.0
+    let hurts = part_of(FLAME_DAMAGE, power_of(path.stats, path.grade(), strength) * gun.jet_power() / 100)
+    let area = (area_of(path.stats) - 1.0) * 0.6 + 1.0
     Puff {
         hurts, hot: part_of(hurts, EMBERS), most: std.num.min(1 + STICKS * path.one, 250), tar: if path.three > 0 { 100 * TAR / (TAR + 45 * path.three) } else { 100 }
         reach: FLAME_REACH * area * (if path.grade() > 0 { 1.25 } else { 1.0 }) * gun.far.to_f64() / 100.0, wide: std.num.min(FLAME_WIDTH * area * gun.broad.to_f64() / 100.0, 0.9)
@@ -596,9 +620,9 @@ priv fn flame_of(gun: Gun, strength: u64) -> Puff {
 priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
     let gun = s.tuned(k)
     let puff = flame_of(gun, s.gun_strength())
-    let many = 1 + gun.stats.shots
-    let crits = crits_of(chance_of(gun.stats), pick(s.seed + s.time, 500 + k, 100))
-    let hurts = with_crits(puff.hurts, gun.stats, crits)
+    let many = 1 + gun.flame.stats.shots
+    let crits = crits_of(chance_of(gun.flame.stats), pick(s.seed + s.time, 500 + k, 100))
+    let hurts = with_crits(puff.hurts, gun.flame.stats, crits)
     let has = s.gunner(k)
     let is_plasma = s.gunner_mixes(k, PLASMA)
     for n in 0..many {
@@ -677,7 +701,7 @@ priv fn read_stats(bytes: [u8], mut at: u64) -> Stats {
 priv fn is_sane(x: Stats) -> bool { ![x.damage, x.rate, x.chance, x.crit, x.shots, x.pierce, x.area].any({ n => n > STEPS }) }
 pub fn Gun.fits(g: Gun) -> bool {
     if !is_sound(g.aim) || !is_sane(g.stats) || g.heat > HOT || g.load > RAIL_CHARGE * OVERCHARGE / 100 || g.over > OVERCHARGE || g.strikes > RAIL_ROUND || g.far != 100 || g.broad != 100 || g.jet != 0 || g.streak > ZEROED_MOST || g.frenzy > FRENZY_MOST || g.again > STEPS || g.gap > STEPS || g.back > 2000 || g.mark > NOBODY { return false }
-    for path in [g.gatling, g.rail, g.lightning, g.flame] { if path.lent > 0 || path.one > STEPS || path.two > STEPS || path.three > STEPS { return false } }
+    for path in [g.gatling, g.rail, g.lightning, g.flame] { if path.lent > 0 || !is_sane(path.stats) || path.one > STEPS || path.two > STEPS || path.three > STEPS { return false } }
     true
 }
 
@@ -688,8 +712,12 @@ priv fn push_guns(mut out: std.bytes.Bytes, s: Space) {
         push_nn(mut out, gun.load)
         push_nn(mut out, gun.back)
         push_lots(mut out, gun.mark)
-        push_stats(mut out, gun.stats)
-        for path in [gun.gatling, gun.rail, gun.lightning, gun.flame] { for n in [path.one, path.two, path.three, if path.is_full { 1 } else { 0 }] { push_n(mut out, n) } }
+    }
+    // The paths are the same in all of them.
+    for i in 0..4u64 {
+        let path = s.guns[0].path_of(make_of(i))
+        for n in [path.one, path.two, path.three, if path.is_full { 1 } else { 0 }] { push_n(mut out, n) }
+        push_stats(mut out, path.stats)
     }
 }
 /// There is always one for each of `GUNNERS`.
@@ -711,14 +739,14 @@ priv fn read_guns(bytes: [u8], mut at: u64, mut s: Space) {
         gun.load = read_nn(bytes, mut at)
         gun.back = read_nn(bytes, mut at)
         gun.mark = read_lots(bytes, mut at)
-        gun.stats = read_stats(bytes, mut at)
-        for i in 0..4u64 {
-            let one = read_n(bytes, mut at)
-            let two = read_n(bytes, mut at)
-            let three = read_n(bytes, mut at)
-            gun.set_path(make_of(i), GunPath { one, two, three, is_full: read_flag(bytes, mut at) })
-        }
         s.guns.push(gun)
+    }
+    for i in 0..4u64 {
+        let one = read_n(bytes, mut at)
+        let two = read_n(bytes, mut at)
+        let three = read_n(bytes, mut at)
+        let is_full = read_flag(bytes, mut at)
+        s.set_paths(make_of(i), GunPath { one, two, three, is_full, stats: read_stats(bytes, mut at) })
     }
 }
 
@@ -752,8 +780,11 @@ priv fn put_guns(mut out: std.bytes.Bytes, s: Space, passed: f64) {
         // Whether its flames are blue, and how far they have become a jet
         put_flag(mut out, gun.make == .Flame && knows(s.gunner(k), CAP_RIGHT))
         put(mut out, tuned.jet.to_f64() / FOCUSED.to_f64())
-        for n in [gun.stats.damage, gun.stats.rate, gun.stats.chance, gun.stats.crit, gun.stats.shots, gun.stats.pierce, gun.stats.area] { put_n(mut out, n) }
-        for path in [gun.gatling, gun.rail, gun.lightning, gun.flame] { for n in [path.one, path.two, path.three, path.grade()] { put_n(mut out, n) } }
+    }
+    for i in 0..4u64 {
+        let path = s.guns[0].path_of(make_of(i))
+        let x = path.stats
+        for n in [path.one, path.two, path.three, path.grade(), x.damage, x.rate, x.chance, x.crit, x.shots, x.pierce, x.area] { put_n(mut out, n) }
     }
     put_n(mut out, s.sparks.len())
     for one in s.sparks {

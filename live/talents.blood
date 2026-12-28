@@ -83,21 +83,21 @@ pub fn Space.tuned(s: Space, k: u64) -> Gun {
     let path = gun.path()
     match gun.make {
         .Gatling => {
-            gun.stats.damage += 1
+            path.stats.damage += 1
             if knows(has, LEFT) { gun.far = LONG_BARRELS }
             if knows(has, MINI) { path.lend(0, 0, 1) }
-            if knows(has, LOW_LEFT) { gun.stats.rate += 2 }
+            if knows(has, LOW_LEFT) { path.stats.rate += 2 }
         }
         .Rail => {
-            gun.stats.rate += 2
-            if knows(has, LEFT) { gun.stats.area += 2 }
+            path.stats.rate += 2
+            if knows(has, LEFT) { path.stats.area += 2 }
             if knows(has, LOW_RIGHT) { path.lend(0, 1, 0) }
         }
         .Lightning => {
             gun.far = LONG_ARMS
             if knows(has, LEFT) { path.lend(1, 0, 0) }
             if knows(has, MINI) { path.lend(0, 0, 1) }
-            if knows(has, LOW_LEFT) { gun.stats.area += STATIC }
+            if knows(has, LOW_LEFT) { path.stats.area += STATIC }
         }
         .Flame => {
             gun.far = LONG_TONGUE
