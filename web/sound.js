@@ -415,14 +415,14 @@ const LOOPS = {
     hum.connect(swell).connect(to);
     return [[hum, wave], 0.2, 0.3, hum.playbackRate];
   },
-  /** A flamethrower: a low roar with air in it. */
+  /** A flamethrower: a low roar with air in it, higher the more it is a jet. */
   flame(on, to) {
     const buffer = clips.get("flame");
     if (buffer) {
       // 4 seconds go round, and what the file has before and after them is the same again.
       const burner = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 4.2 });
       burner.connect(to);
-      return [[burner], 0.31];
+      return [[burner], 0.31, 0.12, burner.playbackRate];
     }
     const low = new BiquadFilterNode(on, { type: "lowpass", frequency: 480, Q: 0.8 }), high = new BiquadFilterNode(on, { type: "bandpass", frequency: 1300, Q: 0.6 }), part = new GainNode(on, { gain: 0.3 }), noise = new AudioBufferSourceNode(on, { buffer: hiss(on), loop: true, playbackRate: 0.8 });
     noise.connect(low).connect(to);

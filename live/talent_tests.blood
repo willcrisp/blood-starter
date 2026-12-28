@@ -273,19 +273,36 @@ test "lightning strikes the first one harder, hits those next to it, and holds o
     assert leash.guns[0].mark == mark_of(leash.swarm[0])
 }
 
-test "flames get wider, hotter from near by, and a dragon breathes twice as far" {
+test "flames get wider, hotter from near by, and a Bunsen burner makes a jet of them: far longer, narrower and hotter" {
     let plain = at_gun(.Flame, NO_GUN_PATH)
     let puff = flame_of(plain.tuned(0), 100)
     assert flame_of(skilled(plain, .Gunner, 3, RIGHT).tuned(0), 100).wide > puff.wide * 1.45
     let far = skilled(plain, .Gunner, 3, CAP_RIGHT)
     says(mut far, SHOOTS)
-    for _i in 0..30u64 { step(mut far) }
-    let before = flame_of(far.tuned(0), 100).reach
-    for _i in 0..35u64 { step(mut far) }
-    assert flame_of(far.tuned(0), 100).reach > before * 1.9
+    let first = flame_of(far.tuned(0), 100)
+    assert first.wide == puff.wide && first.hurts == puff.hurts
+    // It gets there bit by bit.
+    let before = first
+    for _i in 0..3u64 {
+        for _j in 0..11u64 { step(mut far) }
+        let now = flame_of(far.tuned(0), 100)
+        assert now.reach > before.reach && now.wide < before.wide && now.hurts > before.hurts
+        before = now
+    }
+    assert before.reach > first.reach * 2.6 && before.wide < first.wide * 0.3 && before.hurts == first.hurts * 3 / 2
+    assert far.guns[0].jet == 0 && far.guns[0].fits()
     says(mut far, WORKS)
     step(mut far)
-    assert flame_of(far.tuned(0), 100).reach == before
+    assert flame_of(far.tuned(0), 100).reach == first.reach
+    // One far away that plain flames never get to, and one near by that is beside the jet
+    let all: Vec<Spot> = [Spot { x: 90.0, y: 0.0 }, Spot { x: 28.0, y: 5.0 }]
+    let jet = skilled(plain, .Gunner, 3, CAP_RIGHT)
+    crowd(mut plain, all, MANY)
+    holds(mut plain, SHOOTS, 80)
+    assert left_of(plain, 0) == MANY && left_of(plain, 1) < MANY
+    crowd(mut jet, all, MANY)
+    holds(mut jet, SHOOTS, 80)
+    assert left_of(jet, 0) < MANY && left_of(jet, 1) > left_of(plain, 1)
     assert hotter(100, LOW_RIGHT, 0.0) == 200 && hotter(100, LOW_RIGHT, 1.0) == 100 && hotter(100, 0, 0.0) == 100
 }
 
