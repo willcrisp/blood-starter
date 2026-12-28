@@ -143,3 +143,12 @@ test "while the crew votes, what works doesn't run out, and it is still there af
     r.space.fit.hot = HOT_FOR + 1
     assert load_room(r.save(5), 5) is .None
 }
+
+test "how long each power-up still works comes out as it was sent" {
+    let s = drifting(20)
+    for kind in [Lift.Speed, .Damage, .Magnet] { s.lift(kind) }
+    let bytes = std.bytes.Bytes.new()
+    push_space(mut bytes, s)
+    let .Some(it) = read_space(bytes, 0) else { assert false }
+    assert it.fit.fast == FAST_FOR && it.fit.hot == HOT_FOR && it.fit.pull == PULL_FOR
+}

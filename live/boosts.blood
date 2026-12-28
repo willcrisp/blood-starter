@@ -23,9 +23,9 @@ const BOOST_INSIDE: f64 = 120.0
 /// How near to the hull is near enough.
 const BOOST_REACH: f64 = 7.0
 /// For how many moments each one works. The page is told how much of that is left, and not how long it is.
-pub const FAST_FOR: u64 = 200
-pub const HOT_FOR: u64 = 240
-pub const PULL_FOR: u64 = 160
+pub const FAST_FOR: u64 = 240
+pub const HOT_FOR: u64 = 288
+pub const PULL_FOR: u64 = 192
 /// How many times as hard the engines push meanwhile, how many times as much the guns do, and how many more units away and how many times as fast scrap comes in. And how much of the whole hull is patched, in percent.
 pub const FASTER: f64 = 2.0
 pub const HOTTER: u64 = 2
@@ -95,7 +95,9 @@ pub fn Space.has_sound_boosts(s: Space) -> bool {
 }
 
 priv fn push_boosts(mut out: std.bytes.Bytes, s: Space) {
-    for n in [s.fit.fast, s.fit.hot, s.fit.pull, s.boosts.len()] { push_n(mut out, n) }
+    // More moments than a byte can say
+    for n in [s.fit.fast, s.fit.hot, s.fit.pull] { push_nn(mut out, n) }
+    push_n(mut out, s.boosts.len())
     for one in s.boosts {
         push_nn(mut out, one.id)
         push_n(mut out, number_of_lift(one.kind))
@@ -105,9 +107,9 @@ priv fn push_boosts(mut out: std.bytes.Bytes, s: Space) {
     }
 }
 priv fn read_boosts(bytes: [u8], mut at: u64, mut s: Space) {
-    s.fit.fast = read_n(bytes, mut at)
-    s.fit.hot = read_n(bytes, mut at)
-    s.fit.pull = read_n(bytes, mut at)
+    s.fit.fast = read_nn(bytes, mut at)
+    s.fit.hot = read_nn(bytes, mut at)
+    s.fit.pull = read_nn(bytes, mut at)
     for _i in 0..read_n(bytes, mut at) {
         let id = read_nn(bytes, mut at)
         let kind = lift_at(read_n(bytes, mut at))
