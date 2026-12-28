@@ -91,6 +91,14 @@ python3 pack.py out .
 
 The rocks come from `places/rocks.js` instead, which needs `kit.js` of the dangers beside it and `--module_paths "$PWD"`. They leave room for `web/maw-asleep.webp`, the one that sleeps among them.
 
+## The upgrade cards
+
+`cards/cards.js` has a drawing for each upgrade, and the back of the deck. They are drawn on a canvas and not in Blender, so they take seconds and need no Baku: `scripts/cards.sh` draws all of them into `web/card-*.webp`, and `scripts/cards.sh comet fool` only those two. It needs Playwright (`npm install --prefix tests`).
+
+`cards/kit.js` has the signs (suns, wings, skulls, hands, flames), and `print`, which cuts any of the game's own pictures into the same wood. A card is 240 by 320 there. Draw what matters in the middle, large, as on a phone the picture is only as wide as a thumb, and leave the lowest 20 free, where the name is.
+
+To look at all of them, serve the repository (`python3 -m http.server 8000`) and open `http://127.0.0.1:8000/art/cards/page.html?all`.
+
 ## The pictures around the game
 
 `page.js` renders what is on the page before and after the game, from the same two models as in the game: the ship behind the lobby, the crew that waits there (one column of `web/crew.webp` for each of the `COLORS`), both endings, the name of the game

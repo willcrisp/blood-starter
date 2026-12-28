@@ -1,4 +1,4 @@
-// What comes out of a crate: three cards over the ship, while everything stands still. Everyone picks one, with a click, a tap or its number, and sees who is for what. The rules are in `live/vote.blood`.
+// What comes out of a crate: three cards, painted like those of a tarot deck, over the ship, while everything stands still. Everyone picks one, with a click, a tap or its number, and sees who is for what. The rules are in `live/vote.blood`.
 
 import { gunCard } from "./gun-cards.js";
 import { el } from "./kit.js";
@@ -14,25 +14,29 @@ const SETTLES = 450;
 /** What `put_vote` in Blood says: which station, which card was chosen, counted from 1, and the cards. */
 export const readVote = (next) => ({ station: next(), chosen: next(), cards: Array.from({ length: next() }, next) });
 
-function drawSign(lines) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  path.setAttribute("d", lines);
-  svg.append(path);
-  return svg;
-}
+const ROMAN = [[50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+const roman = (n) => ROMAN.reduce((text, [worth, sign]) => {
+  for (; n >= worth; n -= worth) text += sign;
+  return text;
+}, "");
+/** They lie face down until their pictures are here, but no longer than this, in milliseconds. */
+const WAITS = 500;
 
 export function cards(main, room, { onopen, onchoose }) {
+  // Whatever comes up, its back is here already.
+  new Image().src = "card-back.webp";
   let node = null, all = [], left = null, shown = "", mine = 0, at = 0, wasChosen = 0;
 
   function open({ vote, ...space }) {
     [mine, wasChosen, at] = [0, vote.chosen, performance.now()];
     all = vote.cards.map((card, i) => {
-      const { name, line, rank, sign, place, steps, more, most = FULL_AFTER, times } = (vote.station === GUNS ? gunCard : fitCard)(card, space), votes = el("span", { class: "votes" });
+      const { name, line, rank, art, number, place, steps, more, most = FULL_AFTER, times } = (vote.station === GUNS ? gunCard : fitCard)(card, space), votes = el("span", { class: "votes" });
       // How far this path is, and how far it would be then. When all of them are lit, what is at its end can turn up.
       const path = steps === undefined ? "" : el("span", { class: "path", ariaHidden: "true" }, ...Array.from({ length: most }, (_, k) => el("i", { class: k < steps ? "on" : k < steps + more ? "new" : "" })));
-      const button = el("button", { class: `card ${RANKS[rank]}`, onclick: () => pick(i + 1) }, el("kbd", { ariaHidden: "true" }, String(i + 1)), drawSign(sign), el("small", {}, place), el("b", {}, name, times > 1 ? el("em", {}, ` ×${times}`) : ""), el("span", { class: "says" }, line), path, votes);
-      button.style.animationDelay = `${i * 70}ms`;
+      const picture = el("img", { src: `card-${art}.webp`, alt: "", width: 480, height: 640, draggable: false });
+      const button = el("button", { class: `card ${RANKS[rank]}`, onclick: () => pick(i + 1) }, el("kbd", { ariaHidden: "true" }, String(i + 1)), el("i", { class: "number", ariaHidden: "true" }, roman(number)), picture, el("b", {}, name, times > 1 ? el("em", {}, ` ×${times}`) : ""), el("small", {}, place), el("span", { class: "says" }, line), path, votes);
+      button.style.setProperty("--after", `${i * 90}ms`);
+      Promise.race([picture.decode().catch(() => {}), new Promise((done) => setTimeout(done, WAITS))]).then(() => button.classList.add("up"));
       return { button, votes };
     });
     left = el("i", {});

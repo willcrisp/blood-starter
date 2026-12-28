@@ -1,6 +1,6 @@
 /// Scrap: whatever we shoot leaves some, and the ship picks it up by flying through it. It stays where it was left, so whoever steers has to go there. Close to the hull, it comes by itself.
 ///
-/// All of it goes into one bar (`Score.scrap`), and each time that is full, the whole ship is one level up: a little more damage for every gun (`Space.gun_strength`), and a little more hull (`Fit.most_hull`). Nobody has to choose anything.
+/// All of it goes into one bar (`Score.scrap`), and each time that is full, the whole ship is one level up: a little more damage for every gun (`Space.gun_strength`), and a little more hull (`Fit.most_hull`). It also brings a crate, and with that a card for the crew to choose.
 /// Like all of `step`, this has no clock and no dice.
 namespace live
 
@@ -26,6 +26,8 @@ const STEEPER: u64 = 4
 /// What each level gives: percent of damage for every gun, and hull, which is there at once.
 pub const LEVEL_DAMAGE: u64 = 10
 pub const LEVEL_HULL: u64 = 25
+/// And so many crates come into the airlock.
+pub const LEVEL_CRATES: u64 = 1
 pub const LEVELS: u64 = 200
 
 /// What so many levels take together, and the level that so much scrap makes.
@@ -95,6 +97,7 @@ pub fn Space.gather(mut s: Space, ship: Body) {
     let before = s.fit.level
     s.fit.level = level_of(s.score.scrap)
     s.mend((s.fit.level - before) * LEVEL_HULL)
+    s.load((s.fit.level - before) * LEVEL_CRATES)
 }
 
 /// How places are sent: from the middle of the storm, in steps of 1/7, so up to 4681. It has to be further than `CALM`.

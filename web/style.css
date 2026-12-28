@@ -477,61 +477,74 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
 
-/* The cards from a crate: three plates over the ship, which stands still meanwhile */
-.cards { position: absolute; z-index: 2; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 84px 16px 20px; background: radial-gradient(#060607a0, #060607d8); animation: appear .16s; }
-.cards h2 { font-size: clamp(26px, 5vw, 46px); line-height: 1.1; }
+/* The cards from a crate: three of a worn tarot deck over the ship, which stands still meanwhile. They come face down and turn over. */
+.cards { position: absolute; z-index: 2; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 84px 16px 20px; background: radial-gradient(#060607a0, #060607d8); animation: appear .16s; }
+.cards h2 { font-size: clamp(24px, 4.4dvh, 42px); line-height: 1.1; }
 .cards .left { width: min(520px, 76vw); height: 8px; background: #0b0c0f; box-shadow: 0 0 0 1.5px #6b6f78; }
 .cards .left i { display: block; height: 100%; background: var(--bone); transform-origin: 0; }
 .cards.late .left i { background: var(--hot); }
 .cards.done .left { visibility: hidden; }
-.cards .row { display: flex; justify-content: center; align-items: stretch; gap: 16px; width: min(900px, 100%); margin-top: 6px; }
-.card { --corner: 16px; --ink: #f2f2f2; flex: 1 1 0; display: grid; grid-template-rows: auto auto auto 1fr auto 52px; justify-items: center; gap: 6px; max-width: 280px; padding: 22px 16px 12px; text-align: center; transition: scale .18s, opacity .25s; animation: deal .34s cubic-bezier(.2, .9, .3, 1.15) backwards; }
-@keyframes deal { from { opacity: 0; transform: translateY(60px) scale(.8); } }
-.card > kbd { position: absolute; top: 12px; right: 14px; font: 18px/1 Anton, Impact, sans-serif; color: var(--quiet); }
-.card > svg { width: 74px; margin: 4px 0; fill: none; stroke: var(--bone); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.card small { font-size: 13px; color: var(--quiet); }
-.card b { font: 400 23px/1.15 Anton, Impact, sans-serif; letter-spacing: .02em; }
-.card b em { font-style: normal; color: var(--hottest); }
-.card .says { font-weight: 400; font-size: 14px; line-height: 1.4; }
-.card .path { display: flex; gap: 5px; height: 8px; }
-.card .path i { width: 18px; background: #0b0c0f; box-shadow: inset 0 0 0 1px #5b606d; }
+.cards .row { --wide: clamp(150px, 29dvh, 280px); display: flex; justify-content: center; align-items: stretch; gap: clamp(12px, 2vw, 28px); margin-top: 6px; }
+/* Paper, with the print a little smaller. What is rare has an edge of copper, and full power one of gold that shines. */
+.card { --corner: 12px; --paper: #e4d5c0; --stock: linear-gradient(160deg, #f4e8d6, #d9c8b0 45%, #b7a48c); --fill: linear-gradient(#171113, #0e0b0c); flex: none; display: grid; grid-template-rows: 24px auto auto auto 1fr auto 26px; justify-items: center; gap: 3px; width: calc(var(--wide) + 26px); padding: 8px 13px 8px; background: var(--stock); text-align: center; transition: scale .18s, opacity .25s, filter .25s; animation: deal .3s cubic-bezier(.2, .9, .3, 1.15) var(--after) backwards; }
+.card::before { inset: 5px; }
+.card.up { animation: deal .3s cubic-bezier(.2, .9, .3, 1.15) var(--after) backwards, over .42s calc(var(--after) + .12s) backwards; }
+.card::after { content: ""; position: absolute; z-index: 1; inset: 5px; background: url(card-back.webp) 50% / cover; clip-path: var(--cut); }
+.card.up::after { visibility: hidden; animation: back .42s calc(var(--after) + .12s) backwards; }
+@keyframes deal { from { opacity: 0; translate: 0 60px; } }
+@keyframes over { from { transform: perspective(900px) rotateY(0); } 50% { transform: perspective(900px) rotateY(90deg); } 50.01% { transform: perspective(900px) rotateY(-90deg); } to { transform: perspective(900px) rotateY(0); } }
+@keyframes back { from, 49.9% { visibility: visible; } 50%, to { visibility: hidden; } }
+.card > .number { align-self: center; font: 400 16px/1 Anton, Impact, sans-serif; letter-spacing: .14em; color: var(--paper); }
+.card > kbd { position: absolute; top: 12px; right: 14px; min-width: 20px; padding: 3px 0; box-shadow: inset 0 0 0 1px #6d6257; border-radius: 3px; font: 13px/1 "IBM Plex Mono", monospace; color: var(--quiet); }
+.touch .card > kbd { display: none; }
+.card > img { display: block; width: var(--wide); height: auto; aspect-ratio: 3 / 4; box-shadow: 0 0 0 1.5px var(--paper); }
+.card b { position: relative; margin-top: -17px; padding: 3px 14px 4px; background: var(--stock); clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%); color: #1a1112; font: 400 clamp(17px, 2.8dvh, 23px)/1.2 Anton, Impact, sans-serif; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.card b em { font-style: normal; color: #7a0f16; }
+.card small { font-size: 12px; line-height: 1.5; color: var(--quiet); }
+.card .says { align-self: center; max-width: var(--wide); min-height: 2.7em; display: grid; align-content: center; font-size: 14px; line-height: 1.35; }
+.card .path { display: flex; gap: 5px; height: 7px; }
+.card .path i { width: 16px; background: #0b0c0f; box-shadow: inset 0 0 0 1px #6d6257; }
 .card .path i.on { background: var(--bone); }
 .card .path i.new { background: var(--hot); }
-.card .votes { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 4px 6px; }
-.card .votes span { padding: 1px 8px; background: #0b0c0fd0; box-shadow: inset 0 0 0 1.5px var(--color); font-size: 12px; font-weight: 600; }
+.card .votes { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 3px 5px; max-width: var(--wide); }
+.card .votes span { padding: 0 7px; background: #0b0c0fd0; box-shadow: inset 0 0 0 1.5px var(--color); font-size: 12px; font-weight: 600; }
 .card .votes span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--color); }
-.card.rare { background: linear-gradient(170deg, #fff, #ff8a3c 30%, #7a2a18 75%, #ffb070); --fill: linear-gradient(170deg, #3a2a26, #1d1716 60%, #15161b); }
-.card.rare > svg { stroke: #ffb070; }
-.card.full { --fill: radial-gradient(130% 80% at 50% 22%, #ff4a26, #8a2413 45%, #2a1210); background: var(--hottest); }
-.card.full > svg { stroke: #fff; }
-.card.full small { color: var(--hottest); }
+.card.rare { --paper: #ffa262; --stock: linear-gradient(160deg, #ffd9b0, #e88344 30%, #9c4320 75%, #ffb070); }
+.card.full { --paper: #ffd98a; --stock: linear-gradient(90deg, #a8742a, #ffe9ae 22%, #c98f35 40%, #fff6d8 52%, #b57e2c 68%, #ffe2a0 86%, #a8742a) 0 0 / 300% 100%; --fill: linear-gradient(#3a1210, #160a0a); }
+.card.full.up { animation: deal .3s cubic-bezier(.2, .9, .3, 1.15) var(--after) backwards, over .42s calc(var(--after) + .12s) backwards, shine 3.2s linear infinite; }
+@keyframes shine { to { background-position: 150% 0; } }
 .card.mine { scale: 1.05; background: #fff; }
 .cards.done .card { pointer-events: none; }
-.cards.done .card.lost { opacity: .22; scale: .92; }
-.cards.done .card.mine { scale: 1.12; }
-/* On a phone, they lie on top of each other, with the sign on the left. */
+.cards.done .card.lost { opacity: .22; scale: .92; filter: grayscale(.8); }
+.cards.done .card.mine { scale: 1.1; }
+/* On a phone, they lie on top of each other, with the picture on the left. */
 @media (max-width: 640px) {
-  .cards { gap: 10px; padding-top: 74px; }
-  .cards .row { flex-direction: column; gap: 10px; }
-  .card { flex: none; grid-template: "sign small" auto "sign name" auto "sign line" auto "path votes" 26px / 64px 1fr; justify-items: start; gap: 0 12px; max-width: none; padding: 12px 14px 6px; text-align: left; }
-  .card > kbd { display: none; }
-  .card > svg { grid-area: sign; width: 58px; align-self: center; }
+  .cards { gap: 8px; padding: 70px 14px 14px; }
+  .cards .row { --wide: clamp(84px, 16.5dvh, 126px); flex-direction: column; gap: 8px; width: 100%; max-width: 420px; }
+  .card { grid-template: "art name" auto "art small" auto "art says" 1fr "art path" 8px "art votes" 22px / var(--wide) 1fr; justify-items: start; gap: 3px 12px; width: 100%; padding: 10px 12px 10px 11px; text-align: left; }
+  .card > :is(kbd, .number) { display: none; }
+  .card > img { grid-area: art; align-self: center; }
+  .card b { grid-area: name; margin: 0; font-size: 18px; }
   .card small { grid-area: small; }
-  .card b { grid-area: name; font-size: 20px; }
-  .card .says { grid-area: line; font-size: 13px; }
-  .card .path { grid-area: path; align-self: center; gap: 3px; }
-  .card .path i { width: 10px; }
-  .card .votes { grid-area: votes; }
+  .card .says { grid-area: says; min-height: 0; max-width: none; font-size: 13px; }
+  .card .path { grid-area: path; }
+  .card .votes { grid-area: votes; justify-content: start; max-width: none; }
   .card.mine, .cards.done .card.mine { scale: 1.02; }
 }
 /* On its side, there is little room above and below. */
-@media (max-height: 480px) {
-  .cards { gap: 6px; padding-top: 62px; }
-  .cards h2 { font-size: 20px; }
-  .card { grid-template-rows: auto auto auto 1fr auto 28px; gap: 2px; padding: 8px 10px 4px; }
-  .card > svg { width: 38px; margin: 0; }
-  .card b { font-size: 17px; }
-  .card .says { font-size: 12px; }
+@media (max-height: 480px) and (min-width: 641px) {
+  .cards { gap: 5px; padding: 58px 12px 6px; }
+  .cards h2 { display: none; }
+  .cards .row { --wide: clamp(66px, 26dvh, 110px); gap: 8px; width: 100%; }
+  .card { grid-template: "art name" auto "art small" auto "art says" 1fr "art path" 7px "art votes" auto / var(--wide) 1fr; flex: 1 1 0; justify-items: start; gap: 2px 8px; max-width: 280px; padding: 9px; text-align: left; }
+  .card > :is(kbd, .number) { display: none; }
+  .card > img { grid-area: art; align-self: center; }
+  .card b { grid-area: name; margin: 0; padding: 2px 9px; font-size: 14px; }
+  .card small { grid-area: small; font-size: 11px; }
+  .card .says { grid-area: says; min-height: 0; font-size: 11.5px; }
+  .card .path { grid-area: path; gap: 3px; }
+  .card .path i { width: 9px; }
+  .card .votes { grid-area: votes; min-height: 18px; justify-content: start; }
 }
 
 /* The talent trees: one plate, the branches side by side, and wires from the top down to the capstones. Points run down the wires as heat. */

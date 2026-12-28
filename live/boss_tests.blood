@@ -40,9 +40,10 @@ test "the large ones come at their times, follow wherever we fly, leave crates, 
         assert far_from(s.find(SHIP), Spot { x: s.bosses[0].x, y: s.bosses[0].y }) < 300.0
         for b in mut s.bodies { if b.id == SHIP { b = resting(SHIP, 0.0, 0.0) } }
         let before = s.made
+        let level = s.fit.level
         s.wound(0, 1_000_000)
         let _ = endure(mut s, BURNS)
-        assert s.bosses.len() == 0 && s.made == before + build_of(kind_at(k)).crates && s.score.bosses == k + 1
+        assert s.bosses.len() == 0 && s.made == before + build_of(kind_at(k)).crates + (s.fit.level - level) * LEVEL_CRATES && s.score.bosses == k + 1
         s.shells = []
         assert (s.over > 0) == (k == 4)
     }

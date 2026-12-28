@@ -207,6 +207,8 @@ test "scrap stays where it is, comes in when the ship is near, and makes the who
     s.hull = 500
     for b in mut s.bodies { if b.id == SHIP { b.y = 175.0 } }
     only_these(mut s, 40)
+    // A level brings a crate.
+    assert s.made == LEVEL_CRATES && s.is_aboard_now(CRATE)
     assert s.scraps.len() == 0 && s.score.scrap == 15 && s.fit.level == 1 && s.gun_strength() == 100 + LEVEL_DAMAGE && s.fit.most_hull() == HULL + LEVEL_HULL && s.hull == 500 + LEVEL_HULL
     // Nobody waits for it forever, and there is never too much.
     for i in 0..300u64 { s.leave_scrap(600.0 + (i % 20).to_f64() * 20.0, i.to_f64() * 2.0, 1) }
