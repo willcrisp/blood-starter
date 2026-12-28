@@ -47,7 +47,7 @@ test "each kind joins at its minute, there are never too many, and a small crew 
                 s.fires = []
                 s.shells = []
                 // One of them is lost now and then, so that others come.
-                if i % 4 == 0 && s.swarm.len() > 5 { let _ = s.swarm.remove(i * 7 % s.swarm.len()) ?? return }
+                if i % 8 == 0 && s.swarm.len() > 5 { let _ = s.swarm.remove(i * 7 % s.swarm.len()) ?? return }
                 step(mut s)
                 for one in s.swarm { if !seen.contains(one.breed) { seen.push(one.breed) } }
                 assert s.swarm.len() <= wanted_at(s.map, s.time, crew) + YOUNG
@@ -60,6 +60,16 @@ test "each kind joins at its minute, there are never too many, and a small crew 
     }
     assert least[0] < least[1] && least[1] < least[2]
     assert hull_at(1, .Tick, 0) == 200 && hull_at(1, .Tick, MINUTE * 15) > 350 && hull_at(1, .Brood, END * 9) < 65_536
+}
+
+test "more of them come with each stage, at 5, 10 and 15 minutes" {
+    for stage in 1..=3u64 {
+        let at = stage * STAGE
+        // A stage adds more at once than a whole minute does.
+        assert wanted_at(1, at, 3) - wanted_at(1, at - 1, 3) > wanted_at(1, at - 1, 3) - wanted_at(1, at - 1 - MINUTE, 3)
+        assert every_at(at) < every_at(at - 1)
+    }
+    assert stage_at(END * 2) == 3 && every_at(END) == SOONEST
 }
 
 test "a mine drifts, takes from the hull unless shields hold, and blows up others when it is shot" {

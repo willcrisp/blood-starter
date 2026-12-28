@@ -86,7 +86,7 @@ test "a nest lets out ticks as long as it has sacs, and each one that breaks mak
             s.swarm = []
             s.hull = HULL
             // So early, nobody else comes.
-            s.time -= s.time % EVERY
+            s.time -= s.time % EVERY[0]
             for i in 0..PARTS_OF_BOSS { if s.bosses[0].parts.left(i) > 0 && _i % HATCHES == 0 { bred[k] += 1 } }
             step(mut s)
         }
