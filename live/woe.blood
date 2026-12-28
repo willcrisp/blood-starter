@@ -10,16 +10,20 @@ namespace live
 pub struct Woe {
     pub shock: u64 = 0, pub soft: u64 = 0, pub crack: u64 = 0, pub open: u64 = 0, pub stun: u64 = 0
     pub burn: u64 = 0, pub fires: u64 = 0, pub hot: u64 = 0, pub slow: u64 = 0, pub tar: u64 = 100
+    /// Moments until a large one can be knocked out again
+    pub numb: u64 = 0
     /// Whose flames they are, for the score, which pages don't hear.
     pub by: u64 = 0
 }
-pub const NO_WOE: Woe = Woe { shock: 0, soft: 0, crack: 0, open: 0, stun: 0, burn: 0, fires: 0, hot: 0, slow: 0, tar: 100, by: 0 }
+pub const NO_WOE: Woe = Woe { shock: 0, soft: 0, crack: 0, open: 0, stun: 0, burn: 0, fires: 0, hot: 0, slow: 0, tar: 100, numb: 0, by: 0 }
 
 /// Flames hurt once in so many moments, and last for so many after the last puff. Shocks and tar last so long.
 const SEARS: u64 = 10
 const BURNING: u64 = 70
 const SHOCKED: u64 = 60
 const TARRED: u64 = 40
+/// So long after it is back, nothing knocks out a large one again.
+const NUMB: u64 = 120
 /// How many of those who die shocked can set off a chain in one moment, or it would never end.
 const CHAINS: u64 = 5
 
@@ -48,6 +52,14 @@ pub fn Woe.zap(mut w: Woe, soft: u64, stun: u64) {
     if w.stun == 0 { w.stun = std.num.min(stun, 40) }
 }
 
+/// Lightning knocks out a large one: for so many moments it only drifts, and doesn't shoot. After that, nothing does it again for a while, unless it `is_held` on a leash.
+pub fn Woe.knock_out(mut w: Woe, long: u64, is_held: bool) {
+    if w.stun > 0 || w.numb > 0 && !is_held { return }
+    w.stun = std.num.min(long, 250)
+    w.numb = std.num.min(long + NUMB, 250)
+    w.shock = std.num.max(w.shock, w.stun)
+}
+
 /// It is cracked open, and takes so much more from every gun for so many moments.
 pub fn Woe.crack_open(mut w: Woe, open: u64, long: u64) {
     w.open = std.num.max(if w.crack > 0 { w.open } else { 0 }, open)
@@ -60,6 +72,7 @@ priv fn Woe.pass(mut w: Woe) {
     w.stun -= std.num.min(w.stun, 1)
     w.burn -= std.num.min(w.burn, 1)
     w.slow -= std.num.min(w.slow, 1)
+    w.numb -= std.num.min(w.numb, 1)
 }
 
 /// A moment of all of it. Flames hurt.
@@ -125,14 +138,14 @@ priv fn Space.spread_fire(mut s: Space, k: u64, x: f64, y: f64, by: u64) {
     for i in 0..s.swarm.len() {
         let one = s.swarm[i]
         if one.hull == 0 || (one.x - x) * (one.x - x) + (one.y - y) * (one.y - y) > reach * reach { continue }
-        s.swarm[i].woe.kindle(flame.hot, flame.most, flame.tar, by)
+        s.swarm[i].woe.kindle(part_of(flame.hot, through(.Flame, armor_of(one.breed))), flame.most, flame.tar, by)
     }
     s.flash(.Wildfire, x, y, reach)
 }
 
 /// Most of them have none of it, and that takes one byte.
 priv fn push_woe(mut out: std.bytes.Bytes, w: Woe) {
-    push_n(mut out, (if w.shock > 0 { 1 } else { 0 }) + (if w.crack > 0 { 2 } else { 0 }) + (if w.stun > 0 { 4 } else { 0 }) + (if w.burn > 0 { 8 } else { 0 }) + (if w.slow > 0 { 16 } else { 0 }))
+    push_n(mut out, (if w.shock > 0 { 1 } else { 0 }) + (if w.crack > 0 { 2 } else { 0 }) + (if w.stun > 0 { 4 } else { 0 }) + (if w.burn > 0 { 8 } else { 0 }) + (if w.slow > 0 { 16 } else { 0 }) + (if w.numb > 0 { 32 } else { 0 }))
     if w.shock > 0 {
         push_n(mut out, w.shock)
         push_nn(mut out, w.soft)
@@ -151,6 +164,7 @@ priv fn push_woe(mut out: std.bytes.Bytes, w: Woe) {
         push_n(mut out, w.slow)
         push_n(mut out, w.tar)
     }
+    if w.numb > 0 { push_n(mut out, w.numb) }
 }
 priv fn read_woe(bytes: [u8], mut at: u64) -> Woe {
     let has = read_n(bytes, mut at)
@@ -173,6 +187,7 @@ priv fn read_woe(bytes: [u8], mut at: u64) -> Woe {
         w.slow = read_n(bytes, mut at)
         w.tar = read_n(bytes, mut at)
     }
+    if has / 32 % 2 == 1 { w.numb = read_n(bytes, mut at) }
     w
 }
 /// For the page, as `readWoe` in `web/woe.js` reads it.

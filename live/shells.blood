@@ -52,7 +52,7 @@ pub fn Space.throw_at(mut s: Space, ship: Body, from: Spot, to: Spot, speed: f64
     s.throw(from.x, from.y, ship.vx + x / seconds, ship.vy + y / seconds, left + FLIES_ON, false, hurts, false)
 }
 
-priv fn Shell.is_round(one: Shell) -> bool { one.gun == 1 || one.gun == 2 }
+pub fn Shell.is_round(one: Shell) -> bool { one.gun == 1 || one.gun == 2 }
 
 /// One of ours flies on for a moment, and hits what is in its way.
 priv fn Space.move_ours(mut s: Space, ship: Body, i: u64) {
@@ -128,7 +128,7 @@ priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
     if s.touched(one, if one.is_big { SMALL_REACH + 1.5 } else { SMALL_REACH }) is .Some(k) {
         let mark = mark_of(s.swarm[k])
         if one.burst > 0.0 { s.go_off(ship, one, .None, 1) } else {
-            s.hurt(k, one.hurts)
+            s.hurt_by(k, s.round_of(one), one.hurts, false)
             if one.gun > 0 { s.rounds_hit(one, mark) }
         }
         s.remember(one, mark)
@@ -143,7 +143,12 @@ priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
             let more = if one.is_big && how == .Warm { s.choke(k) } else { 1 }
             s.go_off(ship, one, .Some(k), more)
         } else {
-            s.wound_at(k, one.x, one.y, if how == .Warm { one.hurts } else { (one.hurts + ARMOR - 1) / ARMOR })
+            // Heavy armor is as thick everywhere.
+            let by = s.round_of(one)
+            let there = Spot { x: one.x, y: one.y }
+            let is_heavy = by != .Other && b.armor(b.near_part(one.x, one.y, 2.0)) == .Heavy
+            s.wound_by(k, by, .Some(there), if how == .Warm || is_heavy { one.hurts } else { (one.hurts + ARMOR - 1) / ARMOR })
+            if s.gets_at(k, by, .Some(there)) <= WEAK { s.glance(one.x, one.y, Spot { x: one.vx - b.vx, y: one.vy - b.vy }, b.out_of(one.x, one.y)) }
             if one.gun > 0 { s.rounds_hit(one, BOSS_MARK + b.id) }
         }
         s.remember(one, BOSS_MARK + b.id)

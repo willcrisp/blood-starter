@@ -1,0 +1,83 @@
+/// Armor: how much of what a gun does gets through to whoever it hits. Each gun is there for something else, and a gun that is weak against someone is no use at all there, so the crew has to switch.
+///
+/// The small and quick ones are light: ticks, mines and whatever comes in crowds. Those with some steel or hide on them are medium, and so are the guards of places. The large ones that come at their time are heavy.
+/// Every gun asks `through` before it hurts anyone. What isn't a gun of ours, such as the bow, a relic, the shields or a black hole, is `Other`, and armor does nothing against it.
+/// Which of the talents take a gun one class up is here too. No clock and no dice.
+namespace live
+
+@derive(Copy, Eq)
+pub enum Armor { Light, Medium, Heavy }
+
+/// What hits. `Grinder` is a Gatling that has ground on the same one for long enough, `Sweep` a rail gun with a clean sweep, `Jet` the flames of a Bunsen burner once they are one jet, and `Soft` a shell of the cannon in a soft place.
+@derive(Copy, Eq)
+pub enum By { Gatling, Grinder, Rail, Sweep, Lightning, Flame, Jet, Cannon, Soft, Other }
+
+/// How much gets through, in percent. What is no more than `WEAK` bounces off, and one sees that. `web/suits.js` says on the page which guns are good for what.
+pub const WEAK: u64 = 10
+pub fn through(by: By, armor: Armor) -> u64 {
+    let (light, medium, heavy): (u64, u64, u64) = match by {
+        .Gatling => (100, 100, WEAK)
+        // About half of what a rail gun does in the same time
+        .Grinder => (100, 100, 25)
+        .Rail => (35, 100, 150)
+        .Sweep => (100, 100, 150)
+        .Lightning => (60, 40, WEAK)
+        .Flame => (125, WEAK, WEAK)
+        .Jet => (125, 100, 40)
+        .Cannon => (35, 100, 60)
+        .Soft => (35, 100, 100)
+        .Other => (100, 100, 100)
+    }
+    match armor { .Light => light, .Medium => medium, .Heavy => heavy }
+}
+
+/// What the small ones have.
+pub fn armor_of(breed: Breed) -> Armor { match breed { .Tick => .Light, .Mine => .Light, .Skiff => .Medium, .Shieldback => .Medium, .Clinger => .Medium, .Brood => .Medium, .Spitter => .Medium } }
+
+/// What a large one has where it is hit: `part` is one of its sacs or pieces, if it is one of those.
+pub fn Boss.armor(b: Boss, _part: Option<u64>) -> Armor { if b.is_timed { .Heavy } else { .Medium } }
+
+/// One of our guns hits a small one, and `is_through` says that the wall of a shieldback doesn't help.
+pub fn Space.hurt_by(mut s: Space, i: u64, by: By, damage: u64, is_through: bool) {
+    let gets = part_of(damage, through(by, armor_of(s.swarm[i].breed)))
+    if is_through { s.hurt_through(i, gets) } else { s.hurt(i, gets) }
+}
+
+/// One of our guns hits a large one, at a place in space, or with none, at the part of it that is nearest to our ship.
+pub fn Space.wound_by(mut s: Space, k: u64, by: By, at: Option<Spot>, damage: u64) {
+    let gets = s.gets_at(k, by, at)
+    if at is .Some(there) { s.wound_at(k, there.x, there.y, part_of(damage, gets)) } else { s.wound(k, part_of(damage, gets)) }
+}
+/// How much gets through there, in percent.
+pub fn Space.gets_at(s: Space, k: u64, by: By, at: Option<Spot>) -> u64 {
+    let ship = s.find(SHIP)
+    let b = s.bosses[k]
+    through(by, b.armor(if at is .Some(there) { b.near_part(there.x, there.y, 2.0) } else { b.near_part(ship.x, ship.y, 1.0e6) }))
+}
+
+/// How far a round that bounces off flies on, for the eye.
+const GLANCES: f64 = 9.0
+/// Something bounced off at a place in space. `v` is how it came, and `out` which way is out there, 1 long.
+pub fn Space.glance(mut s: Space, x: f64, y: f64, v: Spot, out: Spot) {
+    let ship = s.find(SHIP)
+    let into = std.num.min(v.x * out.x + v.y * out.y, 0.0)
+    let off = Spot { x: v.x - 2.0 * into * out.x, y: v.y - 2.0 * into * out.y }
+    let far = std.num.max((off.x * off.x + off.y * off.y).sqrt(), 0.001)
+    let at = to_deck(ship, x, y)
+    s.sparks.push(Spark { time: s.time, kind: .Glance, x: at.x, y: at.y, to: to_deck(ship, x + off.x / far * GLANCES, y + off.y / far * GLANCES) })
+}
+/// The same for flames and lightning, which come from our ship.
+pub fn Space.glance_off(mut s: Space, x: f64, y: f64) {
+    let ship = s.find(SHIP)
+    let far = std.num.max(far_from(ship, Spot { x, y }), 0.001)
+    let out = Spot { x: (ship.x - x) / far, y: (ship.y - y) / far }
+    let aside = (pick(s.seed + s.time, 680, 200).to_f64() / 100.0 - 1.0) * 1.2
+    s.glance(x, y, Spot { x: -out.x - out.y * aside, y: -out.y + out.x * aside }, out)
+}
+
+/// What a round is that has left one of the guns at the sides.
+pub fn Space.round_of(s: Space, one: Shell) -> By {
+    if !one.is_round() { return .Other }
+    let gun = s.guns[one.gun - 1]
+    if gun.make == .Gatling && gun.streak >= GROUND && knows(s.gunner(one.gun - 1), CAP_RIGHT) { .Grinder } else { .Gatling }
+}
