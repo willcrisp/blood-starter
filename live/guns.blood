@@ -111,9 +111,10 @@ const TAR: u64 = 45
 /// So far from the hull the fire goes at full power, and so much of a puff it does, in percent.
 pub const FURNACE: f64 = 17.0
 const FURNACE_PART: u64 = 60
-/// How fast a gun turns in a second, and how far to each side: until it lies flat along the hull. `EASY` in `web/hold.js` goes with the first.
+/// How fast a gun turns in a second, and how far to each side: 85 degrees, and only a flamethrower until it lies flat along the hull, where ticks hold on. `EASY` in `web/hold.js` goes with the first.
 const TURN: f64 = 3.0
-const ASIDE: f64 = 1.570_796_326_794_896_6
+const ASIDE: f64 = 1.483_529_864_195_180_1
+const FLAME_ASIDE: f64 = 1.570_796_326_794_896_6
 /// Shots leave from `BARREL` ahead. How fast the rounds of a Gatling are, how far apart they go, in radians, and after how many moments they are gone. `FINE` in `shells.blood` goes with their speed.
 const BARREL: f64 = 4.0
 const SHELL: f64 = 140.0
@@ -195,7 +196,8 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
     if worker_at(s.bodies, GUNNERS[k]) is .Some(i) {
         // To the right is to the right on both sides of the ship.
         let turn = wanted(s.bodies[i].push).x * TURN * MOMENT
-        gun.aim = std.num.clamp(gun.aim + (if k < UPPER_GUNS { turn } else { -turn }), outward(k) - ASIDE, outward(k) + ASIDE)
+        let most = if gun.make == .Flame { FLAME_ASIDE } else { ASIDE }
+        gun.aim = std.num.clamp(gun.aim + (if k < UPPER_GUNS { turn } else { -turn }), outward(k) - most, outward(k) + most)
         is_manned = true
         pulls = s.bodies[i].push.grab && !gun.is_jammed && s.power.is_on(AT_GUNS)
     }
@@ -397,7 +399,7 @@ pub fn Space.pierce(mut s: Space, ship: Body, k: u64, part: u64) {
             let there = to_deck(ship, s.swarm[i].x, s.swarm[i].y)
             let ahead = (there.x - from.x) * x + (there.y - from.y) * y
             let aside = ((there.x - from.x) * y - (there.y - from.y) * x).abs()
-            if s.swarm[i].hull > 0 && ahead > 0.0 && ahead < reach && aside < wide + traits_of(s.swarm[i].breed).reach { all.push(Pierced { far: ahead, is_boss: false, i, is_weak: aside < DEAD_CENTER * traits_of(s.swarm[i].breed).reach / SMALL_REACH }) }
+            if s.swarm[i].hull > 0 && !s.swarm[i].is_clasped() && ahead > 0.0 && ahead < reach && aside < wide + traits_of(s.swarm[i].breed).reach { all.push(Pierced { far: ahead, is_boss: false, i, is_weak: aside < DEAD_CENTER * traits_of(s.swarm[i].breed).reach / SMALL_REACH }) }
         }
         all.sort_by({ a, b => if a.far < b.far { .Less } else if a.far > b.far { .Greater } else { .Equal } })
         let crits = crits_of(chance_of(gun.stats), pick(s.seed + s.time, 300 + k * 50 + n, 100))
@@ -517,7 +519,7 @@ pub fn Space.chain(mut s: Space, ship: Body, bolt: Bolt, from: Spot, aim: Option
             }
             for i in 0..s.swarm.len() {
                 let one = s.swarm[i]
-                if one.hull == 0 || only != NOBODY && mark_of(one) != only || struck.any({ k => k == i }) { continue }
+                if one.hull == 0 || one.is_clasped() || only != NOBODY && mark_of(one) != only || struck.any({ k => k == i }) { continue }
                 let there = to_deck(ship, one.x, one.y)
                 let far = far_between(at, there)
                 if far >= best || !is_that_way(way, at, there) { continue }
@@ -624,7 +626,7 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
             // Far out, that lets in a lot next to the cone, and a jet only burns what it touches.
             if gun.jet > 0 && ((there.x - from.x) * aim.sin() - (there.y - from.y) * aim.cos()).abs() > ahead * puff.wide + edge { continue }
             s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar, s.score.hand)
-            s.hurt(i, hotter(hurts, has, far / puff.reach))
+            s.sear(i, hotter(hurts, has, far / puff.reach))
             if is_plasma && s.swarm[i].woe.shock > 0 {
                 s.swarm[i].woe.shock = 0
                 s.explode(s.swarm[i].x, s.swarm[i].y, hurts)
@@ -635,7 +637,7 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
     for i in 0..s.swarm.len() {
         if far_from_hull(to_deck(ship, s.swarm[i].x, s.swarm[i].y)) > FURNACE { continue }
         s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar, s.score.hand)
-        s.hurt(i, part_of(hurts, FURNACE_PART))
+        s.sear(i, part_of(hurts, FURNACE_PART))
     }
 }
 

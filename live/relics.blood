@@ -98,7 +98,7 @@ pub fn Space.mirror(mut s: Space, one: Shell) {
     let v = Spot { x: 0.0, y: 0.0 }
     for who in s.swarm {
         let far = far_from(resting(0, one.x, one.y), Spot { x: who.x, y: who.y })
-        if who.breed != .Skiff || who.hull == 0 || far > best { continue }
+        if who.breed != .Skiff && who.breed != .Spitter || who.hull == 0 || far > best { continue }
         best = far
         to = .Some(Spot { x: who.x, y: who.y })
         v = Spot { x: who.vx, y: who.vy }
@@ -129,7 +129,7 @@ pub fn Space.load_flak(mut s: Space, worth: u64) { if s.bears(SCRAP_GUN) { s.fla
 priv fn Space.shoot_scrap(mut s: Space, ship: Body) {
     if s.flak == 0 { return }
     let near: Vec<Small> = []
-    for one in s.swarm { if one.hull > 0 && far_from(ship, Spot { x: one.x, y: one.y }) < FLAK_REACH { near.push(one) } }
+    for one in s.swarm { if one.hull > 0 && !one.is_clasped() && far_from(ship, Spot { x: one.x, y: one.y }) < FLAK_REACH { near.push(one) } }
     let at = Spot { x: 0.0, y: 0.0 }
     let v = at
     if near.len() > 0 {

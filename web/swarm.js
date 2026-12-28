@@ -6,7 +6,7 @@ import { glows } from "./fire.js";
 import { load, turn } from "./paint.js";
 import { readWoe, woes } from "./woe.js";
 
-/** From straight above, with the front to the right: `art/npcs` makes them. So many pixels for a unit as large as they are here, the pixel that they turn around, and what glows: which light, where, how far and how strong. `fed` lies over a tick while it digests.
+/** From straight above, with the front to the right: `art/npcs` makes them. So many pixels for a unit as large as they are here, the pixel that they turn around, and what glows: which light, where, how far and how strong. `fed` lies over a tick while it digests or drinks from our hull.
  * `edge` is how far one reaches, `reach` in `traits_of` in live/swarm.blood, with their legs a bit further out, and `blast` how large it blows up. One that `spins` turns all the time, and does not look where it flies. */
 const BREEDS = [
   { picture: load("foe-tick.webp"), fed: load("foe-tick-fed.webp"), scale: 64, origin: [195.1, 214], lights: [["pale", 1.6, 0, 3.6, 0.48]], edge: 2.8, blast: 3.4 },
@@ -15,8 +15,9 @@ const BREEDS = [
   { picture: load("foe-shieldback.webp"), scale: 28.788, origin: [204, 240], lights: [["pale", -0.7, 0, 3, 0.5], ["yellow", -5.2, 0, 4.5, 0.6]], edge: 6, blast: 7 },
   { picture: load("foe-clinger.webp"), scale: 27.147, origin: [167, 210], lights: [["pale", 2.4, 0, 5, 0.5]], edge: 5.5, blast: 6 },
   { picture: load("foe-brood.webp"), scale: 20.815, origin: [332.8, 341], lights: [["yellow", -4, 0, 12, 0.45], ["pale", 7, 0, 4, 0.45]], edge: 11, blast: 13 },
+  { picture: load("foe-spitter.webp"), scale: 29.195, origin: [203, 190], lights: [["yellow", -2.8, 0, 5, 0.6], ["pale", 2.4, 0, 2.6, 0.5]], edge: 4.6, blast: 6 },
 ];
-export const [TICK, MINE, SKIFF, SHIELDBACK, CLINGER, BROOD] = BREEDS.keys();
+export const [TICK, MINE, SKIFF, SHIELDBACK, CLINGER, BROOD, SPITTER] = BREEDS.keys();
 /** How large one blows up, and how many seconds before a mine reaches the hull it starts to blink. */
 export const blastOf = ({ breed }) => BREEDS[breed].blast;
 const BLINKS = 2.5;
@@ -77,7 +78,7 @@ export function swarm(view, paint) {
         const [px, py] = view.onScreen(x, y), out = edge * 2.4 * far * view.scale;
         if (px < -out || py < -out || px > view.width + out || py > view.height + out) continue;
         // On a small screen, and from far away at the helm, the small ones are a bit larger than they are, or one would hardly see them.
-        const larger = edge < 4 ? far : 1, unit = view.scale * larger, it = pictureOf(breed, breed === TICK && isDigesting, unit * devicePixelRatio);
+        const larger = edge < 4 ? far : 1, unit = view.scale * larger, it = pictureOf(breed, breed === TICK && (isDigesting || isHolding), unit * devicePixelRatio);
         if (!it) continue;
         const a = Math.cos(state.look) * larger, b = Math.sin(state.look) * larger;
         c.save();

@@ -124,23 +124,24 @@ test "small ones come all the time, more of them later, bite the hull, never get
         most = std.num.max(most, s.swarm.len())
         for one in s.swarm {
             assert (one.x - s.find(SHIP).x).abs() < 512.0 && (one.y - s.find(SHIP).y).abs() < 512.0
-            // They come up to where the ship was, before it moved on.
+            // They come up to where the ship was, before it moved on, and what holds on goes along with it.
             let at = to_deck(ship, one.x, one.y)
-            assert !is_in_hull(Spot { x: at.x, y: DEEP / 2.0 + (at.y - DEEP / 2.0) * 1.001 })
+            let now = to_deck(s.find(SHIP), one.x, one.y)
+            assert !is_in_hull(Spot { x: at.x, y: DEEP / 2.0 + (at.y - DEEP / 2.0) * 1.001 }) || one.does == .Hold && !is_in_hull(now)
         }
     }
     assert most >= 3 && most <= 6 && s.hull < HULL && s.fires.len() == 0
     assert wanted_at(1, MINUTE * 20, 3) > wanted_at(1, MINUTE, 3) && wanted_at(1, MINUTE, 3) > wanted_at(1, MINUTE, 1) && wanted_at(1, END * 3, 16) == SMALLS
 }
 
-test "a side gun: it turns flat to both sides, shoots, hits what comes, gets too hot, and cools down" {
+test "a side gun: it turns far to both sides, shoots, hits what comes, gets too hot, and cools down" {
     for k in 0..GUNNERS.len() {
         for x in [0u8, 30] {
             let s = alone(GUNNERS[k])
             says(mut s, Push { x, y: 15, grab: false, work: true, pick: 0 })
             quiet(mut s, 60)
             let to = if x == 0 { -1.0 } else { 1.0 }
-            assert (s.guns[k].aim.cos() - to).abs() < 0.000_001
+            assert (s.guns[k].aim.cos() - to * ASIDE.sin()).abs() < 0.000_001
             says(mut s, Push { x, y: 15, grab: true, work: true, pick: 0 })
             quiet(mut s, 20)
             assert s.shells.len() > 0

@@ -40,6 +40,8 @@ pub struct Boss {
     pub parts: Parts = NO_PARTS
     /// Which place it guards, counted from 1, or 0.
     pub place: u64 = 0
+    /// How many before it were beaten at that place. Each time, a stronger one comes back.
+    pub rank: u64 = 0
     /// For how many moments it has been after us. Only scripts that measure how hard it is ask for this.
     pub seen: u64 = 0
     /// Moments until its next pulse is over (`Space.pulse`), and whether that one has gone through us already.
@@ -59,16 +61,20 @@ pub struct Build { pub mid: f64, pub long: f64, pub deep: f64, pub heat: Spot, p
 /// The leviathan is a ring and not a box, so for it only the last few count.
 pub fn build_of(kind: Kind) -> Build {
     match kind {
-        .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 30_000, crates: 3 }
-        .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 36_000, crates: 4 }
-        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 80_000, crates: 5 }
-        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 100_000, crates: 6 }
-        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 600_000, crates: 0 }
+        .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 60_000, crates: 3 }
+        .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 72_000, crates: 4 }
+        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 160_000, crates: 5 }
+        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 200_000, crates: 6 }
+        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 1_200_000, crates: 0 }
     }
 }
 
-/// Those that come at their time are so much larger. The same as `size` on the page, which gets it.
-pub fn Boss.size(b: Boss) -> f64 { if !b.is_timed || b.kind == .Leviathan { 1.0 } else if b.kind == .Nest { 2.0 } else { 1.5 } }
+/// Who guards each place, in the order of `place_at`: how many were beaten there, and how many moments until the next one comes, or 0 while someone is there.
+@derive(Copy, std.Json)
+pub struct Den { pub beaten: u64 = 0, pub left: u64 = 0 }
+
+/// Those that come at their time are so much larger, and guards a bit more each time that they come back. The same as `size` on the page, which gets it.
+pub fn Boss.size(b: Boss) -> f64 { if !b.is_timed { 1.0 + GUARD_LARGER * std.num.min(b.rank, 5).to_f64() } else if b.kind == .Leviathan { 1.0 } else if b.kind == .Nest { 2.0 } else { 1.5 } }
 
 /// What this one is like, as large as it is.
 pub fn Boss.build(b: Boss) -> Build {
@@ -98,11 +104,17 @@ const HUNT: f64 = 420.0
 const HUNTS: f64 = 46.0
 const GUARD_HEALS: u64 = 100
 /// What one at a place takes at the start, and so much more every so many moments, for as long as nobody has woken it up.
-const GUARD: u64 = 14_000
+const GUARD: u64 = 28_000
 const GROWS_IN: u64 = 7200
-/// How many crates one at a place leaves, and how long after each of the timed ones comes the places that we have cleared get a new guard.
+/// How many crates one at a place leaves.
 const GUARD_CRATES: u64 = 1
-const RETURNS: u64 = 1800
+/// After one at a place is beaten, the next one comes there after 2 to 5 minutes. Each takes so much more than the one before and hits so much harder, in percent of the first, and is larger. It gets no stronger after `RANKS` times.
+const RETURNS: u64 = 2 * MINUTE
+const RETURNS_WITHIN: u64 = 3 * MINUTE
+const RANK_HULL: u64 = 50
+const RANK_HURTS: u64 = 25
+const GUARD_LARGER: f64 = 0.08
+const RANKS: u64 = 20
 /// How much one can change its speed in a second, how fast it turns, and how fast it flies around us, all in units or radians a second. One that came at its time is always quicker than our engines.
 const BOSS_THRUST: f64 = 22.0
 const QUICKER: f64 = 1.6
@@ -110,8 +122,8 @@ const BOSS_TURN: f64 = 0.9
 const AROUND: f64 = 0.16
 /// How fast its shells are, what one does, less for those at places, moments until it shoots after it has seen us, and how long it burns when it is lost.
 const BOSS_SHELL: f64 = 28.0
-const BOSS_HURTS: u64 = 14
-const GUARD_HURTS: u64 = 14
+const BOSS_HURTS: u64 = 28
+const GUARD_HURTS: u64 = 28
 const PEACE: u64 = 120
 const BURNS: u64 = 60
 /// How much of a shell is left for one that is hit where it isn't warm.
@@ -127,7 +139,7 @@ const LANES: u64 = 6
 const APART: f64 = 17.0
 const SALVO: u64 = 4
 const LANE_SHELL: f64 = 45.0
-const LANE_HURTS: u64 = 16
+const LANE_HURTS: u64 = 32
 /// For so long before it aims, it comes to our side, and nearer.
 const COMES_ALONG: u64 = 90
 const ALONGSIDE: f64 = 82.0
@@ -136,7 +148,7 @@ const BEAM_LONG: f64 = 240.0
 const SWEEPS: f64 = 0.24
 const BEHIND_US: f64 = 1.1
 const BEAM_EVERY: u64 = 5
-const BEAM_HURTS: u64 = 10
+const BEAM_HURTS: u64 = 20
 /// Each sac of the nest lets out a tick every `HATCHES` moments, as long as there are fewer than `CROWD` around. They sit so far from its middle, and reach so far, before `Boss.size`. The same as in `web/bosses.js`.
 const HATCHES: u64 = 100
 const CROWD: u64 = 100
@@ -145,7 +157,7 @@ const SAC_REACH: f64 = 3.3
 /// The maw pulls us in by so much more speed in a second. When our hull is as near to its mouth as `JAWS`, it bites. A shell of the main cannon in its open mouth, which is so wide, does `CHOKES` times as much, and shuts it.
 const SUCKS: f64 = 5.0
 const JAWS: f64 = 18.0
-const BITES: u64 = 160
+const BITES: u64 = 320
 const SPITS: f64 = 30.0
 const MOUTH: f64 = 10.0
 const CHOKES: u64 = 3
@@ -161,7 +173,7 @@ const PIECE_NEXT: f64 = 72.0
 /// A bit more than the body is deep, or the plates would stop every round before it gets there.
 const PIECE_REACH: f64 = 16.0
 const PRESS_EVERY: u64 = 5
-const PRESSES: u64 = 7
+const PRESSES: u64 = 14
 const SHOVES: f64 = 16.0
 /// A part takes one of so many shares of the whole hull, and when it breaks, that costs it one of so many more. The leviathan's pieces come round to each gun only now and then, so they break sooner.
 priv fn part_share(kind: Kind) -> u64 { if kind == .Leviathan { 16 } else { 8 } }
@@ -238,29 +250,37 @@ pub fn Space.bring(mut s: Space, kind: Kind, is_timed: bool, at: Spot, hull: u64
 pub fn kind_at(n: u64) -> Kind { match n { 0 => .Raider, 1 => .Sentinel, 2 => .Nest, 3 => .Maw, _ => .Leviathan } }
 
 /// A crew of one or two meets weaker ones, and harder maps have stronger ones.
-priv fn Space.for_crew(s: Space, hull: u64) -> u64 { (match s.crew() { 0 => hull / 2, 1 => hull / 2, 2 => hull * 3 / 4, _ => hull }) * twist_of(s.map).bosses / 100 }
+pub fn Space.for_crew(s: Space, hull: u64) -> u64 { (match s.crew() { 0 => hull / 2, 1 => hull / 2, 2 => hull * 3 / 4, _ => hull }) * twist_of(s.map).bosses / 100 }
 
-priv fn guard_at(time: u64) -> u64 { GUARD + GUARD * time / GROWS_IN }
+priv fn guard_at(time: u64, rank: u64) -> u64 { (GUARD + GUARD * time / GROWS_IN) * (100 + RANK_HULL * rank) / 100 }
+
+/// Someone settles at a place.
+priv fn Space.settle(mut s: Space, i: u64) {
+    let one = place_at(s.map, s.seed, i)
+    let n = s.bosses.len()
+    s.bring(one.kind, false, one.home, s.for_crew(guard_at(s.time, s.dens[i].beaten)), GUARD_CRATES)
+    if s.bosses.len() == n { return }
+    s.bosses[n].place = i + 1
+    s.bosses[n].rank = s.dens[i].beaten
+    s.dens[i].left = 0
+}
+
+/// Each place that has nobody any more gets a stronger one after a while, but never where we can see it come.
+priv fn Space.refill_dens(mut s: Space, ship: Body) {
+    for i in 0..s.dens.len() {
+        if s.bosses.any({ b => b.place == i + 1 }) { continue }
+        if s.dens[i].left == 0 {
+            s.dens[i].beaten = std.num.min(s.dens[i].beaten + 1, RANKS)
+            s.dens[i].left = RETURNS + pick(s.seed + s.time, 97 + i, RETURNS_WITHIN)
+        } else if s.dens[i].left > 1 { s.dens[i].left -= 1 } else if far_from(ship, place_at(s.map, s.seed, i).home) > WAKE * 1.5 { s.settle(i) }
+    }
+}
 
 priv fn Space.schedule(mut s: Space, ship: Body) {
-    if s.time == 1 {
-        for i in 0..PLACES_AROUND {
-            let one = place_at(s.map, s.seed, i)
-            let n = s.bosses.len()
-            s.bring(one.kind, false, one.home, s.for_crew(GUARD), GUARD_CRATES)
-            if s.bosses.len() > n { s.bosses[n].place = i + 1 }
-        }
-    }
-    if COMING.any({ at => s.time == at + RETURNS }) {
-        // Someone new settles wherever nobody is any more, but never where we can see it.
-        for i in 0..PLACES_AROUND {
-            let one = place_at(s.map, s.seed, i)
-            if s.bosses.any({ b => b.place == i + 1 }) || far_from(ship, one.home) < WAKE * 1.5 { continue }
-            let n = s.bosses.len()
-            s.bring(one.kind, false, one.home, s.for_crew(guard_at(s.time)), GUARD_CRATES)
-            if s.bosses.len() > n { s.bosses[n].place = i + 1 }
-        }
-    }
+    // Also in a run that was saved before there were any
+    while s.dens.len() < PLACES_AROUND { s.dens.push(Den {}) }
+    if s.time == 1 { for i in 0..PLACES_AROUND { s.settle(i) } }
+    s.refill_dens(ship)
     for i in 0..COMING.len() {
         if s.time != COMING[i] { continue }
         let kind = kind_at(i)
@@ -369,7 +389,7 @@ priv fn Space.rest(mut s: Space, ship: Body, mut b: Boss) {
         b.load = PEACE
         b.volley = false
         if b.place > 0 && b.hull == b.most {
-            b.most = std.num.max(b.most, s.for_crew(guard_at(s.time)))
+            b.most = std.num.max(b.most, s.for_crew(guard_at(s.time, b.rank)))
             b.hull = b.most
         }
     } else {
@@ -594,7 +614,7 @@ priv fn Space.shoot_at_us(mut s: Space, ship: Body, mut b: Boss) {
     let to = TARGETS[pick(s.seed + s.time, b.id, TARGETS.len())]
     let at = to_space(ship, to.x, to.y)
     let mouth = turned(build.mouth.x, build.mouth.y, b.angle)
-    s.throw_at(ship, Spot { x: b.x + mouth.x, y: b.y + mouth.y }, at, BOSS_SHELL, if b.is_timed { BOSS_HURTS } else { GUARD_HURTS })
+    s.throw_at(ship, Spot { x: b.x + mouth.x, y: b.y + mouth.y }, at, BOSS_SHELL, if b.is_timed { BOSS_HURTS } else { GUARD_HURTS * (100 + RANK_HURTS * b.rank) / 100 })
 }
 
 /// Whether any of ours can hit it.
@@ -743,6 +763,11 @@ priv fn number_of(kind: Kind) -> u64 { match kind { .Raider => 0, .Sentinel => 1
 
 priv fn push_bosses(mut out: std.bytes.Bytes, s: Space) {
     push_nn(mut out, s.brought)
+    push_n(mut out, s.dens.len())
+    for one in s.dens {
+        push_n(mut out, one.beaten)
+        push_nn(mut out, one.left)
+    }
     push_n(mut out, s.bosses.len())
     for b in s.bosses {
         let is_resting = b.is_resting()
@@ -751,6 +776,7 @@ priv fn push_bosses(mut out: std.bytes.Bytes, s: Space) {
         push_n(mut out, (if b.is_timed { 1 } else { 0 }) + (if b.volley { 2 } else { 0 }) + (if b.is_awake { 4 } else { 0 }) + (if b.is_left { 8 } else { 0 }) + (if is_resting { 16 } else { 0 }) + (if b.is_spent { 32 } else { 0 }))
         push_n(mut out, b.crates)
         push_n(mut out, b.place)
+        push_n(mut out, b.rank)
         push_exact(mut out, b.home.x)
         push_exact(mut out, b.home.y)
         out.push_u32_le(b.most.to_u32())
@@ -774,11 +800,16 @@ priv fn read_long(bytes: [u8], mut at: u64) -> u64 {
 priv fn read_bosses(bytes: [u8], mut at: u64, mut s: Space) {
     s.brought = read_nn(bytes, mut at)
     for _i in 0..read_n(bytes, mut at) {
+        let beaten = read_n(bytes, mut at)
+        s.dens.push(Den { beaten, left: read_nn(bytes, mut at) })
+    }
+    for _i in 0..read_n(bytes, mut at) {
         let id = read_n(bytes, mut at)
         let kind = kind_at(read_n(bytes, mut at))
         let is = read_n(bytes, mut at)
         let crates = read_n(bytes, mut at)
         let place = read_n(bytes, mut at)
+        let rank = read_n(bytes, mut at)
         let home_x = read_exact(bytes, mut at)
         let home = Spot { x: home_x, y: read_exact(bytes, mut at) }
         let most = read_long(bytes, mut at)
@@ -786,7 +817,7 @@ priv fn read_bosses(bytes: [u8], mut at: u64, mut s: Space) {
         let pulse = read_nn(bytes, mut at)
         let b = Boss {
             id, kind, is_timed: is % 2 == 1, x: home.x, y: home.y, vx: 0.0, vy: 0.0, angle: 0.0, hull: most, most, load: PEACE, volley: is / 2 % 2 == 1, is_awake: is / 4 % 2 == 1, burns: 0, home, crates
-            act: 0, left, way: 0.0, is_left: is / 8 % 2 == 1, ring: 0.0, parts: NO_PARTS, place, pulse, is_spent: is / 32 % 2 == 1
+            act: 0, left, way: 0.0, is_left: is / 8 % 2 == 1, ring: 0.0, parts: NO_PARTS, place, rank, pulse, is_spent: is / 32 % 2 == 1
         }
         if is / 16 % 2 == 0 {
             b.load = read_n(bytes, mut at)
@@ -815,6 +846,7 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put_n(mut out, number_of(b.kind))
         put_flag(mut out, b.is_timed)
         put_flag(mut out, b.is_awake)
+        put_n(mut out, b.rank)
         let is_ring = b.kind == .Leviathan
         let widens = if is_ring && b.hull > 0 { b.widens() } else { 0.0 }
         put_flying(mut out, f, b.x, b.y, b.vx + b.way.cos() * widens, b.vy + b.way.sin() * widens)
@@ -844,5 +876,6 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         put(mut out, one.at.y)
         put_flag(mut out, s.bosses.any({ b => b.place == i + 1 && b.hull > 0 }))
         put_flag(mut out, s.knows(i))
+        put_n(mut out, if i < s.dens.len() { s.dens[i].beaten } else { 0 })
     }
 }

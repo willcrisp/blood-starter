@@ -115,7 +115,7 @@ priv fn Space.touched(s: Space, one: Shell, reach: f64) -> Option<u64> {
         let far = (who.x - one.x) * (who.x - one.x) + (who.y - one.y) * (who.y - one.y)
         // Large ones are hit from further off.
         let more = traits_of(who.breed).reach - SMALL_REACH
-        if who.hull == 0 || best + more < 0.0 || far > (best + more) * (best + more) || mark_of(who) == one.last { continue }
+        if who.hull == 0 || who.is_clasped() || best + more < 0.0 || far > (best + more) * (best + more) || mark_of(who) == one.last { continue }
         best = far.sqrt() - more
         found = .Some(i)
     }

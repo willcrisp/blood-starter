@@ -338,6 +338,25 @@ function clinger() {
   return [done('clinger')];
 }
 
+// ---------------------------------------------------------------- the spitter: it keeps away and spits what it has drunk. A long snout like a barrel, and a bag behind it that is always full
+function spitter() {
+  reseed(137);
+  const body = (x) => { const t = min(1, max(0, (x + 3.0) / 4.6)), w = max(0.02, sin(PI * (0.02 + 0.93 * t)) ** 0.55); return [1.5 * w * (1.25 - 0.55 * t), 0.95 * w, 0]; };
+  sheet(48, 30, (u, v) => { const a = u * 2 * PI, x = 1.6 - v * 4.6, [ry, rz] = body(x), w = 1 + 0.05 * clouds(x * 2, a * 2, 7, 3); return [x, sin(a) * ry * w, cos(a) * rz * w]; }, 'flesh', { closed: true, from: (u, v) => [1.6 - v * 4.6, 0, 0] });
+  // The bag, held by ribs that reach around it
+  ball(36, 24, (d) => 1.12 * (1 + 0.05 * clouds(d[0] * 3, d[1] * 3, d[2] * 3, 3)) / hypot(d[0] / 1.25, d[1] / 1.0, d[2] / 0.8), 'belly', [-1.35, 0, 0.62]);
+  for (let k = 0; k < 4; k++) both((s) => horn([[-0.45 - k * 0.62, s * 1.35, 0.55], [-0.5 - k * 0.64, s * 0.95, 1.3], [-0.6 - k * 0.6, s * 0.25, 1.62]], (t) => 0.15 * (1 - t) ** 0.7 + 0.015, 'shell', { n: 9, m: 14 }));
+  // The snout: rings that get narrower, and a hot throat
+  tube([1.2, 0, 0.05], [4.3, 0, 0], [[0, 0.62], [0.12, 0.5], [0.24, 0.58], [0.36, 0.42], [0.48, 0.5], [0.6, 0.35], [0.72, 0.42], [0.86, 0.32], [1, 0.46]], 'shelldark', 20, 'hot');
+  both((s) => horn([[1.1, s * 0.75, 0.25], [2.2, s * 0.8, 0.3], [3.4, s * 0.62, 0.2], [4.5, s * 0.75, 0.05]], (t) => 0.2 * (1 - t) ** 0.7 + 0.012, 'shell', { flat: 0.7, bumps: 0.05 }));
+  scute(body, 1.75, 0.0, -0.75, 0.75, 'shell', { lift: 0.3, thick: 0.2, keel: 0.2, ridges: 3, point: -0.35 });
+  both((s) => { for (let k = 2; k >= 0; k--) { const x = 0.9 - k * 1.0; scute(body, x, x - 1.35, s * 0.85, s * 1.6, 'shelldark', { lift: 0.24, thick: 0.16, ridges: 2, point: 0.35 }); } });
+  // Fins to hold still with, spread wide
+  both((s) => { [[0.6, 1.0, 2.6, 0.1, 3.9], [-0.7, -0.9, 2.7, -2.1, 3.8], [-2.0, -2.6, 2.0, -4.2, 2.6]].forEach(([x, kx, ky, fx, fy]) => horn([[x, s * 1.1, 0], [kx, s * ky, 0.35], [fx, s * fy, -0.2]], (t) => 0.34 * (1 - t) ** 0.7 + 0.015, 'shelldark', { flat: 0.45, bumps: 0.06 })); });
+  both((s) => { for (const [x, y, z, r] of [[1.25, 0.62, 0.62, 0.13], [0.95, 0.88, 0.55, 0.1]]) ball(12, 8, () => r, 'pale', [x, s * y, z]); });
+  return [done('spitter')];
+}
+
 // ---------------------------------------------------------------- the brood: so full that its shell has burst open, and one sees what is in there
 function brood() {
   reseed(512);
@@ -418,7 +437,7 @@ function sawarm() {
 
 export const pieces = {
   raider: { make: raider, units: 75 }, sentinel: { make: sentinel, units: 50 }, leviathan: { make: leviathan, units: 200, split: true }, tick: { make: tick(false), units: 7 }, 'tick-fed': { make: tick(true), units: 7 },
-  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, nest: { make: nest(false), units: 26 }, 'nest-torn': { make: nest(true), units: 26 }, skiff: { make: skiff, units: 15 }, shieldback: { make: shieldback, units: 14 }, clinger: { make: clinger, units: 15 }, brood: { make: brood, units: 30 },
+  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, nest: { make: nest(false), units: 26 }, 'nest-torn': { make: nest(true), units: 26 }, skiff: { make: skiff, units: 15 }, shieldback: { make: shieldback, units: 14 }, clinger: { make: clinger, units: 15 }, spitter: { make: spitter, units: 14 }, brood: { make: brood, units: 30 },
   scrap1: { make: scrap(1), units: 3 }, scrap2: { make: scrap(2), units: 4 }, scrap3: { make: scrap(3), units: 5.5 }, pod: { make: pod, units: 18 }, drum: { make: drum, units: 9 },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`relic${n}`, { make: relic(n), units: 9 }])),
   sawlink: { make: link('hull'), units: 6.2 }, sawlinkred: { make: link('red'), units: 6.2 }, sawtooth: { make: sawtooth(false), units: 3.6 }, sawtoothhot: { make: sawtooth(true), units: 3.2 }, sawarm: { make: sawarm, units: 9 },

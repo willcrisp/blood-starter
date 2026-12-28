@@ -69,7 +69,7 @@ pub fn Space.suffer(mut s: Space) {
         if one.woe == NO_WOE { continue }
         if one.woe.burn > 0 && one.hull > 0 && (s.time + one.id) % SEARS == 0 {
             s.score.hand = one.woe.by
-            s.hurt(i, one.woe.fires * one.woe.hot)
+            s.sear(i, one.woe.fires * one.woe.hot)
         }
         s.swarm[i].woe.pass()
     }

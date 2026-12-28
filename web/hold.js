@@ -11,7 +11,7 @@ import { REACH, crew as mechs } from "./crew.js";
 import { damage } from "./damage.js";
 import { ending, prepare, verdict } from "./ending.js";
 import { fires, isBlaze, isBurning } from "./fire.js";
-import { BLAST, COLLAPSE, BEAM, HEARS as LOUD, RAIL, RELOAD, armory, canReload, isRight, landingOf } from "./guns.js";
+import { BLAST, COLLAPSE, BEAM, FLAMES, HEARS as LOUD, RAIL, RELOAD, armory, canReload, isRight, landingOf } from "./guns.js";
 import { calmAt, canJump, hasJump, helm, pickOfBrake, pickOfStep, pushOfJump } from "./helm.js";
 import { holes } from "./hole.js";
 import { el } from "./kit.js";
@@ -67,7 +67,7 @@ const SAID = 220;
 export function hold(main, room, { leave }) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. At the helm, X turns the autobrake on and off, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. Put it back in the rack" };
+  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. Put it back in the rack", ticks: "Ticks on the hull! Only a flamethrower gets them off" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   const mapButton = el("button", { class: "map", ariaPressed: "false", onclick: () => openMap() }, "Map");
@@ -430,9 +430,10 @@ export function hold(main, room, { leave }) {
       harm.knock(-way, 1, now);
       play(hit, 0.7, from({ x, y }, 60)[1]);
     }
-    // One of the small ones has bitten: a flash, but no blow.
-    const digested = new Set(old.swarm.filter(({ isDigesting }) => isDigesting).map(({ id }) => id));
-    for (const one of space.swarm) if (one.isDigesting && !digested.has(one.id)) {
+    // One of the small ones has bitten, or put its drill into the hull: a flash, but no blow.
+    const isBiting = ({ breed, isDigesting, isHolding }) => isDigesting || (breed === TICK && isHolding);
+    const digested = new Set(old.swarm.filter(isBiting).map(({ id }) => id));
+    for (const one of space.swarm) if (isBiting(one) && !digested.has(one.id)) {
       harm.blast({ x: one.x, y: one.y, at: now, size: 1.8 });
       if (now - bittenAt > 180) play(hit, 0.3 * from(one, 70)[0], from(one, 70)[1]);
       bittenAt = Math.max(bittenAt, now - bittenAt > 180 ? now : 0);
@@ -715,7 +716,8 @@ export function hold(main, room, { leave }) {
     lastHeld = mine.length;
     // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
     const isBlocked = !can && posts.some((one) => one.isBurning && one.isUp === me.isUp && near(me, one, SEAT_REACH + 1.5));
-    const next = space.still ? null : can && !can.breath ? "refill" : isBlocked ? "blocked" : me.load && !thumb.isTouch && toDo.has("throw") ? "throw" : post === "steer" && canDash && !thumb.isTouch && toDo.has("dash") ? "dash" : post === "steer" && !thumb.isTouch && space.helm.steps > 0 && toDo.has("step") ? "step" : post === "steer" && !thumb.isTouch && canJump(space) && toDo.has("jump") ? "jump" : !space.power.systems.every(isOn) && post !== "power" && toDo.has("dark") ? "dark" : can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
+    const hasTicks = !space.guns.some(({ make }) => make === FLAMES) && space.swarm.filter(({ breed, isHolding }) => breed === TICK && isHolding).length > 2;
+    const next = space.still ? null : can && !can.breath ? "refill" : isBlocked ? "blocked" : me.load && !thumb.isTouch && toDo.has("throw") ? "throw" : post === "steer" && canDash && !thumb.isTouch && toDo.has("dash") ? "dash" : post === "steer" && !thumb.isTouch && space.helm.steps > 0 && toDo.has("step") ? "step" : post === "steer" && !thumb.isTouch && canJump(space) && toDo.has("jump") ? "jump" : !space.power.systems.every(isOn) && post !== "power" && toDo.has("dark") ? "dark" : hasTicks ? "ticks" : can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
     if (next && hints[next] && hints[next] !== hint.textContent) hint.textContent = hints[next];
     hint.classList.toggle("gone", !next || !hints[next] || space.over > 0);
   }

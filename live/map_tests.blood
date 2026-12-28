@@ -37,7 +37,7 @@ test "every place is out of the storm on every map, and far enough from the othe
 
 test "each map has kinds that come sooner" {
     // Of the first map, and of the one where they come sooner, after so many minutes
-    for one in [(2u64, Breed.Mine, 1u64), (3u64, Breed.Skiff, 4u64), (5u64, Breed.Brood, 9u64)] {
+    for one in [(2u64, Breed.Mine, 1u64), (3u64, Breed.Skiff, 3u64), (5u64, Breed.Brood, 9u64)] {
         for map in [1u64, one.0] {
             let s = Space.new(5)
             s.map = map
