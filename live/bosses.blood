@@ -642,6 +642,22 @@ pub fn Boss.struck(b: Boss, x: f64, y: f64, vx: f64, vy: f64, is_big: bool) -> S
     .Plate
 }
 
+/// Which way is out of its body from a place on it, 1 long.
+pub fn Boss.out_of(b: Boss, x: f64, y: f64) -> Spot {
+    let out = if b.kind == .Leviathan {
+        // Its body is a piece of a ring, so out is away from the middle of that, or to it.
+        let mid = b.middle()
+        let to = Spot { x: x - mid.x, y: y - mid.y }
+        if to.x * to.x + to.y * to.y < b.ring * b.ring { Spot { x: -to.x, y: -to.y } } else { to }
+    } else {
+        let build = b.build()
+        let at = turned(x - b.x, y - b.y, -b.angle)
+        turned((at.x - build.mid) / (build.long * build.long), at.y / (build.deep * build.deep), b.angle)
+    }
+    let far = std.num.max((out.x * out.x + out.y * out.y).sqrt(), 1.0e-9)
+    Spot { x: out.x / far, y: out.y / far }
+}
+
 /// Whether something that flies with `v` will come to a place that is so far away, or nearer to it than `wide`.
 priv fn is_ahead_of(v: Spot, x: f64, y: f64, wide: f64) -> bool { x * v.x + y * v.y > 0.0 && (x * v.y - y * v.x).abs() < wide * (v.x * v.x + v.y * v.y).sqrt() }
 

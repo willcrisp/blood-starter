@@ -58,7 +58,7 @@ const ROLES = [
       ["Heavy rounds", "+25% damage", "M12 2l2.4 6.2L21 6l-3.4 5.6L22 16l-6.4.2L14 22l-3-5.2L5 20l1.6-6.4L2 10l6.6-.8z"],
       ["Long barrels", "Shoots 25% further", "M2 9.5h9v5H2zM11 12h11M18 8l4 4-4 4"],
       ["Big drum", "Shoots 40% longer before it is too hot", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v.1M16.5 10v.1M15 15.5v.1M9 15.5v.1M7.5 10v.1"],
-      ["Bouncers", "Rounds bounce to one more enemy", "M2 5l7 13 5-10 4.5 8M19 11.5V17h-5.5"],
+      ["Bouncers", "Rounds bounce off what they hit", "M2 5l7 13 5-10 4.5 8M19 11.5V17h-5.5"],
       ["Fast motor", "Shoots 30% faster", "M4 5l7 7-7 7M12 5l7 7-7 7"],
       ["Same spot", "Each hit in a row on one enemy adds damage", "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 11v2M12 1v4M12 19v4M1 12h4M19 12h4"],
       ["Frenzy", "Each kill makes it faster, up to 2.5 times", "M3 7h9v10H3zM12 8.5h9M12 12h9M12 15.5h9M5.5 17v3.5M9.5 17v3.5"],
