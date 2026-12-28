@@ -126,7 +126,6 @@ main > .best { position: absolute; z-index: 2; top: 14px; right: 12px; }
 /* So that all of them fit: smaller the more there are */
 .stand { --wide: clamp(96px, min(15vw, 20dvh), 156px); }
 .stand:has(li:nth-child(5)) { --wide: clamp(72px, min(11vw, 16dvh), 128px); }
-.stand:has(li:nth-child(9)) { --wide: clamp(56px, min(9vw, 12dvh), 104px); }
 .crew i { position: relative; width: 82%; aspect-ratio: 218 / 251; background: radial-gradient(50% 9% at 50% 94%, #000c, #0000), url(crew.webp) calc(var(--color) * 100% / 7) 0 / 800% 100%; transition: filter .4s; }
 .crew .name { max-width: 100%; min-height: 0; padding: 0 4px; overflow: hidden; color: var(--ink); font-weight: 600; font-size: 15px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; text-shadow: inherit; }
 /* Our own can be changed */

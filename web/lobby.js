@@ -11,6 +11,9 @@ import { SIGNS } from "./use.js";
 /** One for each `color` that a person can have (`COLORS` in `live/room.blood`). */
 export const COLORS = ["#ff4258", "#e8b04a", "#c98bff", "#eadccb", "#f0803c", "#ff93ae", "#8fb7a5", "#74b4ff"];
 
+/** The most people on one ship (`PEOPLE` in `live/room.blood`). */
+const PEOPLE = 6;
+
 /** The name of the game, above the first two screens. The picture is made by `art/page.js`. */
 const title = () => el("h1", { class: "title" }, el("img", { src: "title.webp", alt: "WFTL", width: 1603, height: 686 }), "Way Faster Than Light");
 
@@ -124,6 +127,7 @@ export function lobby(main, room, { code, key, rename, last, rejoin, openBest, o
     update() {
       const mine = me(), others = room.people.filter((one) => !one.isReady && one.id !== room.you), isAlone = room.people.length < 2;
       maps.update(room);
+      invite.hidden = room.people.length >= PEOPLE;
       const best = runs.find((run) => run.map === room.map);
       toBeat.textContent = best ? count(best.points) : "";
       roles.forEach((button, role) => {

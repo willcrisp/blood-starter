@@ -125,7 +125,7 @@ update while people are playing.
 
 ## Limits
 
-- 16 people in a room (`PEOPLE`), and 4,000 connections. Above some tens in one room, don't send everyone to everyone any more. [movement.md](movement.md) says what to do instead.
+- 6 people in a room (`PEOPLE`), also on the ship for three, and 4,000 connections. Above some tens in one room, don't send everyone to everyone any more. [movement.md](movement.md) says what to do instead.
 - One process and one thread. More rooms than one core can take means a second server and something in front that sends each room to one of them.
 - No sign-in. Whoever has a key is that stoker. Whoever has the link is in, and anyone in a lobby can choose the map.
 - Blood calls itself pre-alpha.
