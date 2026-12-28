@@ -19,7 +19,7 @@ const STATS = [
 ];
 /** What only one make has, in the order of its `Path`: the name, the line for the first step, that for all others, and the picture. */
 const PATHS = [
-  [["The Hunter", "+3% crit chance for each hit in a row", null, "hunter"], ["The Coals", "Crits explode", "Crits explode wider", "coals"], ["The Fool", "Rounds bounce to one more enemy", null, "fool"]],
+  [["The Hunter", "+3% crit chance for each hit in a row", null, "hunter"], ["The Coals", "Crits explode", "Crits explode wider", "coals"], ["The Fool", "Rounds bounce off what they hit", null, "fool"]],
   [["The Skewer", "+25% damage for each enemy it went through", null, "skewer"], ["The Heart", "Double damage to weak spots", "Even more damage to weak spots", "heart"], ["The Echo", "One more shot for each charge", null, "echo"]],
   [["The Tree", "Jumps to two more enemies", null, "tree"], ["The Crown", "Whoever is shocked takes 20% more from every gun", null, "crown"], ["The Hanged Man", "Whoever is shocked can't move for half a second", "Stuns for longer", "hanged"]],
   [["The Candles", "Three more flames burn on each enemy", null, "candles"], ["The Devil", "Whoever dies burning sets others alight", "Fire leaps further", "devil"], ["The Mire", "Whoever burns is slower", "Even slower", "mire"]],

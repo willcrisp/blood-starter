@@ -1,6 +1,6 @@
 /// Relics: parts of the old fleet, still warm, and each of them changes how something on our ship works. Whoever guards a place on the map leaves one where it was beaten, and the ship takes it by flying through it.
 ///
-/// The ship carries one at a time. When it takes another, the one that it had stays there, for whoever wants it back later. There is one of each in a run, so nothing is ever gone, and nobody has to choose in a hurry.
+/// The ship carries one at a time. When it takes another, the one that it had stays there, for whoever wants it back later. There is one of each at a time, so nobody has to choose in a hurry. Only the saw ring wears out, and then a guard can leave a new one.
 /// What a relic does is in here, and whoever it changes asks for it with `Space.bears`: `Space.spray` for foam, `Space.move_shells` for the mirror, `Space.gather` for scrap, `Space.weather` and `Space.gun_strength` for the storm. Like all of `step`, this has no clock and no dice.
 namespace live
 
@@ -41,6 +41,8 @@ const MIRROR_REACH: f64 = 240.0
 const SAWS: f64 = 0.4
 const SAW_REACH: f64 = 8.0
 const SAW_HURTS: u64 = 22
+/// It wears out after so many moments on board, spinning or not: 2 minutes.
+pub const SAW_LASTS: u64 = 2400
 /// Scrap gun: each piece that comes on board flies out again as a shell: what it does, how fast and far it goes, and how many can wait for someone to shoot at.
 const FLAK: u64 = 110
 const FLAK_SHELL: f64 = 75.0
@@ -56,7 +58,10 @@ pub fn Space.bears(s: Space, what: u64) -> bool { s.relic == what }
 pub fn Space.leave_relic(mut s: Space, x: f64, y: f64) {
     let new: Vec<u64> = []
     for what in 1..=RELICS { if s.relic != what && !s.relics.any({ one => one.what == what }) { new.push(what) } }
-    if new.len() > 0 { s.relics.push(Relic { what: new[pick(s.seed + s.time, 95, new.len())], x, y, is_shut: false }) }
+    if new.len() == 0 { return }
+    let what = new[pick(s.seed + s.time, 95, new.len())]
+    if what == SAW { s.saw_left = SAW_LASTS }
+    s.relics.push(Relic { what, x, y, is_shut: false })
 }
 
 /// Takes the one that we fly through, and leaves the one that we had there.
@@ -157,6 +162,13 @@ priv fn Space.saw(mut s: Space, ship: Body) {
     for i in 0..s.swarm.len() { if is_near_hull(to_deck(ship, s.swarm[i].x, s.swarm[i].y), SAW_REACH + traits_of(s.swarm[i].breed).reach) { s.hurt(i, hurts) } }
 }
 
+/// The ring gets a moment older while the ship has it, and falls off in the end.
+priv fn Space.wear_saws(mut s: Space) {
+    if !s.bears(SAW) { return }
+    s.saw_left -= std.num.min(s.saw_left, 1)
+    if s.saw_left == 0 { s.relic = 0 }
+}
+
 /// The engines leave flames behind, which stay where they are in space, and burn whoever comes after us through them.
 priv fn Space.leave_trail(mut s: Space, ship: Body) {
     for one in mut s.trails { one.left -= std.num.min(one.left, 1) }
@@ -183,6 +195,7 @@ pub fn Space.use_relic(mut s: Space, ship: Body) {
     s.pick_up(ship)
     s.leave_trail(ship)
     s.saw(ship)
+    s.wear_saws()
     s.shoot_scrap(ship)
 }
 
@@ -195,13 +208,14 @@ pub fn Space.glass(s: Space) -> u64 {
 
 /// Whether nothing of it is out of hand, for a run that was saved.
 pub fn Space.fits_relics(s: Space) -> bool {
-    if s.relic > RELICS || s.flak > FLAK_MOST || s.relics.len() > RELICS || s.trails.len() > EMBERS_MOST { return false }
+    if s.relic > RELICS || s.saw_left > SAW_LASTS || s.flak > FLAK_MOST || s.relics.len() > RELICS || s.trails.len() > EMBERS_MOST { return false }
     !s.relics.any({ one => one.what == 0 || one.what > RELICS || !is_sound(one.x) || !is_sound(one.y) }) && !s.trails.any({ one => one.left > EMBER_LASTS || !is_sound(one.x) || !is_sound(one.y) })
 }
 
 priv fn push_relics(mut out: std.bytes.Bytes, s: Space) {
     let ship = s.find(SHIP)
     push_n(mut out, s.relic)
+    push_nn(mut out, s.saw_left)
     push_n(mut out, s.flak)
     push_n(mut out, s.relics.len())
     for one in s.relics {
@@ -221,6 +235,7 @@ priv fn push_relics(mut out: std.bytes.Bytes, s: Space) {
 priv fn read_relics(bytes: [u8], mut at: u64, mut s: Space) {
     let ship = s.find(SHIP)
     s.relic = read_n(bytes, mut at)
+    s.saw_left = read_nn(bytes, mut at)
     s.flak = read_n(bytes, mut at)
     for _i in 0..read_n(bytes, mut at) {
         let is = read_n(bytes, mut at)
@@ -238,6 +253,7 @@ priv fn read_relics(bytes: [u8], mut at: u64, mut s: Space) {
 priv fn put_relics(mut out: std.bytes.Bytes, s: Space, f: Frame) {
     put_n(mut out, s.relic)
     put_flag(mut out, s.is_sawing(f.ship) && s.over == 0)
+    put(mut out, if s.bears(SAW) { s.saw_left.to_f64() / SAW_LASTS.to_f64() } else { 1.0 })
     put_n(mut out, s.relics.len())
     for one in s.relics {
         put_n(mut out, one.what)

@@ -246,6 +246,7 @@ priv fn busy(seed: u64) -> Space {
     for i in 0..UPGRADES { s.fit.steps[i] = pick(seed, i, most_steps(i) + 1) % 7 }
     s.fit.steps[SHIELD] = 1
     s.relic = seed / 5 % (RELICS + 1)
+    s.saw_left = 400 + seed % 2000
     s.leave_relic(90.0, -300.0)
     s.leave_relic(-700.0, 20.0)
     s.relics[1].is_shut = true

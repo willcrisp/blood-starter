@@ -335,6 +335,8 @@ const tests = {
     const now = await talent.boundingBox();
     await ann.mouse.up();
     assert.ok(Math.abs(now.x + now.width / 2 - was.x - was.width / 2) < 2, "the talent went aside");
+    // She has no points yet, and is told what it takes.
+    assert.equal(await ann.textContent(".says em"), "Takes 1 point, you have 0. Reach level 1");
     await ann.keyboard.press("Escape");
     await ann.click("button.ready");
     for (const page of [ann, bob]) await until("the ship", () => isStarted(page));
@@ -1417,9 +1419,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([64, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([65, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [64, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [65, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
