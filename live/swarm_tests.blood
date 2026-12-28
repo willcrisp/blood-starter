@@ -100,7 +100,7 @@ test "a fast ship leaves them behind, but only so far, and they are back when it
     let s = still_at(0)
     for i in 0..6u64 { put_small(mut s, .Tick, 38.0 + i.to_f64() * 6.0, -100.0) }
     let slow = s.clone()
-    only_these(mut slow, 100)
+    only_these(mut slow, LINGERS + 100)
     assert slow.swarm.any({ one => one.does == .Digest }) && slow.hull < HULL
     for _i in 0..900u64 {
         for b in mut s.bodies {
@@ -117,7 +117,7 @@ test "a fast ship leaves them behind, but only so far, and they are back when it
         assert far > TOWED - 1.0 && far < TOWED + TOW_DEEP + 5.0
     }
     for b in mut s.bodies { if b.id == SHIP { b.vy = 0.0 } }
-    only_these(mut s, 300)
+    only_these(mut s, 300 + LINGERS)
     assert s.swarm.len() == 6 && s.hull < HULL
 }
 
@@ -157,6 +157,33 @@ test "a spitter keeps away beside the ship, and what it spits hits, but takes a 
     }
 }
 
+test "a tick hangs around where every gun can hit it before it holds on, and begins again when we leave it behind" {
+    for side in [-60.0f64, 80.0] {
+        for id in 0..10u64 {
+            let s = alone(SEAT)
+            s.time = 1
+            s.bosses = []
+            s.bred = id * 7
+            put_small(mut s, .Tick, 38.0, side)
+            let hull = s.hull
+            only_these(mut s, LINGERS - 20)
+            assert !s.swarm[0].is_clasped() && s.hull == hull
+            let at = to_deck(s.find(SHIP), s.swarm[0].x, s.swarm[0].y)
+            let spot = clasps_at(s.swarm[0].id, side > 0.0)
+            assert (at.x - spot.x).abs() < 6.0 && (at.y - spot.y).abs() > LURKS - 4.0 && (at.y - spot.y).abs() < LURKS + LURKS_DEEP + 4.0
+            let shot = s.clone()
+            shot.hurt(0, 100_000)
+            only_these(mut shot, 1)
+            assert shot.swarm.len() == 0
+            for b in mut s.bodies { if b.id == SHIP { b.x += 150.0 } }
+            only_these(mut s, 100)
+            assert !s.swarm[0].is_clasped()
+            only_these(mut s, LINGERS + 60)
+            assert s.swarm[0].is_clasped()
+        }
+    }
+}
+
 test "a tick holds on to the hull and drinks, and only fire gets it off" {
     for side in [-60.0f64, 80.0] {
         for id in 0..10u64 {
@@ -165,7 +192,7 @@ test "a tick holds on to the hull and drinks, and only fire gets it off" {
             s.bosses = []
             s.bred = id * 7
             put_small(mut s, .Tick, 38.0, side)
-            only_these(mut s, 200)
+            only_these(mut s, LINGERS + 100)
             assert s.swarm[0].is_clasped()
             let hull = s.hull
             let left = s.swarm[0].hull
@@ -194,7 +221,7 @@ test "only so many ticks hold on at once, and the wave of the shields throws the
     let s = alone(SEAT)
     s.time = 1
     for i in 0..12u64 { put_small(mut s, .Tick, 10.0 + i.to_f64() * 5.0, -60.0) }
-    only_these(mut s, 300)
+    only_these(mut s, LINGERS + 300)
     let n: u64 = 0
     for one in s.swarm { if one.is_clasped() { n += 1 } }
     assert n == CLASPED_EACH && s.swarm.len() == 12
