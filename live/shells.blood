@@ -30,6 +30,8 @@ const ROUND_HIT: f64 = 0.004
 const GATLING_HIT: f64 = 0.0012
 /// For how many moments a round flies on after it bounced.
 const BOUNCE_LEFT: u64 = 10
+/// How much of its way a large shell that a maw sucks in changes in a moment.
+const SUCKED: f64 = 0.15
 /// Rounds of a Gatling fly further in a moment than a tick is wide, so whether they hit is asked so many times on the way.
 const FINE: u64 = 3
 
@@ -56,6 +58,13 @@ priv fn Shell.is_round(one: Shell) -> bool { one.gun == 1 || one.gun == 2 }
 /// One of ours flies on for a moment, and hits what is in its way.
 priv fn Space.move_ours(mut s: Space, ship: Body, i: u64) {
     let steps = if s.shells[i].is_round() { FINE } else { 1 }
+    if s.mouth_ahead(s.shells[i]) is .Some(to) {
+        // As fast as before, but more and more towards it
+        let far = std.num.max((to.x * to.x + to.y * to.y).sqrt(), 1.0)
+        let fast = (s.shells[i].vx * s.shells[i].vx + s.shells[i].vy * s.shells[i].vy).sqrt()
+        s.shells[i].vx += (to.x / far * fast - s.shells[i].vx) * SUCKED
+        s.shells[i].vy += (to.y / far * fast - s.shells[i].vy) * SUCKED
+    }
     s.score.hand = s.shells[i].by
     for _n in 0..steps {
         s.shells[i].x += s.shells[i].vx * MOMENT / steps.to_f64()
@@ -124,7 +133,8 @@ priv fn Space.touched(s: Space, one: Shell, reach: f64) -> Option<u64> {
 /// Whether one of ours hits something, which it then does. `last` says what.
 priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
     let ship = s.find(SHIP)
-    if s.touched(one, if one.is_big { SMALL_REACH + 1.5 } else { SMALL_REACH }) is .Some(k) {
+    let small: Option<u64> = if s.mouth_ahead(one).is_some() { .None } else { s.touched(one, if one.is_big { SMALL_REACH + 1.5 } else { SMALL_REACH }) }
+    if small is .Some(k) {
         let mark = mark_of(s.swarm[k])
         if one.burst > 0.0 { s.go_off(ship, one, .None, 1) } else {
             s.hurt(k, one.hurts)

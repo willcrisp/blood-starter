@@ -150,12 +150,15 @@ const ALL_AROUND: u64 = 530
 const LAUNCHERS: u64 = 4
 const LAUNCHER_APART: f64 = 11.0
 const LAUNCHER_REACH: f64 = 3.4
-const LAUNCHES: u64 = 100
+const LAUNCHES: u64 = 180
 /// The leviathan shows only one of its pieces at a time behind its shield, and so many have to break, one after another, each `NEXT_LINK` further.
 const LINKS: u64 = 3
 const NEXT_LINK: u64 = 2
 /// While the sentinel turns or the maw sucks behind its shield, it comes after whoever is further away than this, so that we can get at what breaks that.
-const STAYS_BY: f64 = 130.0
+const STAYS_BY: f64 = 100.0
+/// All but the leviathan come nearer behind their shields, so that every gun reaches what breaks those, and the nest turns, so fast in radians a second, so that each of its sacs comes by.
+const SHUT_OFF: f64 = 0.8
+const NEST_TURNS: f64 = 0.5
 /// We are behind the sentinel when this is the cosine of the way to us, or less. The same in `web/bosses.js`.
 const BEHIND_IT: f64 = -0.35
 
@@ -192,6 +195,8 @@ const BITES: u64 = 320
 const SPITS: f64 = 30.0
 const MOUTH: f64 = 10.0
 const CHOKES: u64 = 3
+/// It also sucks in our large shells, if they come so near to its mouth. Those fly past all small ones on their way.
+const DRAWS: f64 = 20.0
 /// The leviathan lies in a ring around us, so long from its head to its tail and so far to each side, and swims along it. It pulls the ring together from the one width to the other, by `PULLS` in a second, and presses
 /// whatever it touches. When one of its warm pieces breaks, it lets go for a while. The first is so far behind the head, and the others follow. All of this is in `web/bosses.js` too.
 const BODY_LONG: f64 = 470.0
@@ -207,7 +212,7 @@ const PRESS_EVERY: u64 = 5
 const PRESSES: u64 = 14
 const SHOVES: f64 = 16.0
 /// A part takes one of so many shares of the whole hull, and when it breaks while there is no shield, that costs it one of so many more.
-priv fn part_share(kind: Kind) -> u64 { match kind { .Raider => 48, .Sentinel => 12, .Nest => 20, .Maw => 1, .Leviathan => 16 } }
+priv fn part_share(kind: Kind) -> u64 { match kind { .Raider => 48, .Sentinel => 18, .Nest => 20, .Maw => 1, .Leviathan => 16 } }
 priv fn breaks(kind: Kind) -> u64 { if kind == .Leviathan { 12 } else { 20 } }
 
 /// Each of them throws a pulse that takes power from the ship when it raises a shield. Sentinel, nest and leviathan also do it every so many moments, and the first time so long after they came. It gets ready for `PULSE_READY`, while they stop following and do nothing else, and then a ring goes out from them
@@ -327,8 +332,8 @@ priv fn Space.schedule(mut s: Space, ship: Body) {
 /// Where one wants to be around us: it flies in a circle, so that it is never long on one side. A raider that is about to shoot with all it has comes to the side of our ship that is nearer, and stays there.
 priv fn Boss.station(b: Boss, ship: Body, time: u64) -> Spot {
     let way = time.to_f64() * MOMENT * AROUND + b.id.to_f64() * 2.4
-    let off = b.build().off
-    if b.is_timed && b.kind == .Raider {
+    let off = b.build().off * (if b.shut > 0 { SHUT_OFF } else { 1.0 })
+    if b.is_timed && b.kind == .Raider && b.shut == 0 {
         if b.act > 0 || b.left < COMES_ALONG { off = ALONGSIDE }
         if b.act > 0 { way = b.way } else if b.left < COMES_ALONG {
             let at = turned(b.x - ship.x, b.y - ship.y, -ship.angle)
@@ -392,7 +397,7 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             if !drifts || is_left_behind { b.fly(b.station(ship, s.time), Spot { x: ship.vx, y: ship.vy }, if b.is_timed { quick * std.num.max(far_from(ship, Spot { x: b.x, y: b.y }) / GETS_AWAY, 1.0) } else { BOSS_THRUST }) }
             if b.act > 0 && b.kind == .Sentinel {
                 if b.act == 1 { b.look(b.way.cos(), b.way.sin()) }
-            } else if b.build().looks { b.look(ship.x - b.x, ship.y - b.y) } else { b.look(ship.y - b.y, b.x - ship.x) }
+            } else if b.kind == .Nest && b.shut > 0 { b.angle += NEST_TURNS * MOMENT } else if b.build().looks { b.look(ship.x - b.x, ship.y - b.y) } else { b.look(ship.y - b.y, b.x - ship.x) }
             if b.is_timed { s.attack(ship, mut b) } else {
                 let fast = (b.vx * b.vx + b.vy * b.vy).sqrt()
                 if fast > HUNTS {
@@ -851,6 +856,13 @@ pub fn Space.choke(mut s: Space, k: u64) -> u64 {
 
 /// Whether what goes off at a place in space, and reaches so far, gets into the open mouth of a maw. With many small ones around, few shells get all the way in.
 pub fn Boss.is_fed(b: Boss, x: f64, y: f64, reach: f64) -> bool { b.is_open() && b.is_there() && (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < (MOUTH + reach) * (MOUTH + reach) }
+
+/// Where a large shell of ours is sucked in, as seen from it, if it flies towards an open mouth.
+pub fn Space.mouth_ahead(s: Space, one: Shell) -> Option<Spot> {
+    if !one.is_big { return .None }
+    for b in s.bosses { if b.is_open() && b.is_there() && is_ahead_of(Spot { x: one.vx - b.vx, y: one.vy - b.vy }, b.x - one.x, b.y - one.y, DRAWS) { return .Some(Spot { x: b.x - one.x, y: b.y - one.y }) } }
+    .None
+}
 
 /// How far it is from a place on board or next to it to a boss, along a way. `wide` is how much further to each side it still counts. More than `reach` if it isn't there.
 pub fn Space.far_to_boss(s: Space, k: u64, ship: Body, from: Spot, way: f64, reach: f64, wide: f64) -> f64 {
