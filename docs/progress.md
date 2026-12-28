@@ -7,8 +7,9 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 - **A stoker** is what one player keeps: a level and talents in each role, and the highest map they have opened. There is no logon and no password. The browser holds a secret key, and people only see the name.
 - **Three roles**: pilot, gunner, engineer. One is picked in the lobby and stays for the run. Two people can have the same one. A role never locks a console: anyone can work anywhere, but talents only help who has the role.
 - **Talents**: each role has branches, to specialize. A branch has 8, each takes one point, and there are no ranks. One starts at the top and works down: the branch forks, comes together at its small capstone, and forks again to two capstones. So a capstone takes 5 points, both of a branch 7, and a role has 8 at the most. Between two branches is a **mixed talent**, for whoever has the small capstones on both sides. In the lobby, all points can be taken back at any time, for free.
-- **Points**: every kill gives some, for the whole crew. Each boss and mini boss that is beaten raises a multiplier, which everyone sees at the top. It only counts when the run is won: with the ship, it is lost. What is left at the end is the score for the leaderboard and also the experience (XP) that everyone gets, in the role that they played.
-- **The first good win is about 3 levels, also alone**, and an early loss is part of one. The first level takes 1,000 points, and each after it 1,000 more than the one before: 3,000 in all for the second, 6,000 for the third, 36,000 for all eight. So a lot can be tried soon, and it gets slower.
+- **Points**: every kill gives some, for the whole crew. Each boss and mini boss that is beaten raises a multiplier, which everyone sees at the top. It only counts when the run is won: with the ship, it is lost. What is left at the end is the score for the leaderboard and also the experience (XP) that everyone gets, in the role that they played. A win gives at least 42,000 XP (`WIN_XP`).
+- **About three wins reach the first capstone**, as Will asked on 2026-12-28, also for who plays alone. The first win is 3 levels, the second brings the fourth and the third the fifth. A level takes 1,000 XP times its cube, all in all: 1,000, 8,000, 27,000, 64,000, 125,000, and 512,000 for all eight. A lost run gives its points: nothing much early on, and two levels to a new crew of two that got to minute 24.
+- **Levels that people had before that stay.** `Stoker.rule` says by which rule a file was saved, and `read_stoker` gives older ones the XP that their level takes now.
 - **Maps**: who wins one opens the next, harder one, for everyone on board. A crew can play each map that *any one* of them has opened. Each has a leaderboard of its own.
 - **Before a run**, everyone meets in the lobby: who is here, with which role, whether they are ready, and which map it is. It starts when all are ready. Whoever changes something isn't ready any more, and after a new map or when someone leaves, nobody is. Alone, the button says Start.
 
@@ -17,11 +18,11 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 | Part | Files | What is in there |
 |---|---|---|
 | The stoker | `live/stoker.blood`, `server/stokers.blood`, `web/stoker.js` | `Role`, `Talents`, `Career`, `Stoker`: XP, levels, what may be picked, saving, the key, and the link to another device. All shared fields in `Space`, `Person` and the messages. |
-| Points and multiplier | `live/score.blood`, `web/score.js` | `Score.points`, the multiplier, `LEVEL_POINTS` and `xp_for` (how much XP a level takes, in `live/stoker.blood`) |
+| Points and multiplier | `live/score.blood`, `web/score.js` | `Score.points`, the multiplier, `LEVEL_POINTS`, `xp_for` and `xp_of` (how much XP a level takes and a run gives, in `live/stoker.blood`) |
 | Lobby, maps | `web/lobby.js`, `live/maps.blood`, `live/board.blood` | Role, map and ready, how a map is harder, a leaderboard for each |
 | Talent trees | `web/talents.js`, `live/talents.blood` | The screen, the words, and what the gunner's and the engineer's do |
 | Pilot | `live/helm.blood`, `web/helm.js` | Sidestep, wormhole, engines |
-| Power | `live/power.blood`, `web/power.js` | The console in the engine room, and the engineer's Power branch |
+| Power | `live/power.blood`, `web/power.js` | What an EMP turns off, and the engineer's Power branch |
 
 ## The names that everyone uses
 
@@ -57,7 +58,7 @@ On the page:
 - `room.people[…]`: also `role`, `level`, `talents`, `isReady`, `maps`. `room.map` is the chosen one, and `room.mostMaps` the highest that this crew may play.
 - `room.pickRole(role)`, `room.pickTalents(role, talents)`, with all five numbers at once, `room.pickMap(map)`, `room.ready(true)`. They only do something in the lobby. The server checks each, and what it says comes back in `onchange`.
 
-After a run, `tally.points` is what everyone got as XP. Who came late gets the part for which they were there.
+After a run, everyone got `xp_of(tally.points, is_won)` as XP. Who came late gets the part for which they were there.
 
 ## How it is kept
 
@@ -96,7 +97,7 @@ It counts while they are at the helm. The numbers are at the top of `live/helm.b
 | | Gatling | Rail gun | Lightning | Flames | Big gun | Repair | Power |
 |---|---|---|---|---|---|---|---|
 | First | Heavy rounds | Quick charge | Long arms | Long tongue | Greased ring | Quick hands | Bigger reactor |
-| Left | Long barrels | Wide bore | Branches | Thick fuel | Steady hands | Braced | Quick switch |
+| Left | Long barrels | Wide bore | Branches | Thick fuel | Steady hands | Braced | Hot cables |
 | Right | Big drum | Hard core | High voltage | Wide nozzle | Long barrel | Foam boots | Thick cables |
 | Small capstone | Bouncers | Overcharge | Paralysis | Fire wall | Shrapnel | Living hull | Overcharge |
 | Left | Fast motor | Splinters | Static | Hot tar | Fast loader | Overweld | Cold coils |
@@ -109,25 +110,27 @@ Mixed: **Rail rounds**, **Conductor** and **Plasma** for the gunner, **Scrap she
 - **A gunner's** count while they are at a gun at the side that is the make of the branch. `Space.tuned` gives that gun with their steps on it, for one moment, and the gun itself stays as the crates made it. So talents never bring a gun closer to its change or to full power.
 - **The first crate at the workstation** always offers the make that a gunner on board has most talents for (`Space.is_wanted`).
 - **The Bunsen burner** (2026-12-28, Will's idea) took the place of Dragon. Its flames are blue from the start, and in the first second and a half they become a jet: 2.7 times as long, a quarter as wide, with half as much damage again, and the gun then gets hot half as fast. Letting go starts it over.
-- **An engineer's** count at the cannon and at the repair station. Foam boots, Living hull, Spare plates, Bulwark, Last weld, Self-welding and all of Power but the overcharge work wherever they are on board.
+- **An engineer's** count at the cannon and at the repair station. Foam boots, Living hull, Spare plates, Bulwark, Last weld, Self-welding and all of Power work wherever they are on board.
 - What had to be remembered is in the gun (`over`, `is_ready`, `strikes`, `streak`, `mark`), in the cannon (`window`, `giant`), in `Helm` (`again`, `back`, `whip`), and in `Space.weld`.
 
-## Power, and what an engineer does with it
+## The EMP, and what an engineer gets out of the reactors
 
-Will found the engineer the weakest role, with a branch about fires that only helped when something had gone wrong. So the third branch is about the power of the ship, which the whole crew can move.
+There was a console once, where the crew moved bars of power between guns, engines and shields. Will had it removed on 2026-12-28: "remove the whole concept of routing power, EMP stays". So all three always run, and nobody has to look after them.
 
-- **Six bars** go to guns (the cannon too), engines and shields, two each at the start. The console is in the engine room, and everyone can use it, as at the workstation: W and S, A and D, or a finger. It stays as it is when they walk away, so nobody has to stand there. A bar takes 3 seconds to arrive.
-- With two bars, a system does what it was built for. Each one more is another 25 %, and with only one it is 75 %. **Without any it is off**: guns don't shoot, engines don't push or turn, and the shields fall and the hull takes 160 % of each hit. Shields say how fast the shields charge, and how little hits on the hull do.
-- **The pulse (EMP):** the Sentinel, the Nest and the Leviathan throw one 20 seconds or so after they came and then about every 45. For 3 seconds, one sees it coming and how far it will get. It takes a bar from each system for 15 seconds, so whatever had only one goes off, and the crew has to move what is left. Flying away helps against the first two, and a shield or Slip against all.
-- How strong a system is: `Power.much`. Bosses that follow us don't count what the power does to our engines, so more power there gets us away.
+- **The EMP** (`Space.pulse`): the Sentinel, the Nest and the Leviathan throw one 20 seconds or so after they came and then about every 45. For 3 seconds, one sees it coming and how far it will get. It turns off **one** of the three for 5 seconds, never the same one twice in a row (`Space.blackout`). Flying away helps against the first two, and a shield or Slip against all.
+- Without guns, nobody can shoot, and the cannon is a gun too. Without engines, the ship only drifts and can't turn. Without shields, they don't charge, and the hull takes 160 % of each hit.
+- How strong a system is: `Space.much`, in percent. Bosses that follow us don't count what an engineer gives our engines.
 
-What the Power branch gives:
+What the Power branch gives, wherever the engineer is on board:
 
-- **Bigger reactor**: a seventh bar.
-- **Quick switch**: power arrives at once, for whoever moves it. **Thick cables**: a pulse takes only two bars. The system with the fewest keeps its own.
-- **Overcharge**: at the console, Space makes one system twice as strong for 8 seconds. Ready again after 45 seconds. One without power stays off.
-- **Cold coils**: ready again after 30 seconds. **Battery**: what a pulse took is back after half the time.
-- **Full burn**: all three at once. **Feedback**: a boss whose pulse reaches the ship is stunned for 5 seconds: it only drifts, and doesn't attack.
+- **Bigger reactor**: guns, engines and shields are 10 % stronger. For the shields, that is how fast they charge and how little the hull takes.
+- **Hot cables**: another 10 % for all guns. **Thick cables**: an EMP never turns the guns off.
+- **Overcharge**: every 45 seconds, all guns do twice as much for 8 seconds, by itself. It waits while the guns are off.
+- **Cold coils**: every 30 seconds. **Battery**: what an EMP turned off is back after half the time.
+- **Full burn**: the shields are overcharged too. Not the engines, as the ship would jump under the pilot's hands. **Feedback**: a boss whose EMP reaches the ship is stunned for 5 seconds: it only drifts, and doesn't attack.
+- **Self-welding** (Repair and Power): 3 hull a second while the shields are on.
+
+The places in the branch are those from before, so whoever had points there still has as many. All numbers are a first guess.
 
 ## How hard it is
 
@@ -145,4 +148,4 @@ Whole runs of scripted crews of three, played as fast as the computer can. They 
 
 That was before all side guns turned faster and the Gatling got better (`docs/survival.md`), so it is easier now. The branches haven't been measured against each other, and nothing at all since they have several ways.
 
-With the power console and the pulses, a crew of three without talents that never touches the console still wins 12 of 20 on the first map. The same first ten runs, with the bars left one way from the start: 7 won with two each, 5 with 3 guns, 1 engines, 2 shields, 5 with 4, 1, 1, 3 with 1, 1, 4, and none with the engines off (the storm has them in 7 minutes). So no setting is best for a whole run. Nobody has measured a crew that moves the power when it matters, or the Power branch.
+While there was a power console, a crew of three without talents that never touched it still won 12 of 20 on the first map. The same first ten runs, with the bars left one way from the start: 7 won with two each, 5 with 3 guns, 1 engines, 2 shields, 5 with 4, 1, 1, 3 with 1, 1, 4, and none with the engines off (the storm has them in 7 minutes). So no setting is best for a whole run. Nobody has measured a crew that moves the power when it matters, or the Power branch.

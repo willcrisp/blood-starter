@@ -14,7 +14,7 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | What moves on board, and how the ship flies | `live/space.blood` | `web/crew.js`, `web/spring.js` | `run`, `fly` |
 | Storm and clock | `live/storm.blood` | `web/storm.js`, `web/clock.js` | `storm_at`: how far away the storm is at each moment |
 | Health and repair | `live/health.blood` | `web/clock.js`, `web/damage.js` | All damage to our ship goes through `Space.harm`, all repair through `Space.mend` |
-| Power on board | `live/power.blood` | `web/power.js` | `Space.route_power` moves the bars at the console. Whoever depends on power asks `Power.much`, in percent, or `Power.is_on`. `Space.blackout` takes a bar from each system, and bosses do it with `Space.pulse` in `live/bosses.blood` |
+| The reactors | `live/power.blood` | `web/power.js` | `Space.blackout` turns off guns, engines or shields for a while, when an EMP gets through. Whoever depends on one asks `Space.much`, in percent, or `Power.is_on`. The rest is an engineer's: `docs/progress.md`. |
 | Side guns | `live/guns.blood` | `web/guns.js` | `Space.work_gun`. `Stats` are what every gun can have, a `GunPath` is how far one make has come, with its `Stats`, and all guns of that make share it (`Space.set_paths`). `Space.work_bench` changes the make at the workstation (`web/bench.js`). What just happened and is only there to be seen is a `Spark` (`Flash`) |
 | Cannon | `live/cannon.blood` | `web/guns.js` | `Space.work_cannon`, `Space.go_off` for a shell that blows up, `Cannon.is_right` for the timed reload |
 | Black hole | `live/hole.blood` | `web/hole.js` | `Space.open_hole`, `Space.move_holes`. Whatever is loose in space asks `Space.tug` |
@@ -90,11 +90,11 @@ A crew of one or two is not measured well: the script leaves one of the two guns
 
 ## What a run is worth
 
-Each kill gives the crew 10 points (`KILL_POINTS`), and nothing else gives any. Each beaten boss raises a multiplier, which starts at 1: by 0.2 for one that came at its time (`TIMED_EXTRA`), and by 0.1 for one at a place on the map (`GUARD_EXTRA`). It is at the top, and next to each boss's name is what it would add. **Only a run that is won gets it.** So whoever goes after one more mini boss risks all of it. What is left at the end is the number on the leaderboard, and everyone's XP.
+Each kill gives the crew 10 points (`KILL_POINTS`), and nothing else gives any. Each beaten boss raises a multiplier, which starts at 1: by 0.2 for one that came at its time (`TIMED_EXTRA`), and by 0.1 for one at a place on the map (`GUARD_EXTRA`). It is at the top, and next to each boss's name is what it would add. **Only a run that is won gets it.** So whoever goes after one more mini boss risks all of it. What is left at the end is the number on the leaderboard, and everyone's XP, but a win gives at least 42,000.
 
 Of 32 runs of a scripted crew of three, 20 were won, with 2300 to 3400 kills and a multiplier of 2.9 to 4.8: 73,000 to 160,000 points. They clear nearly every place on the map, and people probably won't. Those that were lost after minute 20 had 6,000 to 31,000 points, and those before minute 10 2,000 to 5,000.
 
-Real people shoot far fewer. The first one to win, alone on the first map, had 279 kills and a multiplier of 2.3: 6,417 points. Those who lost alone had 10 to 570. So levels go by them: the first takes 1,000 points and each after it 1,000 more (`xp_for` in `live/stoker.blood`). That win is three levels. A crew like the scripted one gets all eight from one win, so look again once real crews of three have won.
+The first real person to win, alone on the first map, had 279 kills and a multiplier of 2.3: 6,417 points. The first real crew of three to win had 2,166 kills and 2.7: 58,482 points. A crew of two lost after 24 minutes with 23,210, and those who lost alone had 10 to 570. For Will, about three runs should reach a capstone, which takes level 5. So a level takes 1,000 XP times its cube (`xp_for` in `live/stoker.blood`), 125,000 for the fifth, and a win gives at least 42,000 (`WIN_XP`), so that it is as true for one person as for three. A crew like the scripted one, with two or three times the points, still gets there in one or two.
 
 Runs on the leaderboard from before there was a multiplier are counted again when the server reads them (`read_board`).
 

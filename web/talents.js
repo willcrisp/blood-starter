@@ -121,18 +121,18 @@ const ROLES = [
       ["Last weld", "Below a quarter, the hull comes back to half. Once every three minutes", "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9zM12 12.5v5M9.5 15h5"],
     ] },
     { name: "Power", picture: "url(ember-deck-0.webp) 57% 72% / 640px auto", talents: [
-      ["Bigger reactor", "One more bar of power, wherever you are", "M5 5h14v14H5zM12 8.5v7M8.5 12h7"],
-      ["Quick switch", "Power arrives at once", "M4 5l7 7-7 7M12 5l7 7-7 7"],
-      ["Thick cables", "An EMP takes two bars, not three", "M3 8h6v8H3zM15 8h6v8h-6zM9 10h6M9 14h6"],
-      ["Overcharge", "At the console, Space makes one system twice as strong for 8 seconds", "M13 2L5 13.5h6L10 22l9-12.5h-6.5z"],
-      ["Cold coils", "Ready again after 30 seconds, not 45", "M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"],
-      ["Battery", "Bars lost to an EMP come back twice as fast", "M3 7h16v10H3zM19 10h2v4h-2M7 10v4M11 10v4"],
-      ["Full burn", "Overcharge works on guns, engines and shields at once", "M12 2.5c1 4 6 6 6 11.5a6 6 0 0 1-12 0c0-2.5 1.2-4 2.5-5.3c.4 1.6 1.2 2.4 2 2.8c-.6-3.5.2-6.5 1.5-9z"],
+      ["Bigger reactor", "Guns, engines and shields are 10% stronger, wherever you are", "M5 5h14v14H5zM12 8.5v7M8.5 12h7"],
+      ["Hot cables", "All guns do 10% more", "M3 8h5c5 0 3 8 8 8h5M3 16h5c2 0 3-1 3.5-2.5M12.5 10.5C13 9 14 8 16 8h5"],
+      ["Thick cables", "An EMP can't turn the guns off", "M3 8h6v8H3zM15 8h6v8h-6zM9 10h6M9 14h6"],
+      ["Overcharge", "Every 45 seconds, all guns do twice as much for 8 seconds", "M13 2L5 13.5h6L10 22l9-12.5h-6.5z"],
+      ["Cold coils", "Overcharge comes every 30 seconds, not 45", "M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"],
+      ["Battery", "What an EMP turns off is back twice as fast", "M3 7h16v10H3zM19 10h2v4h-2M7 10v4M11 10v4"],
+      ["Full burn", "Overcharge also makes the shields twice as strong", "M12 2.5c1 4 6 6 6 11.5a6 6 0 0 1-12 0c0-2.5 1.2-4 2.5-5.3c.4 1.6 1.2 2.4 2 2.8c-.6-3.5.2-6.5 1.5-9z"],
       ["Feedback", "An EMP goes back to the boss, and stuns it for 5 seconds", "M20 7H9a5 5 0 0 0 0 10h11M16 3l4 4-4 4M13 11l-2 3h3l-2 3"],
     ] },
   ], mixed: [
     ["Scrap shells", "Each cannon shell that hits mends 15 hull", "M5 21V9l3-5 3 5v12zM17 8v8M13 12h8"],
-    ["Self-welding", "Each bar in the shields heals 1 hull a second", "M4 4h7v16H4zM4 12h7M17 7v10M13.5 12h7"],
+    ["Self-welding", "While the shields are on, the hull heals 3 each second", "M4 4h7v16H4zM4 12h7M17 7v10M13.5 12h7"],
   ] },
 ];
 
