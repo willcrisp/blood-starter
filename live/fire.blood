@@ -61,7 +61,7 @@ pub fn Space.kindle(mut s: Space, x: f64, y: f64, size: u64) -> bool {
 /// Something that hits the hull sets fire to what is behind it. `inside` is that place on the deck, as `behind_hull` says it. A post close by burns first, and else it is the floor along the hull or in the middle.
 pub fn Space.ignite(mut s: Space, inside: Spot) {
     if s.fires.len() >= LIT_AT_ONCE + s.crew() { return }
-    for post in [SEAT, REPAIR, POWER, GUNNERS[0], GUNNERS[1]] {
+    for post in [SEAT, REPAIR, GUNNERS[0], GUNNERS[1]] {
         if far_between(post, inside) < CATCHES && s.kindle(post.x, post.y, KINDLED) { return }
     }
     let y = if pick(s.seed + s.time, 91, 3) == 0 { DEEP / 2.0 } else if inside.y < DEEP / 2.0 { std.num.max(inside.y, 3.5) } else { std.num.min(inside.y, DEEP - 3.5) }
@@ -75,7 +75,7 @@ pub fn Space.is_burning(s: Space, post: Spot) -> bool { s.fires.any({ one => one
 /// Whoever works at a post that burns has to let go of it. Call it before anything asks who works where.
 pub fn Space.clear_posts(mut s: Space) {
     if s.fires.len() == 0 { return }
-    for post in [SEAT, REPAIR, POWER, GUNNERS[0], GUNNERS[1]] {
+    for post in [SEAT, REPAIR, GUNNERS[0], GUNNERS[1]] {
         if !s.is_burning(post) { continue }
         for b in mut s.bodies { if works(b) && far_from(b, post) < SEAT_REACH { b.push.work = false } }
     }
