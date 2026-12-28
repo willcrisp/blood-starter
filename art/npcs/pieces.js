@@ -300,6 +300,20 @@ function skiff() {
   return [done('skiff')];
 }
 
+// ---------------------------------------------------------------- a raider's missile: a pipe that was something else, a red head, and fins that don't match
+function missile() {
+  reseed(61);
+  tube([-1.9, 0, 0], [1.5, 0, 0], [[0, 0.4], [0.1, 0.5], [0.85, 0.5], [1, 0.46]], 'ochre', 20);
+  tube([1.45, 0, 0], [3.0, 0, 0], [[0, 0.62], [0.35, 0.6], [0.75, 0.34], [1, 0.04]], 'red', 20);
+  for (const [x, key] of [[1.3, 'dark'], [0.1, 'rust'], [-1.3, 'dark']]) tube([x, 0, 0], [x + 0.22, 0, 0], [[0, 0.58], [1, 0.58]], key, 20);
+  block(world(-0.6, 0.05, 0.46), rect(0.9, 0.42, 0.06), 0.1, 'rust', 0.03); block(world(0.72, -0.08, 0.46), rect(0.5, 0.34, 0.06), 0.09, 'bare', 0.03);
+  // Three fins from three ships
+  block(world(-1.4, 0.4, 0), [[0.9, 0], [-0.3, 1.25], [-0.95, 1.25], [-0.7, 0]], 0.14, 'ochre', 0.04); block(world(-1.4, -0.4, 0), [[0.7, 0], [-0.7, 0], [-1.1, -0.95], [-0.2, -1.05]], 0.14, 'red', 0.04);
+  block(world(0.75, 0.42, 0), [[0.4, 0], [0.05, 0.5], [-0.25, 0.5], [-0.3, 0]], 0.12, 'bare', 0.03); block(world(0.75, -0.42, 0), [[0.4, 0], [-0.3, 0], [-0.25, -0.5], [0.05, -0.5]], 0.12, 'rust', 0.03);
+  tube([-1.85, 0, 0], [-2.35, 0, 0], [[0, 0.34], [1, 0.52]], 'gun', 18, 'pit'); tube([-2.3, 0, 0], [-2.38, 0, 0], [[0, 0.42], [1, 0.38]], 'fire', 18);
+  return [done('missile')];
+}
+
 // ---------------------------------------------------------------- the shieldback: a small sentinel that pushes a wall in front of itself. From behind, it is all open
 function shieldback() {
   reseed(27);
@@ -437,7 +451,7 @@ function sawarm() {
 
 export const pieces = {
   raider: { make: raider, units: 75 }, sentinel: { make: sentinel, units: 50 }, leviathan: { make: leviathan, units: 200, split: true }, tick: { make: tick(false), units: 7 }, 'tick-fed': { make: tick(true), units: 7 },
-  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, nest: { make: nest(false), units: 26 }, 'nest-torn': { make: nest(true), units: 26 }, skiff: { make: skiff, units: 15 }, shieldback: { make: shieldback, units: 14 }, clinger: { make: clinger, units: 15 }, spitter: { make: spitter, units: 14 }, brood: { make: brood, units: 30 },
+  maw: { make: maw(true), units: 45 }, 'maw-asleep': { make: maw(false), units: 40 }, asteroid1: { make: asteroid(1, 2.4, [1.4, 1, 0.9]), units: 34 }, asteroid2: { make: asteroid(2, 2.4, [1, 1.1, 0.9]), units: 20 }, asteroid3: { make: asteroid(3, 2.4, [1.7, 0.9, 0.8]), units: 12 }, mine: { make: mine, units: 8 }, nest: { make: nest(false), units: 26 }, 'nest-torn': { make: nest(true), units: 26 }, skiff: { make: skiff, units: 15 }, missile: { make: missile, units: 7 }, shieldback: { make: shieldback, units: 14 }, clinger: { make: clinger, units: 15 }, spitter: { make: spitter, units: 14 }, brood: { make: brood, units: 30 },
   scrap1: { make: scrap(1), units: 3 }, scrap2: { make: scrap(2), units: 4 }, scrap3: { make: scrap(3), units: 5.5 }, pod: { make: pod, units: 18 }, drum: { make: drum, units: 9 },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`relic${n}`, { make: relic(n), units: 9 }])),
   sawlink: { make: link('hull'), units: 6.2 }, sawlinkred: { make: link('red'), units: 6.2 }, sawtooth: { make: sawtooth(false), units: 3.6 }, sawtoothhot: { make: sawtooth(true), units: 3.2 }, sawarm: { make: sawarm, units: 9 },

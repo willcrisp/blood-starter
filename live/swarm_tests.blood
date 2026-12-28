@@ -315,3 +315,42 @@ test "scrap stays where it is, comes in when the ship is near, and makes the who
     assert s.scraps.len() == 0
     for level in 0..50u64 { assert level_of(scrap_for(level)) == level && (level == 0 || level_of(scrap_for(level) - 1) == level - 1) }
 }
+
+test "a missile hits the hull once, stops at the shields, can be shot down, turns around when it misses, and runs dry" {
+    let s = still_at(6)
+    let ship = s.find(SHIP)
+    let from = to_space(ship, 35.0, -80.0)
+    s.launch(from, 0.0, 0.0, OUTWARD, 28)
+    only_these(mut s, 100)
+    assert s.swarm.len() == 0 && s.hull == HULL - 28 && s.score.kills == 0 && s.scraps.len() == 0
+
+    let shielded = still_at(6)
+    shielded.fit.up = 1
+    shielded.launch(from, 0.0, 0.0, OUTWARD, 28)
+    only_these(mut shielded, 100)
+    assert shielded.swarm.len() == 0 && shielded.hull == HULL && shielded.fit.up == 0
+
+    let shot = still_at(6)
+    shot.launch(from, 0.0, 0.0, OUTWARD, 28)
+    shot.hurt(0, hull_at(1, .Missile, shot.time))
+    only_these(mut shot, 100)
+    assert shot.swarm.len() == 0 && shot.hull == HULL && shot.score.kills == 0
+
+    // Past the bow, and much too fast to turn in time
+    let past = still_at(6)
+    let ahead = to_space(ship, 130.0, -10.0)
+    past.launch(ahead, 0.0, 70.0, OUTWARD, 28)
+    only_these(mut past, 20)
+    assert past.swarm.len() == 1 && to_deck(past.find(SHIP), past.swarm[0].x, past.swarm[0].y).y > DEEP
+    only_these(mut past, FUEL)
+    assert past.swarm.len() == 0 && past.hull < HULL
+
+    // A ship that is too fast for it
+    let lost = still_at(6)
+    for b in mut lost.bodies { if b.id == SHIP { b.vx = -60.0 } }
+    lost.launch(Spot { x: 200.0, y: 0.0 }, 0.0, 0.0, 0.0, 28)
+    only_these(mut lost, FUEL - 1)
+    assert lost.swarm.len() == 1
+    only_these(mut lost, 1)
+    assert lost.swarm.len() == 0 && lost.hull == HULL
+}

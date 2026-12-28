@@ -163,13 +163,13 @@ const BEHIND_IT: f64 = -0.35
 const RESTS: u64 = 220
 const NEAR: f64 = 170.0
 const GETS_AWAY: f64 = 250.0
-/// The raider flies alongside, and then shoots so many shells all along its hull, `APART` from each other, one every `SALVO` moments, straight at where we were when it began to aim. Whoever turns the bow or the stern to it is missed by most.
-/// `LANES` and `APART` are also in `web/bosses.js`.
-const LANES: u64 = 6
+/// All that a raider shoots are missiles (`Space.home_in` in `live/swarm.blood`), which turn after us and can be shot down. It flies alongside, and then lets so many out of the tubes all along its hull, `APART` from each other, one every `SALVO` moments. Those from its ends fly out to the sides first, by up to `FANS` radians.
+/// `TUBES`, `APART` and `FANS` are also in `web/bosses.js`.
+const TUBES: u64 = 6
 const APART: f64 = 17.0
-const SALVO: u64 = 4
-const LANE_SHELL: f64 = 45.0
-const LANE_HURTS: u64 = 32
+const SALVO: u64 = 6
+const FANS: f64 = 1.0
+const SALVO_HURTS: u64 = 32
 /// For so long before it aims, it comes to our side, and nearer.
 const COMES_ALONG: u64 = 90
 const ALONGSIDE: f64 = 82.0
@@ -221,7 +221,7 @@ const PULSE_STEP: f64 = 6.0
 const STUNNED: u64 = 100
 
 /// How long one of a kind gets ready for its big attack, and how long that goes on.
-priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (80, LANES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
+priv fn lasts_of(kind: Kind) -> (u64, u64) { match kind { .Raider => (80, TUBES * SALVO), .Sentinel => (50, 230), .Nest => (0, 0), .Maw => (50, 160), .Leviathan => (40, 600) } }
 
 /// How long an attack goes on: behind its shield, a sentinel turns all the way around.
 priv fn Boss.lasts(b: Boss) -> u64 { if b.kind == .Sentinel && b.shut > 0 { ALL_AROUND } else { lasts_of(b.kind).1 } }
@@ -478,7 +478,7 @@ priv fn Space.attack(mut s: Space, ship: Body, mut b: Boss) {
     // Whoever is that far away has got away from it, and it comes after them again.
     if b.kind != .Leviathan && far_from(ship, Spot { x: b.x, y: b.y }) > GETS_AWAY { b.left = 1 }
     match b.kind {
-        .Raider => s.broadside(ship, b)
+        .Raider => s.broadside(b)
         .Sentinel => s.sweep(ship, mut b)
         .Maw => s.suck(ship, mut b)
         _ => {}
@@ -529,16 +529,14 @@ priv fn Space.pulse(mut s: Space, ship: Body, mut b: Boss) {
     }
 }
 
-priv fn Space.broadside(mut s: Space, ship: Body, b: Boss) {
+priv fn Space.broadside(mut s: Space, b: Boss) {
     if b.left % SALVO != 0 { return }
-    let n = LANES - b.left / SALVO
-    let aside = (n.to_f64() - (LANES - 1).to_f64() / 2.0) * APART
+    let n = TUBES - b.left / SALVO
+    let part = n.to_f64() / (TUBES - 1).to_f64() * 2.0 - 1.0
+    let aside = part * (TUBES - 1).to_f64() / 2.0 * APART
     let x = -b.way.cos()
     let y = -b.way.sin()
-    let from = Spot { x: b.x - y * aside, y: b.y + x * aside }
-    let before = s.shells.len()
-    s.throw_at(ship, from, Spot { x: from.x + x * 150.0, y: from.y + y * 150.0 }, LANE_SHELL, LANE_HURTS)
-    if s.shells.len() > before { s.shells[before].is_fiery = n % 3 == 1 }
+    s.launch(Spot { x: b.x - y * aside, y: b.y + x * aside }, b.vx, b.vy, y.atan2(x) + part * FANS, SALVO_HURTS)
 }
 
 /// How far the beam of a sentinel gets, and where that is on our deck if it burns there.
@@ -672,10 +670,13 @@ priv fn Space.shoot_at_us(mut s: Space, ship: Body, mut b: Boss) {
     // Mostly two soon after each other, at different places: getting out of the way of one can mean the other.
     b.volley = build.is_double && !b.volley
     b.load = if b.volley { 10 } else { 190 }
-    let to = TARGETS[pick(s.seed + s.time, b.id, TARGETS.len())]
-    let at = to_space(ship, to.x, to.y)
     let mouth = turned(build.mouth.x, build.mouth.y, b.angle)
-    s.throw_at(ship, Spot { x: b.x + mouth.x, y: b.y + mouth.y }, at, BOSS_SHELL, if b.is_timed { BOSS_HURTS } else { GUARD_HURTS * (100 + RANK_HURTS * b.rank) / 100 })
+    let from = Spot { x: b.x + mouth.x, y: b.y + mouth.y }
+    let hurts = if b.is_timed { BOSS_HURTS } else { GUARD_HURTS * (100 + RANK_HURTS * b.rank) / 100 }
+    // One flies out to the left first, and the other to the right.
+    if b.kind == .Raider { return s.launch(from, b.vx, b.vy, (ship.y - from.y).atan2(ship.x - from.x) + (if b.volley { -FANS } else { FANS }), hurts) }
+    let to = TARGETS[pick(s.seed + s.time, b.id, TARGETS.len())]
+    s.throw_at(ship, from, to_space(ship, to.x, to.y), BOSS_SHELL, hurts)
 }
 
 /// Whether any of ours can hit it.
