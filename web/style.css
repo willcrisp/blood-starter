@@ -302,12 +302,14 @@ tbody th { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
 @keyframes appear { from { opacity: 0; } }
 
 /* The speaker in the corner, on every screen, and its slider. On the ship it is below the way back to the lobby. */
-.volume { position: fixed; z-index: 3; top: 10px; left: 12px; display: flex; gap: 6px; }
+.volume { position: fixed; z-index: 3; top: 10px; left: 12px; display: flex; align-items: flex-start; gap: 6px; }
 body:has(canvas) .volume { top: 62px; }
 .volume button { display: grid; place-items: center; width: 44px; padding: 0; }
 .volume svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .volume input { appearance: none; width: 172px; margin: 0; cursor: pointer; touch-action: none; }
-.volume:not(.open) input { display: none; }
+.volume:not(.open) .sliders { display: none; }
+.volume .sliders { display: grid; gap: 14px; padding: 14px 16px; background: #0b0c0f; }
+.volume label { display: grid; grid-template-columns: 62px auto; align-items: center; font-size: 14px; }
 .volume input::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--bone) var(--part), #3a3d47 0); }
 .volume input::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--bone) var(--part), #3a3d47 0); }
 .volume input::-webkit-slider-thumb { appearance: none; width: 16px; height: 26px; margin-top: -10px; border: 0; border-radius: 0; background: linear-gradient(170deg, #fff, #d8d0c2 40%, #8b867c); }

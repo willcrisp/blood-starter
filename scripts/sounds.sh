@@ -57,4 +57,6 @@ for one in 3.31:1.28 4.53:1.31 5.75:1.28 6.83:1.44 10.57:1.49 11.72:1.33; do
   ffmpeg -v error -y -ss "${one%:*}" -i "$from/steps.mp3" -af "aformat=channel_layouts=mono,aresample=44100,highpass=f=45,atrim=0:0.26,afade=in:d=0.002,afade=out:st=0.07:d=0.19,afade=out:st=0.07:d=0.19,volume=${one#*:}" -map_metadata -1 -c:a libmp3lame -b:a 96k "web/sound-step-$n.mp3"
   n=$((n + 1))
 done
+# One drop of water, for picking things. `web/sound.js` plays it lower, as notes.
+cut drip drip.mp3 0 0.36 1 0.12 "highpass=f=300"
 ls -l web/sound-*.mp3

@@ -1209,13 +1209,19 @@ const tests = {
   },
 
   async "the volume, with a finger and with keys, is remembered"() {
-    const { page } = await phone("volume"), slider = page.locator(".volume input");
+    const { page } = await phone("volume"), slider = page.getByLabel("Sounds"), music = page.getByLabel("Music");
     assert.equal(await slider.isVisible(), false);
     await page.tap(".volume button");
     const { x, y, width, height } = await slider.boundingBox();
     await page.touchscreen.tap(x + width - 4, y + height / 2);
     assert.equal(await slider.inputValue(), "100");
     assert.ok((await sounds(page, "take")) > 0);
+    // The music has one of its own.
+    assert.equal(await music.inputValue(), "50");
+    const other = await music.boundingBox();
+    await page.touchscreen.tap(other.x + 4, other.y + other.height / 2);
+    assert.equal(await music.inputValue(), "0");
+    assert.equal(await slider.inputValue(), "100");
     // The arrow keys are for the slider while it has the focus, and then for the ship again.
     const before = (await places(page)).Ann;
     await slider.focus();
@@ -1228,6 +1234,33 @@ const tests = {
     await page.reload();
     await until("the page to be back", () => page.evaluate(() => window.room?.isStarted));
     assert.equal(await slider.inputValue(), "0");
+    assert.equal(await music.inputValue(), "0");
+  },
+
+  async "each fight has its music, which begins before it, and the lobby has some too"() {
+    const ann = await person("music", "Ann"), plays = (name) => until(`the music of ${name}`, () => ann.evaluate(async (name) => (await import("./music.js")).playing()?.name === name, name));
+    await ann.click(".lobby");
+    await plays("menu");
+    await begin(ann);
+    await plays("calm");
+    // Ten seconds before the raider
+    await change([ann], (space) => (space.time = 290 * 20));
+    await ann.mouse.click(300, 300);
+    await plays("raider");
+    assert.ok((await ann.evaluate(() => room.space.seconds)) < 300);
+    // What is to be heard at other times
+    const scenes = await ann.evaluate(async () => {
+      const { sceneOf } = await import("./music.js"), boss = (kind, isTimed, isAwake = true) => ({ kind, isTimed, isAwake, hull: 1 });
+      return [[10], [100, [boss("maw", false)]], [103], [120], [280], [290], [310, [boss("raider", true)]], [400, [boss("raider", true), boss("nest", false)]], [595, [boss("raider", true)]], [1497], [1500.2], [1600, [boss("maw", true), boss("leviathan", true)]], [1700, [], 1]]
+        .map(([seconds, bosses = [], over = 0]) => sceneOf({ seconds, bosses, over })[0]);
+    });
+    assert.deepEqual(scenes, ["calm", "guard", "guard", "calm", "calm", "raider", "raider", "raider", "sentinel", null, "leviathan", "leviathan", null]);
+    const all = await ann.evaluate(async () => {
+      const { TRACKS } = await import("./music.js"), on = new OfflineAudioContext(2, 1, 44100);
+      return Promise.all(Object.values(TRACKS).flatMap(({ files, round }) => files.map(async (file) => ({ file, round, long: (await on.decodeAudioData(await (await fetch(`music-${file}.mp3`)).arrayBuffer())).duration }))));
+    });
+    assert.equal(all.length, 9);
+    for (const { file, round, long } of all) assert.ok(round ? long > round[1] + 0.1 && long < round[1] + 0.4 : long > 100, `${file}: ${long} s`);
   },
 
   async "a lost connection, a reload and a copy of the tab"() {

@@ -122,15 +122,17 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 
 ## Sound
 
-`web/sound.js` plays all of it. The guns, the engines, the engine room and the steps are recordings, which [sounds.md](sounds.md) lists, and the rest is made of noise and plain waves, without files.
+`web/sound.js` plays all of it. The guns, the engines, the engine room, the steps and the drops are recordings, which [sounds.md](sounds.md) lists, and the rest is made of noise and plain waves, without files.
 
 - **A touch, not a show.** One should miss a sound when it is gone, and not notice when it comes. Only a hit on the hull may startle.
 - **Small feet.** Each mech is heard as it runs, one foot of the two, on steel, very softly, and lower when it carries something. Those of others are heard only from nearby.
 - **Clean recordings.** One shot alone, without wind, voices or an echo of a place, cut short and as soft as everything else. Only what nobody has to be credited for (CC0).
 - **From where it is.** Everything gets quieter with distance and comes from its side.
-- **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, no music, and nothing from outside but what hits the hull, and the engines, which are heard through it.
+- **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, and nothing from outside but what hits the hull, and the engines, which are heard through it.
 - **The engines are a rocket, dull from far away.** They get louder and clearer as they burn, nearer to the stern, and for whoever steers.
-- **Mixed for the middle** of the volume slider (`web/volume.js`), where it starts. Whoever wants more or less has room both ways.
+- **Mixed for the middle** of the two sliders, one for sounds and one for music (`web/volume.js`), where they start. Whoever wants more or less has room both ways.
+- **Drops for picking.** A button outside of a run answers with one soft drop, and a talent with a note: lower the further down it is, and one after another for a whole way.
+- **Music builds up, and then leaves room.** `web/music.js` plays it. Before a run and while flying it is soft, with silence between two pieces. Each of the large ones has a track of its own, which begins before it comes and breaks loose as it does, and nobody else gets that one. The smaller ones at places share one. The leviathan comes out of five seconds of silence.
 
 | Sound | When |
 |---|---|
@@ -139,6 +141,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 | `door` | A door slides |
 | `rail`, `bolt`, `boom`, `echo`, `hit` | A shot of the rail gun, a strike of lightning like that of a Tesla coil, the main cannon, a Gatling that stops, and something that hits the hull |
 | `blast`, `hole`, `collapse` | What the cannon shot goes off, and its black hole opens and falls in |
+| `drip` | A button or a talent was picked |
 | `charged` | The rail gun or the main cannon is ready. Only whoever stands at it hears it |
 | `shell` | Each of the three shells that go into the main cannon |
 | `lift` | The ship flew through a power-up |

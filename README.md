@@ -70,7 +70,7 @@ What it doesn't have, on purpose: a database, accounts, and anything that is kep
 | `live/wire.blood` | The messages. Raise `VERSION` when you change one. |
 | `server/` | `main.blood` is the loop and the connections, `web.blood` plain HTTP |
 | `page/` | What the page can call, built as WebAssembly |
-| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, and most parts of the game have a file with their name that draws them. `sound.js` makes the sounds and plays the recordings in `sound-*.mp3`, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
+| `web/` | The page: `app.js` picks the screen, `lobby.js`, `hold.js` and `ending.js` are the screens, and most parts of the game have a file with their name that draws them. `sound.js` makes the sounds and plays the recordings in `sound-*.mp3`, `music.js` the music, `use.js` has the signs and the thumb controls, `live.js` moves bytes, `style.css` is the look |
 | `tests/browser.mjs` | Several browsers against the real server, which is also killed and restarted |
 | `art/` | The game's art, as code: `pieces/` are the things, `iso.js` is the camera, light and paper, `out/` what comes out |
 | `skills/` | What Blood and Baku say themselves about using them, for AI tools. Copies, so change nothing in them. |

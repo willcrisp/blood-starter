@@ -17,6 +17,7 @@ import { holes } from "./hole.js";
 import { el } from "./kit.js";
 import { map as chart } from "./map.js";
 import { menu } from "./menu.js";
+import { accompany } from "./music.js";
 import { brush, isStill, turn } from "./paint.js";
 import { isOn, power } from "./power.js";
 import { DASH_LOAD, isDashing, powers } from "./powers.js";
@@ -556,6 +557,7 @@ export function hold(main, room, { leave }) {
     top.update(space, isMending);
     tally.update(space, now);
     foes.update(space);
+    accompany(space);
     finds.update(space);
     drums.update(space, now);
     treasure.update(space, now, isMapOpen);

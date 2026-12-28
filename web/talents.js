@@ -5,11 +5,14 @@
 // `live/talents.blood` and `live/power.blood`, and the pilot's in `live/helm.blood`: change the lines here with the numbers there.
 
 import { count as withCommas, el } from "./kit.js";
+import { drip, play } from "./sound.js";
 
 /** The talents of a branch, as bits in Blood: `ROOT`, `LEFT`, `RIGHT`, `MINI`, `LOW_LEFT`, `LOW_RIGHT`, `CAP_LEFT` and `CAP_RIGHT`. For each, from which ones one gets there: any of them is enough. */
 const FROM = [[], [0], [0], [1, 2], [3], [3], [4], [5]], MINI = 3, CAPSTONES = 6, WHOLE = 255;
 /** Where each is: which quarter of the branch, and which row from the top. */
 const PLACES = [[2, 0], [1, 1], [3, 1], [2, 2], [1, 3], [3, 3], [1, 4], [3, 4]], ROWS = 5, IN_ROW = 0.2;
+/** The notes that talents drip in, by row: what is further down is lower, and a capstone the lowest. What is taken back is lower than all of them. */
+const NOTES = [12, 10, 7, 5, 0], BACK = -5;
 /** So long, in milliseconds, what we picked is shown before the server has to agree. */
 const TRUSTS = 1500;
 
@@ -230,6 +233,9 @@ export function talents(main, room, { close }) {
       void node.offsetWidth;
       return node.classList.add("no");
     }
+    // The whole way there, from the top down
+    const rows = wish.flatMap((mask, n) => Array.from({ length: 8 }, (_, bit) => bit).filter((bit) => has(mask, bit) && !has(picks[n], bit)).map((bit) => (n === 4 ? PLACES[MINI][1] : PLACES[bit][1])));
+    play(drip, 1, 0, rows.length ? rows.sort((a, b) => a - b).map((row) => NOTES[row]) : [BACK]);
     pick(wish);
   }
 
