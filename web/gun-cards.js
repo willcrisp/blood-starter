@@ -49,7 +49,7 @@ const picture = (art) => ({ art, number: BEFORE + DECK.indexOf(art) + 1 });
 export function gunCard(card, { guns, arms, cannon }) {
   const isCannon = Math.floor(card / 1000) === CANNON, make = isCannon ? MAKES.length : Math.floor(card / 100) % 10, what = card % 100;
   const arm = isCannon ? cannon : arms[make], { steps: all, grade, stats } = arm, steps = sum(all), of = { stats, grade: { make, now: grade } }, isMount = what === MOUNT;
-  // What isn't on the ship now can be mounted at the workstation.
+  // What isn't on the ship now can be, from the gun itself (`web/swap.js`).
   const at = { place: isCannon ? "Main cannon" : MAKES[make].name, sign: looksOf(make, grade), note: isCannon || isMount || guns.some((gun) => gun.make === make) ? "" : "Not mounted now" }, damage = (next) => ({ of: "Damage", from: power(stats.damage, grade), to: power(stats.damage, next) });
   const change = (is, n) => ({ from: is(n, of), to: is(n + 1, of) });
   if (what === FULL) return { ...at, name: FULLS[make][0], line: FULLS[make][1], changes: [damage(2)], rank: LEGENDARY, ...picture(FULLS[make][2]), steps, more: 0, most: FULL_AFTER };

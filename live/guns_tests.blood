@@ -367,21 +367,36 @@ test "the black hole: the last shell of a load opens it, the swarm spirals in, t
     for one in s.swarm { if one.id < 12 && one.hull > 1000 { assert one.hull < MANY } }
 }
 
-test "switching at the workstation is free, forgets nothing, and only works there" {
-    let s = alone(DROPS[1])
-    s.set_paths(.Gatling, GunPath { one: 0, two: 4, three: 0 })
+test "whoever is at a gun makes something else of it, which forgets nothing, and can't shoot for three seconds" {
+    let s = at_gun(.Gatling, GunPath { one: 0, two: 4, three: 0 })
     s.improve(0)
-    let pick = Push { x: 15, y: 15, grab: false, work: true, pick: 6 }
-    says(mut s, pick)
-    quiet(mut s, 2)
-    assert s.guns[1].make == .Rail && s.guns[0].make == .Gatling && s.guns[1].path().steps() == 0 && s.guns[1].path().stats.damage == 0
-    says(mut s, Push { pick: 5, ..pick })
-    quiet(mut s, 2)
-    assert s.guns[1].make == .Gatling && s.guns[1].path().two == 4 && s.guns[1].path().stats.damage == 1
-    let far = alone(SEAT)
-    says(mut far, pick)
+    s.guns[0].heat = 150
+    says(mut s, Push { pick: 3, ..SHOOTS })
+    crowd(mut s, [Spot { x: 20.0, y: 0.0 }], MANY)
+    quiet(mut s, 1)
+    assert s.guns[0].make == .Lightning && s.guns[1].make == .Gatling && s.guns[0].path().steps() == 0 && s.guns[0].path().stats.damage == 0 && s.guns[0].heat > 140
+    // It is still said for a moment, which doesn't start it over.
+    for _i in 0..SWAPS - 2 {
+        step(mut s)
+        assert !s.sparks.any({ one => one.kind == .Bolt })
+    }
+    assert s.guns[0].swap == 1
+    let is_any = false
+    for _i in 0..12u64 {
+        crowd(mut s, [Spot { x: 20.0, y: 0.0 }], MANY)
+        step(mut s)
+        if s.sparks.any({ one => one.kind == .Bolt }) { is_any = true }
+    }
+    assert is_any
+    // What it is already costs nothing, and back again costs as much.
+    assert s.guns[0].swap == 0
+    says(mut s, Push { pick: 1, ..WORKS })
+    quiet(mut s, 1)
+    assert s.guns[0].make == .Gatling && s.guns[0].swap == SWAPS - 1 && s.guns[0].path().two == 4 && s.guns[0].path().stats.damage == 1
+    let far = alone(DROPS[1])
+    says(mut far, Push { pick: 2, ..WORKS })
     quiet(mut far, 2)
-    assert far.guns[1].make == .Gatling
+    assert far.guns[0].make == .Gatling && far.guns[1].make == .Gatling
 }
 
 test "cards: the first ones choose the guns, then they are for three kinds of weapon, and full power comes once, after eight steps" (random: u64) {
@@ -455,7 +470,7 @@ priv fn late(random: u64) -> Space {
     s.bring(.Sentinel, true, Spot { x: 0.0, y: -90.0 }, 1_000_000, 0)
     for i in 0..200u64 {
         let is_on = i % 70 < 62
-        for b in mut s.bodies { if b.id < SHIP { b.push = Push { x: (pick(s.seed + i / 20, b.id, 31)).to_u8(), y: 15, grab: is_on, work: true, pick: if i % 50 == 0 { 1 } else { 0 } } } }
+        for b in mut s.bodies { if b.id < SHIP { b.push = Push { x: (pick(s.seed + i / 20, b.id, 31)).to_u8(), y: 15, grab: is_on, work: true, pick: if b.is_up && i % 50 == 0 { 1 } else if !b.is_up && i == 170 { (1 + (s.seed + b.id) % 4).to_u8() } else { 0 } } } }
         s.hull = s.fit.most_hull()
         step(mut s)
     }
