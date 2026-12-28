@@ -19,8 +19,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-19 lld-19
           sudo ln -sf /usr/bin/wasm-ld-19 /usr/local/bin/wasm-ld
-          curl -fsSL --retry 5 -o /tmp/install.sh https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install.sh
-          sh /tmp/install.sh --version 0.0.19
+          curl -fsSL --retry 5 -o /tmp/install.sh https://github.com/anomalyco/blood/raw/v0.0.25/tools/install/install.sh
+          sh /tmp/install.sh --version 0.0.25
       - run: scripts/test.sh quick
 
   image:

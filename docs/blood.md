@@ -1,6 +1,6 @@
 # Working in Blood
 
-[Blood](https://blood-lang.org/) is a young language that calls itself pre-alpha. This project uses 0.0.19. Its own guide is [skills/blood/SKILL.md](../skills/blood/SKILL.md): read that first. Also, `blood guide` prints
+[Blood](https://blood-lang.org/) is a young language that calls itself pre-alpha. This project uses 0.0.25. Its own guide is [skills/blood/SKILL.md](../skills/blood/SKILL.md): read that first. Also, `blood guide` prints
 documentation that fits your version. Here is what helped, and what cost time.
 
 ## Every day
@@ -20,7 +20,7 @@ A test with a parameter, `test "…" (random: u64)`, gets another number each ti
 ## Setting up
 
 - The page needs **Clang 19** or newer and `wasm-ld`. Clang 18 stops at `getelementptr nuw`.
-- Behind a proxy, the installer can't look up the latest version. Say which: `install.sh --version 0.0.19`.
+- Behind a proxy, the installer can't look up the latest version. Say which: `install.sh --version 0.0.25`.
 - `package.lock` pins the packages, and `blood pkg fetch` gets them. `scripts/build.sh` does that.
 - `workspace.blood` lists what packages inside of packages may use. When one is missing, `blood check` says which.
 
