@@ -28,7 +28,7 @@ import { blast, boom, built, burst, cards as cardsOut, collapse, drop, dry, hit,
 import { spread, springs } from "./spring.js";
 import { drawGlare, drawStorm, gapTo, paintStorm } from "./storm.js";
 import { swap } from "./swap.js";
-import { MINE, TICK, blastOf, swarm } from "./swarm.js";
+import { MINE, MISSILE, TICK, blastOf, swarm } from "./swarm.js";
 import { SIGNS, WORDS, thumbs } from "./use.js";
 
 // The same as in live/space.blood.
@@ -451,14 +451,23 @@ export function hold(main, room, { leave }) {
       if (now - bittenAt > 180) play(hit, 0.3 * from(one, 70)[0], from(one, 70)[1]);
       bittenAt = Math.max(bittenAt, now - bittenAt > 180 ? now : 0);
     }
-    // A mine that is gone right at the hull went off there.
+    // A mine or a missile that is gone right at the hull went off there, or the shields stopped it.
     const isAtHull = ({ x, y }) => x > -45 && x < 115 && Math.abs(y - DEEP / 2) < 30;
     for (const one of old.swarm) if (!small.has(one.id) && Math.abs(one.x - WIDE / 2) < 250) {
-      const isHull = one.breed === MINE && space.hull < old.hull - 20 && isAtHull(one), way = one.y < DEEP / 2 ? -Math.PI / 2 : Math.PI / 2;
+      const isMissile = one.breed === MISSILE;
+      if (isMissile && space.fit.up < old.fit.up && isAtHull(one)) {
+        deck.strike(one, now);
+        play(stopped, 0.8, from(one, 60)[1]);
+        continue;
+      }
+      const isHull = (one.breed === MINE || isMissile) && space.hull < old.hull - (isMissile ? 0 : 20) && isAtHull(one), way = one.y < DEEP / 2 ? -Math.PI / 2 : Math.PI / 2;
       harm.blast({ x: one.x, y: one.y, at: now, size: blastOf(one), way: isHull ? way : null, isHull });
       if (isHull) harm.knock(-way, 1, now);
       if (one.breed !== TICK) play(hit, (isHull ? 0.7 : 0.35) * from(one, 120)[0], from(one, 60)[1]);
     }
+    // A missile leaves its tube.
+    const flew = ids(old.swarm);
+    for (const one of space.swarm) if (one.breed === MISSILE && !flew.has(one.id)) play(boom, 0.3 * from(one, 160)[0], from(one, 60)[1]);
     // Scrap that comes on board clinks.
     const pieces = ids(space.scraps);
     if (space.scrap > old.scrap && now - clinkedAt > 90) {
