@@ -30,6 +30,8 @@ test "the large ones come at their times, follow wherever we fly, leave crates, 
     s.bosses = []
     for k in 0..COMING.len() {
         s.time = COMING[k] - 1
+        // Nobody comes to the places meanwhile.
+        for one in mut s.dens { one.left = RETURNS }
         quiet(mut s, 1)
         // One person alone meets weaker ones.
         assert s.bosses.len() == 1 && s.bosses[0].kind == kind_at(k) && s.bosses[0].is_awake && s.bosses[0].hull == build_of(kind_at(k)).hull / 2
@@ -221,6 +223,19 @@ test "each place on the map has a guard that sleeps, chases whoever comes near, 
     s.wound(k, 1_000_000)
     let _ = endure(mut s, BURNS)
     assert s.made == made + 1 && s.over == 0 && !s.bosses.any({ b => b.place == k + 1 })
+    // Then a stronger one comes back, after 2 to 5 minutes, but not where we could see it.
+    let was = s.bosses.len()
+    quiet(mut s, 1)
+    assert s.dens[k].beaten == 1 && s.dens[k].left >= RETURNS && s.dens[k].left <= RETURNS + RETURNS_WITHIN
+    let it = s.clone()
+    it.dens[k].left = 2
+    for b in mut it.bodies { if b.id == SHIP { b = resting(SHIP, home.x + 200.0, home.y) } }
+    let _ = endure(mut it, 20)
+    assert it.bosses.len() == was
+    for b in mut it.bodies { if b.id == SHIP { b = resting(SHIP, 0.0, 0.0) } }
+    let _ = endure(mut it, 3)
+    let new = it.bosses[it.bosses.len() - 1]
+    assert it.bosses.len() == was + 1 && new.place == k + 1 && new.rank == 1 && new.hull == it.for_crew(guard_at(it.time, 1)) && new.hull > it.for_crew(guard_at(it.time, 0)) && new.size() > 1.0 && it.dens[k].left == 0
     // And a relic, right where it was.
     assert s.relics.len() == 1 && (s.relics[0].x - home.x).abs() < 20.0 && (s.relics[0].y - home.y).abs() < 20.0
 }

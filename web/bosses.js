@@ -10,7 +10,9 @@ import { readWoe, woes } from "./woe.js";
 
 /** The kinds, in the order of `Kind` in live/bosses.blood, and how they are called, as in docs/world.md. */
 export const KINDS = ["raider", "sentinel", "nest", "maw", "leviathan"], NAMES = { raider: "Raider", sentinel: "Sentinel", nest: "Ticks", maw: "Maw", leviathan: "Leviathan" };
-const nameOf = ({ kind, isTimed }) => (kind === "nest" && isTimed ? "Nest" : NAMES[kind]);
+/** How often one at a place has come back, stronger each time, as a number after its name, or nothing for the first. */
+const rankOf = (rank) => (rank ? ` ${["", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][rank] ?? rank + 1}` : "");
+const nameOf = ({ kind, isTimed, rank }) => (kind === "nest" && isTimed ? "Nest" : NAMES[kind]) + rankOf(rank);
 /** What to do about their big attacks, as one would shout it. It is below the name as long as it helps. */
 const SHOUTS = { raider: "Turn the bow to it!", sentinel: "Fly ahead of the beam!", nest: "Break the glowing sacs!", maw: "Burn away from it!", leviathan: "Break a glowing piece!" };
 /** The same while one gets ready for a pulse, which goes out so far (`PULSE_FLIES` times `PULSE_STEP` in live/bosses.blood). Nobody gets away from the leviathan. */
@@ -39,15 +41,15 @@ const pictureOf = (part) => (part[3] ??= load(part[0] === "maw-asleep" ? "maw-as
 /** The numbers of the bosses, in the order of `put_bosses` in Blood: `x`, `y`, `angle` and `way` count from our deck, and `at` is where it is in space. `act` is 1 while it gets ready for its big attack and 2 while that goes on, `done` how much of
  * that is over, `way` where it goes, `reach` how far the beam gets or how wide the ring is, and `parts` what is left of each sac or piece. `pulse` is how far it is with getting ready to take our power, from 0 to 1, and `ring` how far that has gone out. */
 export const readBosses = (next) => Array.from({ length: next() }, () => ({
-  id: next(), kind: KINDS[next()], isTimed: next() === 1, isAwake: next() === 1, x: next(), y: next(), vx: next(), vy: next(), angle: next(), hull: next(), at: { x: next(), y: next() },
+  id: next(), kind: KINDS[next()], isTimed: next() === 1, isAwake: next() === 1, rank: next(), x: next(), y: next(), vx: next(), vy: next(), angle: next(), hull: next(), at: { x: next(), y: next() },
   size: next(), act: next(), done: next(), way: next(), reach: next(), parts: [next(), next(), next(), next(), next()], pulse: next(), ring: next(), woe: readWoe(next),
 }));
 /** The places, which stay where they are in space. */
-export const readPlaces = (next) => Array.from({ length: next() }, () => ({ what: next(), x: next(), y: next(), isGuarded: next() === 1, isKnown: next() === 1 }));
+export const readPlaces = (next) => Array.from({ length: next() }, () => ({ what: next(), x: next(), y: next(), isGuarded: next() === 1, isKnown: next() === 1, rank: next() }));
 
 /** Marks for the map: red for those that are after us, pale for the places where one waits, and a small dot where nobody is any more. Of a place that the radar hasn't found yet, one only knows that there is something. */
 export const bossMarks = ({ bosses, places }) => [
-  ...places.map(({ what, x, y, isGuarded, isKnown }) => (!isKnown ? { x, y, isHidden: true } : isGuarded ? { x, y, name: PLACES[what][0], color: "#eadccb", size: 7 } : { x, y, color: "#eadccb60", size: 3 })),
+  ...places.map(({ what, x, y, isGuarded, isKnown, rank }) => (!isKnown ? { x, y, isHidden: true } : isGuarded ? { x, y, name: PLACES[what][0] + rankOf(rank), color: "#eadccb", size: 7 } : { x, y, color: "#eadccb60", size: 3 })),
   ...bosses.filter(({ hull, isAwake }) => hull > 0 && isAwake).map((one) => ({ ...one.at, name: nameOf(one), color: "#ff4258", size: one.isTimed ? 9 : 7, isUrgent: one.isTimed })),
 ];
 

@@ -328,7 +328,7 @@ priv fn Space.side_jets(mut s: Space) {
         let flame = turned(0.0, if is_left { -1.0 } else { 1.0 }, ship.angle)
         s.swarm[i].vx = ship.vx + flame.x * JET_THROWS
         s.swarm[i].vy = ship.vy + flame.y * JET_THROWS
-        s.hurt(i, JET_HURTS)
+        s.sear(i, JET_HURTS)
     }
     for i in 0..s.bosses.len() {
         let mid = turned(build_of(s.bosses[i].kind).mid, 0.0, s.bosses[i].angle)

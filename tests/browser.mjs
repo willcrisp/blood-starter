@@ -909,20 +909,20 @@ const tests = {
     assert.ok(after.hull > 0 && before.hull < 1000, JSON.stringify([before.hull, after.hull]));
   },
 
-  async "scrap comes in when the ship is near, and makes it better, and all six kinds of small ones are drawn"() {
+  async "scrap comes in when the ship is near, and makes it better, and all seven kinds of small ones are drawn"() {
     const ann = await person("scrap", "Ann");
     await begin(ann);
     await change([ann], (space) => {
       const ship = space.bodies.find(({ id }) => id === 64_000);
       space.time = 1200 * 18;
       space.scraps = [{ id: 1, x: ship.x, y: ship.y + 30, worth: 20, left: 60 }, { id: 2, x: ship.x + 500, y: ship.y, worth: 9, left: 60 }];
-      space.swarm = ["Tick", "Mine", "Skiff", "Shieldback", "Clinger", "Brood"].map((breed, i) => ({ id: i, breed, x: ship.x - 100 + i * 40, y: ship.y - 90, vx: 0, vy: 0, hull: 900, does: "Fly", left: 90, angle: 0 }));
+      space.swarm = ["Tick", "Mine", "Skiff", "Shieldback", "Clinger", "Brood", "Spitter"].map((breed, i) => ({ id: i, breed, x: ship.x - 100 + i * 40, y: ship.y - 90, vx: 0, vy: 0, hull: 900, does: "Fly", left: 90, angle: 0 }));
     });
     await until("the level to go up", async () => (await ann.textContent(".level b")) === "2");
     const { scrap, level, scraps, swarm, fit } = await run(ann);
     assert.ok(scrap >= 20 && level === 1 && fit.mostHull === 1025, JSON.stringify([scrap, level, fit]));
     assert.ok(scraps.some(({ id }) => id === 2), "what is far away came too");
-    assert.ok(new Set(swarm.map(({ breed }) => breed)).size >= 5);
+    assert.ok(new Set(swarm.map(({ breed }) => breed)).size >= 6);
     // Off on the map
     await ann.keyboard.press("KeyM");
     await wait(300);
@@ -1419,9 +1419,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([65, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([66, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [65, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [66, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

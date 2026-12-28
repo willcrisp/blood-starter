@@ -52,7 +52,7 @@ Three families, and everything belongs to one of them. The same storm holds all 
 |---|---|---|---|
 | **Raiders** | People like you, on ships put together from other ships | Your reactors, to get away themselves | They circle, shoot, and run away when it goes badly. Skiffs are their young ones, who want to show something, and shieldbacks open the way for them |
 | **Sentinels** | Machines of the old fleet, from the same yard as the Ember. No one told them that it is over | To guard what they were told to guard: old wrecks, and what is in them | They stand still until you come too close. Slow, exact, and they never give up. Mines are the smallest of them, and lie around what is worth having until somebody comes for it |
-| **The Hungry** | Animals of the deep dark, that lived on the light of the star. Now it is gone, and they flee from what is left of it | To eat | They come to what is hottest. Ticks come in swarms, bite into the hull and drink, clingers hook themselves to it until they are thrown off, a brood carries its young to the meal, some lie still and look like rocks, and leviathans are what ticks are afraid of |
+| **The Hungry** | Animals of the deep dark, that lived on the light of the star. Now it is gone, and they flee from what is left of it | To eat | They come to what is hottest. Ticks come in swarms, bite into the hull, hold on and drink until fire gets them off, spitters keep away and spit what burns in them, clingers hook themselves to it until they are thrown off, a brood carries its young to the meal, some lie still and look like rocks, and leviathans are what ticks are afraid of |
 
 **What glows is what counts.** The warm light in a thing is its engine, its heart or its last meal, so it is where to shoot, and what there is to win. It is true for the Ember too.
 
@@ -68,7 +68,7 @@ Three families, and everything belongs to one of them. The same storm holds all 
 
 All of them are leftovers of the same fleet, built of the same plates as the Ember, with the lights off. A place that still has something to give has one warm light on, and someone who guards it. Nobody has to go there. The guards follow for a while and then go home.
 
-There is a wreck, a station, a yard, a barge, some rocks and a raider's camp (`web/place-*.webp`). Each run puts them somewhere else in the storm, and the map has their names from when the radar finds them until their guard is beaten.
+There is a wreck, a station, a yard, a barge, some rocks and a raider's camp (`web/place-*.webp`). Each run puts them somewhere else in the storm, and the map has their names from when the radar finds them until their guard is beaten. After a few minutes someone else has moved in, and stronger, with a Roman number after the name.
 
 ## Words
 

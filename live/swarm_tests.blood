@@ -54,12 +54,12 @@ test "each kind joins at its minute, there are never too many, and a small crew 
                 for kind in COMES_AT { assert count_of(s, kind.breed) <= most_of(kind, s.time, crew) }
             }
             for kind in COMES_AT { if minute < kind.from { assert !seen.contains(kind.breed) } }
-            if minute == 28 { assert seen.len() == 6 }
+            if minute == 28 { assert seen.len() == 7 }
             least[crew - 1] = s.swarm.len()
         }
     }
     assert least[0] < least[1] && least[1] < least[2]
-    assert hull_at(1, .Tick, 0) == 200 && hull_at(1, .Tick, MINUTE * 15) > 350 && hull_at(1, .Brood, END * 9) < 65_536
+    assert hull_at(1, .Tick, 0) == 400 && hull_at(1, .Tick, MINUTE * 15) > 700 && hull_at(1, .Brood, END * 9) < 65_536
 }
 
 test "more of them come with each stage, at 5, 10 and 15 minutes" {
@@ -136,6 +136,70 @@ test "skiffs circle at a distance, and what they hit burns" {
         s.fires = []
     }
     assert near > 35.0 && burnt > 0 && s.score.lost > 0
+}
+
+test "a spitter keeps away beside the ship, and what it spits hits, but takes a while" {
+    for from in [Spot { x: 38.0, y: -150.0 }, Spot { x: 30.0, y: 160.0 }, Spot { x: 220.0, y: 20.0 }, Spot { x: -160.0, y: 2.0 }] {
+        for id in 0..4u64 {
+            let s = still_at(5)
+            s.bred = id
+            put_small(mut s, .Spitter, from.x, from.y)
+            only_these(mut s, 300)
+            for _i in 0..400u64 {
+                only_these(mut s, 1)
+                let at = to_deck(s.find(SHIP), s.swarm[0].x, s.swarm[0].y)
+                // Where a gun reaches it, on one side or the other
+                let k: u64 = if at.y < 0.0 { 0 } else { 1 }
+                assert (at.y - DEEP / 2.0).abs() > 55.0 && far_between(at, PIVOTS[k]) < 95.0
+            }
+            assert s.swarm.len() == 1 && s.score.lost > 0
+        }
+    }
+}
+
+test "a tick holds on to the hull and drinks, and only fire gets it off" {
+    for side in [-60.0f64, 80.0] {
+        for id in 0..10u64 {
+            let s = alone(GUNNERS[if side < 0.0 { 0 } else { 1 }])
+            s.time = 1
+            s.bosses = []
+            s.bred = id * 7
+            put_small(mut s, .Tick, 38.0, side)
+            only_these(mut s, 200)
+            assert s.swarm[0].is_clasped()
+            let hull = s.hull
+            let left = s.swarm[0].hull
+            turn_ship(mut s, 0.6)
+            s.hurt(0, 100_000)
+            s.hurt_through(0, 100_000)
+            only_these(mut s, 2 * DRINKS)
+            assert s.hull < hull && s.swarm[0].is_clasped() && s.swarm[0].hull == left
+            // A flamethrower on that side reaches along the hull to wherever it is, and no other gun does anything.
+            for make in [Make.Gatling, .Rail, .Lightning, .Flame] {
+                let it = s.clone()
+                let k: u64 = if side < 0.0 { 0 } else { 1 }
+                it.guns[k].make = make
+                let is_ahead = to_deck(it.find(SHIP), it.swarm[0].x, it.swarm[0].y).x > PIVOTS[k].x
+                for i in 0..160u64 {
+                    says(mut it, Push { x: if is_ahead { 30 } else { 0 }, y: 15, grab: i % 80 < 70, work: true, pick: 0 })
+                    only_these(mut it, 1)
+                }
+                assert (it.swarm.len() == 0) == (make == .Flame)
+            }
+        }
+    }
+}
+
+test "only so many ticks hold on at once, and the wave of the shields throws them off" {
+    let s = alone(SEAT)
+    s.time = 1
+    for i in 0..12u64 { put_small(mut s, .Tick, 10.0 + i.to_f64() * 5.0, -60.0) }
+    only_these(mut s, 300)
+    let n: u64 = 0
+    for one in s.swarm { if one.is_clasped() { n += 1 } }
+    assert n == CLASPED_EACH && s.swarm.len() == 12
+    s.push_away()
+    assert !s.swarm.any({ one => one.is_clasped() })
 }
 
 test "a shieldback stops most of what comes from ahead, but not from behind, nor what goes through" {

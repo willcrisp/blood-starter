@@ -36,18 +36,20 @@ priv fn twisted(map: u64, kind: Joins) -> Joins {
         out.more = 1
     }
     if map == 3 && kind.breed == .Skiff {
-        out.from = 4
-        out.often = 9
+        out.from = 3
+        out.often = 18
+        out.most = 4
+        out.more = 2
     }
     if map == 3 && kind.breed == .Shieldback {
-        out.from = 6
-        out.often = 9
-        out.more = 2
+        out.from = 4
+        out.often = 15
+        out.most = 3
     }
     if map == 5 && kind.breed == .Clinger {
         out.from = 4
-        out.often = 9
-        out.more = 4
+        out.often = 11
+        out.more = 3
     }
     if map == 5 && kind.breed == .Brood {
         out.from = 8

@@ -10,7 +10,7 @@ out="$PWD/build/npcs"
 mkdir -p "$out/game"
 session="npcs-$$"
 trap 'ba --session "$session" session.shutdown > /dev/null 2>&1 || true' EXIT
-[ $# -gt 0 ] || set -- raider sentinel mine skiff shieldback clinger brood scrap1 scrap2 scrap3 drum tick tick-fed nest nest-torn maw maw-asleep leviathan asteroid1 asteroid2 asteroid3 relic1 relic2 relic3 relic4 relic5 relic6 sawlink sawlinkred sawtooth sawtoothhot sawarm
+[ $# -gt 0 ] || set -- raider sentinel mine skiff shieldback clinger spitter brood scrap1 scrap2 scrap3 drum tick tick-fed nest nest-torn maw maw-asleep leviathan asteroid1 asteroid2 asteroid3 relic1 relic2 relic3 relic4 relic5 relic6 sawlink sawlinkred sawtooth sawtoothhot sawarm
 for piece in "$@"; do
   case "$piece" in leviathan) width=3200 ;; raider) width=1800 ;; sentinel | maw | nest | nest-torn) width=1400 ;; maw-asleep) width=1250 ;; asteroid1) width=1000 ;; asteroid2) width=700 ;; asteroid3) width=460 ;; brood) width=640 ;; scrap*) width=128 ;; drum) width=256 ;; relic*) width=288 ;; saw*) width=200 ;; *) width=420 ;; esac
   echo "$piece"
