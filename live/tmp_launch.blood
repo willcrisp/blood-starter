@@ -1,3 +1,0 @@
-namespace live
-/// Only until the missiles are merged.
-pub fn Space.launch(mut s: Space, from: Spot, vx: f64, vy: f64, way: f64, hurts: u64) { s.throw(from.x, from.y, vx + way.cos() * 45.0, vy + way.sin() * 45.0, 60, false, hurts, false) }

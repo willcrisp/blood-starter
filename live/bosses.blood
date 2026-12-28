@@ -386,8 +386,8 @@ pub fn Space.move_bosses(mut s: Space, ship: Body) {
             s.attack(ship, mut b)
             s.shoot_at_us(ship, mut b)
         } else if b.is_awake {
-            // While the sentinel turns with its beam and the maw sucks, they only drift on.
-            let drifts = b.act > 0 && (b.kind == .Sentinel || b.kind == .Maw) || b.is_charging() || b.woe.stun > 0
+            // While the sentinel turns with its beam and the maw sucks, they only drift on. One whose shield just broke stays with us, or we would lose the time in which it is weak.
+            let drifts = b.act > 0 && (b.kind == .Sentinel || b.kind == .Maw) || b.is_charging() || b.woe.stun > 0 && b.weak == 0
             let is_left_behind = b.shut > 0 && b.act > 0 && b.woe.stun == 0 && far_from(ship, Spot { x: b.x, y: b.y }) > STAYS_BY
             if !drifts || is_left_behind { b.fly(b.station(ship, s.time), Spot { x: ship.vx, y: ship.vy }, if b.is_timed { quick * std.num.max(far_from(ship, Spot { x: b.x, y: b.y }) / GETS_AWAY, 1.0) } else { BOSS_THRUST }) }
             if b.act > 0 && b.kind == .Sentinel {
@@ -811,7 +811,7 @@ priv fn Boss.show_link(mut b: Boss, i: u64) {
     b.parts.set(i % PARTS_OF_BOSS, std.num.max(b.most / part_share(b.kind), 1))
 }
 
-/// The shield is gone. If we broke it, it is dazed, only drifts, and is weak.
+/// The shield is gone. If we broke it, it is dazed, does nothing but follow us, and is weak.
 priv fn Boss.open_up(mut b: Boss, is_broken: bool) {
     b.shut = 0
     b.act = 0
@@ -847,6 +847,9 @@ pub fn Space.choke(mut s: Space, k: u64) -> u64 {
     }
     CHOKES
 }
+
+/// Whether what goes off at a place in space, and reaches so far, gets into the open mouth of a maw. With many small ones around, few shells get all the way in.
+pub fn Boss.is_fed(b: Boss, x: f64, y: f64, reach: f64) -> bool { b.is_open() && b.is_there() && (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < (MOUTH + reach) * (MOUTH + reach) }
 
 /// How far it is from a place on board or next to it to a boss, along a way. `wide` is how much further to each side it still counts. More than `reach` if it isn't there.
 pub fn Space.far_to_boss(s: Space, k: u64, ship: Body, from: Spot, way: f64, reach: f64, wide: f64) -> f64 {
