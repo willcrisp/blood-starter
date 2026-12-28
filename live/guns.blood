@@ -17,7 +17,7 @@ pub struct Stats { pub damage: u64 = 0, pub rate: u64 = 0, pub chance: u64 = 0, 
 pub const NO_STATS: Stats = Stats { damage: 0, rate: 0, chance: 0, crit: 0, shots: 0, pierce: 0, area: 0 }
 
 /// The three upgrades that only one make has, how many steps up each is, and whether it is at full power. In this order:
-/// - Gatling: crits get likelier while it stays on one target, crits go off among all that is near, rounds bounce. At full power it never gets hot, and each crit makes it faster.
+/// - Gatling: crits get likelier while it stays on one target, crits go off among all that is near, rounds bounce off whoever they hit, wherever that sends them. At full power it never gets hot, and each crit makes it faster.
 /// - Rail gun: more damage for each that the shot went through before, more on weak spots, more shots for one charge. At full power it goes as far as one can see, and comes back.
 /// - Lightning: more jumps, who is hit takes more from every gun, and can't move. At full power whoever dies shocked sets off another chain.
 /// - Flames: more of them burn on one, who burns sets others alight when it dies, and they slow down. At full power there is fire all around the ship.

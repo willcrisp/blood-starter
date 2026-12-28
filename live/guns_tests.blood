@@ -75,20 +75,54 @@ test "plain steps: more damage, faster, more crits, and more rounds, and nothing
     assert before > 0
 }
 
-test "the Gatling: crits get likelier on one target, crits go off, rounds bounce and go through, and the shredder never gets hot" {
+test "rounds bounce off at the angle they came in, and look for nobody" {
+    // One flies past the middle of a large round one by so much, and what is left of its way is measured.
+    for aside in [-2.0f64, -1.0, 0.0, 1.0, 2.0] {
+        let s = at_gun(.Gatling, NO_GUN_PATH)
+        s.swarm = []
+        // The first is hit. The others are near, on both sides, where a round that looks for them would go.
+        for spot in [Spot { x: 300.0, y: 0.0 }, Spot { x: 285.0, y: 24.0 }, Spot { x: 285.0, y: -24.0 }] { s.swarm.push(Small { id: s.swarm.len(), breed: .Tick, x: spot.x, y: spot.y, vx: 0.0, vy: 0.0, hull: MANY, does: .Fly, left: 0 }) }
+        s.shells = [Shell { id: 1, x: 290.0, y: aside, vx: 140.0, vy: 0.0, left: 20, is_ours: true, hurts: 1, is_big: false, gun: 1, jumps: 1 }]
+        let ship = s.find(SHIP)
+        for _i in 0..3u64 { s.move_shells(ship) }
+        assert s.shells.len() == 1 && s.shells[0].jumps == 0 && s.swarm[0].hull < MANY
+        let one = s.shells[0]
+        // As from a round wall: how far from the middle it hits says how far it turns, and it stays as fast.
+        let part = aside / SMALL_REACH
+        assert (one.vx - 140.0 * (2.0 * part * part - 1.0)).abs() < 0.01
+        assert (one.vy - 140.0 * 2.0 * part * (1.0 - part * part).sqrt()).abs() < 0.01
+        for _i in 0..20u64 { s.move_shells(ship) }
+        assert s.shells.len() == 0 && s.swarm[1].hull == MANY && s.swarm[2].hull == MANY
+    }
+}
+
+test "a round that bounced hits whoever is in its way" {
+    let s = at_gun(.Gatling, NO_GUN_PATH)
+    // Hit halfway to its edge, it turns the round by 120 degrees.
+    s.swarm = []
+    for spot in [Spot { x: 300.0, y: 0.0 }, Spot { x: 287.6, y: 22.9 }] { s.swarm.push(Small { id: s.swarm.len(), breed: .Tick, x: spot.x, y: spot.y, vx: 0.0, vy: 0.0, hull: MANY, does: .Fly, left: 0 }) }
+    s.shells = [Shell { id: 1, x: 290.0, y: SMALL_REACH / 2.0, vx: 140.0, vy: 0.0, left: 20, is_ours: true, hurts: 1, is_big: false, gun: 1, jumps: 1 }]
+    let ship = s.find(SHIP)
+    for _i in 0..15u64 { s.move_shells(ship) }
+    assert s.swarm[0].hull < MANY && s.swarm[1].hull < MANY && s.shells.len() == 0
+}
+
+test "a round bounces off a boss, away from its body" {
+    let s = at_gun(.Gatling, NO_GUN_PATH)
+    s.swarm = []
+    s.bosses = []
+    s.bring(.Raider, false, Spot { x: 300.0, y: 0.0 }, MANY, 0)
+    s.shells = [Shell { id: 1, x: 300.0, y: 20.0, vx: 0.0, vy: -140.0, left: 20, is_ours: true, hurts: 100, is_big: false, gun: 1, jumps: 1 }]
+    let ship = s.find(SHIP)
+    for _i in 0..4u64 { s.move_shells(ship) }
+    assert s.bosses[0].hull < MANY && s.shells.len() == 1 && s.shells[0].vy > 130.0 && s.shells[0].y > 12.0
+}
+
+test "the Gatling: crits get likelier on one target, crits go off, rounds go through, and the shredder never gets hot" {
     let s = at_gun(.Gatling, GunPath { one: 4, two: 0, three: 0 })
     crowd(mut s, [Spot { x: 30.0, y: 0.0 }], MANY)
     holds(mut s, SHOOTS, 60)
     assert s.guns[0].streak == ZEROED_MOST && s.guns[0].mark == 0
-    // Rounds bounce to someone who isn't in front of it.
-    let aside: Vec<Spot> = [Spot { x: 30.0, y: 0.0 }, Spot { x: 30.0, y: 18.0 }]
-    let plain = at_gun(.Gatling, NO_GUN_PATH)
-    let bounces = at_gun(.Gatling, GunPath { one: 0, two: 0, three: 1 })
-    crowd(mut plain, aside, MANY)
-    crowd(mut bounces, aside, MANY)
-    holds(mut plain, SHOOTS, 60)
-    holds(mut bounces, SHOOTS, 60)
-    assert left_of(plain, 1) == MANY && left_of(bounces, 1) < MANY
     // Crits hurt those around.
     let bursts = at_gun(.Gatling, GunPath { one: 0, two: 2, three: 0 })
     for _i in 0..5u64 { bursts.guns[0].stats.raise(2) }

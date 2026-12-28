@@ -3,7 +3,7 @@ namespace live
 
 /// Ours hits for `hurts`, in hundredths, and `is_big` is one of the main cannon, which goes off among all that is near. Theirs takes `hurts` from our hull, and an `is_fiery` one often starts a fire. One of theirs that `is_big`, as those of skiffs, always does. It is gone after `left` moments if it doesn't hit.
 ///
-/// The rest is only for ours. `by` is who shot it, which pages don't hear. `gun` is 1 and 2 for the guns at the sides, 3 for the cannon, and 0 for others. `crits` is how many times over it is a crit, which is in `hurts` already. It bounces on to someone else `jumps` times, and goes on
+/// The rest is only for ours. `by` is who shot it, which pages don't hear. `gun` is 1 and 2 for the guns at the sides, 3 for the cannon, and 0 for others. `crits` is how many times over it is a crit, which is in `hurts` already. It bounces off whoever it hits `jumps` times (`Space.bounce`), and goes on
 /// through `pierce` of them, but never hits the `last` one again. What goes off does so as far as `burst`, and `is_last` is the shell that opens a black hole.
 @derive(Copy, std.Json)
 pub struct Shell {
@@ -29,9 +29,8 @@ const SKIFF_FIERY: u64 = 4
 const HIT: f64 = 0.04
 const ROUND_HIT: f64 = 0.004
 const GATLING_HIT: f64 = 0.0012
-/// How far a round bounces to someone else, and for how many moments it flies there.
-const BOUNCES: f64 = 32.0
-const BOUNCE_LEFT: u64 = 5
+/// For how many moments a round flies on after it bounced.
+const BOUNCE_LEFT: u64 = 10
 /// Rounds of a Gatling fly further in a moment than a tick is wide, so whether they hit is asked so many times on the way.
 const FINE: u64 = 3
 
@@ -158,7 +157,7 @@ priv fn Space.is_hit(mut s: Space, one: Shell) -> bool {
 
 priv fn Space.remember(mut s: Space, one: Shell, mark: u64) { for shell in mut s.shells { if shell.id == one.id && shell.is_ours { shell.last = mark } } }
 
-/// One of ours has hit someone. Whether it goes on from there: through them, or to someone else who is near.
+/// One of ours has hit someone. Whether it goes on from there: through them, or off them.
 priv fn Space.goes_on(mut s: Space, i: u64) -> bool {
     let one = s.shells[i]
     if one.left == 0 { return false }
@@ -166,15 +165,47 @@ priv fn Space.goes_on(mut s: Space, i: u64) -> bool {
         s.shells[i].pierce -= 1
         return true
     }
-    if one.jumps == 0 { return false }
-    let .Some(k) = s.touched(one, BOUNCES) else { return false }
-    let to = s.swarm[k]
-    let far = std.num.max(((to.x - one.x) * (to.x - one.x) + (to.y - one.y) * (to.y - one.y)).sqrt(), 0.001)
-    s.shells[i].vx = to.vx + (to.x - one.x) / far * SHELL
-    s.shells[i].vy = to.vy + (to.y - one.y) / far * SHELL
+    one.jumps > 0 && s.bounce(i)
+}
+
+/// A round comes off whoever it hit last as a ball comes off a wall, as fast as it came. It looks for nobody: what it hits next is whoever is in its way. False if there is nobody to bounce off.
+priv fn Space.bounce(mut s: Space, i: u64) -> bool {
+    let one = s.shells[i]
+    let v = Spot { x: one.vx, y: one.vy }
+    let out: Option<Spot> = .None
+    // As seen from whoever it hit, who moves too.
+    for who in s.swarm {
+        if mark_of(who) != one.last { continue }
+        v = Spot { x: one.vx - who.vx, y: one.vy - who.vy }
+        out = .Some(out_of_round(Spot { x: one.x - who.x, y: one.y - who.y }, v, traits_of(who.breed).reach))
+    }
+    for b in s.bosses {
+        if BOSS_MARK + b.id != one.last { continue }
+        v = Spot { x: one.vx - b.vx, y: one.vy - b.vy }
+        out = .Some(b.out_of(one.x, one.y))
+    }
+    let .Some(n) = out else { return false }
+    let into = v.x * n.x + v.y * n.y
+    // One that is on its way out already flies on.
+    if into < 0.0 {
+        s.shells[i].vx -= 2.0 * into * n.x
+        s.shells[i].vy -= 2.0 * into * n.y
+    }
     s.shells[i].left = BOUNCE_LEFT
     s.shells[i].jumps -= 1
     true
+}
+
+/// Which way is out, 1 long, where something that flies with `v` came into a circle. It is inside by now, at `at` as seen from the middle, so this goes back to the edge.
+priv fn out_of_round(at: Spot, v: Spot, reach: f64) -> Spot {
+    let speed = std.num.max((v.x * v.x + v.y * v.y).sqrt(), 0.001)
+    let ahead = Spot { x: v.x / speed, y: v.y / speed }
+    let along = at.x * ahead.x + at.y * ahead.y
+    let aside = Spot { x: at.x - ahead.x * along, y: at.y - ahead.y * along }
+    let back = std.num.max(reach * reach - aside.x * aside.x - aside.y * aside.y, 0.0).sqrt()
+    let edge = Spot { x: aside.x - ahead.x * back, y: aside.y - ahead.y * back }
+    let far = std.num.max((edge.x * edge.x + edge.y * edge.y).sqrt(), 0.001)
+    Spot { x: edge.x / far, y: edge.y / far }
 }
 
 /// One of theirs goes off on the hull, next to a place on the deck. Nothing comes through but, now and then, fire.

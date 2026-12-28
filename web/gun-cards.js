@@ -52,7 +52,7 @@ const STATS = [
 ];
 /** What only one make has, in the order of its `Path`: the name, the line for the first step, that for all others, and the sign. */
 const PATHS = [
-  [["Zeroed in", "+3% crit chance for each hit in a row", null, "climb"], ["Hot rounds", "Crits explode", "Crits explode wider", "burst"], ["Ricochet", "Rounds bounce to one more enemy", null, "bounce"]],
+  [["Zeroed in", "+3% crit chance for each hit in a row", null, "climb"], ["Hot rounds", "Crits explode", "Crits explode wider", "burst"], ["Ricochet", "Rounds bounce off what they hit", null, "bounce"]],
   [["Skewer", "+25% damage for each enemy it went through", null, "skewer"], ["Dead center", "Double damage to weak spots", "Even more damage to weak spots", "center"], ["Double shot", "One more shot for each charge", null, "again"]],
   [["Forks", "Jumps to two more enemies", null, "forks"], ["Conductor", "Whoever is shocked takes 20% more from every gun", null, "soft"], ["Stun", "Whoever is shocked can't move for half a second", "Stuns for longer", "stun"]],
   [["Sticky fire", "Three more flames burn on each enemy", null, "stack"], ["Wildfire", "Whoever dies burning sets others alight", "Fire leaps further", "leap"], ["Tar", "Whoever burns is slower", "Even slower", "tar"]],
