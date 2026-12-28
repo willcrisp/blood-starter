@@ -90,14 +90,14 @@ main > * { z-index: 1; }
 .panel input { flex: 1; min-width: 0; }
 
 /* The lobby: the chosen map fills the dark above, the crew stands in front of it, and below them is what we pick. Nothing has a plate around it but the button that starts. */
-.lobby { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; gap: clamp(10px, 3dvh, 32px); width: 100%; height: 100dvh; min-height: 340px; padding: 0 20px clamp(14px, 4dvh, 40px); }
+.lobby { display: grid; grid-template-rows: minmax(min-content, 1fr) auto auto; justify-items: center; gap: clamp(10px, 3dvh, 32px); width: 100%; min-height: max(100dvh, 340px); padding: 0 20px clamp(14px, 4dvh, 40px); }
 .lobby svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 main > .best { position: absolute; z-index: 2; top: 14px; right: 12px; }
 .best span { margin-left: 8px; color: var(--bone); }
 .best span:empty { display: none; }
 
 @property --calm { syntax: "<number>"; inherits: true; initial-value: 1; }
-.maps { display: grid; align-content: end; justify-items: center; gap: 4px; width: 100%; text-align: center; }
+.maps { display: grid; align-content: end; justify-items: center; gap: 4px; width: 100%; padding-top: 58px; text-align: center; }
 .maps h2 { color: var(--bone); font: 400 clamp(32px, 6.4dvh, 60px)/1.1 Anton, Impact, sans-serif; letter-spacing: .02em; text-shadow: 0 2px 18px #000; }
 .maps p { color: var(--quiet); text-shadow: 0 1px 6px #000; }
 /* The calm from far above, with the storm around it. It gets dark before the crew. */
@@ -145,25 +145,33 @@ main > .best { position: absolute; z-index: 2; top: 14px; right: 12px; }
 .invite i::after { content: ""; position: absolute; inset: auto 14% 4%; height: 14%; border: 1px dashed #6b6f78; border-radius: 50%; }
 .invite:focus-visible { color: var(--black); background: var(--pale); }
 
-/* What we pick, and the one button. The roles are signs without a plate. */
-.deck { display: grid; grid-template-columns: auto auto 210px; align-items: center; justify-content: center; gap: 4px clamp(14px, 3vw, 36px); width: 100%; }
-.picks { display: flex; }
-.picks button { display: grid; grid-template-columns: auto auto; gap: 0 5px; justify-content: center; justify-items: center; align-items: baseline; min-width: 96px; padding: 6px 8px 9px; clip-path: none; color: #8b8f9b; background: none; font: 400 17px/1.3 Anton, Impact, sans-serif; letter-spacing: .03em; }
-.picks button::before { inset: auto 50% 0; height: 2px; clip-path: none; background: var(--bone); transition: inset .25s; }
-.picks svg { grid-column: 1 / -1; width: 28px; }
-.picks b { font-weight: 400; }
-.picks span { font: 12px/1 "IBM Plex Mono", monospace; }
-.picks [aria-pressed="true"] { color: var(--bone); }
-.picks [aria-pressed="true"]::before { inset-inline: 22%; }
-.picks button:focus-visible { color: var(--black); background: var(--pale); }
-.tree { clip-path: none; color: var(--ink); background: none; }
-.tree::before { content: none; }
-.tree:focus-visible { color: var(--black); background: var(--pale); }
+/* What we pick, and the one button. All of them are plates, so that one sees that they can be pressed: the role, and hanging on it, its talents. */
+.deck { display: grid; grid-template-columns: minmax(0, 1fr) 210px; align-items: center; gap: 8px; width: min(100%, 620px); }
+.deck > :is(.pick-one, .picks) { grid-column: 1 / -1; }
+/* Who has a run to go back to is not new. */
+.back:not([hidden]) ~ .pick-one { display: none; }
+.pick-one { color: var(--hottest); font-weight: 600; text-align: center; }
+.picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.picks button { display: grid; grid-template-columns: auto auto; gap: 0 12px; justify-content: center; align-items: center; min-height: 62px; padding: 6px 8px; line-height: 1.3; text-align: left; }
+.picks svg { grid-row: 1 / 3; width: 32px; }
+.picks b { align-self: end; font: 400 20px/1.2 Anton, Impact, sans-serif; letter-spacing: .03em; }
+.picks span { align-self: start; color: var(--quiet); font-weight: 400; font-size: 13px; }
+/* Ours is painted in bone, as everything that is picked */
+.picks [aria-pressed="true"] { --fill: linear-gradient(170deg, #fff, var(--bone) 40%, #b9ad9e); color: #15161b; background: var(--bone); }
+.picks [aria-pressed="true"] span { color: #4a443c; }
+.tree { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; align-items: center; min-height: 62px; padding: 6px 14px; line-height: 1.3; text-align: left; }
+.tree i { grid-row: 1 / 3; }
+.tree svg { display: block; height: 40px; stroke: #6b6f78; stroke-width: .16; }
+.tree path[d$="h0"] { stroke-width: .72; }
+.tree .on { stroke: var(--hot); }
+.tree .on[d$="h0"] { stroke: var(--hottest); }
+.tree b { align-self: end; font: 400 20px/1.2 Anton, Impact, sans-serif; letter-spacing: .03em; }
+.tree span { align-self: start; overflow: hidden; color: var(--quiet); font-weight: 400; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 /* Points to spend are hot */
-.tree span { display: inline-block; min-width: 22px; margin-left: 8px; padding: 0 6px; color: #140503; background: var(--hottest); font-size: 13px; line-height: 20px; }
-.tree span:empty { display: none; }
-.lobby .ready:is(button) { min-height: 54px; font: 400 23px/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
-.waits { grid-column: 3; height: 20px; overflow: hidden; color: var(--quiet); font-size: 13px; line-height: 20px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.tree.some { --fill: linear-gradient(100deg, #5a1d12, #2a1a1a 60%, #191b21); background: var(--hottest); }
+.tree.some span { color: var(--hottest); font-weight: 600; }
+.lobby .ready:is(button) { min-height: 62px; font: 400 23px/1 Anton, Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.waits { grid-column: 1 / -1; height: 20px; overflow: hidden; color: var(--quiet); font-size: 13px; line-height: 20px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The run that we fell out of */
 .lobby .back { grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; justify-content: space-between; width: min(100%, 480px); margin-bottom: 8px; padding: 10px 18px; }
@@ -181,7 +189,7 @@ main > .best { position: absolute; z-index: 2; top: 14px; right: 12px; }
 .ways h2 { font-size: 44px; letter-spacing: .06em; text-align: center; }
 .ways .link { justify-self: center; }
 
-/* A phone: the roles have a line of their own */
+/* A phone: the talents have a line of their own too */
 @media (max-width: 760px) {
   .lobby { padding-inline: 14px; gap: clamp(8px, 2dvh, 20px); }
   .scene { height: 48dvh; }
@@ -194,15 +202,26 @@ main > .best { position: absolute; z-index: 2; top: 14px; right: 12px; }
   .stand { --wide: min(23vw, 14dvh, 104px); }
   .crew { gap: 6px 0; }
   .role svg { display: none; }
-  .deck { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
-  .picks { grid-column: 1 / -1; justify-content: center; margin-bottom: 6px; }
-  .picks button { min-width: min(116px, 30vw); }
-  .waits { grid-column: 1 / -1; }
+  .deck { grid-template-columns: minmax(0, 1fr); }
+  .picks button { grid-template-columns: 100%; justify-items: center; padding: 8px 4px; }
+  .picks svg { grid-row: auto; width: 28px; }
+}
+/* A short one: the talents are next to the button again */
+@media (max-width: 599px) and (max-height: 620px), (max-width: 760px) and (min-height: 481px) and (max-height: 620px) {
+  .stand { --wide: min(22vw, 12dvh); }
+  .deck { grid-template-columns: minmax(0, 1fr) 104px; gap: 6px; }
+  .picks { gap: 6px; }
+  .picks svg { display: none; }
+  .picks button { min-height: 48px; padding-block: 2px; }
+  .tree { grid-template-columns: minmax(0, 1fr); padding-inline: 12px 4px; }
+  .tree i { display: none; }
+  .tree span { font-size: 12px; }
+  .tree, .lobby .ready:is(button) { min-height: 52px; padding-block: 2px; }
 }
 /* A phone on its side: the map on the left, and the crew and what we pick on the right */
 @media (max-height: 480px) and (min-width: 600px) {
   .lobby { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.1fr); align-items: end; gap: 6px 14px; padding: 46px 16px 8px; }
-  .maps { grid-row: 1 / -1; }
+  .maps { grid-row: 1 / -1; padding-top: 0; }
   .title:has(~ .lobby) { display: none; }
   .scene { height: 100dvh; right: 42%; mask-image: linear-gradient(90deg, #000 60%, #0000); }
   .scene > i { inset: -14% -12% -30%; }
@@ -212,12 +231,15 @@ main > .best { position: absolute; z-index: 2; top: 14px; right: 12px; }
   .route button { width: 48px; }
   .stand { --wide: clamp(56px, 12vw, 92px) !important; }
   .role svg { display: none; }
-  .deck { grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; }
-  .picks { grid-column: 1 / -1; justify-content: center; margin: 0; }
-  .picks svg { display: none; }
-  .picks button { min-width: 92px; }
-  .lobby .ready:is(button) { min-height: 44px; }
-  .waits { grid-column: 1 / -1; }
+  .deck { grid-template-columns: minmax(0, 1fr) 128px; gap: 6px; }
+  .picks { gap: 6px; }
+  .picks button { grid-template-columns: auto auto; gap: 0 8px; min-height: 48px; padding: 2px 6px; }
+  .picks svg { grid-row: 1 / 3; width: 24px; }
+  .picks :is(b, span), .tree :is(b, span) { font-size: 12px; }
+  .picks b, .tree b { font-size: 16px; }
+  .tree i { display: none; }
+  .tree { grid-template-columns: minmax(0, 1fr); }
+  .tree, .lobby .ready:is(button) { min-height: 48px; padding-block: 2px; }
 }
 
 

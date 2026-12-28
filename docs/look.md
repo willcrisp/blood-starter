@@ -179,7 +179,7 @@ Both are in `web/`, so the page asks no other server for anything. Their license
 | `.shout` | Large letters in worn paint. The filter is slow, so never on something that moves |
 | `.maps`, `.scene`, `.route` | The lobby lies in the chosen map: the calm from far above fills the dark at the top, with the storm around it and who makes it hard, and gets dark before the crew. Below its name is a line with a stop for each map, like the bosses on the line of a run: filled once it is open, lit where we go |
 | `.crew` | Everyone in the lobby, as their mech with their name, role and level below. Who is new drops in, and who is ready has a warm light and a check mark |
-| `.picks` | Our three roles, each with the sign of its post and our level, without a plate. In the lobby, only the button that starts has one |
+| `.picks`, `.tree` | What we pick, on plates, or nobody finds it: our three roles, each with the sign of its post and our level, and ours in bone. Below them, the talents of that role, with the whole tree very small and what is picked lit. Its edge is warm while there are points to spend. Until somebody has picked a role once, a line above says to |
 | `.back` | The way back to a run that is still there, below the crew in the lobby. While it shows, Rejoin is the warm button, and Ready isn't |
 | `.stand`, `.invite` | The crew, and next to them a free place: a dashed ring on the floor with a plus. It opens `.ways`, the one plate over the lobby, with the code, the link and a box for another code |
 | `ending()` in `web/ending.js` | How a run ended, over the whole screen: a title, and one short line if it needs one |

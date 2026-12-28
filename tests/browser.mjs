@@ -308,7 +308,11 @@ const tests = {
 
   async "roles, a locked map, and a run that starts with the last one who is ready"() {
     const ann = await person("gate", "Ann"), bob = await person("gate", "Bob");
+    // Whoever is new is told that there is a choice, until they have made one. The talents are those of that role.
+    assert.ok(await ann.isVisible("text=Pick your role"));
     await ann.click(".picks button:has-text('Pilot')");
+    assert.ok(!(await ann.isVisible("text=Pick your role")));
+    await until("her talents to go along", async () => /Pilot talents/.test(await ann.textContent(".tree")));
     await until("Bob to see her role", async () => /Pilot 0/.test(await bob.textContent(".crew")));
     assert.equal(await ann.isDisabled("[aria-label^='The Minefield']"), true);
     await ann.click("button.ready");

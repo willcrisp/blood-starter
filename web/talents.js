@@ -168,6 +168,29 @@ function clicked(picks, branch, i) {
   return now;
 }
 
+/** What the branches of a role are about, for the lobby. */
+export const branchesOf = (role) => ROLES[role].branches.map(({ name }) => name).join(", ");
+
+/** The whole tree of a role, very small, with what is picked lit, for the lobby. */
+export function smallTree(role, picks) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), { branches } = ROLES[role];
+  svg.setAttribute("viewBox", `0 0 ${branches.length * 4} ${ROWS}`);
+  svg.setAttribute("aria-hidden", "true");
+  const draw = (d, isOn) => {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    if (isOn) path.setAttribute("class", "on");
+    svg.append(path);
+  };
+  branches.forEach((_, branch) => {
+    const at = (i) => `${branch * 4 + PLACES[i][0]} ${PLACES[i][1] + 0.5}`, on = (i) => has(picks[branch], i);
+    FROM.forEach((from, i) => from.forEach((one) => draw(`M${at(one)}L${at(i)}`, on(one) && on(i))));
+    // A line without a length is a dot, as its ends are round.
+    PLACES.forEach((_, i) => draw(`M${at(i)}h0`, on(i)));
+  });
+  return svg;
+}
+
 export function talents(main, room, { close }) {
   let role = room.stoker.role ?? 0;
   /** What we picked in each role, and when, until the server has said the same. */
