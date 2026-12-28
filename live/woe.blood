@@ -48,8 +48,8 @@ pub fn Woe.kindle(mut w: Woe, hot: u64, most: u64, tar: u64, by: u64) {
 pub fn Woe.zap(mut w: Woe, soft: u64, stun: u64) {
     w.soft = std.num.min(if w.shock > 0 { std.num.max(w.soft, soft) } else { soft }, 60_000)
     w.shock = SHOCKED
-    // Who is still stunned isn't stunned for longer, or it would never move again.
-    if w.stun == 0 { w.stun = std.num.min(stun, 40) }
+    // Who is still stunned only gets half of it on top, or it would hardly ever move again.
+    w.stun = std.num.min(if w.stun == 0 { stun } else { std.num.max(w.stun, std.num.min(w.stun + stun / 2, stun)) }, 40)
 }
 
 /// Lightning knocks out a large one: for so many moments it only drifts, and doesn't shoot. After that, nothing does it again for a while, unless it `is_held` on a leash.

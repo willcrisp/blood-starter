@@ -266,7 +266,7 @@ test "high voltage and a leash hold whoever is struck for longer, and a leash st
         }
         still.push(n)
     }
-    assert still[0] > 40 && still[0] < 110 && still[1] > still[0] + 20 && still[2] > still[0] + 20
+    assert still[0] > 40 && still[0] < 110 && still[1] > still[0] + 15 && still[2] > still[0] + 15
     holds(mut leash, SHOOTS, 200)
     assert leash.guns[0].streak > 10
     // Somebody else comes nearer, and it stays with the first.
