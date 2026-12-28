@@ -5,7 +5,8 @@
 import { glows } from "./fire.js";
 import { isStill, load, turn } from "./paint.js";
 import { CANNON, DEEP, GUNS, halfOf, isInHull } from "./ship.js";
-import { bolt, charged, dry, echo, rail, shell } from "./sound.js";
+import { bolt, charged, dry, echo, ping, rail, shell } from "./sound.js";
+import { CANNON_SUIT, drawSuit } from "./suits.js";
 
 const BARREL = 4;
 /** The makes, in the order of `Make` in live/guns.blood, and what each is best at, in one line. */
@@ -25,12 +26,6 @@ export const isRight = ({ load, right }) => load > 0 && load <= right[0] && load
 
 /** Everything as it is at first, once it has changed, and at full power. `art/gun` makes them, pointing right. */
 const graded = (name) => ["", "-1", "-2"].map((grade) => load(`gun-${name}${grade}.webp`));
-/** One of them for the page around the game, as layers of `background`: the same pictures as on the hull, and for the Gatling its barrels over them. The first ones are three quarters as large as those after them. After the makes comes the cannon, which is always whole. */
-export function looksOf(make, grade) {
-  const name = ["base", "rail", "lightning", "flame", "cannon"][make], isWhole = grade || name === "cannon", body = `url(gun-${name}${grade ? `-${grade}` : ""}.webp) 50% 50% / ${isWhole ? "100% 100%" : "75% 79%"} no-repeat`;
-  const barrels = (y, high) => `url(gun-barrels.webp) -2.5% ${y}% / 600% ${high}% no-repeat`;
-  return make ? body : [...(grade === 2 ? [barrels(23, 59), barrels(77, 59)] : [barrels(50, 79)]), body].join();
-}
 const SCALE = 80;
 /** The turret of each make, by its number. That of the Gatling is without its barrels: those and how they glow have 8 pictures in a row that are a sixth of a turn together. */
 const BODIES = ["base", "rail", "lightning", "flame"].map(graded);
@@ -43,6 +38,8 @@ const TURRET = { pictures: graded("cannon"), scale: 60 };
 export const HEARS = { gun: 60, charge: 30 };
 /** After so long, in milliseconds, one hears a Gatling that stops. */
 const ECHOES = 300;
+/** Between two rounds that one hears bounce off, in milliseconds. */
+const PINGS = 110;
 
 /** Where one of their shells will hit our hull, `[x, y, seconds]`, or null if it flies past. */
 export function landingOf({ x, y, vx, vy, left }) {
@@ -53,7 +50,7 @@ export function landingOf({ x, y, vx, vy, left }) {
 const STATS = ["damage", "rate", "chance", "crit", "shots", "pierce", "area"];
 const readStats = (next) => Object.fromEntries(STATS.map((name) => [name, next()]));
 /** What a spark is, in the order of `Flash` in live/guns.blood. */
-export const BOLT = 0, BEAM = 1, CRIT = 2, WILDFIRE = 3, COLLAPSE = 4, UNDERTOW = 5, BLAST = 6;
+export const BOLT = 0, BEAM = 1, CRIT = 2, WILDFIRE = 3, COLLAPSE = 4, UNDERTOW = 5, BLAST = 6, GLANCE = 7;
 
 /** The numbers of the guns, in the order of `put_guns` and `put_cannon` in Blood. `next()` gives the next one. `load` is how much a rail gun has charged, up to 2 with a talent, and for the others 1 while they shoot. `reach` counts from the middle of the gun, `wide` is
  * how far flames go to each side, in radians, `isBlue` whether they are those of a Bunsen burner, `jet` how far that has made a jet of them, up to 1, and `swap` how much is left until it can shoot after it became something else, from 1 down. `arms` is how good each make is, which goes for all guns of it: the `steps` of its path, its `grade`, which is 0, 1 once it has changed and 2 at full power, and its `stats`. Each gun has the `grade` of what it is now. For the cannon, `load` is how much there is still to load, and `right` between which parts of
@@ -176,6 +173,7 @@ export function armory(view, { halo, jag }, { play, from }) {
       c.fill();
     }
     c.restore();
+    drawSuit(c, make, gun.x, gun.y, 1.9);
     // It is being changed: a ring around it that closes until it can shoot.
     if (swap > 0) {
       c.lineWidth = thin(0.35);
@@ -250,13 +248,13 @@ export function armory(view, { halo, jag }, { play, from }) {
   // ---- Shots ----
 
   /** How long the page draws each kind of spark, in seconds. Blood forgets them after 0.4. */
-  const GLIMPSE = [0.28, 0.4, 0.24, 0.36, 0, 0.4, 0];
+  const GLIMPSE = [0.28, 0.4, 0.24, 0.36, 0, 0.4, 0, 0.3];
   function drawSpark(spark, now) {
     const left = 1 - spark.age / GLIMPSE[spark.kind];
     if (!(left > 0) || left > 1) return;
     c.save();
     c.globalCompositeOperation = "lighter";
-    [drawBolt, drawBeam, drawCrit, drawLeap, null, drawUndertow][spark.kind]?.(spark, left, now);
+    [drawBolt, drawBeam, drawCrit, drawLeap, null, drawUndertow, null, drawGlance][spark.kind]?.(spark, left, now);
     c.restore();
   }
 
@@ -303,6 +301,22 @@ export function armory(view, { halo, jag }, { play, from }) {
       c.lineTo(x + Math.cos(way) * far, y + Math.sin(way) * far);
     }
     c.fill();
+  }
+
+  /** What does next to nothing to armor bounces off it: a cold streak that flies away, and no fire where it hit. */
+  function drawGlance({ x, y, toX, toY }, left) {
+    const part = 1 - left, from = part ** 0.7, to = Math.min(1, from + 0.45 * left + 0.05), at = (much) => [x + (toX - x) * much, y + (toY - y) * much];
+    c.lineCap = "round";
+    for (const [wide, color, alpha] of [[0.9, "#7f93ad", 0.35], [0.32, "#f2f6ff", 1]]) {
+      c.strokeStyle = color;
+      c.lineWidth = thin(wide);
+      c.globalAlpha = alpha * Math.min(1, left * 1.6);
+      c.beginPath();
+      c.moveTo(...at(from));
+      c.lineTo(...at(to));
+      c.stroke();
+    }
+    glow("white", x, y, 0.9, 0.8 * left ** 2);
   }
 
   /** Fire leaps from one that died to the next. */
@@ -564,6 +578,10 @@ export function armory(view, { halo, jag }, { play, from }) {
         halo(barrel + 0.6, aside, 1.6, "#fff0d8", 1 - since / 150);
       }
     }
+    c.rotate(-shown.aim);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = alpha;
+    drawSuit(c, CANNON_SUIT, 0, 0, 2.6);
     c.restore();
     for (const { way, far, at, speed } of shown.smoke) {
       const age = (now - at) / 1400, long = far + speed * age;
@@ -576,6 +594,8 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.globalAlpha = 1;
   }
 
+  /** When one last heard a round bounce off, for they come many times a second. */
+  let pingAt = 0;
   /** What has just been shot, once for each: the guns jump back, and one hears them. */
   function notice(sparks, now) {
     for (const kind of [BOLT, BEAM]) {
@@ -584,6 +604,11 @@ export function armory(view, { halo, jag }, { play, from }) {
       const far = (gun) => Math.hypot(gun.x - spark.x, gun.y - spark.y), gun = far(GUNS[0]) < far(GUNS[1]) ? GUNS[0] : GUNS[1];
       if (kind === BEAM) barrels[GUNS.indexOf(gun)].shotAt = now;
       play(kind === BEAM ? rail : bolt, ...from(gun, HEARS.gun * (kind === BEAM ? 2 : 1)));
+    }
+    const off = sparks.find(({ kind }) => kind === GLANCE);
+    if (off && now - pingAt > PINGS) {
+      pingAt = now;
+      play(ping, ...from(off, HEARS.gun));
     }
   }
 

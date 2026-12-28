@@ -3,6 +3,7 @@
 import { gunCard, gunTitle } from "./gun-cards.js";
 import { el } from "./kit.js";
 import { COLORS } from "./lobby.js";
+import { FRAMES, suit as symbol } from "./suits.js";
 import { FULL_AFTER, fitCard } from "./upgrades.js";
 
 /** As in live/vote.blood: seconds to vote and to see what won, what a vote for the first card is after, and the station of the guns. */
@@ -30,17 +31,16 @@ export function cards(main, room, { onopen, onchoose }) {
   function open({ vote, ...space }) {
     [mine, wasChosen, at] = [0, vote.chosen, performance.now()];
     all = vote.cards.map((card, i) => {
-      const { name, line, changes, rank, art, number, place, sign, note = "", steps, more, most = FULL_AFTER, times } = (vote.station === GUNS ? gunCard : fitCard)(card, space), votes = el("span", { class: "votes" });
+      const { name, line, changes, rank, art, number, place, suit, note = "", steps, more, most = FULL_AFTER, times } = (vote.station === GUNS ? gunCard : fitCard)(card, space), votes = el("span", { class: "votes" });
       // How far this path is, and how far it would be then. When all of them are lit, what is at its end can turn up.
       const path = steps === undefined ? "" : el("span", { class: "path", ariaHidden: "true" }, ...Array.from({ length: most }, (_, k) => el("i", { class: k < steps ? "on" : k < steps + more ? "new" : "" })));
       const picture = el("img", { src: `card-${art}.webp`, alt: "", width: 480, height: 640, draggable: false });
-      const button = el("button", { class: "card", onclick: () => pick(i + 1) }, el("kbd", { ariaHidden: "true" }, String(i + 1)), el("i", { class: "number", ariaHidden: "true" }, roman(number)), el("span", { class: "tier" }, RANKS[rank]), picture, el("b", {}, name, times > 1 ? el("em", {}, ` ×${times}`) : ""), el("span", { class: "says" }, line, note && el("small", { class: "note" }, note), ...changes.map(({ of = "", from, to }) => el("span", { class: of ? "change along" : "change" }, of && el("small", {}, `${of} `), el("i", {}, from), " → ", el("strong", {}, to)))), path, votes);
+      const button = el("button", { class: "card", onclick: () => pick(i + 1) }, el("kbd", { ariaHidden: "true" }, String(i + 1)), el("i", { class: "number", ariaHidden: "true" }, roman(number)), el("span", { class: "tier" }, RANKS[rank]), el("span", { class: "frame" }, picture), el("b", {}, name, times > 1 ? el("em", {}, ` ×${times}`) : ""), el("span", { class: "says" }, line, note && el("small", { class: "note" }, note), ...changes.map(({ of = "", from, to }) => el("span", { class: of ? "change along" : "change" }, of && el("small", {}, `${of} `), el("i", {}, from), " → ", el("strong", {}, to)))), path, votes);
       button.style.setProperty("--after", `${i * 90}ms`);
       Promise.race([picture.decode().catch(() => {}), new Promise((done) => setTimeout(done, WAITS))]).then(() => button.classList.add("up"));
-      // What it is for stands over the card, before that turns over: for a gun, with its picture.
-      const over = el("h3", {}, sign ? el("i", { class: "sign", ariaHidden: "true" }) : "", place);
-      if (sign) over.firstChild.style.background = sign;
-      over.classList.toggle("wide", place === "Main cannon");
+      // What it is for stands over the card, before that turns over: for a weapon, with the symbol of its suit, and its pictures have a shape of their own.
+      const over = el("h3", {}, suit === undefined ? "" : symbol(suit), place);
+      if (suit !== undefined) button.style.setProperty("--frame", FRAMES[suit]);
       return { slot: el("div", { class: `slot ${RANKS[rank]}`, "data-tier": RANKS[rank] }, over, button), button, votes };
     });
     const title = vote.station === GUNS ? gunTitle(vote.cards) : TITLES[vote.station];

@@ -10,7 +10,7 @@ import { REACH, crew as mechs } from "./crew.js";
 import { damage } from "./damage.js";
 import { ending, prepare, verdict } from "./ending.js";
 import { fires, isBlaze, isBurning } from "./fire.js";
-import { BLAST, COLLAPSE, BEAM, FLAMES, HEARS as LOUD, RAIL, RELOAD, armory, canReload, isRight, landingOf } from "./guns.js";
+import { BLAST, COLLAPSE, BEAM, FLAMES, GLANCE, HEARS as LOUD, RAIL, RELOAD, armory, canReload, isRight, landingOf } from "./guns.js";
 import { calmAt, canJump, hasJump, helm, pickOfBrake, pickOfStep, pushOfJump } from "./helm.js";
 import { holes } from "./hole.js";
 import { el } from "./kit.js";
@@ -487,7 +487,9 @@ export function hold(main, room, { leave }) {
       }
     }
     // Our rounds that are gone before their time have hit.
-    for (const one of gone) if (one.ours && !one.isBig && one.left > 0.12) harm.blast({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: 1.6, way: Math.atan2(-one.vy, -one.vx) });
+    // What bounced off leaves no fire.
+    const off = space.sparks.filter(({ kind }) => kind === GLANCE);
+    for (const one of gone) if (one.ours && !one.isBig && one.left > 0.12 && !off.some(({ x, y }) => Math.hypot(x - one.x, y - one.y) < 12)) harm.blast({ x: one.x + one.vx * 0.03, y: one.y + one.vy * 0.03, at: now, size: 1.6, way: Math.atan2(-one.vy, -one.vx) });
     const sparks = space.sparks.filter(({ time }) => time > sparkAt);
     for (const { time } of sparks) sparkAt = Math.max(sparkAt, time);
     arms.notice(sparks, now);

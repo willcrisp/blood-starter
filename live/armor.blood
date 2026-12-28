@@ -56,7 +56,7 @@ pub fn Space.gets_at(s: Space, k: u64, by: By, at: Option<Spot>) -> u64 {
 }
 
 /// How far a round that bounces off flies on, for the eye.
-const GLANCES: f64 = 9.0
+const GLANCES: f64 = 14.0
 /// Something bounced off at a place in space. `v` is how it came, and `out` which way is out there, 1 long.
 pub fn Space.glance(mut s: Space, x: f64, y: f64, v: Spot, out: Spot) {
     let ship = s.find(SHIP)

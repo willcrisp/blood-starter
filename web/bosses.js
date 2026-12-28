@@ -1,11 +1,13 @@
 // The large ones: how they look, their names and what is left of them at the top of the screen, and where they are when one can't see them. What they do is in `live/bosses.blood`.
 
 import { cracks, dice, soot } from "./fire.js";
+import { MAKES } from "./guns.js";
 import { el } from "./kit.js";
 import { isStill, load } from "./paint.js";
 import { stakeOf } from "./score.js";
 import { DEEP, WIDE } from "./ship.js";
 import { boom, hit, play, wave } from "./sound.js";
+import { GOOD, suit } from "./suits.js";
 import { readWoe, woes } from "./woe.js";
 
 /** The kinds, in the order of `Kind` in live/bosses.blood, and how they are called, as in docs/world.md. */
@@ -406,19 +408,26 @@ export function bosses(main, view, { halo, jag }) {
 
   // Nobody real is in them, and it says so.
   const bars = [0, 1].map(() => {
-    const name = el("span", {}), left = el("i", {}), stake = el("strong", {}), shout = el("em", { role: "status" }), box = el("section", { class: "threat gone" }, el("p", { role: "status" }, el("b", {}, name), stake, el("small", {}, "NPC")), el("div", { ariaHidden: "true" }, left), shout);
+    const name = el("span", {}), left = el("i", {}), stake = el("strong", {}), guns = el("span", { class: "good", role: "img" }), shout = el("em", { role: "status" }), box = el("section", { class: "threat gone" }, el("p", { role: "status" }, el("b", {}, name), guns, stake, el("small", {}, "NPC")), el("div", { ariaHidden: "true" }, left), shout);
     main.querySelector(".top").append(box);
-    return { name, left, box, shout, stake };
+    return { name, left, box, shout, stake, guns };
   });
   /** Those that are after us. When there are more than two, the ones that came at their time go first. */
   function update({ bosses, over }) {
     for (const id of shown.keys()) if (!bosses.some((one) => one.id === id)) shown.delete(id);
     const here = over ? [] : bosses.filter(({ isAwake, hull }) => isAwake && hull > 0).sort((a, b) => b.isTimed - a.isTimed);
-    bars.forEach(({ name, left, box, shout, stake }, i) => {
+    bars.forEach(({ name, left, box, shout, stake, guns }, i) => {
       const one = here[i];
       box.classList.toggle("gone", !one);
       if (!one) return;
       if (name.textContent !== nameOf(one)) name.textContent = nameOf(one);
+      // Which of our guns get through its armor
+      const armor = one.isTimed ? "heavy" : "medium";
+      if (guns.dataset.armor !== armor) {
+        guns.dataset.armor = armor;
+        guns.ariaLabel = `Good against it: ${GOOD[armor].map((n) => MAKES[n]?.name ?? "Main cannon").join(", ")}`;
+        guns.replaceChildren(...GOOD[armor].map(suit));
+      }
       // What beating it adds to the multiplier
       if (stake.textContent !== stakeOf(one)) stake.textContent = stakeOf(one);
       const says = one.pulse ? (one.kind === "leviathan" ? PULSE.held : PULSE.shout) : one.isTimed && (one.act > 0 || (one.kind === "nest" && one.parts.some((left) => left > 0))) ? SHOUTS[one.kind] : "";
