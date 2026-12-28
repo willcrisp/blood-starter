@@ -1,49 +1,64 @@
 // How the cards for our guns and for the cannon read. Which of them come, and what a number stands for, is in `live/gun_cards.blood`, and what each step gives is in `live/guns.blood` and `live/cannon.blood`: change the numbers here with those.
 
-import { MAKES } from "./guns.js";
+import { MAKES, RAIL, looksOf } from "./guns.js";
+import { meters, percent, seconds } from "./upgrades.js";
 
 const WEAPONS = ["Upper", "Lower"], CANNON = 2, OWN = 10, FULL = 20, MOUNT = 30;
 /** After so many steps on a path, full power can turn up: `FULL_GUN_AFTER` in Blood. */
 export const FULL_AFTER = 8;
+/** After so many, it changes, and does more damage: `CHANGES`, `CHANGED_POWER` and `FULL_POWER`, by its grade. */
+export const CHANGES = 3;
+const POWERS = [0, 25, 75];
 const sum = (all) => all.reduce((a, b) => a + b, 0);
 
-/** What all of them can have, in the order of `Stats`: the name, the line, and the picture. The line is another one for the makes where the same step does something else. */
+/** How much damage it does, in percent of what it does when it is new. */
+const power = (steps, grade) => percent(100 + 25 * steps + POWERS[grade]);
+/** How far around it a hit of the Gatling goes off, with so many steps of the coals, which only count for crits, and of the bloom. */
+const around = (coals, bloom) => Math.max(coals && (4 + 2 * coals) * (1 + bloom / 4), bloom && 1.5 + 1.5 * bloom);
+/** Of a load of the cannon, in seconds. */
+const loading = (n) => seconds(Math.max(Math.floor(18000 / (100 + 15 * n)), 30) / 20);
+const count = (first, more = 1) => (n) => String(first + more * n);
+const rate = (n, { grade }) => percent(100 + 15 * n + (grade.make === RAIL && grade.now ? 25 : 0));
+
+/** What all of them can have, in the order of `Stats`: the name, the picture, what it is about, and how much of that there is after `n` steps. With several of the last two, it is something else for each make, and for the cannon after them. */
 const STATS = [
-  ["The Hammer", "+25% damage", "hammer"],
-  ["The Juggler", ["+15% fire rate", "+15% charging speed", "+15% fire rate", "+15% fire rate", "+15% loading speed"], "juggler"],
-  ["The Seer", "+20% crit chance", "seer"],
-  ["The Executioner", "+50% crit damage", "executioner"],
-  ["The Twins", ["Another round each time", "Another shot next to it", "Another bolt each time", "Another stream of fire", ""], "twins"],
-  ["The Needle", "Goes through one more enemy", "needle"],
-  ["The Bloom", ["Rounds hit all around them", "A 25% wider shot", "Bolts hit all around them", "25% wider flames", "A 25% larger blast"], "bloom"],
+  ["The Hammer", "hammer", "Damage", (n, { grade }) => power(n, grade.now)],
+  ["The Juggler", "juggler", ["Fire rate", "Charging speed", "Fire rate", "Fire rate", "Time to load"], [rate, rate, rate, rate, loading]],
+  ["The Seer", "seer", "Crit chance", (n) => percent(5 + 20 * n)],
+  ["The Executioner", "executioner", "Damage of a crit", (n) => percent(200 + 50 * n)],
+  ["The Twins", "twins", ["Rounds each time", "Shots next to each other", "Bolts each time", "Streams of fire", ""], count(1)],
+  ["The Needle", "needle", "Enemies that each shot goes through", count(0)],
+  ["The Bloom", "bloom", ["How far around them rounds hit", "Width of the shot", "How far around them bolts hit", "Size of the flames", "How far the blast reaches"], [(n) => meters(around(0, n)), (n) => percent(100 + 25 * n), (n) => meters(3 * n), (n) => percent(100 + 15 * n), (n, { grade }) => meters((grade.now ? 13 : 10) * (1 + n / 4))]],
 ];
-/** What only one make has, in the order of its `Path`: the name, the line for the first step, that for all others, and the picture. */
+/** What only one make has, in the order of its `Path`: the name, the picture, what it is about, and how much of that there is after `n` steps. */
 const PATHS = [
-  [["The Hunter", "+3% crit chance for each hit in a row", null, "hunter"], ["The Coals", "Crits explode", "Crits explode wider", "coals"], ["The Fool", "Rounds bounce off what they hit", null, "fool"]],
-  [["The Skewer", "+25% damage for each enemy it went through", null, "skewer"], ["The Heart", "Double damage to weak spots", "Even more damage to weak spots", "heart"], ["The Echo", "One more shot for each charge", null, "echo"]],
-  [["The Tree", "Jumps to two more enemies", null, "tree"], ["The Crown", "Whoever is shocked takes 20% more from every gun", null, "crown"], ["The Hanged Man", "Whoever is shocked can't move for half a second", "Stuns for longer", "hanged"]],
-  [["The Candles", "Three more flames burn on each enemy", null, "candles"], ["The Devil", "Whoever dies burning sets others alight", "Fire leaps further", "devil"], ["The Mire", "Whoever burns is slower", "Even slower", "mire"]],
+  [["The Hunter", "hunter", "Crit chance for each hit in a row", (n) => percent(3 * n)], ["The Coals", "coals", "Crits explode, this far around", (n, { stats }) => meters(around(n, stats.area))], ["The Fool", "fool", "Bounces of each round", count(0)]],
+  [["The Skewer", "skewer", "Extra damage for each enemy it went through", (n) => percent(25 * n)], ["The Heart", "heart", "Damage to weak spots", (n) => percent(100 + 100 * n)], ["The Echo", "echo", "Shots for each charge", count(1)]],
+  [["The Tree", "tree", "Enemies that each bolt hits", count(3, 2)], ["The Crown", "crown", "Extra damage from every gun to who is shocked", (n) => percent(20 * n)], ["The Hanged Man", "hanged", "Whoever is shocked can't move for", (n) => seconds(n && Math.min(4 + 6 * n, 40) / 20)]],
+  [["The Candles", "candles", "Flames that burn on each enemy", count(1, 3)], ["The Devil", "devil", "Whoever dies burning sets others alight, this far around", (n) => meters(n && 9 + 4 * n)], ["The Mire", "mire", "Speed of whoever burns", (n) => percent(100 / (1 + n))]],
 ];
-const CANNONS = [["The Carousel", null, null, "carousel"], ["The Whirlpool", "Blasts pull enemies together", "Pulls from further away", "whirlpool"], ["The Breaker", "Bosses that are hit take 25% more from every gun", null, "breaker"], ["The Seeds", "Bursts into three small blasts", "Three more small blasts", "seeds"], ["The Well", "One more shot in each load", null, "well"]];
-/** Seconds for a full turn of the cannon. */
-const TURNS = [12, 8, 6, 4];
+const CANNONS = [["The Carousel", "carousel", "Time for a full turn", (n) => seconds([12, 8, 6, 4][Math.min(n, 3)])], ["The Whirlpool", "whirlpool", "Blasts pull enemies together, from this far", (n) => meters(n && 22 + 7 * n)], ["The Breaker", "breaker", "Extra damage from every gun to bosses it hit", (n) => percent(25 * n)], ["The Seeds", "seeds", "Small blasts out of each large one", (n) => String(Math.min(3 * n, 24))], ["The Well", "well", "Shots in each load", count(3)]];
 const FULLS = [["Death", "Never gets hot. Each crit makes it faster", "reaper"], ["Judgement", "Crosses the whole screen and comes back", "judgement"], ["The Tempest", "Every shocked kill sets off another chain", "tempest"], ["The Sun", "Fire all around the ship", "sun"], ["The World", "The last shot of each load opens a black hole", "world"]];
 const MOUNTS = [["The Choir", "choir"], ["The Emperor", "emperor"], ["The Magician", "magician"], ["The Dragon", "dragon"]];
 /** The place of each picture in the deck, after those of the ship and the crew. */
-const DECK = [...MOUNTS, ...STATS, ...PATHS.flat(), ...CANNONS, ...FULLS].map((card) => card.at(-1)), BEFORE = 17;
+const DECK = [...MOUNTS.map((card) => card[1]), ...[...STATS, ...PATHS.flat(), ...CANNONS].map((card) => card[1]), ...FULLS.map((card) => card[2])], BEFORE = 17;
 const picture = (art) => ({ art, number: BEFORE + DECK.indexOf(art) + 1 });
 
-/** `rank` is 0 for a common one, 1 for a rare one and 2 for full power. `steps` is how far this path is, and `more` how far the card takes it. Those that aren't on a path have neither. */
+/** `rank` is 0 for a common one, 1 for a rare one and 2 for full power. `place` is which gun it is for, and `sign` the picture of that. `changes` is what it makes of what: `{ from, to }`, and `of` if that isn't what the line says. `steps` is how far this path is, and `more` how far the card takes it. Those that aren't on a path have neither.
+ * All of it is what the gun can do itself, without what whoever is at it has learned. */
 export function gunCard(card, { guns, cannon }) {
   const weapon = Math.floor(card / 1000), isCannon = weapon === CANNON, make = isCannon ? MAKES.length : Math.floor(card / 100) % 10, what = card % 100;
-  const all = isCannon ? cannon.steps : (guns[weapon]?.paths[make].steps ?? [0, 0, 0]), steps = sum(all), called = MAKES[make]?.name ?? "";
-  const place = isCannon ? "Main cannon" : `${WEAPONS[weapon]} gun`, of = isCannon ? place : `${WEAPONS[weapon]} ${called.toLowerCase()}`;
-  if (what === MOUNT) return { name: MOUNTS[make][0], line: MAKES[make].line, rank: 1, ...picture(MOUNTS[make][1]), place: `${place}: ${called}`, steps, more: 1, most: FULL_AFTER };
-  if (what === FULL) return { name: FULLS[make][0], line: FULLS[make][1], rank: 2, ...picture(FULLS[make][2]), place: of, steps, more: 0, most: FULL_AFTER };
+  const gun = isCannon ? cannon : guns[weapon], { steps: all, grade } = isCannon ? cannon : gun.paths[make], steps = sum(all), of = { stats: gun.stats, grade: { make, now: grade } };
+  const at = { place: isCannon ? "Main cannon" : `${WEAPONS[weapon]} ${MAKES[make].name.toLowerCase()}`, sign: looksOf(make, grade) }, damage = (next) => ({ of: "Damage", from: power(gun.stats.damage, grade), to: power(gun.stats.damage, next) });
+  const change = (is, n) => ({ from: is(n, of), to: is(n + 1, of) });
+  if (what === FULL) return { ...at, name: FULLS[make][0], line: FULLS[make][1], changes: [damage(2)], rank: 2, ...picture(FULLS[make][2]), steps, more: 0, most: FULL_AFTER };
   if (what < OWN) {
-    const [name, line, art] = STATS[what];
-    return { name, line: Array.isArray(line) ? line[make] : line, rank: 0, ...picture(art), place: of };
+    const [name, art, line, is] = STATS[what], one = (each) => (Array.isArray(each) ? each[make] : each);
+    return { ...at, name, line: one(line), changes: [change(one(is), Object.values(gun.stats)[what])], rank: 0, ...picture(art) };
   }
-  const k = what - OWN, [name, first, later, art] = (isCannon ? CANNONS : PATHS[make])[k], line = isCannon && !k ? `A full turn in ${TURNS[Math.min(all[0] + 1, 3)]} seconds, not ${TURNS[all[0]]}` : all[k] ? (later ?? first) : first;
-  return { name, line, rank: 1, ...picture(art), place: of, steps, more: 1, most: FULL_AFTER };
+  // A gun that becomes something else gets the first step of that path with it.
+  const isMount = what === MOUNT, k = isMount ? 0 : what - OWN, [name, art, line, is] = (isCannon ? CANNONS : PATHS[make])[k], own = change(is, all[k]);
+  const changes = [isMount ? { of: line, ...own } : own, ...(steps + 1 === CHANGES && !grade ? [damage(1)] : [])];
+  const says = isMount ? { name: MOUNTS[make][0], line: MAKES[make].line, ...picture(MOUNTS[make][1]) } : { name, line, ...picture(art) };
+  return { ...at, ...says, changes, rank: 1, steps, more: 1, most: FULL_AFTER };
 }

@@ -2,19 +2,10 @@
 //
 // W and S choose the gun, and A and D what it is. With a mouse or a finger, one touches it.
 
-import { FULL_AFTER } from "./gun-cards.js";
-import { MAKES } from "./guns.js";
+import { CHANGES, FULL_AFTER } from "./gun-cards.js";
+import { MAKES, looksOf } from "./guns.js";
 import { el } from "./kit.js";
 
-const PICTURES = ["base", "rail", "lightning", "flame"];
-/** How a gun looks after so many upgrades, as layers of `background`: the same pictures as on the hull, and for the Gatling its barrels over them, as in `web/guns.js`. The first ones are three quarters as large as those after them. */
-function looksOf(make, grade) {
-  const body = `url(gun-${PICTURES[make]}${grade ? `-${grade}` : ""}.webp) 50% 50% / ${grade ? "100% 100%" : "75% 79%"} no-repeat`;
-  const barrels = (y, high) => `url(gun-barrels.webp) -2.5% ${y}% / 600% ${high}% no-repeat`;
-  return make ? body : [...(grade === 2 ? [barrels(23, 59), barrels(77, 59)] : [barrels(50, 79)]), body].join();
-}
-/** After so many steps on its path, a gun changes: `CHANGES` in Blood. */
-const CHANGES = 3;
 /** So long, in milliseconds, a choice is said, so that it can't get lost. */
 const SAYS = 300;
 
