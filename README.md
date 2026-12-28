@@ -15,11 +15,11 @@ This is being built: [docs/survival.md](docs/survival.md) says what is there and
 
 ## Run it
 
-You need Blood 0.0.19, Clang 19 or newer, and `wasm-ld` (the `lld` package). Clang 18 builds the server but not the page.
+You need Blood 0.0.25, Clang 19 or newer, and `wasm-ld` (the `lld` package). Clang 18 builds the server but not the page.
 
 ```sh
-curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.19/tools/install/install.sh
-sh install.sh --version 0.0.19
+curl -fsSLO https://github.com/anomalyco/blood/raw/v0.0.25/tools/install/install.sh
+sh install.sh --version 0.0.25
 
 scripts/dev.sh     # http://127.0.0.1:7777
 scripts/test.sh    # every test, also with real browsers ("quick" leaves those out)
