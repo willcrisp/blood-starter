@@ -7,8 +7,9 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 - **A stoker** is what one player keeps: a level and talents in each role, and the highest map they have opened. There is no logon and no password. The browser holds a secret key, and people only see the name.
 - **Three roles**: pilot, gunner, engineer. One is picked in the lobby and stays for the run. Two people can have the same one. A role never locks a console: anyone can work anywhere, but talents only help who has the role.
 - **Talents**: each role has branches, to specialize. A branch has 8, each takes one point, and there are no ranks. One starts at the top and works down: the branch forks, comes together at its small capstone, and forks again to two capstones. So a capstone takes 5 points, both of a branch 7, and a role has 8 at the most. Between two branches is a **mixed talent**, for whoever has the small capstones on both sides. In the lobby, all points can be taken back at any time, for free.
-- **Points**: every kill gives some, for the whole crew. Each boss and mini boss that is beaten raises a multiplier, which everyone sees at the top. It only counts when the run is won: with the ship, it is lost. What is left at the end is the score for the leaderboard and also the experience (XP) that everyone gets, in the role that they played.
-- **The first good win is about 3 levels, also alone**, and an early loss is part of one. The first level takes 1,000 points, and each after it 1,000 more than the one before: 3,000 in all for the second, 6,000 for the third, 36,000 for all eight. So a lot can be tried soon, and it gets slower.
+- **Points**: every kill gives some, for the whole crew. Each boss and mini boss that is beaten raises a multiplier, which everyone sees at the top. It only counts when the run is won: with the ship, it is lost. What is left at the end is the score for the leaderboard and also the experience (XP) that everyone gets, in the role that they played. A win gives at least 42,000 XP (`WIN_XP`).
+- **About three wins reach the first capstone**, as Will asked on 2026-12-28, also for who plays alone. The first win is 3 levels, the second brings the fourth and the third the fifth. A level takes 1,000 XP times its cube, all in all: 1,000, 8,000, 27,000, 64,000, 125,000, and 512,000 for all eight. A lost run gives its points: nothing much early on, and two levels to a new crew of two that got to minute 24.
+- **Levels that people had before that stay.** `Stoker.rule` says by which rule a file was saved, and `read_stoker` gives older ones the XP that their level takes now.
 - **Maps**: who wins one opens the next, harder one, for everyone on board. A crew can play each map that *any one* of them has opened. Each has a leaderboard of its own.
 - **Before a run**, everyone meets in the lobby: who is here, with which role, whether they are ready, and which map it is. It starts when all are ready. Whoever changes something isn't ready any more, and after a new map or when someone leaves, nobody is. Alone, the button says Start.
 
@@ -17,7 +18,7 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 | Part | Files | What is in there |
 |---|---|---|
 | The stoker | `live/stoker.blood`, `server/stokers.blood`, `web/stoker.js` | `Role`, `Talents`, `Career`, `Stoker`: XP, levels, what may be picked, saving, the key, and the link to another device. All shared fields in `Space`, `Person` and the messages. |
-| Points and multiplier | `live/score.blood`, `web/score.js` | `Score.points`, the multiplier, `LEVEL_POINTS` and `xp_for` (how much XP a level takes, in `live/stoker.blood`) |
+| Points and multiplier | `live/score.blood`, `web/score.js` | `Score.points`, the multiplier, `LEVEL_POINTS`, `xp_for` and `xp_of` (how much XP a level takes and a run gives, in `live/stoker.blood`) |
 | Lobby, maps | `web/lobby.js`, `live/maps.blood`, `live/board.blood` | Role, map and ready, how a map is harder, a leaderboard for each |
 | Talent trees | `web/talents.js`, `live/talents.blood` | The screen, the words, and what the gunner's and the engineer's do |
 | Pilot | `live/helm.blood`, `web/helm.js` | Sidestep, wormhole, engines |
@@ -57,7 +58,7 @@ On the page:
 - `room.people[…]`: also `role`, `level`, `talents`, `isReady`, `maps`. `room.map` is the chosen one, and `room.mostMaps` the highest that this crew may play.
 - `room.pickRole(role)`, `room.pickTalents(role, talents)`, with all five numbers at once, `room.pickMap(map)`, `room.ready(true)`. They only do something in the lobby. The server checks each, and what it says comes back in `onchange`.
 
-After a run, `tally.points` is what everyone got as XP. Who came late gets the part for which they were there.
+After a run, everyone got `xp_of(tally.points, is_won)` as XP. Who came late gets the part for which they were there.
 
 ## How it is kept
 
