@@ -648,19 +648,24 @@ priv fn is_ahead_of(v: Spot, x: f64, y: f64, wide: f64) -> bool { x * v.x + y * 
 /// Takes damage from one, in hundredths of a hit, and wakes it up. What has sacs or pieces that can break is hit at the one that is nearest to our ship.
 pub fn Space.wound(mut s: Space, k: u64, damage: u64) {
     let ship = s.find(SHIP)
-    let part = s.bosses[k].near_part(ship.x, ship.y, 1.0e6)
-    s.wound_part(k, part, damage)
+    let b = s.bosses[k]
+    let part = b.near_part(ship.x, ship.y, 1.0e6)
+    let mid = turned(b.build().mid, 0.0, b.angle)
+    let at = Spot { x: b.x + mid.x, y: b.y + mid.y }
+    if part is .Some(i) { at = b.part_at(i) }
+    s.wound_part(k, part, at, damage)
 }
 
 /// The same for a hit of which one knows where in space it was.
 pub fn Space.wound_at(mut s: Space, k: u64, x: f64, y: f64, damage: u64) {
     let part = s.bosses[k].near_part(x, y, 2.0)
-    s.wound_part(k, part, damage)
+    s.wound_part(k, part, Spot { x, y }, damage)
 }
 
 /// All damage to them ends here, and what our guns did to one before counts.
-priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, hits: u64) {
+priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, at: Spot, hits: u64) {
     let b = s.bosses[k]
+    let before = b.hull
     let damage = hits * b.woe.weakness() / 100
     let less = std.num.min(b.hull, damage)
     b.hull -= less
@@ -678,6 +683,8 @@ priv fn Space.wound_part(mut s: Space, k: u64, part: Option<u64>, hits: u64) {
             }
         }
     }
+    let dealt = before - b.hull
+    if dealt > 0 { s.note_hit(true, b.id, at.x, at.y, dealt) }
     s.bosses[k] = b
 }
 

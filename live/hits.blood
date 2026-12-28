@@ -1,0 +1,82 @@
+/// What our attacks have just done to enemies, for the page to float as numbers near where they hit.
+///
+/// All damage to the small ones and the large ones still goes through `Space.hurt` and `Space.wound`, and those
+/// leave a short `Hit` here. Hits do nothing, are not part of the rules, and are forgotten after `HIT_LASTS` moments.
+/// Their places are in space, as the enemies are, and the page turns them to the deck as it draws them.
+namespace live
+
+/// One hit that is still worth showing: who it was on, where, how much it took, when, and a number of its own.
+@derive(Copy, std.Json)
+pub struct Hit {
+    pub id: u64 = 0
+    pub target: u64 = 0
+    pub is_boss: bool = false
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub amount: u64 = 0
+    pub time: u64 = 0
+}
+
+/// How long one is kept, in moments (0.8 seconds, the same as `LASTS` in `web/damage-numbers.js`), and how many there can be at once.
+pub const HIT_LASTS: u64 = 16
+pub const HITS_MAX: u64 = 48
+
+/// Records what one hit did, after the rules have taken it. More hits on the same one in the same moment add up to one number.
+pub fn Space.note_hit(mut s: Space, is_boss: bool, target: u64, x: f64, y: f64, amount: u64) {
+    if amount == 0 { return }
+    for i in 0..s.hits.len() {
+        let one = s.hits[i]
+        if one.time == s.time && one.is_boss == is_boss && one.target == target {
+            one.amount = std.num.min(one.amount + amount, MOST_LOTS)
+            one.x = x
+            one.y = y
+            s.hits[i] = one
+            return
+        }
+    }
+    s.hits_made += 1
+    s.hits.push(Hit { id: s.hits_made % 4_000_000_000, target, is_boss, x, y, amount: std.num.min(amount, MOST_LOTS), time: s.time })
+    if s.hits.len() > HITS_MAX { let _ = s.hits.remove(0) ?? return }
+}
+
+/// `what is sent comes out as it was` in `survival_tests.blood` checks that this and `read_hits` agree.
+priv fn push_hits(mut out: std.bytes.Bytes, s: Space) {
+    push_lots(mut out, s.hits_made)
+    push_n(mut out, s.hits.len())
+    for one in s.hits {
+        push_lots(mut out, one.id)
+        push_nn(mut out, one.target)
+        push_flag(mut out, one.is_boss)
+        push_exact(mut out, one.x)
+        push_exact(mut out, one.y)
+        push_lots(mut out, one.amount)
+        push_n(mut out, s.time - one.time)
+    }
+}
+
+priv fn read_hits(bytes: [u8], mut at: u64, mut s: Space) {
+    s.hits_made = read_lots(bytes, mut at)
+    for _i in 0..read_n(bytes, mut at) {
+        let id = read_lots(bytes, mut at)
+        let target = read_nn(bytes, mut at)
+        let is_boss = read_flag(bytes, mut at)
+        let x = read_exact(bytes, mut at)
+        let y = read_exact(bytes, mut at)
+        let amount = read_lots(bytes, mut at)
+        let age = read_n(bytes, mut at)
+        s.hits.push(Hit { id, target, is_boss, x, y, amount, time: s.time - std.num.min(s.time, age) })
+    }
+}
+
+/// For the page, as `readHits` in `web/damage-numbers.js` reads it. Its place is where it is on the deck as it is drawn now.
+priv fn put_hits(mut out: std.bytes.Bytes, s: Space, f: Frame, passed: f64) {
+    put_n(mut out, s.hits.len())
+    for one in s.hits {
+        put_n(mut out, one.id)
+        put_n(mut out, one.target)
+        put_flag(mut out, one.is_boss)
+        put_flying(mut out, f, one.x, one.y, 0.0, 0.0)
+        put_n(mut out, one.amount)
+        put(mut out, (s.time - one.time).to_f64() * MOMENT + passed * MOMENT)
+    }
+}

@@ -27,6 +27,9 @@ pub struct Space {
     pub shells: Vec<Shell>
     pub shots: u64
     pub sparks: Vec<Spark>
+    /// What our attacks did to enemies just now, for the page to float as numbers (`hits.blood`).
+    pub hits: Vec<Hit> = []
+    pub hits_made: u64 = 0
     /// What the cannon opens at full power.
     pub holes: Vec<Hole> = []
     /// The small ones, and how many there ever were, and the same for the large ones.
@@ -70,7 +73,7 @@ pub fn resting(id: u64, x: f64, y: f64) -> Body { Body { id, x, y, vx: 0.0, vy: 
 
 pub fn Space.new(seed: u64) -> Space {
     let s = Space {
-        seed, time: 0, over: 0, still: 0, bodies: [resting(SHIP, 0.0, 0.0)], hull: HULL, fit: Fit.new(), score: Score.new(), guns: [], cannon: Cannon.new(), shells: [], shots: 0, sparks: []
+        seed, time: 0, over: 0, still: 0, bodies: [resting(SHIP, 0.0, 0.0)], hull: HULL, fit: Fit.new(), score: Score.new(), guns: [], cannon: Cannon.new(), shells: [], shots: 0, sparks: [], hits: [], hits_made: 0
         swarm: [], bred: 0, scraps: [], scrapped: 0, boosts: [], bosses: [], brought: 0, fires: [], made: 0, opened: 0, vote: Vote.new(), waves: 0, trail: [], known: 0, relic: 0, relics: [], trails: [], flak: 0, map: 1, mates: [], weld: 0, power: Power.new()
     }
     for i in 0..CANS { s.bodies.push(resting(CAN + i, RACK[i].x, RACK[i].y)) }
@@ -99,6 +102,7 @@ pub fn step(mut s: Space) {
     }
     s.time += 1
     s.sparks.retain { one => one.time + SPARKLE > s.time }
+    s.hits.retain { one => one.time + HIT_LASTS > s.time }
     s.route_power()
     s.man_helm()
     let ship = s.find(SHIP)

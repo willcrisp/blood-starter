@@ -9,6 +9,7 @@ import { clock } from "./clock.js";
 import { cargo, landing } from "./crates.js";
 import { REACH, crew as mechs } from "./crew.js";
 import { damage } from "./damage.js";
+import { damageNumbers } from "./damage-numbers.js";
 import { ending, prepare, verdict } from "./ending.js";
 import { fires, isBlaze, isBurning } from "./fire.js";
 import { BLAST, COLLAPSE, BEAM, HEARS as LOUD, RAIL, RELOAD, armory, canReload, isRight, landingOf } from "./guns.js";
@@ -85,7 +86,7 @@ export function hold(main, room, { leave }) {
   /** The nearest of them, as loud as it is for us. */
   const nearestOf = (all, far) => all.map((one) => from(one, far)).reduce((a, b) => (b[0] > a[0] ? b : a), [0, 0]);
   let me = null, mates = [];
-  const paint = brush(c), sounds = { play, from }, top = clock(main), tally = score(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), drums = boosts(view, main, { ontake: (one) => play(lift, 0.9, from(one, 60)[1]) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), skills = helm(view, { drawSign }), treasure = relics(view, main, { drawRing, onfound: () => play(built, 1) }), chartRoom = chart(view, paint), workbench = bench(main), switches = power(main, room, c);
+  const paint = brush(c), sounds = { play, from }, top = clock(main), tally = score(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), drums = boosts(view, main, { ontake: (one) => play(lift, 0.9, from(one, 60)[1]) }), blaze = fires(c), harm = damage(c), floats = damageNumbers(view), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), skills = helm(view, { drawSign }), treasure = relics(view, main, { drawRing, onfound: () => play(built, 1) }), chartRoom = chart(view, paint), workbench = bench(main), switches = power(main, room, c);
 
   /** The cards from a crate. */
   const deal = cards(main, room, { onopen: () => play(cardsOut, 0.9), onchoose: () => play(built, 1) });
@@ -645,6 +646,7 @@ export function hold(main, room, { leave }) {
     for (const spark of space.sparks) arms.drawSpark(spark, now);
     foes.drawAttacks(space, now);
     harm.drawBlasts(now, 1.2 / view.scale);
+    floats.draw(space, now);
     for (const one of here) crew.drawName(one, known.get(one.id), one.isUp === Boolean(me?.isUp) ? 1 : 0.45);
     if (offer && !thumb.isTouch && !me?.work) drawKey(offer);
     if (myGun === CANNON && !thumb.isTouch && canReload(space.cannon)) drawKey({ kind: "reload", at: { x: CANNON.x, y: CANNON.y - 14 }, isNow: isRight(space.cannon) });
