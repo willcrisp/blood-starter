@@ -5,6 +5,7 @@ import { bestRuns } from "./best.js";
 import { count, el } from "./kit.js";
 import { mapPicker } from "./maps.js";
 import { ROLES, deviceLink } from "./stoker.js";
+import { branchesOf, smallTree } from "./talents.js";
 import { SIGNS } from "./use.js";
 
 /** One for each `color` that a person can have (`COLORS` in `live/room.blood`). */
@@ -22,6 +23,9 @@ function roleSign(role) {
   svg.append(path);
   return svg;
 }
+
+/** Where the browser remembers that somebody has picked a role. */
+const PICKED = "picked a role";
 
 /** Asks for a name, and goes away once there is one. */
 export function askName(main, old = "") {
@@ -59,8 +63,17 @@ export function lobby(main, room, { code, key, rename, last, rejoin, openBest, o
   } }, "Copy link");
   const me = () => room.people.find((one) => one.id === room.you);
   // Our role, with the level that we have in it. Two people can have the same one.
-  const roles = ROLES.map((name, role) => el("button", { type: "button", onclick: () => room.pickRole(role) }, roleSign(role), el("b", {}, name), el("span", {})));
-  const left = el("span"), tree = el("button", { class: "tree", onclick: openTalents }, "Talents", left);
+  const roles = ROLES.map((name, role) => el("button", { type: "button", onclick: () => pickRole(role) }, roleSign(role), el("b", {}, name), el("span", {})));
+  // Goes away for good once they have picked one: whoever is new doesn't know that there is a choice.
+  const hint = el("p", { class: "pick-one", hidden: Boolean(localStorage.getItem(PICKED)) }, "Pick your role");
+  function pickRole(role) {
+    localStorage.setItem(PICKED, "1");
+    hint.hidden = true;
+    room.pickRole(role);
+  }
+  // The talents of that role: a small picture of the tree as we have it, and what there is to spend, or what the branches are about
+  const small = el("i"), whose = el("b"), about = el("span"), tree = el("button", { type: "button", class: "tree", onclick: openTalents }, small, whose, about);
+  let drawn = "";
   const ready = el("button", { class: "ready", onclick: () => room.ready(!me()?.isReady) }), waits = el("p", { class: "waits", role: "status" });
   // For who got the code and not the link. A whole link works too. The page starts again when the address changes.
   const other = el("input", { "aria-label": "Code of another lobby", placeholder: "Have a code?", maxLength: 300, required: true, autocomplete: "off", autocapitalize: "none", spellcheck: false, enterKeyHint: "go" });
@@ -105,7 +118,7 @@ export function lobby(main, room, { code, key, rename, last, rejoin, openBest, o
   const ways = el("div", { class: "panel ways", popover: "auto" }, el("h2", { class: "shout" }, code), copy, move, deviceLink(key));
   invite.popoverTargetElement = ways;
   main.append(title(), board, el("section", { class: "lobby" }, maps.node, el("div", { class: "stand" }, people, invite),
-    el("div", { class: "deck" }, back, el("div", { class: "picks", role: "group", ariaLabel: "Your role" }, ...roles), tree, ready, waits)), ways);
+    el("div", { class: "deck" }, back, hint, el("div", { class: "picks", role: "group", ariaLabel: "Your role" }, ...roles), tree, ready, waits)), ways);
   const self = {
     stop: () => clearInterval(looking),
     update() {
@@ -115,11 +128,12 @@ export function lobby(main, room, { code, key, rename, last, rejoin, openBest, o
       toBeat.textContent = best ? count(best.points) : "";
       roles.forEach((button, role) => {
         button.ariaPressed = String(mine?.role === role);
-        button.querySelector("span").textContent = room.stoker?.careers[role].level ?? 0;
+        button.querySelector("span").textContent = `Level ${room.stoker?.careers[role].level ?? 0}`;
       });
-      const points = room.stoker?.careers[mine?.role ?? 0].left ?? 0;
-      left.textContent = points || "";
-      tree.ariaLabel = points ? `Talents, ${points} to spend` : "Talents";
+      const role = mine?.role ?? 0, career = room.stoker?.careers[role], points = career?.left ?? 0, picks = career?.talents ?? [0, 0, 0, 0, 0];
+      whose.textContent = `${ROLES[role]} talents`;
+      about.textContent = points ? `${points} point${points === 1 ? "" : "s"} to spend` : branchesOf(role);
+      if (drawn !== (drawn = `${role} ${picks}`)) small.replaceChildren(smallTree(role, picks));
       tree.classList.toggle("some", points > 0);
       ready.disabled = !room.online;
       ready.textContent = isAlone ? "Start" : mine?.isReady ? "Not ready" : "Ready";
