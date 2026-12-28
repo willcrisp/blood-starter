@@ -37,6 +37,8 @@ pub struct Gun {
     pub gatling: GunPath = NO_GUN_PATH, pub rail: GunPath = NO_GUN_PATH, pub lightning: GunPath = NO_GUN_PATH, pub flame: GunPath = NO_GUN_PATH
     /// Whether the crew has said what it should be. Until then, it is a Gatling.
     pub is_chosen: bool = false
+    /// Moments until it can shoot after someone made something else of it, from `SWAPS` down.
+    pub swap: u64 = 0
     /// The Gatling: whom it hit last (see `mark_of`), how often in a row, and how much faster crits have made it, in percent.
     pub mark: u64 = NOBODY, pub streak: u64 = 0, pub frenzy: u64 = 0
     /// The rail gun: how many shots of this charge are still to come, moments until the next of them, and moments until the last one comes back.
@@ -132,6 +134,8 @@ const RANGE: u64 = 12
 pub const HOT: u64 = 200
 const COOL: u64 = 3
 const COOL_JAMMED: u64 = 2
+/// For so long a gun can't shoot after whoever is at it made something else of it: 3 seconds.
+const SWAPS: u64 = 60
 /// How much slower the ship gets with each round.
 const KICK: f64 = 0.013
 
@@ -193,6 +197,7 @@ pub fn Gun.mount(mut g: Gun, make: Make) {
     g.is_chosen = true
     if g.make == make { return }
     g.make = make
+    g.swap = 0
     g.load = if make == .Rail { 0 } else if make == .Gatling { SPIN } else { LIGHTNING_LOAD }
     g.mark = NOBODY
     g.streak = 0
@@ -218,7 +223,7 @@ priv fn area_of(stats: Stats) -> f64 { (100 + PER_AREA * stats.area).to_f64() / 
 /// How fast it is, in percent.
 pub fn Gun.rate(g: Gun) -> u64 { 100 + PER_RATE * g.path().stats.rate + (if g.make == .Gatling { g.frenzy } else if g.make == .Rail && g.rail.grade() > 0 { 25 } else { 0 }) }
 
-/// Whoever works a gun turns it, and shoots while they also grab. Whenever nobody shoots, it cools down.
+/// Whoever works a gun turns it, and shoots while they also grab. Whenever nobody shoots, it cools down. `pick` is 1 to 4 to make another `Make` of it: that forgets nothing, and it stays as hot as it was, but it can't shoot for `SWAPS`.
 pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
     let gun = s.guns[k]
     let pulls = false
@@ -229,8 +234,16 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
         let most = if gun.make == .Flame { FLAME_ASIDE } else { ASIDE }
         gun.aim = std.num.clamp(gun.aim + (if k < UPPER_GUNS { turn } else { -turn }), outward(k) - most, outward(k) + most)
         is_manned = true
-        pulls = s.bodies[i].push.grab && !gun.is_jammed && s.power.is_on(AT_GUNS)
+        let pick = s.bodies[i].push.pick.to_u64()
+        if pick > 0 && pick <= 4 && make_of(pick - 1) != gun.make {
+            gun.mount(make_of(pick - 1))
+            gun.swap = SWAPS
+        }
+        pulls = s.bodies[i].push.grab && !gun.is_jammed && gun.swap == 0 && s.power.is_on(AT_GUNS)
     }
+    gun.swap -= std.num.min(gun.swap, 1)
+    // What they know, and how fast it is, go by what it is now.
+    s.guns[k] = gun
     let shoots: u64 = 0
     let has = s.gunner(k)
     let rate = s.tuned(k).rate()
@@ -321,14 +334,6 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
     }
     s.guns[k].heat = std.num.min(s.guns[k].heat, HOT)
     if s.guns[k].heat == HOT { s.guns[k].is_jammed = true }
-}
-
-/// Whoever works at the workstation, without a crate, makes something else of a gun: `pick` is 1 to 4 for the makes of the upper one, and 5 to 8 for the lower one. It costs nothing.
-pub fn Space.work_bench(mut s: Space) {
-    let .Some(i) = worker_at(s.bodies, DROPS[1]) else { return }
-    let pick = s.bodies[i].push.pick.to_u64()
-    if pick == 0 || pick > GUNNERS.len() * 4 { return }
-    s.guns[(pick - 1) / 4].mount(make_of((pick - 1) % 4))
 }
 
 /// How much all our guns do, in percent: more with each level of the ship, and twice as much with a power-up, or in the storm with the storm glass, and more with an engineer who looks after the reactors. What still does something while a pulse has turned the guns off, such as a flame that burns already, does as much as ever.
@@ -598,6 +603,8 @@ pub fn Space.chain(mut s: Space, ship: Body, bolt: Bolt, from: Spot, aim: Option
             s.swarm[i].woe.zap(bolt.soft, bolt.stun * (if armor_of(s.swarm[i].breed) == .Medium { KNOCKS } else { 1 }) + (if n == 0 { bolt.holds } else { 0 }))
             let burns = s.swarm[i].woe.burn > 0
             s.hurt_by(i, .Lightning, hurts, false)
+            // A missile is all wires inside.
+            if s.swarm[i].breed == .Missile { s.hurt(i, s.swarm[i].hull) }
             if bolt.is_plasma && burns {
                 s.swarm[i].woe.burn = 0
                 s.explode(s.swarm[i].x, s.swarm[i].y, hurts)
@@ -727,7 +734,7 @@ priv fn read_stats(bytes: [u8], mut at: u64) -> Stats {
 /// Whether nothing of it is out of hand, for a run that was saved.
 priv fn is_sane(x: Stats) -> bool { ![x.damage, x.rate, x.chance, x.crit, x.shots, x.pierce, x.area].any({ n => n > STEPS }) }
 pub fn Gun.fits(g: Gun) -> bool {
-    if !is_sound(g.aim) || !is_sane(g.stats) || g.heat > HOT || g.load > RAIL_CHARGE * OVERCHARGE / 100 || g.over > OVERCHARGE || g.strikes > RAIL_ROUND || g.far != 100 || g.broad != 100 || g.jet != 0 || g.streak > GROUND || g.frenzy > FRENZY_MOST || g.again > STEPS || g.gap > STEPS || g.back > 2000 || g.mark > NOBODY { return false }
+    if !is_sound(g.aim) || !is_sane(g.stats) || g.heat > HOT || g.load > RAIL_CHARGE * OVERCHARGE / 100 || g.over > OVERCHARGE || g.strikes > RAIL_ROUND || g.far != 100 || g.broad != 100 || g.jet != 0 || g.streak > GROUND || g.frenzy > FRENZY_MOST || g.again > STEPS || g.gap > STEPS || g.swap > SWAPS || g.back > 2000 || g.mark > NOBODY { return false }
     for path in [g.gatling, g.rail, g.lightning, g.flame] { if path.lent > 0 || !is_sane(path.stats) || path.one > STEPS || path.two > STEPS || path.three > STEPS { return false } }
     true
 }
@@ -735,7 +742,7 @@ pub fn Gun.fits(g: Gun) -> bool {
 priv fn push_guns(mut out: std.bytes.Bytes, s: Space) {
     for gun in s.guns {
         push_exact(mut out, gun.aim)
-        for n in [gun.heat, number_of_make(gun.make) + (if gun.is_jammed { 4 } else { 0 }) + (if gun.is_chosen { 8 } else { 0 }) + (if gun.is_ready { 16 } else { 0 }), gun.over, gun.strikes, gun.streak, gun.frenzy, gun.again, gun.gap] { push_n(mut out, n) }
+        for n in [gun.heat, number_of_make(gun.make) + (if gun.is_jammed { 4 } else { 0 }) + (if gun.is_chosen { 8 } else { 0 }) + (if gun.is_ready { 16 } else { 0 }), gun.over, gun.strikes, gun.streak, gun.frenzy, gun.again, gun.gap, gun.swap] { push_n(mut out, n) }
         push_nn(mut out, gun.load)
         push_nn(mut out, gun.back)
         push_lots(mut out, gun.mark)
@@ -763,6 +770,7 @@ priv fn read_guns(bytes: [u8], mut at: u64, mut s: Space) {
         gun.frenzy = read_n(bytes, mut at)
         gun.again = read_n(bytes, mut at)
         gun.gap = read_n(bytes, mut at)
+        gun.swap = read_n(bytes, mut at)
         gun.load = read_nn(bytes, mut at)
         gun.back = read_nn(bytes, mut at)
         gun.mark = read_lots(bytes, mut at)
@@ -807,6 +815,7 @@ priv fn put_guns(mut out: std.bytes.Bytes, s: Space, passed: f64) {
         // Whether its flames are blue, and how far they have become a jet
         put_flag(mut out, gun.make == .Flame && knows(s.gunner(k), CAP_RIGHT))
         put(mut out, tuned.jet.to_f64() / FOCUSED.to_f64())
+        put(mut out, gun.swap.to_f64() / SWAPS.to_f64())
     }
     for i in 0..4u64 {
         let path = s.guns[0].path_of(make_of(i))

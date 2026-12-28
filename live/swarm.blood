@@ -1,7 +1,8 @@
 /// The small ones: they come out of the storm all the time, more of them and tougher ones with each minute. They never get inside.
 ///
-/// There are seven kinds, and each asks something else of the crew. **Ticks** hang around beside the hull for a while, and whoever is still there then hooks itself to it and drinks until somebody burns it off. **Spitters** keep away and shoot. **Mines** drift in the way of the ship and blow up, also among each other. **Skiffs** circle and shoot, and what they hit burns.
+/// There are eight kinds, and each asks something else of the crew. **Ticks** hang around beside the hull for a while, and whoever is still there then hooks itself to it and drinks until somebody burns it off. **Spitters** keep away and shoot. **Mines** drift in the way of the ship and blow up, also among each other. **Skiffs** circle and shoot, and what they hit burns.
 /// **Shieldbacks** push a wall in front of them that stops most of what our guns do, but they turn slowly. **Clingers** hold on to the bow and the stern, where no gun at the side reaches, until the ship spins. The **brood** is slow and huge, and bursts into ticks.
+/// **Missiles** come out of raiders and not out of the storm: they turn after the ship until they hit it, are shot down, or run dry.
 /// `traits_of` has their numbers, and `COMES_AT` when each kind joins, how often it comes and how many there are at most.
 ///
 /// All damage goes through `Space.hurt`, or `Space.hurt_through` for what goes through armor, and `Space.nearest_small` finds one. Whoever dies leaves scrap (`scrap.blood`) in `Space.sweep_swarm`.
@@ -9,16 +10,16 @@
 namespace live
 
 @derive(Copy, Eq, std.Json)
-pub enum Breed { Tick, Mine, Skiff, Shieldback, Clinger, Brood, Spitter }
+pub enum Breed { Tick, Mine, Skiff, Shieldback, Clinger, Brood, Spitter, Missile }
 
 /// What a small one does: it flies at us, keeps away for a while after it has bitten or was thrown off, or holds on to the hull. One that is `Spent` is gone at the end of the moment: a mine that blew up on us, or a brood whose young died with it.
 @derive(Copy, Eq, std.Json)
 pub enum Does { Fly, Digest, Hold, Spent }
 
-/// One of them, in space. `hull` is what it can take, in the hundredths that all our guns count in. `left` is for how many more moments it digests, how long its hooks still hold, or how long a skiff or a spitter takes to shoot again. For a tick that flies, it is how long it has been hanging around, and for one that holds on, it is 0 on the upper side of the hull and 1 on the lower one. `angle` is where a
-/// shieldback looks, and 0 for all others, which look where they fly.
+/// One of them, in space. `hull` is what it can take, in the hundredths that all our guns count in. `left` is for how many more moments it digests, how long its hooks still hold, how long a skiff or a spitter takes to shoot again, or for how long a missile still has fuel. For a tick that flies, it is how long it has been hanging around, and for one that holds on, it is 0 on the upper side of the hull and 1 on the lower one. `angle` is where a
+/// shieldback looks, and 0 for all others, which look where they fly. `hurts` is what a missile takes from our hull, and 0 for all others.
 @derive(Copy, std.Json)
-pub struct Small { pub id: u64, pub breed: Breed, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hull: u64, pub does: Does, pub left: u64, pub angle: f64 = 0.0, pub woe: Woe = NO_WOE }
+pub struct Small { pub id: u64, pub breed: Breed, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hull: u64, pub does: Does, pub left: u64, pub angle: f64 = 0.0, pub woe: Woe = NO_WOE, pub hurts: u64 = 0 }
 
 /// What one is like at the start of a run: how much it takes, how fast it flies, how much its speed changes in a second, how much it takes from us each time, how far from its middle one is hit, and what its scrap is worth.
 @derive(Copy)
@@ -32,12 +33,15 @@ pub fn traits_of(breed: Breed) -> Traits {
         .Clinger => Traits { hull: 1600, flies: 24.0, pushes: 40.0, bite: 10, reach: 5.5, worth: 4 }
         .Brood => Traits { hull: 6400, flies: 9.0, pushes: 16.0, bite: 60, reach: 11.0, worth: 12 }
         .Spitter => Traits { hull: 1000, flies: 24.0, pushes: 34.0, bite: 14, reach: 4.6, worth: 3 }
+        .Missile => Traits { hull: 250, flies: 42.0, pushes: 34.0, bite: 28, reach: 3.2, worth: 0 }
     }
 }
 
 /// How far from the middle of a tick one is hit, and how many small ones there are at most, whatever the clock says: that is what a page can still move and draw smoothly, and what fits in a message.
 pub const SMALL_REACH: f64 = 2.8
 pub const SMALLS: u64 = 160
+/// So many missiles find room even then.
+const MISSILES: u64 = 20
 
 /// When a kind joins, in minutes, how often it comes compared to the others, how many of it there are at most when it joins, and how many minutes it takes until there can be one more. Ticks fill up the rest.
 @derive(Copy)
@@ -109,6 +113,11 @@ const SPITTER_WIDE: f64 = 76.0
 const SPITTER_LONG: f64 = 40.0
 const SPITS_EVERY: u64 = 130
 const SPIT: f64 = 26.0
+/// A missile has fuel for so many moments, and leaves its tube so fast. It flies to where we will be, but looks no further ahead than `LEADS` seconds. It keeps the speed that it got from whoever shot it, but what it loses in a turn is gone. One hit in so many starts a fire.
+const FUEL: u64 = 180
+const LAUNCHED: f64 = 18.0
+const LEADS: f64 = 2.5
+const MISSILE_FIERY: u64 = 4
 /// Shieldbacks turn so fast, in radians a second. Whoever is within `SHIELDED` of where one looks, as the cosine, only does one part of `WALLED` to it.
 const SHIELD_TURN: f64 = 0.4
 const SHIELDED: f64 = 0.35
@@ -181,7 +190,7 @@ priv fn Space.take(mut s: Space, i: u64, damage: u64) {
     if less == 0 { return }
     s.swarm[i].hull -= less
     s.drink(less)
-    if s.swarm[i].hull == 0 { s.credit(s.score.hand, .Kill, 1) }
+    if s.swarm[i].hull == 0 && s.swarm[i].breed != .Missile { s.credit(s.score.hand, .Kill, 1) }
 }
 
 /// The same for what goes through armor, such as the rail gun and the main cannon. A brood that dies of it takes its young along.
@@ -212,8 +221,8 @@ pub fn Space.sweep_swarm(mut s: Space) {
     if gone.len() == 0 { return }
     s.swarm.retain { one => one.hull > 0 }
     for one in gone {
-        // What blew up on our hull was no kill.
-        if one.breed == .Mine && one.does == .Spent { continue }
+        // What blew up on our hull was no kill, and neither is a missile: a raider has as many as it likes.
+        if one.breed == .Mine && one.does == .Spent || one.breed == .Missile { continue }
         s.score.kills += 1
         s.leave_scrap(one.x, one.y, traits_of(one.breed).worth)
         if one.breed == .Brood && one.does != .Spent { s.hatch(.Tick, one.x, one.y, one.vx, one.vy, YOUNG) }
@@ -232,10 +241,17 @@ priv fn most_of(kind: Joins, time: u64, crew: u64) -> u64 {
 
 /// One comes at a place in space, and flies as fast as `vx`, `vy`.
 pub fn Space.spawn(mut s: Space, breed: Breed, x: f64, y: f64, vx: f64, vy: f64, does: Does, left: u64) {
-    if s.swarm.len() >= SMALLS { return }
+    if s.swarm.len() >= (if breed == .Missile { SMALLS + MISSILES } else { SMALLS }) { return }
     let ship = s.find(SHIP)
     s.swarm.push(Small { id: s.bred % 65_536, breed, x, y, vx, vy, hull: hull_at(s.map, breed, s.time), does, left, angle: if breed == .Shieldback { (ship.y - y).atan2(ship.x - x) } else { 0.0 } })
     s.bred = (s.bred + 1) % 65_536
+}
+
+/// A missile leaves its tube at a place in space. `vx`, `vy` is how fast whoever shoots it flies, and `way` where the tube points.
+pub fn Space.launch(mut s: Space, from: Spot, vx: f64, vy: f64, way: f64, hurts: u64) {
+    let n = s.swarm.len()
+    s.spawn(.Missile, from.x, from.y, vx + way.cos() * LAUNCHED, vy + way.sin() * LAUNCHED, .Fly, FUEL)
+    if s.swarm.len() > n { s.swarm[n].hurts = hurts }
 }
 
 /// So many of a kind come out at a place in space, all around it, and first get away from there. `vx`, `vy` is how fast whoever lets them out flies.
@@ -357,6 +373,56 @@ priv fn Space.spit(mut s: Space, ship: Body, one: Small) {
     s.throw_at(ship, Spot { x: one.x, y: one.y }, to_space(ship, target.x, target.y), SPIT, bite_at(.Spitter, s.time))
 }
 
+/// In how many seconds something as fast as `speed` can be where the ship is by then, if that flies on as it does now. `x`, `y` is how far away it is. At most `LEADS`, also if it never gets there.
+priv fn meets_in(ship: Body, x: f64, y: f64, speed: f64) -> f64 {
+    let a = speed * speed - ship.vx * ship.vx - ship.vy * ship.vy
+    let half = x * ship.vx + y * ship.vy
+    let d = half * half + a * (x * x + y * y)
+    if a < 1.0 || d < 0.0 { return LEADS }
+    std.num.min((half + d.sqrt()) / a, LEADS)
+}
+
+/// Moves a missile. Its engine can only push so much, so it flies in bends, misses whoever turns away late enough, and comes around again.
+priv fn Space.home_in(mut s: Space, ship: Body, mut one: Small, is_fight: bool) {
+    one.left -= std.num.min(one.left, 1)
+    if one.left == 0 {
+        one.hull = 0
+        return
+    }
+    if is_fight {
+        let at = bites_at(one.id, to_deck(ship, one.x, one.y))
+        let to = to_space(ship, at.x, at.y)
+        let kind = traits_of(.Missile)
+        let speed = std.num.max(kind.flies, (one.vx * one.vx + one.vy * one.vy).sqrt()) * one.woe.speed()
+        let soon = meets_in(ship, to.x - one.x, to.y - one.y, speed)
+        let x = to.x + ship.vx * soon - one.x
+        let y = to.y + ship.vy * soon - one.y
+        let far = std.num.max((x * x + y * y).sqrt(), 0.001)
+        let dvx = x / far * speed - one.vx
+        let dvy = y / far * speed - one.vy
+        let part = std.num.min(1.0, kind.pushes * MOMENT / std.num.max((dvx * dvx + dvy * dvy).sqrt(), 0.001))
+        one.vx += dvx * part
+        one.vy += dvy * part
+    }
+    one.x += one.vx * MOMENT
+    one.y += one.vy * MOMENT
+    if !is_fight { return }
+    // Where the ship is at the end of this moment, as the missile is there already.
+    let deck = to_deck(ship, one.x - ship.vx * MOMENT, one.y - ship.vy * MOMENT)
+    if s.is_slipping() {
+        if is_in_hull(deck) { s.dodge() }
+        return
+    }
+    let is_stopped = s.fit.up > 0 && is_in_shield(deck)
+    if !is_stopped && !is_in_hull(deck) { return }
+    one.hull = 0
+    one.does = .Spent
+    s.mirror(Shell { id: 0, x: one.x, y: one.y, vx: one.vx, vy: one.vy, left: 0, is_ours: false, hurts: one.hurts, is_big: false })
+    if is_stopped {
+        let _ = s.is_shielded()
+    } else { s.land(behind_hull(deck), turned(one.vx - ship.vx, one.vy - ship.vy, -ship.angle), one.hurts, MISSILE_FIERY) }
+}
+
 /// Turns a shieldback towards us, as fast as it can.
 priv fn face(mut one: Small, ship: Body) {
     let to = turned(ship.x - one.x, ship.y - one.y, -one.angle)
@@ -415,6 +481,11 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
         if one.hull == 0 { continue }
         if one.does == .Hold {
             s.gnaw(ship, mut one, is_fight)
+            s.swarm[i] = one
+            continue
+        }
+        if one.breed == .Missile {
+            s.home_in(ship, mut one, is_fight)
             s.swarm[i] = one
             continue
         }
@@ -518,6 +589,7 @@ priv fn push_swarm(mut out: std.bytes.Bytes, s: Space) {
         push_nn(mut out, one.hull)
         push_n(mut out, one.left)
         if one.breed == .Shieldback { push_part(mut out, one.angle.sin().atan2(one.angle.cos()), ANGLES) }
+        if one.breed == .Missile { push_nn(mut out, one.hurts) }
         push_woe(mut out, one.woe)
     }
 }
@@ -535,13 +607,13 @@ priv fn read_swarm(bytes: [u8], mut at: u64, mut s: Space) {
         let vy = ship.vy + read_part(bytes, mut at, NEAR_SHIP)
         let hull = read_nn(bytes, mut at)
         let left = read_n(bytes, mut at)
-        s.swarm.push(Small { id, breed, x, y, vx, vy, hull, does: does_of(is % 4), left, angle: if breed == .Shieldback { read_part(bytes, mut at, ANGLES) } else { 0.0 }, woe: read_woe(bytes, mut at) })
+        s.swarm.push(Small { id, breed, x, y, vx, vy, hull, does: does_of(is % 4), left, angle: if breed == .Shieldback { read_part(bytes, mut at, ANGLES) } else { 0.0 }, hurts: if breed == .Missile { read_nn(bytes, mut at) } else { 0 }, woe: read_woe(bytes, mut at) })
     }
 }
 
 /// The place of a breed in `BREEDS` in `web/swarm.js`, and back.
-priv fn number_of_breed(breed: Breed) -> u64 { match breed { .Tick => 0, .Mine => 1, .Skiff => 2, .Shieldback => 3, .Clinger => 4, .Brood => 5, .Spitter => 6 } }
-priv fn breed_of(n: u64) -> Breed { match n { 0 => .Tick, 1 => .Mine, 2 => .Skiff, 3 => .Shieldback, 4 => .Clinger, 5 => .Brood, _ => .Spitter } }
+priv fn number_of_breed(breed: Breed) -> u64 { match breed { .Tick => 0, .Mine => 1, .Skiff => 2, .Shieldback => 3, .Clinger => 4, .Brood => 5, .Spitter => 6, .Missile => 7 } }
+priv fn breed_of(n: u64) -> Breed { match n { 0 => .Tick, 1 => .Mine, 2 => .Skiff, 3 => .Shieldback, 4 => .Clinger, 5 => .Brood, 6 => .Spitter, _ => .Missile } }
 priv fn number_of_does(does: Does) -> u64 { match does { .Fly => 0, .Digest => 1, .Hold => 2, .Spent => 3 } }
 priv fn does_of(n: u64) -> Does { match n { 0 => .Fly, 1 => .Digest, 2 => .Hold, _ => .Spent } }
 

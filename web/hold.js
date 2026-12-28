@@ -1,7 +1,6 @@
 // The screen of a run: this file reads the keys, moves the camera, and puts everything together. What there is to see is in a file for each area: `ship.js`, `guns.js`, `swarm.js`, `score.js`, `scrap.js`, `boosts.js`, `relics.js`, `bosses.js`, `storm.js`, `fire.js`,
 // `crates.js`, `crew.js`, `damage.js`, `clock.js` and `map.js`. What moves and how is in `live/`. docs/survival.md says where something new goes.
 
-import { bench } from "./bench.js";
 import { boostMarks, boosts } from "./boosts.js";
 import { bossMarks, bosses, burningAt } from "./bosses.js";
 import { cards } from "./cards.js";
@@ -28,7 +27,8 @@ import { CANNON, DEEP, DROPS, GUNS, REACTORS, REPAIR, REPAIR_DESK, SEAT, SEAT_RE
 import { blast, boom, built, burst, cards as cardsOut, collapse, drop, dry, hit, hole as opens, keep, lift, play, shot, held as stopped, jet, take, tick, toss, unplug, wave } from "./sound.js";
 import { spread, springs } from "./spring.js";
 import { drawGlare, drawStorm, gapTo, paintStorm } from "./storm.js";
-import { MINE, TICK, blastOf, swarm } from "./swarm.js";
+import { swap } from "./swap.js";
+import { MINE, MISSILE, TICK, blastOf, swarm } from "./swarm.js";
 import { SIGNS, WORDS, thumbs } from "./use.js";
 
 // The same as in live/space.blood.
@@ -52,6 +52,8 @@ const BELOW = 0.05;
 const LEAST = 12, LEAST_FIGHT = 2.6, LEAST_HELM = 1;
 /** From a gun, one sees at least so many units from top to bottom, or the end of its range would be off the screen when it points straight away from the ship. */
 const AIMS = 206;
+/** At all guns and the cannon, the mouse wheel shows so many times as much at most, and at least such a part of it, and how much one pixel of scrolling changes that. */
+const ZOOM = { most: 2.5, least: 0.5, pixel: 0.0015 };
 /** How far, in radians, a gun at the side still has to turn when it begins to slow down, so that it comes to rest where the mouse is. If it turns faster, it needs more: `TURN` in live/guns.blood. */
 const EASY = 0.2;
 /** With keys, a gun begins at this part of its speed, and is at all of it after so long, in milliseconds: a tap is for a little. */
@@ -63,11 +65,13 @@ const ENDING = 40;
 const WAIT = 300;
 /** So long, what is over in a moment is still said, in milliseconds. On a bad connection, something shorter could get lost. */
 const SAID = 220;
+/** So long after the cards are gone, in milliseconds, a number at a gun was still meant for them. */
+const LATE = 700;
 
 export function hold(main, room, { leave }) {
-  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. At the helm, X turns the autobrake on and off, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. At a gun at the side, 1 to 4 choose what it is, and it can't shoot for a moment then. The mouse wheel zooms at all guns. M opens the map. At the helm, X turns the autobrake on and off, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", blocked: "It burns. Get an extinguisher", refill: "Empty. Put it back in the rack", ticks: "Ticks on the hull! Only a flamethrower gets them off" };
+  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", swap: "1 to 4 change the gun, but then it can't shoot for a moment", zoom: "The mouse wheel shows more, or less", blocked: "It burns. Get an extinguisher", refill: "Empty. Put it back in the rack", ticks: "Ticks on the hull! Only flames get them off" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   const mapButton = el("button", { class: "map", ariaPressed: "false", onclick: () => openMap() }, "Map");
@@ -85,8 +89,8 @@ export function hold(main, room, { leave }) {
   const from = ({ x, y }, far) => (me ? [Math.max(0, 1 - Math.hypot(me.x - x, me.y - y) / far) ** 1.5, (x - me.x) / 20] : [0, 0]);
   /** The nearest of them, as loud as it is for us. */
   const nearestOf = (all, far) => all.map((one) => from(one, far)).reduce((a, b) => (b[0] > a[0] ? b : a), [0, 0]);
-  let me = null, mates = [];
-  const paint = brush(c), sounds = { play, from }, top = clock(main), tally = score(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), drums = boosts(view, main, { ontake: (one) => play(lift, 0.9, from(one, 60)[1]) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), skills = helm(view, { drawSign }), treasure = relics(view, main, { drawRing, onfound: () => play(built, 1) }), chartRoom = chart(view, paint), workbench = bench(main), reactors = power(main, c);
+  let me = null, mates = [], dealtAt = -Infinity;
+  const paint = brush(c), sounds = { play, from }, top = clock(main), tally = score(main), foes = bosses(main, view, paint), pests = swarm(view, paint), bend = holes(view), finds = scrap(view, main, { onlevel: () => play(built, 0.7, 0) }), drums = boosts(view, main, { ontake: (one) => play(lift, 0.9, from(one, 60)[1]) }), blaze = fires(c), harm = damage(c), arms = armory(view, paint, sounds), deck = hull(view, paint, sounds), crew = mechs(view, sounds), hands = cargo(view, { drawRing, drawSign }, deck), might = powers(view), skills = helm(view, { drawSign }), treasure = relics(view, main, { drawRing, onfound: () => play(built, 1) }), chartRoom = chart(view, paint), makes = swap(main), reactors = power(main, c);
 
   /** The cards from a crate. */
   const deal = cards(main, room, { onopen: () => play(cardsOut, 0.9), onchoose: () => play(built, 1) });
@@ -196,7 +200,7 @@ export function hold(main, room, { leave }) {
     say(pickOf(wayToThrow()));
   }
   /** Whether a key walks away from where we are, because nothing there needs it: from the wall that a gun is at, up or down from the cannon, and anywhere from the repair station. */
-  const isAway = ([aside, down]) => job?.kind !== "bench" && (job?.kind === "repair" ? aside !== 0 || down !== 0 : down !== 0 && (myGun === CANNON || (myGun && down > 0 === myGun.isUpper)));
+  const isAway = ([aside, down]) => (job?.kind === "repair" ? aside !== 0 || down !== 0 : down !== 0 && (myGun === CANNON || (myGun && down > 0 === myGun.isUpper)));
   /** Where whoever is at the cannon wants it to point, which takes it a while. */
   let cannonWay = null;
   /** Since when keys turn our gun, and which way. */
@@ -227,8 +231,6 @@ export function hold(main, room, { leave }) {
     const side = myGun && myGun !== CANNON && held.size ? x : 0;
     if (side !== nudge) [nudge, nudgedAt] = [side, performance.now()];
     if (side) x *= Math.min(1, NUDGE + ((1 - NUDGE) * (performance.now() - nudgedAt)) / NUDGED);
-    // At the workstation, the keys choose.
-    if (workbench.isOpen) x = y = 0;
     if (x || y) facing = Math.atan2(y, x);
     if (thumb.isTouch && !thumb.isDown) isSpraying = false;
     if (myGun !== CANNON || !(room.space?.cannon.shots > shootTo)) shootTo = null;
@@ -240,7 +242,7 @@ export function hold(main, room, { leave }) {
   function pickNow() {
     if (deal.isOpen) return deal.vote;
     if (isSpraying && can && !job) return sprayWay();
-    if (workbench.pick) return workbench.pick;
+    if (makes.pick) return makes.pick;
     if (performance.now() - wishedAt < SAID) return wish;
     const way = can && !job ? wayToMouse() : null;
     return way === null ? 0 : LOOK + stepOf(way, LOOKS);
@@ -280,7 +282,6 @@ export function hold(main, room, { leave }) {
     if (event.code in KEYS || event.code === "KeyE") thumb.isTouch = false;
     if (event.code in KEYS) {
       held.add(event.code);
-      if (!event.repeat) workbench.press(KEYS[event.code]);
       if (!event.repeat && isAway(KEYS[event.code])) job = null;
       // Until it moves again.
       mouse = null;
@@ -290,6 +291,10 @@ export function hold(main, room, { leave }) {
       // With nothing there yet, hands still wait a moment for something.
       else use(offer?.kind ?? "take");
     } else if (deal.isOpen && /^(Digit|Numpad)[1-3]$/.test(event.code)) deal.pick(Number(event.code.at(-1)));
+    else if (myGun && myGun !== CANNON && /^(Digit|Numpad)[1-4]$/.test(event.code)) {
+      // A late vote is not for the gun.
+      if (!event.repeat && performance.now() - dealtAt > LATE) makes.choose(Number(event.code.at(-1)));
+    }
     else if (event.code === "KeyM") event.repeat || openMap();
     else if (event.code === "KeyR" && myGun === CANNON) reload();
     else if (event.code === "KeyX" && isSteering()) event.repeat || brake();
@@ -321,6 +326,13 @@ export function hold(main, room, { leave }) {
     }
     isClicked = isDown;
   }
+  main.addEventListener("wheel", (event) => {
+    if (!myGun || !job || event.ctrlKey || isMapOpen || pause.isOpen || deal.isOpen) return;
+    event.preventDefault();
+    // Some mice count in lines, and not in pixels.
+    zoom = Math.max(ZOOM.least, Math.min(ZOOM.most, zoom * Math.exp(event.deltaY * (event.deltaMode ? 33 : 1) * ZOOM.pixel)));
+    toDo.delete("zoom");
+  }, { signal: listeners.signal, passive: false });
   listen(canvas, "contextmenu", (event) => event.preventDefault());
   listen(canvas, "pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
@@ -363,6 +375,8 @@ export function hold(main, room, { leave }) {
   /** The springs of the camera at the helm, and how much of them counts. */
   const camera = springs();
   let steers = 0;
+  /** How many times as much one sees at the guns, as the mouse wheel says. It stays for the next gun. */
+  let zoom = 1;
   /** How the ship flew before the sidestep that goes on, or as it does now. */
   let flown = null;
   /** How much of the room of the cannon one sees, and how much of its roof, both up to 1. */
@@ -383,7 +397,7 @@ export function hold(main, room, { leave }) {
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1, { width, height } = view;
     // One of the large ones is there: a step back, to have all of it on the screen.
     const isBoss = Boolean(room.space?.bosses.some(({ isTimed, hull }) => isTimed && hull > 0)), far = isBoss ? Math.max(LEAST_FIGHT, view.wide / BOSS) : view.wide;
-    view.scale += ((isHelm ? Math.max(LEAST_HELM, far / spread(ship)) : isWide ? Math.min(far, Math.max(LEAST_FIGHT, height / AIMS)) : view.base) - view.scale) * part;
+    view.scale += ((isHelm ? Math.max(LEAST_HELM, far / spread(ship)) : isWide ? Math.max(LEAST_HELM, Math.min(far, Math.max(LEAST_FIGHT, height / AIMS)) / (myGun ? zoom : 1)) : view.base) - view.scale) * part;
     steers += ((isHelm ? 1 : 0) - steers) * part;
     const { scale } = view, middle = (size, long) => (size - long * scale) / 2;
     const place = (size, from, to, at) => ((to - from) * scale <= size + 1 ? (size - (to - from) * scale) / 2 - from * scale : Math.min(-from * scale, Math.max(size - to * scale, size / 2 - at * scale)));
@@ -437,14 +451,23 @@ export function hold(main, room, { leave }) {
       if (now - bittenAt > 180) play(hit, 0.3 * from(one, 70)[0], from(one, 70)[1]);
       bittenAt = Math.max(bittenAt, now - bittenAt > 180 ? now : 0);
     }
-    // A mine that is gone right at the hull went off there.
+    // A mine or a missile that is gone right at the hull went off there, or the shields stopped it.
     const isAtHull = ({ x, y }) => x > -45 && x < 115 && Math.abs(y - DEEP / 2) < 30;
     for (const one of old.swarm) if (!small.has(one.id) && Math.abs(one.x - WIDE / 2) < 250) {
-      const isHull = one.breed === MINE && space.hull < old.hull - 20 && isAtHull(one), way = one.y < DEEP / 2 ? -Math.PI / 2 : Math.PI / 2;
+      const isMissile = one.breed === MISSILE;
+      if (isMissile && space.fit.up < old.fit.up && isAtHull(one)) {
+        deck.strike(one, now);
+        play(stopped, 0.8, from(one, 60)[1]);
+        continue;
+      }
+      const isHull = (one.breed === MINE || isMissile) && space.hull < old.hull - (isMissile ? 0 : 20) && isAtHull(one), way = one.y < DEEP / 2 ? -Math.PI / 2 : Math.PI / 2;
       harm.blast({ x: one.x, y: one.y, at: now, size: blastOf(one), way: isHull ? way : null, isHull });
       if (isHull) harm.knock(-way, 1, now);
       if (one.breed !== TICK) play(hit, (isHull ? 0.7 : 0.35) * from(one, 120)[0], from(one, 60)[1]);
     }
+    // A missile leaves its tube.
+    const flew = ids(old.swarm);
+    for (const one of space.swarm) if (one.breed === MISSILE && !flew.has(one.id)) play(boom, 0.3 * from(one, 160)[0], from(one, 60)[1]);
     // Scrap that comes on board clinks.
     const pieces = ids(space.scraps);
     if (space.scrap > old.scrap && now - clinkedAt > 90) {
@@ -528,7 +551,7 @@ export function hold(main, room, { leave }) {
     if (!ship || !space) return;
     // As in `worker_at` in live/space.blood, and `cannoneer` in live/cannon.blood.
     const at = (post, isUp = false) => people.find((one) => one.work && one.isUp === isUp && one.breath >= 0 && near(one, post, SEAT_REACH));
-    const pilot = at(SEAT), mender = at(REPAIR), smith = at(DROPS[1]), cannoneer = at(CANNON, true), gunners = GUNS.map((gun) => at(gun.stand));
+    const pilot = at(SEAT), mender = at(REPAIR), cannoneer = at(CANNON, true), gunners = GUNS.map((gun) => at(gun.stand));
     const heldBy = (one) => (one.load ? loose.filter(({ id }) => id === CRATE + one.load - 1) : one.can ? loose.filter(({ id }) => id === CAN + one.can - 1) : []);
     /** The extinguisher that someone wants to spray with, and which way. As in `Space.spray` in live/fire.blood. */
     const nozzleOf = (one) => {
@@ -544,7 +567,7 @@ export function hold(main, room, { leave }) {
       return way === null ? null : { it, way };
     };
     /** Where there is something to do, and who does it already. */
-    const posts = [{ kind: "steer", stand: SEAT, by: pilot }, { kind: "repair", stand: REPAIR, by: mender }, { kind: "bench", stand: DROPS[1], by: smith }, { kind: "cannon", stand: CANNON.stand, by: cannoneer, isUp: true }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, by: gunners[i] }))].map((one) => ({ isUp: false, ...one, x: one.stand.x, y: one.stand.y, isBurning: !one.isUp && isBurning(space.fires, one.stand) }));
+    const posts = [{ kind: "steer", stand: SEAT, by: pilot }, { kind: "repair", stand: REPAIR, by: mender }, { kind: "cannon", stand: CANNON.stand, by: cannoneer, isUp: true }, ...GUNS.map((gun, i) => ({ kind: "gun", stand: gun.stand, by: gunners[i] }))].map((one) => ({ isUp: false, ...one, x: one.stand.x, y: one.stand.y, isBurning: !one.isUp && isBurning(space.fires, one.stand) }));
     myGun = me && (me === cannoneer ? CANNON : (GUNS[gunners.indexOf(me)] ?? null));
     const isHelm = Boolean(me && me === pilot) && !space.over;
     // The camera knows nothing of the sidestep, or it would zoom out and swing the other way. `skills` moves the ship on the screen instead.
@@ -560,7 +583,8 @@ export function hold(main, room, { leave }) {
     finds.update(space);
     drums.update(space, now);
     treasure.update(space, now, isMapOpen);
-    workbench.update(space, Boolean(me) && me === smith && job?.kind === "bench" && !space.over);
+    makes.update(space, job && !space.over ? (space.guns[GUNS.indexOf(myGun)] ?? null) : null);
+    if (deal.isOpen) dealtAt = now;
     reactors.update(space);
     mates = people.filter((one) => one !== me && !one.isUp);
     deal.update(space, people);
@@ -600,7 +624,7 @@ export function hold(main, room, { leave }) {
     deck.drawHatch(now);
     deck.drawWheel(true, ship);
     deck.drawWay();
-    for (const one of posts) if (!one.by && !one.isUp && !one.isBurning && one.kind !== "bench") drawPost(one, offer?.at === one.stand);
+    for (const one of posts) if (!one.by && !one.isUp && !one.isBurning) drawPost(one, offer?.at === one.stand);
     blaze.draw(({ x, y }, far) => {
       const [px, py] = onScreen(x, y), reach = far * view.scale;
       return px + reach > 0 && py + reach > 0 && px - reach < view.width && py - reach < view.height;
@@ -615,7 +639,7 @@ export function hold(main, room, { leave }) {
     /** Someone, as much as one `sees` of them. */
     const drawOne = (one, sees = 1) => {
       const thing = heldBy(one)[0], aim = aimOf(one), aimed = GUNS[gunners.indexOf(one)], ahead = (way, far) => ({ x: one.x + Math.cos(way) * far, y: one.y + Math.sin(way) * far });
-      const [does, to] = one === pilot ? ["hold", WHEEL] : one === cannoneer ? ["hold", ahead(space.cannon.aim, 9)] : aimed ? ["hold", aimed] : one === mender ? ["work", REPAIR_DESK] : one === smith ? ["work", { x: DROPS[1].x, y: DROPS[1].y + 2 }] : aim ? ["carry", ahead(aim.way, 3)] : thing ? ["carry", isCrate(thing) ? null : thing] : [];
+      const [does, to] = one === pilot ? ["hold", WHEEL] : one === cannoneer ? ["hold", ahead(space.cannon.aim, 9)] : aimed ? ["hold", aimed] : one === mender ? ["work", REPAIR_DESK] : aim ? ["carry", ahead(aim.way, 3)] : thing ? ["carry", isCrate(thing) ? null : thing] : [];
       crew.drawRunner(one, known.get(one.id), seconds, does, to, sees);
     };
     const here = people.filter((one) => known.has(one.id));
@@ -703,6 +727,7 @@ export function hold(main, room, { leave }) {
     if (lastPost && !post) toDo.delete(lastPost);
     lastPost = post;
     if (gun?.heat > 0.1) toDo.delete(gun.make === RAIL ? "rail" : "gun");
+    if (gun?.swap) toDo.delete("swap");
     if (space.cannon.isStrong) toDo.delete("cannon");
     if (can) toDo.delete("fire");
     if (can && isSpraying) toDo.delete("spray");
@@ -713,7 +738,7 @@ export function hold(main, room, { leave }) {
     // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
     const isBlocked = !can && posts.some((one) => one.isBurning && one.isUp === me.isUp && near(me, one, SEAT_REACH + 1.5));
     const hasTicks = !space.guns.some(({ make }) => make === FLAMES) && space.swarm.filter(({ breed, isHolding }) => breed === TICK && isHolding).length > 2;
-    const next = space.still ? null : can && !can.breath ? "refill" : isBlocked ? "blocked" : me.load && !thumb.isTouch && toDo.has("throw") ? "throw" : post === "steer" && canDash && !thumb.isTouch && toDo.has("dash") ? "dash" : post === "steer" && !thumb.isTouch && space.helm.steps > 0 && toDo.has("step") ? "step" : post === "steer" && !thumb.isTouch && canJump(space) && toDo.has("jump") ? "jump" : hasTicks ? "ticks" : can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL ? (toDo.has("rail") ? "rail" : null) : thumb.isTouch ? null : [post ?? "run"].find((one) => toDo.has(one));
+    const next = space.still ? null : can && !can.breath ? "refill" : isBlocked ? "blocked" : me.load && !thumb.isTouch && toDo.has("throw") ? "throw" : post === "steer" && canDash && !thumb.isTouch && toDo.has("dash") ? "dash" : post === "steer" && !thumb.isTouch && space.helm.steps > 0 && toDo.has("step") ? "step" : post === "steer" && !thumb.isTouch && canJump(space) && toDo.has("jump") ? "jump" : hasTicks ? "ticks" : can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL && toDo.has("rail") ? "rail" : thumb.isTouch ? null : [post ?? "run", ...(gun ? ["swap"] : []), ...(myGun ? ["zoom"] : [])].find((one) => toDo.has(one));
     if (next && hints[next] && hints[next] !== hint.textContent) hint.textContent = hints[next];
     hint.classList.toggle("gone", !next || !hints[next] || space.over > 0);
   }

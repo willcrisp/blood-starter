@@ -1,0 +1,89 @@
+/// What each gun does to whom, and what bounces off.
+namespace live
+
+/// How much of its hull a large one has lost to the upper gun in so many moments, right in front of it, how often something bounced off it, and for how many moments it was knocked out.
+@derive(Copy)
+priv struct Dealt { hurts: u64, glances: u64, out: u64 }
+priv fn deals(make: Make, is_timed: bool, has: u64, moments: u64) -> Dealt {
+    let s = skilled(at_gun(make, NO_GUN_PATH), .Gunner, number_of_make(make), has)
+    // Those of the places come with the first moment.
+    says(mut s, WORKS)
+    quiet(mut s, 1)
+    s.bosses = []
+    let to = Spot { x: PIVOTS[0].x - WIDE / 2.0, y: -45.0 }
+    s.bring(.Sentinel, is_timed, to, 1_000_000, 0)
+    let all = Dealt { hurts: 0, glances: 0, out: 0 }
+    for _i in 0..moments {
+        let ship = s.find(SHIP)
+        for b in mut s.bosses {
+            b.x = ship.x + to.x
+            b.y = ship.y + to.y
+            b.vx = ship.vx
+            b.vy = ship.vy
+        }
+        s.guns[0].heat = 0
+        s.guns[0].is_jammed = false
+        s.swarm = []
+        s.fires = []
+        s.hull = s.fit.most_hull()
+        says(mut s, if make == .Rail && s.guns[0].load >= RAIL_CHARGE { WORKS } else { SHOOTS })
+        step(mut s)
+        for one in s.sparks { if one.kind == .Glance && one.time == s.time { all.glances += 1 } }
+        if s.bosses[0].woe.stun > 0 { all.out += 1 }
+    }
+    all.hurts = 1_000_000 - s.bosses[0].hull
+    all
+}
+
+test "only the rail gun and the cannon get through heavy armor, and the rest bounces off and is seen to" {
+    let rail = deals(.Rail, true, 0, 300)
+    assert rail.hurts > 5000 && rail.glances == 0
+    for make in [Make.Gatling, .Lightning, .Flame] {
+        let one = deals(make, true, 0, 300)
+        assert one.hurts > 0 && one.hurts * 4 < rail.hurts && one.glances > 5 && one.out == 0
+    }
+    for by in [By.Gatling, .Lightning, .Flame] { assert through(by, .Heavy) == WEAK }
+    assert through(.Rail, .Heavy) > through(.Soft, .Heavy) && through(.Soft, .Heavy) > through(.Cannon, .Heavy) && through(.Cannon, .Heavy) > WEAK * 4
+}
+
+test "a Gatling and a rail gun are good against guards, flames aren't, and lightning knocks them out now and then" {
+    let gatling = deals(.Gatling, false, 0, 200)
+    assert gatling.glances == 0 && gatling.hurts > 3 * deals(.Gatling, true, 0, 200).hurts
+    assert deals(.Flame, false, 0, 200).glances > 5
+    let plain = deals(.Lightning, false, 0, 320)
+    let held = deals(.Lightning, false, CAP_RIGHT, 320)
+    assert plain.out > 40 && plain.out < 160 && held.out > plain.out + 40
+}
+
+test "a grinder and a Bunsen burner get through heavy armor after a while, but no better than half a rail gun" {
+    let rail = deals(.Rail, true, 0, 600).hurts
+    for (make, plain) in [(Make.Gatling, LOW_LEFT), (.Flame, LOW_LEFT)] {
+        let better = deals(make, true, CAP_RIGHT, 600).hurts
+        assert better > deals(make, true, plain, 600).hurts * 3 / 2 && better < rail * 2 / 3
+    }
+}
+
+test "flames are best against the light ones and useless against a spitter, and a clean sweep makes a rail gun good against them" {
+    assert through(.Flame, armor_of(.Tick)) > through(.Gatling, armor_of(.Tick)) && through(.Rail, armor_of(.Tick)) < 50
+    assert through(.Flame, armor_of(.Spitter)) == WEAK && through(.Jet, armor_of(.Spitter)) == 100 && through(.Sweep, armor_of(.Tick)) == 100
+    // Their flames burn just as weakly.
+    let s = at_gun(.Flame, NO_GUN_PATH)
+    crowd(mut s, [Spot { x: 12.0, y: 0.0 }, Spot { x: 12.0, y: 3.0 }], MANY)
+    s.swarm[1].breed = .Spitter
+    holds(mut s, SHOOTS, 60)
+    assert s.swarm[1].hull < MANY && (MANY - s.swarm[0].hull) > 8 * (MANY - s.swarm[1].hull) && s.swarm[1].woe.hot < s.swarm[0].woe.hot / 5
+}
+
+test "lightning takes a missile out with one bolt, and a guard isn't knocked out again right away" {
+    let s = at_gun(.Lightning, NO_GUN_PATH)
+    crowd(mut s, [Spot { x: 20.0, y: 0.0 }], 5000)
+    s.swarm[0].breed = .Missile
+    holds(mut s, SHOOTS, 12)
+    assert s.swarm.len() == 0
+    // Not again right after it, but on a leash.
+    let one = Woe { numb: 20, ..NO_WOE }
+    one.knock_out(40, false)
+    assert one.stun == 0
+    one.knock_out(40, true)
+    assert one.stun == 40 && one.speed() == 0.0
+}

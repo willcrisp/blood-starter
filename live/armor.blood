@@ -19,8 +19,8 @@ pub fn through(by: By, armor: Armor) -> u64 {
         .Gatling => (100, 100, WEAK)
         // About half of what a rail gun does in the same time
         .Grinder => (100, 100, 25)
-        .Rail => (35, 100, 150)
-        .Sweep => (100, 100, 150)
+        .Rail => (35, 150, 200)
+        .Sweep => (100, 150, 200)
         .Lightning => (60, 40, WEAK)
         .Flame => (125, WEAK, WEAK)
         .Jet => (125, 100, 40)
@@ -32,7 +32,7 @@ pub fn through(by: By, armor: Armor) -> u64 {
 }
 
 /// What the small ones have.
-pub fn armor_of(breed: Breed) -> Armor { match breed { .Tick => .Light, .Mine => .Light, .Skiff => .Medium, .Shieldback => .Medium, .Clinger => .Medium, .Brood => .Medium, .Spitter => .Medium } }
+pub fn armor_of(breed: Breed) -> Armor { match breed { .Tick => .Light, .Mine => .Light, .Missile => .Light, .Skiff => .Medium, .Shieldback => .Medium, .Clinger => .Medium, .Brood => .Medium, .Spitter => .Medium } }
 
 /// What a large one has where it is hit: `part` is one of its sacs or pieces, if it is one of those.
 pub fn Boss.armor(b: Boss, _part: Option<u64>) -> Armor { if b.is_timed { .Heavy } else { .Medium } }
