@@ -83,7 +83,9 @@ A crew of one or two is not measured well: the script leaves one of the two guns
 
 Each kill gives the crew 10 points (`KILL_POINTS`), and nothing else gives any. Each beaten boss raises a multiplier, which starts at 1: by 0.2 for one that came at its time (`TIMED_EXTRA`), and by 0.1 for one at a place on the map (`GUARD_EXTRA`). It is at the top, and next to each boss's name is what it would add. **Only a run that is won gets it.** So whoever goes after one more mini boss risks all of it. What is left at the end is the number on the leaderboard, and everyone's XP.
 
-Of 32 runs of a scripted crew of three, 20 were won, with 2300 to 3400 kills and a multiplier of 2.9 to 4.8: 73,000 to 160,000 points. They clear nearly every place on the map, and people probably won't. Those that were lost after minute 20 had 6,000 to 31,000 points, and those before minute 10 2,000 to 5,000. So a level takes 30,000 (`LEVEL_POINTS` in `live/stoker.blood`): about three for a good win, one for a loss near the end.
+Of 32 runs of a scripted crew of three, 20 were won, with 2300 to 3400 kills and a multiplier of 2.9 to 4.8: 73,000 to 160,000 points. They clear nearly every place on the map, and people probably won't. Those that were lost after minute 20 had 6,000 to 31,000 points, and those before minute 10 2,000 to 5,000.
+
+Real people shoot far fewer. The first one to win, alone on the first map, had 279 kills and a multiplier of 2.3: 6,417 points. Those who lost alone had 10 to 570. So levels go by them: the first takes 1,000 points and each after it 1,000 more (`xp_for` in `live/stoker.blood`). That win is three levels. A crew like the scripted one gets all eight from one win, so look again once real crews of three have won.
 
 Runs on the leaderboard from before there was a multiplier are counted again when the server reads them (`read_board`).
 

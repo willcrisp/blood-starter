@@ -8,7 +8,7 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 - **Three roles**: pilot, gunner, engineer. One is picked in the lobby and stays for the run. Two people can have the same one. A role never locks a console: anyone can work anywhere, but talents only help who has the role.
 - **Talents**: each role has branches, to specialize. A branch has 8, each takes one point, and there are no ranks. One starts at the top and works down: the branch forks, comes together at its small capstone, and forks again to two capstones. So a capstone takes 5 points, both of a branch 7, and a role has 8 at the most. Between two branches is a **mixed talent**, for whoever has the small capstones on both sides. In the lobby, all points can be taken back at any time, for free.
 - **Points**: every kill gives some, for the whole crew. Each boss and mini boss that is beaten raises a multiplier, which everyone sees at the top. It only counts when the run is won: with the ship, it is lost. What is left at the end is the score for the leaderboard and also the experience (XP) that everyone gets, in the role that they played.
-- **A good win is about 3 levels, and a loss that got far about 1**, so that a lot can be tried. Later, it gets slower.
+- **The first good win is about 3 levels, also alone**, and an early loss is part of one. The first level takes 1,000 points, and each after it 1,000 more than the one before: 3,000 in all for the second, 6,000 for the third, 36,000 for all eight. So a lot can be tried soon, and it gets slower.
 - **Maps**: who wins one opens the next, harder one, for everyone on board. A crew can play each map that *any one* of them has opened. Each has a leaderboard of its own.
 - **Before a run**, everyone meets in the lobby: who is here, with which role, whether they are ready, and which map it is. It starts when all are ready. Whoever changes something isn't ready any more, and after a new map or when someone leaves, nobody is. Alone, the button says Start.
 
@@ -17,7 +17,7 @@ Agreed with Will on 2026-12-26. A run starts from nothing, as before, but whoeve
 | Part | Files | What is in there |
 |---|---|---|
 | The stoker | `live/stoker.blood`, `server/stokers.blood`, `web/stoker.js` | `Role`, `Talents`, `Career`, `Stoker`: XP, levels, what may be picked, saving, the key, and the link to another device. All shared fields in `Space`, `Person` and the messages. |
-| Points and multiplier | `live/score.blood`, `web/score.js` | `Score.points`, the multiplier, `LEVEL_POINTS` (how much XP a level takes, in `live/stoker.blood`) |
+| Points and multiplier | `live/score.blood`, `web/score.js` | `Score.points`, the multiplier, `LEVEL_POINTS` and `xp_for` (how much XP a level takes, in `live/stoker.blood`) |
 | Lobby, maps | `web/lobby.js`, `live/maps.blood`, `live/board.blood` | Role, map and ready, how a map is harder, a leaderboard for each |
 | Talent trees | `web/talents.js`, `live/talents.blood` | The screen, the words, and what the gunner's and the engineer's do |
 | Pilot | `live/helm.blood`, `web/helm.js` | Sidestep, wormhole, engines |
@@ -53,7 +53,7 @@ In `live/`:
 
 On the page:
 
-- `room.stoker`: ours, `{ role, maps, careers: [{ xp, level, left, next, talents: [0, 0, 0, 0, 0] }, …] }`, one career for each role. `talents` are the bits of the four branches, and then the mixed ones. `left` is how many points aren't used, and `next` how far it is to the next level, from 0 to 1.
+- `room.stoker`: ours, `{ role, maps, careers: [{ xp, level, left, next, needs, talents: [0, 0, 0, 0, 0] }, …] }`, one career for each role. `talents` are the bits of the four branches, and then the mixed ones. `left` is how many points aren't used, `needs` how much XP the next level still takes, and `next` how far it is to the next level, from 0 to 1.
 - `room.people[…]`: also `role`, `level`, `talents`, `isReady`, `maps`. `room.map` is the chosen one, and `room.mostMaps` the highest that this crew may play.
 - `room.pickRole(role)`, `room.pickTalents(role, talents)`, with all five numbers at once, `room.pickMap(map)`, `room.ready(true)`. They only do something in the lobby. The server checks each, and what it says comes back in `onchange`.
 

@@ -71,7 +71,7 @@ class Room {
   /** Which map is chosen, from 1, and the highest one that this crew can choose. */
   map = 1;
   mostMaps = 1;
-  /** What you keep between runs: `{ role, maps, careers: [{ xp, level, left, next, talents }] }`, with a career for each role. `left` is how many points aren't used, and `next` how far it is to the next level, from 0 to 1. */
+  /** What you keep between runs: `{ role, maps, careers: [{ xp, level, left, next, needs, talents }] }`, with a career for each role. `left` is how many points aren't used, `needs` how much XP is missing for the next level, and `next` how far it is to that, from 0 to 1. */
   stoker = null;
   /** Called when any of those changed. */
   onchange = () => {};
