@@ -1,5 +1,5 @@
 /// Fire is the only trouble on board. It takes from the hull as long as it burns, spreads slowly, hurts who stands in it, and nobody can work at a post that burns, until someone puts it out with an extinguisher.
-/// Extinguishers fill up again at the gun workstation, in a moment, and by themselves in their rack.
+/// Extinguishers fill up again in their rack.
 namespace live
 
 @derive(Copy, std.Json)
@@ -39,12 +39,9 @@ const WIDENS: f64 = 0.45
 const FLAMES: f64 = 1.4
 const CLOSE: f64 = 1.6
 const FOAM: f64 = 100.0
-/// One that nobody holds and that is so near to a free place in the rack hangs itself up there, and gets a hundredth of its foam back every `FILLS` moments. So an empty one takes 15 seconds.
+/// One that nobody holds and that is so near to a free place in the rack hangs itself up there, and gets a hundredth of its foam back every `FILLS` moments. So an empty one takes 5 seconds, as long as it sprays, and whoever is alone always finds a full one among the three.
 const RACKED: f64 = 2.6
-const FILLS: u64 = 3
-/// Whoever brings one so near to the gun workstation gets `POURS` hundredths in a moment, right in their hands: all of it in 2.5 seconds. Not while they spray, or foam would never end there. `POUR_REACH` is also in `web/crates.js`.
-const POUR_REACH: f64 = 4.5
-const POURS: f64 = 2.0
+const FILLS: u64 = 1
 
 /// Whether a fire can be there: on board, and not in a wall, a console, the stairs, or a reactor and the corner behind it, where hardly any foam would get to it.
 priv fn can_burn(x: f64, y: f64) -> bool {
@@ -112,17 +109,7 @@ pub fn Space.spray(mut s: Space) {
         s.foam_up(hits)
         s.credit(me.id, .Douse, doused)
     }
-    s.pour()
     s.refill()
-}
-
-/// Extinguishers at the gun workstation fill up, whether someone has them or not.
-priv fn Space.pour(mut s: Space) {
-    for i in 0..s.bodies.len() {
-        let b = s.bodies[i]
-        if !is_can(b.id) || b.breath >= 1.0 || far_from(b, DROPS[1]) >= POUR_REACH || s.bodies.any({ who => sprays(who) && has_can(who, b) }) { continue }
-        s.bodies[i].breath = std.num.min((b.breath * FOAM).round() + POURS, FOAM) / FOAM
-    }
 }
 
 /// Extinguishers that somebody brought back hang themselves up in the rack, and fill up there.

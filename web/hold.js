@@ -67,7 +67,7 @@ const SAID = 220;
 export function hold(main, room, { leave }) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. At the helm, X turns the autobrake on and off, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. Carry it to Refill" };
+  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. Put it back in the rack" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   const mapButton = el("button", { class: "map", ariaPressed: "false", onclick: () => openMap() }, "Map");
@@ -596,9 +596,9 @@ export function hold(main, room, { leave }) {
     listenTo(people, loose, ship, heldBy, nozzleOf, space, now);
     hands.moveFoam(people, nozzleOf, now, seconds);
     blaze.drawFloor(space.fires, now);
-    hands.drawRack(loose.filter(isCan), Boolean(me) && heldBy(me).some(isCan));
+    hands.drawRack(loose.filter(isCan), Boolean(me) && heldBy(me).some(isCan), Boolean(me) && heldBy(me).some((one) => isCan(one) && one.breath < 1), now);
     switches.drawConsole(space);
-    hands.drawStations(Boolean(me) && heldBy(me).some(isCrate), Boolean(me) && heldBy(me).some((one) => isCan(one) && one.breath < 1), now);
+    hands.drawStations(Boolean(me) && heldBy(me).some(isCrate), now);
     deck.drawHatch(now);
     deck.drawWheel(true, ship);
     deck.drawWay();
