@@ -227,7 +227,7 @@ test "a big drum gets hot later, and a grinder never, as long as it stays on one
     assert lost(same, MANY) * 100 > lost(other, MANY) * 125
 }
 
-test "a rail gun cracks what it hits, throws splinters, and takes a part of a boss" {
+test "a rail gun cracks what it hits, throws splinters, and finishes off a boss that is nearly beaten" {
     let plain = at_gun(.Rail, NO_GUN_PATH)
     crowd(mut plain, [Spot { x: 12.0, y: 0.0 }, Spot { x: 14.0, y: 5.5 }], MANY)
     for has in [0u64, RIGHT, LOW_LEFT] {
@@ -235,36 +235,40 @@ test "a rail gun cracks what it hits, throws splinters, and takes a part of a bo
         holds(mut s, SHOOTS, 60)
         assert left_of(s, 0) < MANY && (s.swarm[0].woe.weakness() > 100) == (has == RIGHT) && (left_of(s, 1) < MANY) == (has == LOW_LEFT)
     }
-    let taken: Vec<u64> = []
-    for has in [MINI, MINI + CAP_RIGHT] {
+    for (has, left) in [(MINI, 90_000u64), (MINI + CAP_RIGHT, 90_000), (MINI + CAP_RIGHT, 200_000)] {
         let s = skilled(at_gun(.Rail, NO_GUN_PATH), .Gunner, 1, has)
         let ship = s.find(SHIP)
         s.swarm = []
-        // So that its warm spot is right ahead of the gun
         let at = to_space(ship, PIVOTS[0].x, PIVOTS[0].y - 60.0)
         s.bring(.Sentinel, true, at, 1_000_000, 0)
         let k = s.bosses.len() - 1
-        s.bosses[k].x += build_of(.Sentinel).heat.x * -1.5
+        s.bosses[k].hull = left
         s.guns[0].load = RAIL_CHARGE * 2
         s.guns[0].over = OVERCHARGE
         s.pierce(ship, 0, 100)
-        taken.push(1_000_000 - s.bosses[k].hull)
+        assert s.bosses[k].hull < left && (s.bosses[k].hull == 0) == (left < 100_000 && has > MINI)
     }
-    assert taken[0] > 0 && taken[1] > taken[0] + 25_000
 }
 
-test "lightning strikes the first one harder, hits those next to it, and holds on to one" {
+test "high voltage and a leash hold whoever is struck for longer, and a leash stays with one" {
     let plain = at_gun(.Lightning, NO_GUN_PATH)
     crowd(mut plain, [Spot { x: 12.0, y: 0.0 }], MANY)
     let hard = skilled(plain, .Gunner, 2, RIGHT)
     let leash = skilled(plain, .Gunner, 2, CAP_RIGHT)
-    let short = plain.clone()
-    holds(mut short, SHOOTS, 25)
-    holds(mut hard, SHOOTS, 25)
-    assert lost(hard, MANY) * 100 > lost(short, MANY) * 135
-    holds(mut plain, SHOOTS, 200)
+    // For how many of so many moments the one in front can't move
+    let still: Vec<u64> = []
+    for one in [plain.clone(), hard.clone(), leash.clone()] {
+        let s = one.clone()
+        let n: u64 = 0
+        for _i in 0..150u64 {
+            holds(mut s, SHOOTS, 1)
+            if s.swarm[0].woe.stun > 0 { n += 1 }
+        }
+        still.push(n)
+    }
+    assert still[0] > 40 && still[0] < 110 && still[1] > still[0] + 15 && still[2] > still[0] + 15
     holds(mut leash, SHOOTS, 200)
-    assert lost(leash, MANY) * 100 > lost(plain, MANY) * 150 && leash.guns[0].streak > 10
+    assert leash.guns[0].streak > 10
     // Somebody else comes nearer, and it stays with the first.
     let mark = leash.guns[0].mark
     crowd(mut leash, [Spot { x: 20.0, y: 0.0 }, Spot { x: 8.0, y: 0.0 }], MANY)
@@ -313,7 +317,7 @@ test "mixed talents: a Gatling shoots rails, a rail gun passes on lightning, and
     crowd(mut rounds, [Spot { x: 10.0, y: 0.0 }], MANY)
     holds(mut gatling, SHOOTS, 100)
     holds(mut rounds, SHOOTS, 100)
-    assert lost(rounds, MANY) > lost(gatling, MANY) + 1400 && rounds.guns[0].strikes < RAIL_ROUND
+    assert lost(rounds, MANY) > lost(gatling, MANY) + 500 && rounds.guns[0].strikes < RAIL_ROUND
     let rail = at_gun(.Rail, NO_GUN_PATH)
     crowd(mut rail, [Spot { x: 12.0, y: 0.0 }, Spot { x: 14.0, y: 15.0 }], MANY)
     for has in [false, true] {

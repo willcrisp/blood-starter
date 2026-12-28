@@ -6,6 +6,7 @@
 
 import { count as withCommas, el } from "./kit.js";
 import { drip, play } from "./sound.js";
+import { suit } from "./suits.js";
 
 /** The talents of a branch, as bits in Blood: `ROOT`, `LEFT`, `RIGHT`, `MINI`, `LOW_LEFT`, `LOW_RIGHT`, `CAP_LEFT` and `CAP_RIGHT`. For each, from which ones one gets there: any of them is enough. */
 const FROM = [[], [0], [0], [1, 2], [3], [3], [4], [5]], MINI = 3, CAPSTONES = 6, WHOLE = 255;
@@ -54,7 +55,7 @@ const ROLES = [
     ["Comet", "Come out of a wormhole at speed, and all around burns", "M16 8a5 5 0 1 0 0 10a5 5 0 1 0 0-10M11 9L3 3M9.5 13L2 10M13 7L10 2"],
   ] },
   { name: "Gunner", branches: [
-    { name: "Gatling", picture: "url(gun-barrels.webp) 0 23% / 600% 59%, url(gun-barrels.webp) 0 77% / 600% 59%, url(gun-base-2.webp) 50% 50% / 100% 100%", talents: [
+    { name: "Gatling", suit: 0, picture: "url(gun-barrels.webp) 0 23% / 600% 59%, url(gun-barrels.webp) 0 77% / 600% 59%, url(gun-base-2.webp) 50% 50% / 100% 100%", talents: [
       ["Heavy rounds", "+25% damage", "M12 2l2.4 6.2L21 6l-3.4 5.6L22 16l-6.4.2L14 22l-3-5.2L5 20l1.6-6.4L2 10l6.6-.8z"],
       ["Long barrels", "Shoots 25% further", "M2 9.5h9v5H2zM11 12h11M18 8l4 4-4 4"],
       ["Big drum", "Shoots 40% longer before it is too hot", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v.1M16.5 10v.1M15 15.5v.1M9 15.5v.1M7.5 10v.1"],
@@ -62,29 +63,29 @@ const ROLES = [
       ["Fast motor", "Shoots 30% faster", "M4 5l7 7-7 7M12 5l7 7-7 7"],
       ["Same spot", "Each hit in a row on one enemy adds damage", "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 11v2M12 1v4M12 19v4M1 12h4M19 12h4"],
       ["Frenzy", "Each kill makes it faster, up to 2.5 times", "M3 7h9v10H3zM12 8.5h9M12 12h9M12 15.5h9M5.5 17v3.5M9.5 17v3.5"],
-      ["Grinder", "Never gets too hot while it stays on one enemy", "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"],
+      ["Grinder", "Never gets too hot on one enemy, and soon cuts into heavy armor", "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"],
     ] },
-    { name: "Rail gun", picture: "url(gun-rail-2.webp) 50% 50% / 100% 100%", talents: [
+    { name: "Rail gun", suit: 1, picture: "url(gun-rail-2.webp) 50% 50% / 100% 100%", talents: [
       ["Quick charge", "Charges 30% faster", "M13.5 2L5 13.5h6L9.5 22 19 9.5h-6.5z"],
       ["Wide bore", "A 50% wider shot", "M2 7h20M2 17h20M12 10v4M8 12h13"],
       ["Hard core", "Whoever it hits takes 25% more from every gun for 5 seconds", "M2 12h19M16 7l5 5-5 5M9 3v6M9 15v6M13 3v5M13 16v5"],
       ["Overcharge", "Hold on once it is full, for up to double damage", "M3 20h4v-4h4v-4h4V8h4V4M15 4h4v4"],
       ["Splinters", "Each enemy it goes through bursts into splinters", "M2 12h8M12 12l8-8M12 12h10M12 12l8 8M16 3h5v5M21 16v5h-5"],
       ["Dead aim", "Double damage to weak spots", "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 1v6M12 17v6M1 12h6M17 12h6"],
-      ["Clean sweep", "Kill three with one shot, and the next is ready at once", "M2 12h20M18 8.5l4 3.5-4 3.5M7 8a4 4 0 0 0 0 8M13 8a4 4 0 0 0 0 8"],
-      ["Kill shot", "A full shot to a weak spot takes 3% of what a boss has left", "M12 3a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14zM9 11v1M15 11v1M11 21v-3M13 21v-3"],
+      ["Clean sweep", "Full damage to the light ones too. Kill three, and the next shot is ready", "M2 12h20M18 8.5l4 3.5-4 3.5M7 8a4 4 0 0 0 0 8M13 8a4 4 0 0 0 0 8"],
+      ["Kill shot", "A full shot finishes off a boss with less than 10% left", "M12 3a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14zM9 11v1M15 11v1M11 21v-3M13 21v-3"],
     ] },
-    { name: "Lightning", picture: "url(gun-lightning-2.webp) 50% 50% / 100% 100%", talents: [
+    { name: "Lightning", suit: 2, picture: "url(gun-lightning-2.webp) 50% 50% / 100% 100%", talents: [
       ["Long arms", "Reaches 30% further", "M3 12h17M15 7l5 5-5 5M3 8v8"],
       ["Branches", "Jumps to two more enemies", "M3 12h6l4-7h8M9 12h12M9 12l4 7h8"],
-      ["High voltage", "The first one struck takes 40% more", "M13 2L5 13.5h6L10 22l9-12.5h-6.5zM2 5h4M4 3v4"],
+      ["High voltage", "Whoever is struck is held twice as long", "M13 2L5 13.5h6L10 22l9-12.5h-6.5zM2 5h4M4 3v4"],
       ["Paralysis", "Whoever is struck can't move for half a second", "M5 5h14v14H5zM9 9v6M12 9v6M15 9v6"],
       ["Static", "Each strike also hits whoever is right next to it", "M6 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M18 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M10 12l1.5-2 1 4 1.5-2"],
       ["Cold coils", "Gets hot half as fast", "M12 2v20M3.5 7l17 10M20.5 7l-17 10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"],
-      ["Thunderclap", "Every tenth strike hits the whole swarm near the ship", "M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19M13 9l-2.5 3.5h3L11 15.5"],
-      ["Leash", "Holds on to one enemy, and does more each strike", "M3 5c5 0 1 7 6 7s2-5 6-3M18 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M3 19h4M3 16v6"],
+      ["Thunderclap", "Every tenth strike stuns the whole swarm near the ship", "M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5M5 5l3.5 3.5M15.5 15.5L19 19M19 5l-3.5 3.5M8.5 15.5L5 19M13 9l-2.5 3.5h3L11 15.5"],
+      ["Leash", "Stays on one enemy, and holds it longer each strike", "M3 5c5 0 1 7 6 7s2-5 6-3M18 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M3 19h4M3 16v6"],
     ] },
-    { name: "Flames", picture: "url(gun-flame-2.webp) 50% 50% / 100% 100%", talents: [
+    { name: "Flames", suit: 3, picture: "url(gun-flame-2.webp) 50% 50% / 100% 100%", talents: [
       ["Long tongue", "Flames go 25% further", "M3 12c5-6 9 5 18 0M16 8l5 4-5 4"],
       ["Thick fuel", "Three more flames burn on each enemy", "M8 3c.6 2.5 3.5 3.5 3.5 6.5a3.5 3.5 0 0 1-7 0C4.5 7 7 6 8 3zM16 3c.6 2.5 3.5 3.5 3.5 6.5a3.5 3.5 0 0 1-7 0C12.5 7 15 6 16 3zM12 12c.6 2.5 3.5 3.5 3.5 6a3.5 3.5 0 0 1-7 0c0-2.5 2.5-3.5 3.5-6z"],
       ["Wide nozzle", "The flames are half as wide again", "M2 10h5v4H2zM7 10l14-7M7 14l14 7M12 12h9"],
@@ -92,15 +93,15 @@ const ROLES = [
       ["Hot tar", "Whoever burns is half as fast", "M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M7 16v4M13 17v4M18 16v3"],
       ["White heat", "Hotter the closer it is, up to double", "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-5 5-7 6-12zM12 12c.500 1.5 2 2 2 4a2 2 0 0 1-4 0c0-2 1.5-2.5 2-4z"],
       ["Firestorm", "Whoever dies burning sets all around it alight", "M7 9c.7 3 4 4 4 7.5a4 4 0 0 1-8 0C3 13.5 6 12 7 9zM10 7c3-4 7-4 9 0M19.5 2.5V7H15M18 12c.5 2 2.5 2.8 2.5 5a2.5 2.5 0 0 1-5 0c0-2 1.8-3 2.5-5z"],
-      ["Bunsen burner", "Blue flames that narrow into a hot jet, almost three times as long", "M2 8.5h4v7H2zM6 9.5C11 9.5 15 11 22 12c-7 1-11 2.5-16 2.5M9 12h5"],
+      ["Bunsen burner", "Blue flames that narrow into a long jet, which burns through armor", "M2 8.5h4v7H2zM6 9.5C11 9.5 15 11 22 12c-7 1-11 2.5-16 2.5M9 12h5"],
     ] },
   ], mixed: [
-    ["Rail rounds", "Every twentieth Gatling round is a rail shot", "M2 7h6M2 12h20M2 17h6M17 7l5 5-5 5M11 7h2M11 17h2"],
+    ["Rail rounds", "Every tenth Gatling round is a rail shot, for heavy armor too", "M2 7h6M2 12h20M2 17h6M17 7l5 5-5 5M11 7h2M11 17h2"],
     ["Conductor", "Lightning jumps on from the first three that a rail shot hits", "M2 18h20M4 14l4-8 2 5 4-7 2 6 4-6"],
     ["Plasma", "Lightning makes whoever is burning explode", "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 1v3M12 20v3M1 12h3M20 12h3M13 9l-2.5 3h3L11 15"],
   ] },
   { name: "Engineer", branches: [
-    { name: "Big gun", picture: "url(gun-cannon-2.webp) 50% 50% / 100% auto", talents: [
+    { name: "Big gun", suit: 4, picture: "url(gun-cannon-2.webp) 50% 50% / 100% auto", talents: [
       ["Greased ring", "The cannon turns 50% faster", "M20 12a8 8 0 1 1-2.6-5.9M18 2v4.5h-4.5M12 12l4-3"],
       ["Steady hands", "The right moment to reload is twice as long", "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 12V6.5M12 12l4.5 2.5"],
       ["Long barrel", "Shells fly a third further", "M2 15h5v5H2zM7 16L19 5M9 19L21 8M19 5l2 3"],
@@ -268,10 +269,10 @@ export function talents(main, room, { close }) {
     told = null;
     says.textContent = "Tap a talent to pick it, and again to take it back";
     const { branches, mixed } = ROLES[role], wide = branches.length * 4;
-    names = branches.map(({ name, picture }) => {
+    names = branches.map(({ name, picture, suit: n }) => {
       const much = el("span"), picked = el("div", { class: "picture", ariaHidden: "true" });
       picked.style.background = picture.split(/, (?=url|radial)/).map((one) => `${one} no-repeat`).join();
-      return { much, node: el("h3", {}, picked, name, much) };
+      return { much, node: el("h3", {}, picked, n === undefined ? "" : suit(n), name, much) };
     });
     const made = (branch, i, talent, x, y, kind) => {
       const [name, line, sign] = talent, why = el("em"), at = el("u", { ariaHidden: "true" }), node = el("button", { type: "button", class: `talent ${kind}` }, el("i", {}, drawn(sign)), at, el("span", {}, el("b", {}, name), el("small", {}, line), why)), one = { branch, i, talent, node, why, at, x, y: y + IN_ROW };
