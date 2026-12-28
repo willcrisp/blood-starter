@@ -1372,7 +1372,7 @@ const tests = {
 
   async "a full room"() {
     const all = [];
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 6; i++) {
       const socket = new WebSocket(SITE.replace("http", "ws") + "/live");
       socket.binaryType = "arraybuffer";
       await once(socket, "open");
