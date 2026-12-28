@@ -42,6 +42,13 @@ export function setVolume(part) {
   outs.get(context)?.level.gain.setTargetAtTime(strength(), context.currentTime, 0.03);
 }
 
+/** The same for all weapons, which have a slider of their own. */
+let arms = 0.5;
+export function setGuns(part) {
+  arms = part;
+  outs.get(context)?.arms.level.gain.setTargetAtTime(curve(arms), context.currentTime, 0.03);
+}
+
 /** The same for the music, which has a slider of its own. */
 let music = 0.5;
 export function setMusic(part) {
@@ -54,22 +61,28 @@ export const musicOf = (on) => (out(on), outs.get(on).music);
 export const hears = () => (context?.state === "running" ? { on: context, isMute: music === 0 } : null);
 
 const outs = new WeakMap();
-/** Where every sound goes. When many come together, they are held down, so that nothing ever gets loud, and at the end nothing gets so loud that it breaks. */
+/** Where every sound goes but those of weapons. When many come together, they are held down, so that nothing ever gets loud, and at the end nothing gets so loud that it breaks. */
 export function out(on) {
   if (!outs.has(on)) {
-    const all = new DynamicsCompressorNode(on, { threshold: -20, knee: 12, ratio: 6, attack: 0.004, release: 0.2 }), level = new GainNode(on, { gain: strength() }), tunes = new GainNode(on, { gain: curve(music) }), end = new DynamicsCompressorNode(on, { threshold: -4, knee: 0, ratio: 20, attack: 0.001, release: 0.1 });
-    // Both also make everything louder, which this takes back.
-    all.connect(new GainNode(on, { gain: 0.5 })).connect(level).connect(end).connect(on.destination);
-    tunes.connect(end);
-    outs.set(on, { all, level, music: tunes });
+    const end = new DynamicsCompressorNode(on, { threshold: -4, knee: 0, ratio: 20, attack: 0.001, release: 0.1 }), tunes = new GainNode(on, { gain: curve(music) });
+    const chain = (gain) => {
+      const all = new DynamicsCompressorNode(on, { threshold: -20, knee: 12, ratio: 6, attack: 0.004, release: 0.2 }), level = new GainNode(on, { gain });
+      // Both also make everything louder, which this takes back.
+      all.connect(new GainNode(on, { gain: 0.5 })).connect(level).connect(end);
+      return { all, level };
+    };
+    tunes.connect(end).connect(on.destination);
+    outs.set(on, { ...chain(strength()), arms: chain(curve(arms)), music: tunes });
   }
   return outs.get(on).all;
 }
+/** And where those of weapons go. */
+const guns = (on) => (out(on), outs.get(on).arms.all);
 
 /** A place for one sound, which goes away `long` seconds after `at`. */
-function spot(on, at, long, loud, side) {
+function spot(on, at, long, loud, side, to = out(on)) {
   const all = new GainNode(on, { gain: loud }), pan = new StereoPannerNode(on, { pan: Math.max(-1, Math.min(1, side)) * 0.6 }), end = new ConstantSourceNode(on, { offset: 0 });
-  all.connect(pan).connect(out(on));
+  all.connect(pan).connect(to);
   end.connect(all);
   end.onended = () => pan.disconnect();
   end.start(at);
@@ -123,11 +136,11 @@ export function fetchClips(on) {
 }
 
 /** Plays one of the recordings `names`, any of them, at its `pitch`, but a little higher or lower each time. False when it isn't there. */
-function clip(on, at, names, loud, side, part = 0.04, pitch = 1) {
+function clip(on, at, names, loud, side, part = 0.04, pitch = 1, to = out(on)) {
   const buffer = clips.get(names[Math.floor(Math.random() * names.length)]);
   if (!buffer) return false;
   const playbackRate = about(pitch, part), source = new AudioBufferSourceNode(on, { buffer, playbackRate });
-  source.connect(spot(on, at, buffer.duration / playbackRate + 0.02, loud, side));
+  source.connect(spot(on, at, buffer.duration / playbackRate + 0.02, loud, side, to));
   source.start(at);
   return true;
 }
@@ -192,20 +205,20 @@ export function dry(on, at, loud, side, isNew) {
 export function shot(on, at, loud, side) {
   // They melt into one roar, which goes on for as long as it shoots: `gatling` in `LOOPS`.
   if (clips.has("gatling")) return;
-  const all = spot(on, at, 0.14, loud * 0.55, side);
+  const all = spot(on, at, 0.14, loud * 0.47, side, guns(on));
   puff(on, all, at, { type: "lowpass", from: about(1500), till: 260, loud: 0.8, long: 0.075 });
   tone(on, all, at, { from: about(150), till: 58, loud: 0.8, long: 0.1 });
 }
 
 /** A Gatling stops: what comes back from far away. */
 export function echo(on, at, loud, side) {
-  clip(on, at, ["echo"], loud * 0.17, side, 0.02);
+  clip(on, at, ["echo"], loud * 0.145, side, 0.02, 1, guns(on));
 }
 
 /** The main cannon: a blow that one feels all over the ship, and the steel that shakes after it. */
 export function boom(on, at, loud, side) {
-  if (clip(on, at, ["boom"], loud * 0.24, side)) return;
-  const all = spot(on, at, 1.5, loud, side);
+  if (clip(on, at, ["boom"], loud * 0.24, side, 0.04, 1, guns(on))) return;
+  const all = spot(on, at, 1.5, loud, side, guns(on));
   puff(on, all, at, { type: "highpass", from: 1800, loud: 0.35, long: 0.05, attack: 0.001 });
   puff(on, all, at, { type: "lowpass", from: 1500, till: 60, loud: 1, long: 0.9 });
   tone(on, all, at, { from: 120, till: 26, loud: 1.1, long: 1 });
@@ -214,14 +227,14 @@ export function boom(on, at, loud, side) {
 
 /** What it shot goes off far away: deeper, and without the crack of the barrels. */
 export function blast(on, at, loud, side) {
-  const all = spot(on, at, 1.1, loud * 0.5, side);
+  const all = spot(on, at, 1.1, loud * 0.5, side, guns(on));
   puff(on, all, at, { type: "lowpass", from: 900, till: 70, loud: 0.8, long: 0.7 });
   tone(on, all, at, { from: 90, till: 30, loud: 0.7, long: 0.6 });
 }
 
 /** A black hole opens, and pulls for as long as it is there: a deep tone that sinks, and air that rushes in faster and faster. */
 export function hole(on, at, loud, side) {
-  const all = spot(on, at, 3.3, loud * 0.6, side);
+  const all = spot(on, at, 3.3, loud * 0.6, side, guns(on));
   tone(on, all, at, { from: 74, till: 31, loud: 0.8, long: 3.1 });
   tone(on, all, at, { type: "triangle", from: 111, till: 47, loud: 0.12, long: 3.1 });
   puff(on, all, at, { from: 160, till: 1500, Q: 1.4, loud: 0.3, long: 2.9, attack: 2.4 });
@@ -229,14 +242,14 @@ export function hole(on, at, loud, side) {
 
 /** And falls in on itself. */
 export function collapse(on, at, loud, side) {
-  const all = spot(on, at, 2, loud * 0.8, side);
+  const all = spot(on, at, 2, loud * 0.8, side, guns(on));
   puff(on, all, at, { type: "lowpass", from: 2200, till: 40, loud: 1, long: 1.5 });
   tone(on, all, at, { from: 105, till: 20, loud: 1.1, long: 1.7 });
 }
 
 /** A shell goes into the main cannon: it slides in, and the breech falls shut. */
 export function shell(on, at, loud, side) {
-  const all = spot(on, at, 0.6, loud * 0.4, side);
+  const all = spot(on, at, 0.6, loud * 0.4, side, guns(on));
   puff(on, all, at, { from: 500, till: 1100, Q: 2, loud: 0.35, long: 0.2, attack: 0.08 });
   puff(on, all, at + 0.22, { from: 900, till: 300, Q: 1.5, loud: 0.9, long: 0.07 });
   tone(on, all, at + 0.22, { from: 130, till: 70, loud: 0.9, long: 0.2 });
@@ -244,8 +257,8 @@ export function shell(on, at, loud, side) {
 
 /** The rail gun: a crack, and then a deep push that rolls away. */
 export function rail(on, at, loud, side) {
-  if (clip(on, at, ["rail"], loud * 0.17, side)) return;
-  const all = spot(on, at, 1.1, loud * 0.95, side);
+  if (clip(on, at, ["rail"], loud * 0.17, side, 0.04, 1, guns(on))) return;
+  const all = spot(on, at, 1.1, loud * 0.95, side, guns(on));
   puff(on, all, at, { type: "highpass", from: 2400, loud: 0.5, long: 0.05, attack: 0.001 });
   puff(on, all, at, { type: "lowpass", from: 2600, till: 90, loud: 0.9, long: 0.6 });
   tone(on, all, at, { from: 190, till: 32, loud: 1, long: 0.7 });
@@ -254,14 +267,14 @@ export function rail(on, at, loud, side) {
 
 /** It is charged: two soft tones, only for whoever stands at it. */
 export function charged(on, at, loud, side) {
-  const all = spot(on, at, 0.3, loud * 0.16, side);
+  const all = spot(on, at, 0.3, loud * 0.16, side, guns(on));
   for (const [after, from] of [[0, 660], [0.07, 990]]) tone(on, all, at + after, { type: "triangle", from, loud: 0.7, long: 0.16, attack: 0.01 });
 }
 
 /** Lightning: a dry snap, with a few smaller ones after it. */
 export function bolt(on, at, loud, side) {
-  if (clip(on, at, ["bolt-1", "bolt-2", "bolt-3"], loud * 0.3, side)) return;
-  const all = spot(on, at, 0.36, loud * 0.9, side);
+  if (clip(on, at, ["bolt-1", "bolt-2", "bolt-3"], loud * 0.3, side, 0.04, 1, guns(on))) return;
+  const all = spot(on, at, 0.36, loud * 0.9, side, guns(on));
   for (let after = 0, strong = 1; after < 0.16; after += 0.02 + Math.random() * 0.04, strong *= 0.7) puff(on, all, at + after, { from: about(3400, 0.3), till: 900, Q: 0.7, loud: strong, long: 0.06, attack: 0.001 });
   tone(on, all, at, { type: "sawtooth", from: about(120), till: 70, loud: 0.3, long: 0.2 });
 }
@@ -388,7 +401,7 @@ const LOOPS = {
     if (!buffer) return null;
     const roar = new AudioBufferSourceNode(on, { buffer, loop: true, loopStart: 0.2, loopEnd: 0.2 + 2.70505 });
     roar.connect(to);
-    return [[roar], 0.15, 0.015];
+    return [[roar], 0.1275, 0.015];
   },
   /** The engines burn: a rocket, dull through the steel when they only just burn or are far away, and with all of its fire when they push. */
   thrust(on, to) {
@@ -439,12 +452,14 @@ const LOOPS = {
   },
 };
 
+/** Those of them that are weapons. */
+const GUN_LOOPS = ["gatling", "charge", "flame"];
 /** Puts one of the `LOOPS` into `on`, where it is silent until its `set(loud, side, pitch)` is called. */
 export function loop(on, name) {
   const level = new GainNode(on, { gain: 0 }), pan = new StereoPannerNode(on), made = LOOPS[name](on, level);
   if (!made) return null;
   const [sources, most, slow = 0.12, height] = made;
-  level.connect(pan).connect(out(on));
+  level.connect(pan).connect(GUN_LOOPS.includes(name) ? guns(on) : out(on));
   for (const one of sources) one.start();
   let was = [0, 0];
   return {
