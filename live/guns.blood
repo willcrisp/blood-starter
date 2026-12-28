@@ -41,8 +41,8 @@ pub struct Gun {
     pub mark: u64 = NOBODY, pub streak: u64 = 0, pub frenzy: u64 = 0
     /// The rail gun: how many shots of this charge are still to come, moments until the next of them, and moments until the last one comes back.
     pub again: u64 = 0, pub gap: u64 = 0, pub back: u64 = 0
-    /// With talents (`talents.blood`): how strong the last charge of a rail gun was, in percent, whether its next one is ready at once, how often lightning struck since its last thunderclap, and how far rounds, lightning and flames go, in percent, and how wide flames are, which are only for `Space.tuned`. Two more use what the Gatling has: for lightning, `mark` is whom it struck first and `streak` how often in a row, and for flames `streak` is how long they have burned.
-    pub over: u64 = 100, pub is_ready: bool = false, pub strikes: u64 = 0, pub far: u64 = 100, pub broad: u64 = 100
+    /// With talents (`talents.blood`): how strong the last charge of a rail gun was, in percent, whether its next one is ready at once, how often lightning struck since its last thunderclap, and how far rounds, lightning and flames go, in percent, how wide flames are, and how far they have become a `jet`, up to `FOCUSED`, which are only for `Space.tuned`. Two more use what the Gatling has: for lightning, `mark` is whom it struck first and `streak` how often in a row, and for flames `streak` is how long they have burned.
+    pub over: u64 = 100, pub is_ready: bool = false, pub strikes: u64 = 0, pub far: u64 = 100, pub broad: u64 = 100, pub jet: u64 = 0
 }
 
 /// What each step of `Stats` gives, in percent, and what there is without any. A crit does `CRIT_BASE` percent of the damage. A chance above 100 gives some of them twice, which adds as much again.
@@ -257,10 +257,10 @@ pub fn Space.work_gun(mut s: Space, ship: Body, k: u64) {
             gun.load -= std.num.min(gun.load, rate)
             if pulls && gun.load == 0 { shoots = 1 }
             if shoots > 0 { gun.load = FLAME_LOAD }
-            // How long it has burned, for a dragon, which doesn't get hot so fast once it breathes
-            let is_dragon = knows(has, CAP_RIGHT) && gun.streak >= ZEROED_MOST
+            // How long it has burned, for a Bunsen burner, which doesn't get hot so fast once it is a jet
+            let is_jet = knows(has, CAP_RIGHT) && gun.streak >= FOCUSED
             if !pulls { gun.streak = 0 } else if s.time % 3 == 0 { gun.streak = std.num.min(gun.streak + 1, ZEROED_MOST) }
-            if pulls { gun.heat += if is_dragon { FLAME_HEAT / 2 } else { FLAME_HEAT } }
+            if pulls { gun.heat += if is_jet { FLAME_HEAT / 2 } else { FLAME_HEAT } }
         }
     }
     if !pulls && shoots == 0 {
@@ -582,7 +582,7 @@ priv struct Puff { hurts: u64, hot: u64, most: u64, tar: u64, reach: f64, wide: 
 
 priv fn flame_of(gun: Gun, strength: u64) -> Puff {
     let path = gun.flame
-    let hurts = part_of(FLAME_DAMAGE, power_of(gun.stats, path.grade(), strength))
+    let hurts = part_of(FLAME_DAMAGE, power_of(gun.stats, path.grade(), strength) * gun.jet_power() / 100)
     let area = (area_of(gun.stats) - 1.0) * 0.6 + 1.0
     Puff {
         hurts, hot: part_of(hurts, EMBERS), most: std.num.min(1 + STICKS * path.one, 250), tar: if path.three > 0 { 100 * TAR / (TAR + 45 * path.three) } else { 100 }
@@ -621,6 +621,8 @@ priv fn Space.scorch(mut s: Space, ship: Body, k: u64) {
             let edge = traits_of(s.swarm[i].breed).reach
             // Its side counts too, not only its middle.
             if far >= puff.reach + edge || ahead < far * puff.wide.cos() - edge { continue }
+            // Far out, that lets in a lot next to the cone, and a jet only burns what it touches.
+            if gun.jet > 0 && ((there.x - from.x) * aim.sin() - (there.y - from.y) * aim.cos()).abs() > ahead * puff.wide + edge { continue }
             s.swarm[i].woe.kindle(puff.hot, puff.most, puff.tar, s.score.hand)
             s.hurt(i, hotter(hurts, has, far / puff.reach))
             if is_plasma && s.swarm[i].woe.shock > 0 {
@@ -672,7 +674,7 @@ priv fn read_stats(bytes: [u8], mut at: u64) -> Stats {
 /// Whether nothing of it is out of hand, for a run that was saved.
 priv fn is_sane(x: Stats) -> bool { ![x.damage, x.rate, x.chance, x.crit, x.shots, x.pierce, x.area].any({ n => n > STEPS }) }
 pub fn Gun.fits(g: Gun) -> bool {
-    if !is_sound(g.aim) || !is_sane(g.stats) || g.heat > HOT || g.load > RAIL_CHARGE * OVERCHARGE / 100 || g.over > OVERCHARGE || g.strikes > RAIL_ROUND || g.far != 100 || g.broad != 100 || g.streak > ZEROED_MOST || g.frenzy > FRENZY_MOST || g.again > STEPS || g.gap > STEPS || g.back > 2000 || g.mark > NOBODY { return false }
+    if !is_sound(g.aim) || !is_sane(g.stats) || g.heat > HOT || g.load > RAIL_CHARGE * OVERCHARGE / 100 || g.over > OVERCHARGE || g.strikes > RAIL_ROUND || g.far != 100 || g.broad != 100 || g.jet != 0 || g.streak > ZEROED_MOST || g.frenzy > FRENZY_MOST || g.again > STEPS || g.gap > STEPS || g.back > 2000 || g.mark > NOBODY { return false }
     for path in [g.gatling, g.rail, g.lightning, g.flame] { if path.lent > 0 || path.one > STEPS || path.two > STEPS || path.three > STEPS { return false } }
     true
 }
@@ -745,6 +747,9 @@ priv fn put_guns(mut out: std.bytes.Bytes, s: Space, passed: f64) {
         put_flag(mut out, gun.is_chosen)
         put(mut out, tuned.reach())
         put(mut out, if gun.make == .Flame { flame_of(tuned, 100).wide } else { 0.0 })
+        // Whether its flames are blue, and how far they have become a jet
+        put_flag(mut out, gun.make == .Flame && knows(s.gunner(k), CAP_RIGHT))
+        put(mut out, tuned.jet.to_f64() / FOCUSED.to_f64())
         for n in [gun.stats.damage, gun.stats.rate, gun.stats.chance, gun.stats.crit, gun.stats.shots, gun.stats.pierce, gun.stats.area] { put_n(mut out, n) }
         for path in [gun.gatling, gun.rail, gun.lightning, gun.flame] { for n in [path.one, path.two, path.three, path.grade()] { put_n(mut out, n) } }
     }

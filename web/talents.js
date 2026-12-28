@@ -92,7 +92,7 @@ const ROLES = [
       ["Hot tar", "Whoever burns is half as fast", "M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M7 16v4M13 17v4M18 16v3"],
       ["White heat", "Hotter the closer it is, up to double", "M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-5 5-7 6-12zM12 12c.500 1.5 2 2 2 4a2 2 0 0 1-4 0c0-2 1.5-2.5 2-4z"],
       ["Firestorm", "Whoever dies burning sets all around it alight", "M7 9c.7 3 4 4 4 7.5a4 4 0 0 1-8 0C3 13.5 6 12 7 9zM10 7c3-4 7-4 9 0M19.5 2.5V7H15M18 12c.5 2 2.5 2.8 2.5 5a2.5 2.5 0 0 1-5 0c0-2 1.8-3 2.5-5z"],
-      ["Dragon", "After 3 seconds of fire, the flames reach twice as far", "M2 9l6 3-6 3M8 12c4-6 8 4 14-4M8 12c4 6 8-4 14 4M12 12h9"],
+      ["Bunsen burner", "Blue flames that narrow into a hot jet, almost three times as long", "M2 8.5h4v7H2zM6 9.5C11 9.5 15 11 22 12c-7 1-11 2.5-16 2.5M9 12h5"],
     ] },
   ], mixed: [
     ["Rail rounds", "Every twentieth Gatling round is a rail shot", "M2 7h6M2 12h20M2 17h6M17 7l5 5-5 5M11 7h2M11 17h2"],

@@ -822,7 +822,7 @@ export function hold(main, room, { leave }) {
       engine: [...nearestOf(REACTORS, HEARS.engine), 0.94 + 0.16 * heat],
       charge: charging ? [charging[1] * (0.4 + 0.6 * charging[0]), charging[2], 0.6 + 1.1 * charging[0]] : [0],
       gatling: nearestOf(GUNS.filter((_, i) => arms.barrels[i].isRoaring), LOUD.gun),
-      flame: nearestOf(GUNS.filter((_, i) => arms.barrels[i].isBurning), LOUD.gun),
+      flame: [...nearestOf(GUNS.filter((_, i) => arms.barrels[i].isBurning), LOUD.gun), 1 + 0.45 * Math.max(...arms.barrels.map(({ isBurning, jet }) => (isBurning ? jet : 0)))],
       spray: spraying ?? [0],
     });
   }

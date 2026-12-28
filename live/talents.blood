@@ -4,12 +4,16 @@
 /// Most of them are a step more on something that crates can raise as well, so they go on top of that: `Space.tuned` lends those to a gun just for what it does now. No clock and no dice.
 namespace live
 
-/// How much further lightning, flames and rounds of a Gatling go, in percent, how much wider flames are, and how much further they go again once a dragon breathes.
+/// How much further lightning, flames and rounds of a Gatling go, in percent, and how much wider flames are.
 const LONG_ARMS: u64 = 130
 const LONG_TONGUE: u64 = 125
 const LONG_BARRELS: u64 = 125
 const WIDE_NOZZLE: u64 = 150
-const DRAGON: u64 = 200
+/// The Bunsen burner: how far its jet goes, how wide it is and how much it does once it is as narrow as it gets, in percent of the same flames without it. It takes `FOCUSED` of the steps in `streak`, which is a second and a half.
+const BUNSEN_LONG: u64 = 270
+const BUNSEN_WIDE: u64 = 25
+const BUNSEN_HOT: u64 = 150
+pub const FOCUSED: u64 = 10
 /// Of each `DRUM` parts of the heat of a Gatling, a big drum takes away `DRUM_TAKES`. How much more each hit in a row on the same one does, in tenths of a percent, up to `ZEROED_MOST` of them.
 pub const DRUM: u64 = 7
 pub const DRUM_TAKES: u64 = 2
@@ -101,12 +105,21 @@ pub fn Space.tuned(s: Space, k: u64) -> Gun {
             if knows(has, RIGHT) { gun.broad = WIDE_NOZZLE }
             if knows(has, LOW_LEFT) { path.lend(0, 0, 1) }
             if knows(has, CAP_LEFT) { path.lend(0, 2, 0) }
-            if knows(has, CAP_RIGHT) && gun.streak >= ZEROED_MOST { gun.far = gun.far * DRAGON / 100 }
+            if knows(has, CAP_RIGHT) {
+                gun.jet = std.num.min(gun.streak, FOCUSED)
+                gun.far = gun.far * focused(gun.jet, BUNSEN_LONG) / 100
+                gun.broad = gun.broad * focused(gun.jet, BUNSEN_WIDE) / 100
+            }
         }
     }
     gun.set_path(gun.make, path)
     gun
 }
+
+/// What a Bunsen burner makes of something, in percent: 100 at first, and `most` once its jet is as narrow as it gets.
+priv fn focused(jet: u64, most: u64) -> u64 { (100 * (FOCUSED - jet) + most * jet) / FOCUSED }
+/// How much more the flames of a gun do because they are a jet, in percent.
+pub fn Gun.jet_power(g: Gun) -> u64 { focused(g.jet, BUNSEN_HOT) }
 
 /// Whether the one that a gun hit last is still there.
 pub fn Space.has_mark(s: Space, mark: u64) -> bool { mark != NOBODY && (s.swarm.any({ one => one.hull > 0 && mark_of(one) == mark }) || s.bosses.any({ b => b.is_there() && BOSS_MARK + b.id == mark })) }
