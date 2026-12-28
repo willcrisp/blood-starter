@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body { margin: 0; background: #111; }</style>
+<script type="module">
+  // Draws a card as `scripts/cards.sh` asks for it. In a browser, `page.html?all` shows all of them.
+  import { CARDS } from "./cards.js";
+  import { press } from "./kit.js";
+  const load = async (name, from = name) => {
+    const image = new Image();
+    image.src = `../../web/${from}.webp`;
+    await image.decode();
+    return [name, image];
+  };
+  const names = ["crew", "crate", "extinguisher", "gun-rail-1", "gun-rail-2", "gun-lightning-2", "gun-flame-2", "gun-cannon", "foe-tick", "foe-tick-fed", "foe-clinger", "foe-brood", "foe-skiff", "foe-maw", "foe-sentinel", "foe-leviathan-head", "scrap-1", "scrap-2", "scrap-3"];
+  const pictures = Object.fromEntries(await Promise.all([...names.map((name) => load(name)), load("ember-whole", "ember-ship"), load("base", "gun-base-2"), load("barrels", "gun-barrels")]));
+  // The Gatling is a turret and its barrels, which the game puts together.
+  const gatling = Object.assign(document.createElement("canvas"), { width: 896, height: 384 }), c = gatling.getContext("2d");
+  c.drawImage(pictures.base, 0, 0);
+  c.drawImage(pictures.barrels, 0, 0, 672, 304, 112, 40, 672, 304);
+  pictures.gatling = gatling;
+  window.names = Object.keys(CARDS);
+  window.card = (name) => {
+    const [color, draw] = CARDS[name], g = press(pictures, window.names.indexOf(name) + 1, color);
+    draw(g);
+    return g.finish();
+  };
+  if (location.search === "?all") for (const name of window.names) document.body.append(Object.assign(window.card(name), { title: name }));
+  window.isReady = true;
+</script>

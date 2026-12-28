@@ -304,3 +304,20 @@ test "the crew: they run and mend faster, foam lasts longer, and with sprinklers
         assert (it.find(CAN).breath < 0.65) == (more == 0) && it.find(CAN).breath < 0.85
     }
 }
+
+test "each crate on board has a number of its own, and there is an end to them" {
+    let s = Space.new(5)
+    s.load(1)
+    s.made = 100
+    s.load(2)
+    let ids: Vec<u64> = []
+    for b in s.bodies { if is_crate(b.id) {
+        assert !ids.contains(b.id)
+        ids.push(b.id)
+    } }
+    assert ids.len() == 3
+    s.load(300)
+    let n: u64 = 0
+    for b in s.bodies { if is_crate(b.id) { n += 1 } }
+    assert n == 100
+}

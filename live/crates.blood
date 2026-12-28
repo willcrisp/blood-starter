@@ -1,4 +1,4 @@
-/// Crates: beaten bosses leave them, they come on board through the airlock, and someone lifts each onto their shoulder and runs with it to one of the three `DROPS`: in the engine room it is for the ship, at the workstation for the guns,
+/// Crates: beaten bosses leave them, and each level of the ship brings one (`scrap.blood`). They come on board through the airlock, and someone lifts each onto their shoulder and runs with it to one of the three `DROPS`: in the engine room it is for the ship, at the workstation for the guns,
 /// and at the helm for the crew. One can also throw them, to someone else, who catches it with free hands, or right into a station.
 ///
 /// `Body.load` is all there is about it: for people, which crate is on their shoulder, and for a crate, for how many more moments it flies. A crate's `push.pick` is whoever had it last. What opens there is a `Vote`, in `vote.blood`.
@@ -22,9 +22,15 @@ pub const PUT_DOWN: u8 = 124
 /// Where one lands that is put down: so far in front of whoever had it.
 const IN_FRONT: f64 = 1.0
 
-/// `n` crates come into the airlock. Each gets a number of its own, which are used again after a hundred.
+/// `n` crates come into the airlock. Each gets a number of its own, which are used again after a hundred, but not while the last one with it is still on board. With a hundred of them on board, there is no room for more.
 pub fn Space.load(mut s: Space, n: u64) {
     for _i in 0..n {
+        let tried: u64 = 0
+        while tried < 100 && s.is_aboard_now(CRATE + s.made % 100) {
+            s.made += 1
+            tried += 1
+        }
+        if tried == 100 { return }
         let at = ARRIVALS[s.made % ARRIVALS.len()]
         s.bodies.push(resting(CRATE + s.made % 100, at.x, at.y))
         s.made += 1
