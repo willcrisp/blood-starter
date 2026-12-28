@@ -24,7 +24,7 @@ The page around the game is in `web/style.css`, and the drawing in `web/hold.js`
 | Window | `#ffd9a0` | Tiny windows, in short rows. They say how large a ship is. Only where there are people |
 
 - **More heat is whiter, never larger.** Dull red, then ember, then nearly white. The same for a gun and a fire.
-- **The engines are the exception.** Their flames grow in length and width as they push, and have a blue core, as real rockets do. Nothing else that is hot is blue.
+- **The engines are the exception.** Their flames grow in length and width as they push, and have a blue core, as real rockets do. The only other blue heat is a flamethrower with the Bunsen burner talent: blue from the nozzle on, then a narrow jet, white inside, with bright knots that stand still in it.
 - **Without power it is dark.** A room, a wreck or a dead sentinel has no light on at all.
 - **What blinks is urgent.** Nothing else on the screen blinks.
 - The sun is the same everywhere: from the upper left, a little warm, with a weak cool light from the other side. Whatever turns in the game needs soft light from straight above instead, or its shadows turn with it.
@@ -52,7 +52,7 @@ Each family has a color of its own, and a shape that can be told from the others
 - **Each room has a floor of its own,** always dark: rusty for the engine room, brown around the guns, blue for the helm and the airlock. They are worn where people run, and dirty where they don't.
 - **The airlock is the one room with a door to the outside.** Its hatch is in the hull, with a lamp on each side. When crates come in, it opens.
 - **Where a crate goes** is a square grating in the floor with corners in bone, and what it is for next to it: at the reactors the ship, at the bench the guns, at the helm the crew. It lights up for whoever carries one. Crates are iron with red straps, and never look like the tan boxes along the walls, which are only there to be looked at.
-- **Our guns are one family:** the same turret, and one large shape on it that says what it is, also when it is small: a bundle of barrels, two rails, a stack of white rings with a fork, two tanks and a wide nozzle. A rail gun gets whiter between its rails as it charges, and its shot is a line of white heat. Lightning is pale. Flames are ember, white where they come out.
+- **Our guns are one family:** the same turret, and one large shape on it that says what it is, also when it is small: a bundle of barrels, two rails, a stack of white rings with a fork, two tanks and a wide nozzle. A rail gun gets whiter between its rails as it charges, and its shot is a line of white heat. Lightning is pale. Flames are ember, white where they come out, and blue with a Bunsen burner.
 - **The saw ring** is a chain of dark steel with hooked teeth, now and then a red link, on arms clamped to the hull. At rest it lies close and dark. When the ship spins, the arms push it out, it runs, the tips of its teeth get hot, and sparks fly where it bites. `web/saws.js` draws it.
 - **Clutter is along the walls,** low and dull, and tells who lives there. The middle of a room stays free.
 - **The room of the main cannon** is the only one upstairs. Whoever is in it sees it over the deck, which gets dark, and from below one sees them only faintly. The turret is just as faint over the hall, and has its roof on for who steers or shoots. Shells as long as a mech stand along its walls.
@@ -130,7 +130,7 @@ Each post has a view of its own: on foot one sees the deck, and at the wheel and
 - **From where it is.** Everything gets quieter with distance and comes from its side.
 - **Steel, air and heat.** Thuds and clicks of metal, hissing air, a hum from the reactor that grows as the engines push. No beeps, and nothing from outside but what hits the hull, and the engines, which are heard through it.
 - **The engines are a rocket, dull from far away.** They get louder and clearer as they burn, nearer to the stern, and for whoever steers.
-- **Mixed for the middle** of the two sliders, one for sounds and one for music (`web/volume.js`), where they start. Whoever wants more or less has room both ways.
+- **Mixed for the middle** of the three sliders, for sounds, for all weapons and for music (`web/volume.js`), where they start. Whoever wants more or less has room both ways.
 - **Drops for picking.** A button outside of a run answers with one soft drop, and a talent with a note: lower the further down it is, and one after another for a whole way.
 - **Music builds up, and then leaves room.** `web/music.js` plays it. Before a run and while flying it is soft, with silence between two pieces. Each of the large ones has a track of its own, which begins before it comes and breaks loose as it does, and nobody else gets that one. The smaller ones at places share one. The leviathan comes out of five seconds of silence.
 

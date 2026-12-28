@@ -50,10 +50,10 @@ const readStats = (next) => Object.fromEntries(STATS.map((name) => [name, next()
 export const BOLT = 0, BEAM = 1, CRIT = 2, WILDFIRE = 3, COLLAPSE = 4, UNDERTOW = 5, BLAST = 6;
 
 /** The numbers of the guns, in the order of `put_guns` and `put_cannon` in Blood. `next()` gives the next one. `load` is how much a rail gun has charged, up to 2 with a talent, and for the others 1 while they shoot. `reach` counts from the middle of the gun, `wide` is
- * how far flames go to each side, in radians, and `paths` has the steps of each make and its `grade`: 0, 1 once it has changed, 2 at full power. For the cannon, `load` is how much there is still to load, and `right` between which parts of
+ * how far flames go to each side, in radians, `isBlue` whether they are those of a Bunsen burner, `jet` how far that has made a jet of them, up to 1, and `paths` has the steps of each make and its `grade`: 0, 1 once it has changed, 2 at full power. For the cannon, `load` is how much there is still to load, and `right` between which parts of
  * that the right moment is, `burst` how far around it a shell goes off, and its `reach` how far they fly. */
 export function readGuns(next) {
-  const guns = GUNS.map(() => ({ aim: next(), heat: next(), isJammed: next() === 1, load: next(), make: next(), isChosen: next() === 1, reach: next(), wide: next(), stats: readStats(next), paths: MAKES.map(() => ({ steps: [next(), next(), next()], grade: next() })) }));
+  const guns = GUNS.map(() => ({ aim: next(), heat: next(), isJammed: next() === 1, load: next(), make: next(), isChosen: next() === 1, reach: next(), wide: next(), isBlue: next() === 1, jet: next(), stats: readStats(next), paths: MAKES.map(() => ({ steps: [next(), next(), next()], grade: next() })) }));
   const sparks = Array.from({ length: next() }, () => ({ time: next(), age: next(), kind: next(), x: next(), y: next(), toX: next(), toY: next(), size: next(), crits: next() }));
   const cannon = { aim: next(), shots: next(), load: next(), right: [next(), next()], turns: next(), burst: next(), reach: next(), isMissed: next() === 1, isStrong: next() === 1, mostShots: next(), grade: next(), steps: [next(), next(), next(), next(), next()], stats: readStats(next) };
   return { guns, sparks, cannon };
@@ -117,11 +117,11 @@ export function armory(view, { halo, jag }, { play, from }) {
   // ---- The guns at the sides ----
 
   /** How each gun is shown: its make, where it points, how far its barrels are turned, in pictures, and how fast, how hot it was, when it last shot, and the smoke that rises from it. */
-  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, roarAt: 0, charge: 0, isBurning: false, flames: [], ring: [] }));
+  const barrels = GUNS.map(() => ({ aim: null, turned: 0, spin: 0, heat: 0, load: 0, shotAt: 0, smoke: [], make: 0, isRoaring: false, roarAt: 0, charge: 0, isBurning: false, isBlue: false, jet: 0, long: 0, wide: 0, flames: [], ring: [] }));
 
   /** One of them. The barrels of a Gatling turn while it shoots, and glow the hotter they are. When a gun is too hot, it smokes until it is cold. `isMine` is for who is at it. */
   function drawGun(gun, one, shown, gunner, isMine, seconds, now) {
-    const { aim, heat, isJammed, load, make, reach, wide: flares } = one, { grade } = one.paths[make], pulls = Boolean(gunner?.grab && !isJammed), wasLoad = shown.load;
+    const { aim, heat, isJammed, load, make, reach, wide: flares, isBlue, jet } = one, { grade } = one.paths[make], pulls = Boolean(gunner?.grab && !isJammed), wasLoad = shown.load;
     shown.aim = shown.aim === null ? aim : shown.aim + (aim - shown.aim) * (1 - Math.exp(-25 * seconds));
     const isTurning = pulls && !make;
     shown.spin += ((isTurning ? 170 : 0) - shown.spin) * (1 - Math.exp(-(isTurning ? 8 : 2) * seconds));
@@ -133,8 +133,11 @@ export function armory(view, { halo, jag }, { play, from }) {
     if (((full === 1 && wasLoad < 1) || (over === 1 && wasLoad < 2)) && shown.make === make) play(charged, ...from(gun, 6));
     // Nothing comes back from only a few rounds. Right after the trigger, the server can also be a moment behind us.
     if (shown.isRoaring && !isRoaring && now - shown.roarAt > ECHOES) play(echo, ...from(gun, HEARS.gun));
-    Object.assign(shown, { heat, load, make, isRoaring, charge: full, isBurning: pulls && make === FLAMES });
-    drawFlame(gun, shown, reach - BARREL, flares * 2, seconds, now);
+    Object.assign(shown, { heat, load, make, isRoaring, charge: full, isBurning: pulls && make === FLAMES, isBlue });
+    // A jet grows in steps in Blood, and evenly here.
+    const follows = shown.long ? 1 - Math.exp(-14 * seconds) : 1;
+    for (const [name, to] of [["jet", jet], ["long", reach - BARREL], ["wide", flares * 2]]) shown[name] += (to - shown[name]) * follows;
+    drawFlame(gun, shown, shown.long, shown.wide, seconds, now);
     drawFurnace(shown, shown.isBurning && grade === 2, seconds, now);
     const back = isRoaring ? 0.12 * Math.random() : 0, out = gun.isUpper ? -1 : 1;
     const [tx, ty] = [gun.x + Math.cos(shown.aim) * (BARREL - 0.4), gun.y + Math.sin(shown.aim) * (BARREL - 0.4)];
@@ -147,7 +150,7 @@ export function armory(view, { halo, jag }, { play, from }) {
     c.imageSmoothingQuality = "high";
     const picture = BODIES[make][grade], [wide, deep] = [picture.naturalWidth / SCALE, picture.naturalHeight / SCALE], kick = make === RAIL ? 0.35 * Math.max(0, 1 - (now - shown.shotAt) / 260) : 0;
     if (wide) c.drawImage(picture, -wide / 2 - kick, -deep / 2, wide, deep);
-    if (make) (make === RAIL ? glowRail : make === LIGHTNING ? glowCoil : glowNozzle)(make === RAIL ? full : pulls ? 1 : 0, heat, now, over);
+    if (make) (make === RAIL ? glowRail : make === LIGHTNING ? glowCoil : glowNozzle)(make === RAIL ? full : pulls ? 1 : 0, heat, now, make === FLAMES ? isBlue : over);
     else for (const [y, size] of PAIRS[grade]) {
       const at = Math.floor(shown.turned) % 8, high = (TURNS.deep / SCALE) * size;
       for (const [picture, strong] of [[TURNS.barrels, 1], [TURNS.hot, isJammed && now % 400 < 200 ? heat * 0.45 : Math.max(heat, isRoaring && grade === 2 ? 0.35 : 0)]]) {
@@ -219,9 +222,9 @@ export function armory(view, { halo, jag }, { play, from }) {
   }
 
   /** The pilot light in the nozzle, and its slits, which glow while it burns and the hotter it is. */
-  function glowNozzle(isBusy, heat, now) {
+  function glowNozzle(isBusy, heat, now, isBlue) {
     c.globalCompositeOperation = "lighter";
-    halo(3.75, 0, 0.5 + 0.1 * Math.sin(now / 60), "#ff6a2c", 0.45 + 0.5 * isBusy);
+    halo(3.75, 0, 0.5 + 0.1 * Math.sin(now / 60), isBlue ? "#4f8bff" : "#ff6a2c", 0.45 + 0.5 * isBusy);
     halo(2.2, 0, 1.1, "#ff4a26", Math.max(heat, 0.3 * isBusy));
     c.globalCompositeOperation = "source-over";
     c.globalAlpha = 1;
@@ -307,6 +310,11 @@ export function armory(view, { halo, jag }, { play, from }) {
     }
   }
 
+  /** The colors of flames, from the nozzle on, as names in `glows`, and those of the one jet that comes out. A Bunsen burner makes them blue. */
+  const HEATS = [["white", "yellow", "ember"], ["pale", "blue", "blue"]], JETS = [["#fff", "#ffe2b8", "#ff9a4a80", "#ff4a2600"], ["#fff", "#bfe0ff", "#4f8bff80", "#2f6bff00"]];
+  /** The jet of a Bunsen burner from the inside out: how wide each part is, and how far it goes, in parts of the whole, its color, and how strong it is. */
+  const CONES = [[1, 1, "#1f4fe0", 0.3], [0.62, 0.94, "#2f7bff", 0.45], [0.34, 0.8, "#7fc0ff", 0.7], [0.15, 0.62, "#ffffff", 0.95]];
+
   /** The flames of a gun: puffs that fly as far as it reaches, whiter near the nozzle and redder far away. They are only for the eye, `scorch` in live/guns.blood goes by the cone. */
   function drawFlame(gun, shown, reach, wide, seconds, now) {
     const LONG = 480;
@@ -315,15 +323,17 @@ export function armory(view, { halo, jag }, { play, from }) {
     if (!shown.flames.length) return;
     c.save();
     c.globalCompositeOperation = "lighter";
+    const heats = HEATS[shown.isBlue ? 1 : 0];
     for (const { way, far, at, turn } of shown.flames) {
-      const part = (now - at) / LONG, long = BARREL + far * (1 - (1 - part) ** 1.4), size = 0.75 + far * (wide * 0.3 + 0.05) * part, x = gun.x + Math.cos(way) * long, y = gun.y + Math.sin(way) * long + Math.sin(turn + part * 5) * 0.3 * part;
-      glow(part < 0.34 ? "white" : part < 0.5 ? "yellow" : "ember", x, y, size * 1.1, 0.42 * (1 - part ** 3));
+      const part = (now - at) / LONG, long = BARREL + far * (1 - (1 - part) ** 1.4), size = 0.75 + far * (wide * 0.3 + 0.05 * (1 - shown.jet)) * part, x = gun.x + Math.cos(way) * long, y = gun.y + Math.sin(way) * long + Math.sin(turn + part * 5) * 0.3 * part;
+      glow(heats[part < 0.34 ? 0 : part < 0.5 ? 1 : 2], x, y, size * 1.1, 0.42 * (1 - part ** 3) * (1 - 0.55 * shown.jet));
     }
+    if (shown.isBurning && shown.jet > 0.02) drawJet(gun, shown, reach, wide, now);
     // Where it comes out, it is one jet.
     if (shown.isBurning) {
       const long = reach * (0.3 + 0.06 * Math.random()), jet = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
-      ["#fff", "#ffe2b8", "#ff9a4a80", "#ff4a2600"].forEach((color, i) => jet.addColorStop(i / 3, color));
-      c.globalAlpha = 0.85;
+      JETS[shown.isBlue ? 1 : 0].forEach((color, i) => jet.addColorStop(i / 3, color));
+      c.globalAlpha = 0.85 * (1 - shown.jet);
       c.translate(gun.x, gun.y);
       c.rotate(shown.aim);
       c.fillStyle = jet;
@@ -332,6 +342,32 @@ export function armory(view, { halo, jag }, { play, from }) {
       c.quadraticCurveTo(BARREL + long * 0.6, -long * wide * 0.35, BARREL + long, 0);
       c.quadraticCurveTo(BARREL + long * 0.6, long * wide * 0.35, BARREL - 0.3, 0.35);
       c.fill();
+    }
+    c.restore();
+  }
+
+  /** The jet that a Bunsen burner makes of its flames: cones in each other, white inside and blue outside, with bright knots that stand still in it, as in a cutting torch. It roars, so its edges tremble. */
+  function drawJet(gun, shown, reach, wide, now) {
+    const { jet } = shown, half = (x) => 0.3 + (0.55 + x * reach * wide * 0.32) * Math.min(1, x * 9), STEPS = 26;
+    c.save();
+    c.translate(gun.x, gun.y);
+    c.rotate(shown.aim);
+    for (const [part, far, color, strong] of CONES) {
+      const long = reach * far * (0.97 + 0.03 * Math.random()), light = c.createLinearGradient(BARREL, 0, BARREL + long, 0);
+      [[0, color], [0.55, color], [1, color + "00"]].forEach(([at, one]) => light.addColorStop(at, one));
+      c.fillStyle = light;
+      c.globalAlpha = strong * jet;
+      c.beginPath();
+      for (const side of [-1, 1]) for (let i = 0; i <= STEPS; i++) {
+        const x = (side < 0 ? i : STEPS - i) / STEPS, waves = Math.sin(x * 34 - now / 21 + side) + Math.sin(x * 57 - now / 13 + part * 9);
+        // The tip is pointed.
+        c.lineTo(BARREL - 0.3 + x * long, side * half(x * far) * part * (1 + 0.09 * waves) * Math.sqrt(1 - x ** 5));
+      }
+      c.fill();
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = 0.05 + i * 0.085, size = half(x) * (1.5 - i * 0.09) * (0.94 + 0.12 * Math.random());
+      glow("pale", BARREL + x * reach, 0, size, 0.75 * jet * (1 - i / 8));
     }
     c.restore();
   }
@@ -348,9 +384,10 @@ export function armory(view, { halo, jag }, { play, from }) {
     if (!shown.ring.length) return;
     c.save();
     c.globalCompositeOperation = "lighter";
+    const heats = HEATS[shown.isBlue ? 1 : 0];
     for (const { x, y, way, far, at } of shown.ring) {
       const part = (now - at) / LONG, long = far * (1 - (1 - part) ** 1.6);
-      glow(part < 0.16 ? "white" : part < 0.45 ? "yellow" : "ember", x + Math.cos(way) * long, y + Math.sin(way) * long, 2 + 5.5 * part, 0.42 * (1 - part ** 3));
+      glow(heats[part < 0.16 ? 0 : part < 0.45 ? 1 : 2], x + Math.cos(way) * long, y + Math.sin(way) * long, 2 + 5.5 * part, 0.42 * (1 - part ** 3));
     }
     c.restore();
   }

@@ -102,12 +102,13 @@ It counts while they are at the helm. The numbers are at the top of `live/helm.b
 | Left | Fast motor | Splinters | Static | Hot tar | Fast loader | Overweld | Cold coils |
 | Right | Same spot | Dead aim | Cold coils | White heat | Heavy powder | Spare plates | Battery |
 | Left capstone | Frenzy | Clean sweep | Thunderclap | Firestorm | Twin shells | Bulwark | Full burn |
-| Right capstone | Grinder | Kill shot | Leash | Dragon | The big one | Last weld | Feedback |
+| Right capstone | Grinder | Kill shot | Leash | Bunsen burner | The big one | Last weld | Feedback |
 
 Mixed: **Rail rounds**, **Conductor** and **Plasma** for the gunner, **Scrap shells** and **Self-welding** for the engineer.
 
 - **A gunner's** count while they are at a gun at the side that is the make of the branch. `Space.tuned` gives that gun with their steps on it, for one moment, and the gun itself stays as the crates made it. So talents never bring a gun closer to its change or to full power.
 - **The first crate at the workstation** always offers the make that a gunner on board has most talents for (`Space.is_wanted`).
+- **The Bunsen burner** (2026-12-28, Will's idea) took the place of Dragon. Its flames are blue from the start, and in the first second and a half they become a jet: 2.7 times as long, a quarter as wide, with half as much damage again, and the gun then gets hot half as fast. Letting go starts it over.
 - **An engineer's** count at the cannon and at the repair station. Foam boots, Living hull, Spare plates, Bulwark, Last weld, Self-welding and all of Power but the overcharge work wherever they are on board.
 - What had to be remembered is in the gun (`over`, `is_ready`, `strikes`, `streak`, `mark`), in the cannon (`window`, `giant`), in `Helm` (`again`, `back`, `whip`), and in `Space.weld`.
 
