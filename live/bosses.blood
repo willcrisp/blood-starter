@@ -69,9 +69,9 @@ pub fn build_of(kind: Kind) -> Build {
     match kind {
         .Raider => Build { mid: 0.0, long: 34.0, deep: 12.0, heat: Spot { x: -23.97, y: -10.8 }, hot: 5.0, mouth: Spot { x: 12.3, y: -0.2 }, off: 92.0, looks: false, is_double: true, hull: 60_000, crates: 3 }
         .Sentinel => Build { mid: 3.0, long: 24.0, deep: 21.0, heat: Spot { x: -9.4, y: 0.0 }, hot: 4.3, mouth: Spot { x: 17.7, y: 0.0 }, off: 95.0, looks: true, is_double: false, hull: 72_000, crates: 4 }
-        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 160_000, crates: 5 }
-        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 200_000, crates: 6 }
-        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 1_200_000, crates: 0 }
+        .Nest => Build { mid: 0.0, long: 12.0, deep: 10.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.5, mouth: Spot { x: 0.0, y: 0.0 }, off: 90.0, looks: true, is_double: true, hull: 240_000, crates: 5 }
+        .Maw => Build { mid: 1.0, long: 20.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 3.4, mouth: Spot { x: 18.0, y: 0.0 }, off: 96.0, looks: true, is_double: true, hull: 420_000, crates: 6 }
+        .Leviathan => Build { mid: 0.0, long: 16.0, deep: 13.0, heat: Spot { x: 0.0, y: 0.0 }, hot: 0.0, mouth: Spot { x: 24.0, y: 0.0 }, off: 104.0, looks: false, is_double: true, hull: 4_000_000, crates: 0 }
     }
 }
 
@@ -212,7 +212,7 @@ const PRESS_EVERY: u64 = 5
 const PRESSES: u64 = 14
 const SHOVES: f64 = 16.0
 /// A part takes one of so many shares of the whole hull, and when it breaks while there is no shield, that costs it one of so many more.
-priv fn part_share(kind: Kind) -> u64 { match kind { .Raider => 48, .Sentinel => 18, .Nest => 20, .Maw => 1, .Leviathan => 16 } }
+priv fn part_share(kind: Kind) -> u64 { match kind { .Raider => 48, .Sentinel => 27, .Nest => 24, .Maw => 1, .Leviathan => 16 } }
 priv fn breaks(kind: Kind) -> u64 { if kind == .Leviathan { 12 } else { 20 } }
 
 /// Each of them throws a pulse that takes power from the ship when it raises a shield. Sentinel, nest and leviathan also do it every so many moments, and the first time so long after they came. It gets ready for `PULSE_READY`, while they stop following and do nothing else, and then a ring goes out from them
