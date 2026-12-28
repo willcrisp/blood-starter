@@ -7,6 +7,11 @@ const CRATE_PICTURE = { picture: load("crate.webp"), wide: 2 }, CAN_PICTURE = { 
 /** Foam: how fast it flies, how long, how long it lies on the floor, in seconds, and how much of it there is at most. What it gets to in `live/fire.blood` goes by how far and wide it flies here, so change both. */
 const FOAM = { speed: 17, flies: 0.33, lies: 6, most: 700, each: 0.011 };
 
+/** So near to the gun workstation, an extinguisher fills up: `POUR_REACH` in live/fire.blood. */
+const POUR_REACH = 4.5;
+export const REFILL = DROPS[1];
+export const isFilling = (can) => can.breath < 1 && Math.hypot(can.x - REFILL.x, can.y - REFILL.y) < POUR_REACH;
+
 /** The same as `THROWN` and `FLIGHT` in live/crates.blood, and `THROWING` in live/fit.blood. */
 const FLIGHT = { speed: 21, moments: 11 }, THROWING = 13;
 /** Where a crate comes down that someone throws one way, as far as nothing is in between. */
@@ -24,16 +29,17 @@ export const readCrates = (next) => ({ made: next(), opened: next() });
 export function cargo(view, { drawRing, drawSign }, { arriving }) {
   const { c } = view;
 
-  /** Where a crate can go. While someone carries one, all of them call for it. */
-  function drawStations(isWanted, now) {
-    for (const { x, y, name, at } of DROPS) {
+  /** Where a crate can go. While someone carries one, all of them call for it (`hasCrate`), and that of the guns also calls for an extinguisher that isn't full (`canFill`). */
+  function drawStations(hasCrate, canFill, now) {
+    for (const one of DROPS) {
+      const { x, y, at } = one, isRefill = canFill && one === REFILL, isWanted = hasCrate || isRefill, name = isRefill ? "Refill" : one.name;
       c.fillStyle = "#050507a0";
       c.beginPath();
       c.arc(x, y, 1.3, 0, 7);
       c.fill();
       // Without a crate, one can still work at that of the guns.
-      const isBench = name === "Guns" && !isWanted;
-      drawSign(isBench ? "bench" : "crate", x, y, 1.4, isWanted ? "#fff" : isBench ? "#eadccb" : "#eadccb90");
+      const isBench = one === REFILL && !isWanted;
+      drawSign(isRefill ? "spray" : isBench ? "bench" : "crate", x, y, 1.4, isWanted ? "#fff" : isBench ? "#eadccb" : "#eadccb90");
       drawRing(x, y, 1.3, isWanted, isWanted || isBench);
       // Slowly, because only what is urgent blinks.
       if (isWanted) drawRing(x, y, 1.75 + (isStill() ? 0 : 0.2 * Math.sin(now / 300)), false);

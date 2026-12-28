@@ -6,7 +6,7 @@ import { boostMarks, boosts } from "./boosts.js";
 import { bossMarks, bosses, burningAt } from "./bosses.js";
 import { cards } from "./cards.js";
 import { clock } from "./clock.js";
-import { cargo, landing } from "./crates.js";
+import { REFILL, cargo, isFilling, landing } from "./crates.js";
 import { REACH, crew as mechs } from "./crew.js";
 import { damage } from "./damage.js";
 import { ending, prepare, verdict } from "./ending.js";
@@ -67,7 +67,7 @@ const SAID = 220;
 export function hold(main, room, { leave }) {
   const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. M opens the map. At the helm, X turns the autobrake on and off, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. It fills up in the rack" };
+  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", bench: "Change what a gun is. Nothing is lost", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. Carry it to Refill" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   const mapButton = el("button", { class: "map", ariaPressed: "false", onclick: () => openMap() }, "Map");
@@ -593,12 +593,12 @@ export function hold(main, room, { leave }) {
     deck.moveDoors([...people, ...loose], now, seconds);
     deck.drawDoors();
     deck.drawReactors(ship, now, seconds);
-    listenTo(people, ship, heldBy, nozzleOf, space, now);
+    listenTo(people, loose, ship, heldBy, nozzleOf, space, now);
     hands.moveFoam(people, nozzleOf, now, seconds);
     blaze.drawFloor(space.fires, now);
     hands.drawRack(loose.filter(isCan), Boolean(me) && heldBy(me).some(isCan));
     switches.drawConsole(space);
-    hands.drawStations(Boolean(me) && heldBy(me).some(isCrate), now);
+    hands.drawStations(Boolean(me) && heldBy(me).some(isCrate), Boolean(me) && heldBy(me).some((one) => isCan(one) && one.breath < 1), now);
     deck.drawHatch(now);
     deck.drawWheel(true, ship);
     deck.drawWay();
@@ -788,7 +788,7 @@ export function hold(main, room, { leave }) {
   const isThrowing = ({ pick }) => pick > 0 && pick <= WAYS;
   const heard = { hands: new Map(), sprays: new Map() };
   /** What hands take and let go, and what goes on and on. */
-  function listenTo(people, ship, heldBy, nozzleOf, space, now) {
+  function listenTo(people, loose, ship, heldBy, nozzleOf, space, now) {
     for (const one of people) {
       // It flies off when it is thrown, and else it is put down.
       const isFull = heldBy(one).length > 0, state = heard.hands.get(one.id) ?? { isFull, at: now };
@@ -810,7 +810,7 @@ export function hold(main, room, { leave }) {
     const spraying = people.map((one) => [one, nozzleOf(one)]).filter(([, nozzle]) => nozzle?.isFull).map(([one, { it }]) => [...from(one, HEARS.trouble), 0.85 + 0.25 * it.breath]).sort((a, b) => b[0] - a[0])[0];
     // Of all rail guns that charge, the one that is the loudest for us
     const charging = arms.barrels.map(({ charge }, i) => [charge, ...from(GUNS[i], LOUD.charge)]).filter(([part]) => part > 0).sort((a, b) => b[1] - a[1])[0];
-    const gap = gapTo(space.storm, ship), { burns, heat } = deck;
+    const filling = loose.find((one) => isCan(one) && isFilling(one)), gap = gapTo(space.storm, ship), { burns, heat } = deck;
     // Through the steel, the engines are heard all over the ship, louder and clearer near the stern. Whoever steers hears them as from outside. The third number is how clear, in cents.
     const close = Math.max(me && near(me, SEAT) && me.work ? 0.7 : 0, 1 - Math.max(0, me?.x ?? 0) / WIDE), much = Math.max(burns.ahead, burns.brakes * 0.5, (burns.left + burns.right + burns.up + burns.down) * 0.3);
     keep({
@@ -823,7 +823,8 @@ export function hold(main, room, { leave }) {
       charge: charging ? [charging[1] * (0.4 + 0.6 * charging[0]), charging[2], 0.6 + 1.1 * charging[0]] : [0],
       gatling: nearestOf(GUNS.filter((_, i) => arms.barrels[i].isRoaring), LOUD.gun),
       flame: [...nearestOf(GUNS.filter((_, i) => arms.barrels[i].isBurning), LOUD.gun), 1 + 0.45 * Math.max(...arms.barrels.map(({ isBurning, jet }) => (isBurning ? jet : 0)))],
-      spray: spraying ?? [0],
+      // Foam that goes in sounds as it does when it comes out, but softer, and higher the fuller it is.
+      spray: spraying ?? (filling ? [0.45 * from(filling, HEARS.trouble)[0], from(filling, HEARS.trouble)[1], 0.8 + 0.5 * filling.breath] : [0]),
     });
   }
   const near = (one, to) => Math.hypot(one.x - to.x, one.y - to.y) < SEAT_REACH;
@@ -913,19 +914,20 @@ export function hold(main, room, { leave }) {
     aboard();
   }
 
-  /** Fires that are too far away to see: a mark at the edge of the screen, on their side, that blinks. */
+  /** What is too far away to see: a mark at the edge of the screen, on its side. Fires blink, and with an empty extinguisher in our hands, there is one for where it fills up. */
   function drawAlarms({ fires }, now) {
-    if (now % 900 > 600) return;
     c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    for (const { x, y } of fires) {
-      const [px, to] = onScreen(x, y), py = Math.max(110, Math.min(view.height - 60, to));
-      if (px > 0 && px < view.width) continue;
-      const side = px > 0 ? 1 : -1, at = px > 0 ? view.width - 14 : 14;
-      c.fillStyle = "#ff6a2c";
-      c.beginPath();
-      for (const [dx, dy] of [[0, 0], [-14, -10], [-14, 10]]) c.lineTo(at + dx * side, py + dy);
-      c.fill();
-    }
+    if (can && !can.breath) markSide(REFILL, "#eef4f8");
+    if (now % 900 <= 600) for (const one of fires) markSide(one, "#ff6a2c");
+  }
+  function markSide({ x, y }, color) {
+    const [px, to] = onScreen(x, y), py = Math.max(110, Math.min(view.height - 60, to));
+    if (px > 0 && px < view.width) return;
+    const side = px > 0 ? 1 : -1, at = px > 0 ? view.width - 14 : 14;
+    c.fillStyle = color;
+    c.beginPath();
+    for (const [dx, dy] of [[0, 0], [-14, -10], [-14, 10]]) c.lineTo(at + dx * side, py + dy);
+    c.fill();
   }
 
   frame = requestAnimationFrame(draw);
