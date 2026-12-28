@@ -15,6 +15,7 @@ Each part has a file in `live/` for its rules and one in `web/` for how it looks
 | Storm and clock | `live/storm.blood` | `web/storm.js`, `web/clock.js` | `storm_at`: how far away the storm is at each moment |
 | Health and repair | `live/health.blood` | `web/clock.js`, `web/damage.js` | All damage to our ship goes through `Space.harm`, all repair through `Space.mend` |
 | The reactors | `live/power.blood` | `web/power.js` | `Space.blackout` turns off guns, engines or shields for a while, when an EMP gets through. Whoever depends on one asks `Space.much`, in percent, or `Power.is_on`. The rest is an engineer's: `docs/progress.md`. |
+| Armor | `live/armor.blood` | `web/suits.js`, `drawGlance` in `web/guns.js` | `through` says how much of what a gun does gets through light, medium and heavy armor. Every gun hits with `Space.hurt_by` and `Space.wound_by`, which ask it, and what does next to nothing leaves a `.Glance`: a cold streak that bounces off. A new enemy needs its armor in `armor_of`, and a new way to hurt one a `By` |
 | Side guns | `live/guns.blood` | `web/guns.js` | `Space.work_gun`. `Stats` are what every gun can have, a `GunPath` is how far one make has come, with its `Stats`, and all guns of that make share it (`Space.set_paths`). Whoever is at a gun changes its make with `pick`, 1 to 4 (`web/swap.js`). It forgets nothing and stays as hot as it was, but can't shoot for 3 seconds (`SWAPS`). What just happened and is only there to be seen is a `Spark` (`Flash`) |
 | Cannon | `live/cannon.blood` | `web/guns.js` | `Space.work_cannon`, `Space.go_off` for a shell that blows up, `Cannon.is_right` for the timed reload |
 | Black hole | `live/hole.blood` | `web/hole.js` | `Space.open_hole`, `Space.move_holes`. Whatever is loose in space asks `Space.tug` |
@@ -87,6 +88,18 @@ Then each level began to bring a crate, as Will asked for. That is about 50 more
 Then Will asked for all enemies to have twice the health and do twice the damage, for more medium ones from 5 minutes on, for some that shoot, for ticks that only fire gets off, and for guards that come back stronger. The raider has 60,000 now and the leviathan 1,200,000. The crew with shaky hands won 4 of 16 runs with 8 talents each, and none of 16 without talents. Most were lost in minutes 5 to 7, to the raider and what comes with it. Before the crates for each level were real and only copied by the script, the crew with talents won 8 of 16 with everything only doubled, 6 of 16 with the ticks too, and 0 to 4 of 16 when more medium ones came. So `COMES_AT` is about as steep as it can be. Since ticks hang around for 10 seconds before they hold on, about 15 of them get to hold on in the first 5 minutes, and 50 before, and the crew won 6 of 16 with talents, and still none without.
 
 Then Will found the raider's shots too hard to dodge, as they flew along with our ship. Now raiders shoot missiles, which fly on their own, can be shot down, and miss a ship that is fast already and burns away. The crew with shaky hands and 8 talents each won 8 of 16 runs with this, and 2 of the same 16 before. Four of them were lost before minute 8, and 13 before. The script shoots missiles like all else that comes near.
+
+Then came armor, as Will asked for: "when it's weak, it should really be weak". Ticks, mines and missiles are light, all other small ones and the guards of places medium, and bosses that come at their time heavy.
+
+| | Light | Medium | Heavy |
+|---|---|---|---|
+| Gatling | good | good | a tenth, a quarter with Grinder after a while |
+| Rail gun | a third, all of it with Clean sweep | best | best |
+| Lightning | stuns | stuns, and knocks a guard out for 2 seconds | a tenth |
+| Flames | best | a tenth, all of it as a Bunsen burner | a tenth, almost half as a Bunsen burner |
+| Cannon | a third | good | more than half |
+
+The nest has 300,000 since then, the maw 500,000 and the leviathan 4,000,000, as a rail gun with many upgrades beat them in 10 to 30 seconds. A crew with 8 talents each that changes to rail guns for these bosses won 7 of 16 runs. In half of the fights it needed more than 55 seconds for the raider, 80 for the sentinel, 55 for the nest, 75 for the maw and 30 for the leviathan. With Gatlings only, which leaves these bosses to the cannon, the raider took two to four times as long.
 
 A crew of one or two is not measured well: the script leaves one of the two guns empty, and never got further than minute 15.
 
