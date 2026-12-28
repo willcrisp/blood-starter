@@ -25,6 +25,12 @@ export const isRight = ({ load, right }) => load > 0 && load <= right[0] && load
 
 /** Everything as it is at first, once it has changed, and at full power. `art/gun` makes them, pointing right. */
 const graded = (name) => ["", "-1", "-2"].map((grade) => load(`gun-${name}${grade}.webp`));
+/** One of them for the page around the game, as layers of `background`: the same pictures as on the hull, and for the Gatling its barrels over them. The first ones are three quarters as large as those after them. After the makes comes the cannon, which is always whole. */
+export function looksOf(make, grade) {
+  const name = ["base", "rail", "lightning", "flame", "cannon"][make], isWhole = grade || name === "cannon", body = `url(gun-${name}${grade ? `-${grade}` : ""}.webp) 50% 50% / ${isWhole ? "100% 100%" : "75% 79%"} no-repeat`;
+  const barrels = (y, high) => `url(gun-barrels.webp) -2.5% ${y}% / 600% ${high}% no-repeat`;
+  return make ? body : [...(grade === 2 ? [barrels(23, 59), barrels(77, 59)] : [barrels(50, 79)]), body].join();
+}
 const SCALE = 80;
 /** The turret of each make, by its number. That of the Gatling is without its barrels: those and how they glow have 8 pictures in a row that are a sixth of a turn together. */
 const BODIES = ["base", "rail", "lightning", "flame"].map(graded);

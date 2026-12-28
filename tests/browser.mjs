@@ -1531,7 +1531,7 @@ const tests = {
     await page.waitForSelector(".card");
     assert.equal((await run(page)).vote.station, 0);
     await wait(700);
-    await press(".card:nth-child(3)");
+    await press(".slot:nth-child(3) .card");
     await until("it to be chosen", async () => (await run(page)).vote.chosen === 3);
   },
 
