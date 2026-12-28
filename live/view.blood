@@ -10,9 +10,9 @@ namespace live
 pub const PING: f64 = 2_000.0
 pub const LOST: f64 = 8_000.0
 
-/// How a body is drawn: where it was a moment ago, and what is left of a wrong guess.
+/// How a body is drawn: where it was a moment ago, where our ship pointed then, and what is left of a wrong guess.
 @derive(Copy)
-priv struct Shown { was: V3, drift: Drift }
+priv struct Shown { was: V3, angle_was: f64, drift: Drift }
 
 pub struct View {
     priv room: str
@@ -54,6 +54,8 @@ const FAR_THROW: f64 = 30.0
 const LEAPS: f64 = 40.0
 /// From here on, someone could see it.
 const VISIBLE: f64 = 0.15
+/// One full turn, to compare two headings by the nearest way round.
+const FULL_TURN: f64 = 6.283_185_307_179_586
 
 pub fn View.new(room: str, name: str, pass: str, key: str) -> View {
     let space = Space.new(0)
@@ -170,13 +172,19 @@ priv fn View.rest(mut v: View) {
 
 priv fn place_of(b: Body) -> V3 { v3(b.x, b.y, 0.0) }
 priv fn speed_of(b: Body) -> V3 { v3(b.vx, b.vy, 0.0) }
-priv fn where_shown(b: Body, s: Shown, passed: f64) -> V3 { s.was.plus(place_of(b).minus(s.was).times(passed)).plus(s.drift.by) }
+priv fn where_shown(b: Body, s: Shown, passed: f64) -> V3 {
+    let at = s.was.plus(place_of(b).minus(s.was).times(passed))
+    v3(at.x + s.drift.by.x, at.y + s.drift.by.y, 0.0)
+}
+priv fn angle_shown(b: Body, s: Shown, passed: f64) -> f64 { s.angle_was + (b.angle - s.angle_was) * passed + s.drift.by.z }
+priv fn nearest_turn(angle: f64) -> f64 { angle - FULL_TURN * (angle / FULL_TURN).round() }
 
 /// Plays one moment with what we do in it.
 priv fn View.play(mut v: View, act: Push) {
     for i in 0..v.space.bodies.len() {
         if v.space.bodies[i].id == v.you { v.space.bodies[i].push = act }
         v.shown[i].was = place_of(v.space.bodies[i])
+        v.shown[i].angle_was = v.space.bodies[i].angle
     }
     let ids: Vec<u64> = []
     for b in v.space.bodies { ids.push(b.id) }
@@ -185,7 +193,7 @@ priv fn View.play(mut v: View, act: Push) {
     if ids.len() != v.space.bodies.len() || ids.len() > 0 && ids[ids.len() - 1] != v.space.bodies[ids.len() - 1].id {
         let old = std.mem.replace(mut v.shown, [])
         for b in v.space.bodies {
-            let new = Shown { was: place_of(b), drift: NO_DRIFT }
+            let new = Shown { was: place_of(b), angle_was: b.angle, drift: NO_DRIFT }
             for k in 0..ids.len() { if ids[k] == b.id { new = old[k] } }
             v.shown.push(new)
         }
@@ -193,7 +201,7 @@ priv fn View.play(mut v: View, act: Push) {
     // Who comes to somewhere else is there at once, and doesn't fly through the ship.
     for i in 0..v.space.bodies.len() {
         let b = v.space.bodies[i]
-        if (b.x - v.shown[i].was.x).abs() + (b.y - v.shown[i].was.y).abs() > (if is_ship(b.id) { LEAPS } else { 3.0 }) { v.shown[i] = Shown { was: place_of(b), drift: NO_DRIFT } }
+        if (b.x - v.shown[i].was.x).abs() + (b.y - v.shown[i].was.y).abs() > (if is_ship(b.id) { LEAPS } else { 3.0 }) { v.shown[i] = Shown { was: place_of(b), angle_was: b.angle, drift: NO_DRIFT } }
     }
 }
 
@@ -209,7 +217,7 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
     for one in old.sparks { if one.time <= v.space.time { v.space.sparks.push(one) } }
     let before = old.bodies
     let shown = std.mem.replace(mut v.shown, [])
-    for b in v.space.bodies { v.shown.push(Shown { was: place_of(b).minus(speed_of(b).times(MOMENT)), drift: NO_DRIFT }) }
+    for b in v.space.bodies { v.shown.push(Shown { was: place_of(b).minus(speed_of(b).times(MOMENT)), angle_was: b.angle - b.spin * MOMENT, drift: NO_DRIFT }) }
     // Up to the moment where our page is, with everything we did since.
     for at in from..v.beat.at {
         let act = v.beat.act_at(at)
@@ -231,8 +239,18 @@ priv fn View.see(mut v: View, bytes: [u8], now: f64) -> bool {
                 if v.off > VISIBLE { v.misses += 1 }
             }
             // Too far to be a wrong guess: it was put somewhere else, or we were away.
-            if std.num.max(by.x.abs(), by.y.abs()) >= (if is_crate(b.id) { FAR_THROW } else { 6.0 }) { continue }
-            v.shown[i].drift = Drift { by, v: speed_of(before[k]).plus(shown[k].drift.v).minus(speed_of(b)) }
+            let far = if is_crate(b.id) { FAR_THROW } else if is_ship(b.id) { LEAPS } else { 6.0 }
+            if std.num.max(by.x.abs(), by.y.abs()) >= far { continue }
+            let v_off = speed_of(before[k]).plus(shown[k].drift.v).minus(speed_of(b))
+            if is_ship(b.id) {
+                // The hull's turn glides the same way its place does.
+                let turn = nearest_turn(angle_shown(before[k], shown[k], passed) - angle_shown(b, v.shown[i], passed))
+                let old_rate = (before[k].angle - shown[k].angle_was) / MOMENT + shown[k].drift.v.z
+                let new_rate = (b.angle - v.shown[i].angle_was) / MOMENT
+                v.shown[i].drift = Drift { by: v3(by.x, by.y, turn), v: v3(v_off.x, v_off.y, old_rate - new_rate) }
+            } else {
+                v.shown[i].drift = Drift { by, v: v_off }
+            }
         }
     }
     true
@@ -250,18 +268,21 @@ pub fn View.draw(mut v: View, now: f64, mut out: std.bytes.Bytes) {
     let seconds = v.beat.since_frame(now)
     let passed = v.beat.passed(now)
     let ship = resting(SHIP, 0.0, 0.0)
-    let ship_shown = v3(0.0, 0.0, 0.0)
+    let ship_at = ship
     for i in 0..v.space.bodies.len() {
         v.shown[i].drift.settle(seconds)
         if v.space.bodies[i].id != SHIP { continue }
         ship = v.space.bodies[i]
-        ship_shown = where_shown(ship, v.shown[i], passed)
+        let at = where_shown(ship, v.shown[i], passed)
+        ship_at = ship
+        ship_at.x = at.x
+        ship_at.y = at.y
+        ship_at.angle = angle_shown(ship, v.shown[i], passed)
     }
     // How long it is until the moment ends that is drawn now. The ship points where it did then, and what flies is where it was. While everything stands still, nothing is on its way.
     let early = if v.space.still > 0 { 0.0 } else { (1.0 - passed) * MOMENT }
-    ship.angle -= ship.spin * early
     let s = v.space
-    put_space(mut out, s, Frame { ship, early }, passed)
+    put_space(mut out, s, Frame { ship, at: ship_at, early }, passed)
     for i in 0..s.bodies.len() {
         let b = s.bodies[i]
         let at = where_shown(b, v.shown[i], passed)

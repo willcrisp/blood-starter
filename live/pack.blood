@@ -43,13 +43,13 @@ pub fn put(mut out: std.bytes.Bytes, x: f64) { out.push_u32_le(x.to_f32().to_bit
 pub fn put_n(mut out: std.bytes.Bytes, n: u64) { put(mut out, n.to_f64()) }
 pub fn put_flag(mut out: std.bytes.Bytes, is: bool) { put(mut out, if is { 1.0 } else { 0.0 }) }
 
-/// The frame that is drawn now: our ship as it points in it, and how long it is, in seconds, until the moment ends that is drawn. Things out in space are where they were so long ago.
+/// The frame that is drawn now: our ship as the rules have it, where the hull is drawn in it, and how long it is, in seconds, until the moment ends that is drawn. Things out in space are where they were so long ago.
 @derive(Copy)
-pub struct Frame { pub ship: Body, pub early: f64 }
+pub struct Frame { pub ship: Body, pub at: Body, pub early: f64 }
 
 /// Something in space as it is drawn: where it is from our deck, and how fast it goes by there.
 pub fn put_flying(mut out: std.bytes.Bytes, f: Frame, x: f64, y: f64, vx: f64, vy: f64) {
-    let at = to_deck(f.ship, x - (vx - f.ship.vx) * f.early, y - (vy - f.ship.vy) * f.early)
-    let to = turned(vx - f.ship.vx, vy - f.ship.vy, -f.ship.angle)
+    let at = to_deck(f.at, x - vx * f.early, y - vy * f.early)
+    let to = turned(vx - f.ship.vx, vy - f.ship.vy, -f.at.angle)
     for n in [at.x, at.y, to.x, to.y] { put(mut out, n) }
 }

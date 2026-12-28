@@ -447,7 +447,7 @@ priv fn put_swarm(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         } else { put_flying(mut out, f, one.x, one.y, one.vx, one.vy) }
         put(mut out, std.num.min(one.hull.to_f64() / hull_at(s.map, one.breed, s.time).to_f64(), 1.0))
         put_n(mut out, number_of_does(one.does))
-        put(mut out, one.angle - f.ship.angle)
+        put(mut out, one.angle - f.at.angle)
         put_woe(mut out, one.woe)
     }
 }

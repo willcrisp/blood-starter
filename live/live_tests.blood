@@ -305,3 +305,127 @@ test "messages from another version, and broken ones, are refused" (random: u64)
         v.draw(100.0, mut out)
     }
 }
+
+priv fn wire_sight(s: Space, me: u64, n: u64, early: u64, at: u64) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    Stamp { me, n, early, at }.push(mut out)
+    push_space(mut out, s)
+    encode<ToPage>(.Sight(out.into_vec()))
+}
+
+priv fn drawn_float(bytes: [u8], at: u64) -> f64 {
+    let bits: u32 = (bytes[at].to_u32()) + (bytes[at + 1].to_u32() << 8) + (bytes[at + 2].to_u32() << 16) + (bytes[at + 3].to_u32() << 24)
+    std.f32.from_bits(bits).to_f64()
+}
+
+test "the hull a page draws glides when another flies it, and snaps on a leap" (random: u64) {
+    let seed = random % 1_000_000
+    let slow = 35.0 + (seed % 120).to_f64()
+    let dice = std.rand.seeded(seed)
+    let s = Space.new(seed % 65_535)
+    let pilot = resting(1, SEAT.x, SEAT.y)
+    pilot.push = Push { x: 30, y: 0, grab: false, work: true, pick: 0 }
+    s.bodies.push(pilot)
+    let v = View.new("a", "Bob", "p", "")
+    v.open(0.0)
+    v.outbox.clear()
+    assert v.receive(encode<ToPage>(.Welcome(2)), 0.0)
+    let people: Vec<Person> = [person(1, "Bob", 0, true), person(2, "Ann", 1, true)]
+    assert v.receive(encode<ToPage>(.Room { round: 1, is_started: true, people, tally: .None, map: 1, most_maps: 1 }), 0.0)
+    let wire: Vec<(f64, Vec<u8>)> = []
+    let at: u64 = 1
+    wire.push((0.0, wire_sight(s, 2, 0, ON_TIME, at)))
+    let has_drawn = false
+    let drawn_x = 0.0
+    let drawn_y = 0.0
+    let drawn_angle = 0.0
+    let was_turning = false
+    for i in 0..260u64 {
+        let now = i.to_f64() * 10.0
+        let keep: Vec<(f64, Vec<u8>)> = []
+        for m in wire {
+            if m.0 <= now { assert v.receive(m.1, now) } else { keep.push((m.0, m.1.clone())) }
+        }
+        wire = keep
+        // The other pilot changes their mind every now and then.
+        if i > 0 && i % 5 == 0 {
+            if dice.below(3) == 0 {
+                let x = if dice.below(2) == 0 { 30 } else if dice.below(2) == 0 { 0 } else { 15 }
+                let y = if dice.below(2) == 0 { 0 } else { 15 }
+                for b in mut s.bodies { if b.id == 1 { b.push = Push { x, y, grab: false, work: true, pick: 0 } } }
+            }
+            step(mut s)
+            at += 1
+            wire.push((now + slow + dice.below(30).to_f64(), wire_sight(s, 2, 0, ON_TIME, at)))
+        }
+        let out = std.bytes.Bytes.new()
+        v.draw(now, mut out)
+        let passed = v.beat.passed(now)
+        for k in 0..v.space.bodies.len() {
+            let b = v.space.bodies[k]
+            if b.id != SHIP { continue }
+            let pos = where_shown(b, v.shown[k], passed)
+            let angle = angle_shown(b, v.shown[k], passed)
+            // What is drawn for the world uses the same pose as the hull.
+            assert (drawn_float(out, 16) - angle).abs() < 0.0001
+            if has_drawn {
+                // Ten milliseconds of flight, even at the fastest turn, is well under this.
+                assert (pos.x - drawn_x).abs() < 1.0 && (pos.y - drawn_y).abs() < 1.0 && nearest_turn(angle - drawn_angle).abs() < 0.05
+            }
+            drawn_x = pos.x
+            drawn_y = pos.y
+            drawn_angle = angle
+            has_drawn = true
+            if v.shown[k].drift.by.z.abs() > 0.001 { was_turning = true }
+        }
+    }
+    assert has_drawn && was_turning
+    // A wormhole, or anything else that puts the ship far away at once, is not a wrong guess to glide from.
+    for b in mut s.bodies { if b.id == SHIP { b.x += 600.0 } }
+    at += 1
+    let jump = wire_sight(s, 2, 0, ON_TIME, at)
+    let now = 2600.0
+    assert v.receive(jump, now)
+    let out = std.bytes.Bytes.new()
+    v.draw(now + 10.0, mut out)
+    let passed = v.beat.passed(now + 10.0)
+    for k in 0..v.space.bodies.len() {
+        if v.space.bodies[k].id != SHIP { continue }
+        let pos = where_shown(v.space.bodies[k], v.shown[k], passed)
+        assert pos.x - drawn_x > 400.0
+    }
+}
+
+test "the helmsman's own ship turns at once, before the server says so" {
+    let s = Space.new(5)
+    let pilot = resting(1, SEAT.x, SEAT.y)
+    pilot.push = REST
+    s.bodies.push(pilot)
+    let v = View.new("a", "Ann", "p", "")
+    v.open(0.0)
+    v.outbox.clear()
+    assert v.receive(encode<ToPage>(.Welcome(1)), 0.0)
+    let people: Vec<Person> = [person(1, "Ann", 0, true)]
+    assert v.receive(encode<ToPage>(.Room { round: 1, is_started: true, people, tally: .None, map: 1, most_maps: 1 }), 0.0)
+    assert v.receive(wire_sight(s, 1, 0, ON_TIME, 1), 0.0)
+    let before = 0.0
+    for i in 0..21u64 {
+        let now = i.to_f64() * 10.0
+        v.push(30, 15, false, true, 0)
+        let out = std.bytes.Bytes.new()
+        v.draw(now, mut out)
+        let passed = v.beat.passed(now)
+        for k in 0..v.space.bodies.len() {
+            if v.space.bodies[k].id != SHIP { continue }
+            if i == 0 { before = angle_shown(v.space.bodies[k], v.shown[k], passed) }
+        }
+    }
+    // It has turned while only our own page played the moments.
+    let out = std.bytes.Bytes.new()
+    v.draw(210.0, mut out)
+    let passed = v.beat.passed(210.0)
+    for k in 0..v.space.bodies.len() {
+        if v.space.bodies[k].id != SHIP { continue }
+        assert angle_shown(v.space.bodies[k], v.shown[k], passed) > before + 0.05
+    }
+}

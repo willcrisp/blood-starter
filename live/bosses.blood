@@ -802,7 +802,7 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         let is_ring = b.kind == .Leviathan
         let widens = if is_ring && b.hull > 0 { b.widens() } else { 0.0 }
         put_flying(mut out, f, b.x, b.y, b.vx + b.way.cos() * widens, b.vy + b.way.sin() * widens)
-        put(mut out, b.angle - f.ship.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
+        put(mut out, b.angle - f.at.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
         put(mut out, b.hull.to_f64() / std.num.max(b.most, 1).to_f64())
         put(mut out, b.x)
         put(mut out, b.y)
@@ -811,8 +811,8 @@ priv fn put_bosses(mut out: std.bytes.Bytes, s: Space, f: Frame) {
         let (ready, lasts) = lasts_of(b.kind)
         // How much of what it does now is over, up to 1
         put(mut out, if b.act == 0 { 0.0 } else { std.num.clamp(1.0 - (b.left.to_f64() + f.early / MOMENT) / (if b.act == 1 { ready } else { lasts }).to_f64(), 0.0, 1.0) })
-        put(mut out, b.way - f.ship.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
-        put(mut out, if is_ring { b.ring - widens * f.early } else if b.act == 2 && b.kind == .Sentinel { b.beam(s, f.ship).0 } else { 0.0 })
+        put(mut out, b.way - f.at.angle - (if is_ring { SWIMS * f.early } else { 0.0 }))
+        put(mut out, if is_ring { b.ring - widens * f.early } else if b.act == 2 && b.kind == .Sentinel { b.beam(s, f.at).0 } else { 0.0 })
         for i in 0..PARTS_OF_BOSS { put(mut out, b.parts.left(i).to_f64() / std.num.max(b.most / part_share(b.kind), 1).to_f64()) }
         // How far it is with getting ready for a pulse, from 0 to 1, and how far the ring is
         let left = b.pulse.to_f64() + f.early / MOMENT

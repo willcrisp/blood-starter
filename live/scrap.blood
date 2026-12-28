@@ -135,7 +135,7 @@ priv fn put_scrap(mut out: std.bytes.Bytes, s: Space, f: Frame) {
     put_n(mut out, s.scraps.len())
     for one in s.scraps {
         put_n(mut out, one.id)
-        let v = s.drawn(f.ship, one)
+        let v = s.drawn(f.at, one)
         put_flying(mut out, f, one.x, one.y, v.x, v.y)
         for x in [one.worth.to_f64(), one.left.to_f64(), one.x, one.y] { put(mut out, x) }
     }

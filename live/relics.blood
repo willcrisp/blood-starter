@@ -237,7 +237,7 @@ priv fn read_relics(bytes: [u8], mut at: u64, mut s: Space) {
 /// The page also gets where they are in space, for the map.
 priv fn put_relics(mut out: std.bytes.Bytes, s: Space, f: Frame) {
     put_n(mut out, s.relic)
-    put_flag(mut out, s.is_sawing(f.ship) && s.over == 0)
+    put_flag(mut out, s.is_sawing(f.at) && s.over == 0)
     put_n(mut out, s.relics.len())
     for one in s.relics {
         put_n(mut out, one.what)

@@ -32,7 +32,8 @@ page already showed. This was the step that ended the snapping.
 what you did in them. If nobody surprised you, the result is what was on the screen already.
 
 **5. What is left glides.** When somebody else did something you couldn't know, things are not where they were drawn. They then go on from the place **and speed** they
-were drawn with, and drift to the right place like on a damped spring. After 0.3 seconds, hardly anything is left (`Drift`).
+were drawn with, and drift to the right place like on a damped spring. After 0.3 seconds, hardly anything is left (`Drift`). Our ship's turn glides the same way, and
+the deck and everything out in space are drawn from that same smoothed hull pose.
 
 **6. The page finds its own distance.** Each message says how early your last key press came in. If that is too close, the page's clock runs up to 6% faster for a while, and if it is too
 early, slower. Nobody sees it, and it follows the connection.
@@ -74,7 +75,8 @@ is easy for whoever has never flown one. With hands off, it turns freely and fli
 **The autobrake** (`Helm.is_auto`, X at the helm): while it is on and nobody pushes the ship ahead or back, it loses speed as fast as with the brakes, whichever way it flies, in a straight line to rest. Turning alone doesn't stop that. It waits for the afterburner and for a sidestep. It belongs to the ship, so it also works with nobody at the helm.
 
 **A ship that people walk around in**: places on board count from the ship's corner, so when it flies, nobody's place changes. What they feel is that they get faster the other way, by as much as the ship does (`fly`), and
-feet make up for it. Extinguishers and crates share the ship's speed and turn, so flying never moves them. For real they would slide aft, but then nothing stays where somebody put it. Only a hit, the kick of a gun or a person moves them. The ship is a body like the others, so it gets the same prediction and smoothing, but is sent exactly, as it can be anywhere.
+feet make up for it. Extinguishers and crates share the ship's speed and turn, so flying never moves them. For real they would slide aft, but then nothing stays where somebody put it. Only a hit, the kick of a gun or a person moves them. The ship is a body like the others, so it gets the same prediction and smoothing, but is sent exactly, as it can be anywhere. In `live/view.blood`, `Frame.at` carries the hull's
+smoothed place and heading to everything that is drawn from it, so a correction while another player flies turns the world with the hull instead of snapping.
 
 **Things that people hold** need no owner that somebody has to decide about. Whoever grabs and is near enough pulls an extinguisher with their arms (`hold`). `Body.can` says which one that is, so that nobody collects
 more of them on the way (`grip`). A page works it out as soon as the server does, and two can hold the same one, so a tug of war needs no rule of its own.
