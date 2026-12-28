@@ -16,7 +16,7 @@ pub struct Spot { pub x: f64, pub y: f64 }
 pub struct Wall { pub x: f64, pub y: f64, pub wide: f64, pub deep: f64 }
 
 /// First the walls between the rooms: those of the engine room, of the helm, and of the airlock. Doors are the gaps. Then five piles along the hull, two consoles at the helm, the console of the
-/// repair station, the bench of the gun workstation, the rack for the extinguishers, and the console for the power.
+/// repair station, the rack for the extinguishers, and the console for the power.
 pub const WALLS: [Wall; 18] = [
     Wall { x: 14.0, y: 0.0, wide: 1.0, deep: 7.5 }, Wall { x: 14.0, y: 14.5, wide: 1.0, deep: 7.5 }, Wall { x: 56.0, y: 0.0, wide: 1.0, deep: 7.5 }, Wall { x: 56.0, y: 14.5, wide: 1.0, deep: 7.5 }
     Wall { x: 28.0, y: 0.0, wide: 1.0, deep: 7.5 }, Wall { x: 15.0, y: 6.5, wide: 3.5, deep: 1.0 }, Wall { x: 24.5, y: 6.5, wide: 3.5, deep: 1.0 }

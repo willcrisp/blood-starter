@@ -117,7 +117,7 @@ Mixed: **Rail rounds**, **Conductor** and **Plasma** for the gunner, **Scrap she
 
 Will found the engineer the weakest role, with a branch about fires that only helped when something had gone wrong. So the third branch is about the power of the ship, which the whole crew can move.
 
-- **Six bars** go to guns (the cannon too), engines and shields, two each at the start. The console is in the engine room, and everyone can use it, as at the workstation: W and S, A and D, or a finger. It stays as it is when they walk away, so nobody has to stand there. A bar takes 3 seconds to arrive.
+- **Six bars** go to guns (the cannon too), engines and shields, two each at the start. The console is in the engine room, and everyone can use it: W and S, A and D, or a finger. It stays as it is when they walk away, so nobody has to stand there. A bar takes 3 seconds to arrive.
 - With two bars, a system does what it was built for. Each one more is another 25 %, and with only one it is 75 %. **Without any it is off**: guns don't shoot, engines don't push or turn, and the shields fall and the hull takes 160 % of each hit. Shields say how fast the shields charge, and how little hits on the hull do.
 - **The pulse (EMP):** the Sentinel, the Nest and the Leviathan throw one 20 seconds or so after they came and then about every 45. For 3 seconds, one sees it coming and how far it will get. It takes a bar from each system for 15 seconds, so whatever had only one goes off, and the crew has to move what is left. Flying away helps against the first two, and a shield or Slip against all.
 - How strong a system is: `Power.much`. Bosses that follow us don't count what the power does to our engines, so more power there gets us away.

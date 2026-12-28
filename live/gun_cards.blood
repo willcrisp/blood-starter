@@ -1,7 +1,7 @@
 /// The cards for our guns and for the cannon: which of them a crate offers, and what each does. What the steps on them are worth is in `guns.blood` and `cannon.blood`, and how a card reads is in `web/gun-cards.js`.
 ///
 /// As long as a gun at the side has never been chosen, a crate offers what it could be. After that, each card is for a kind of weapon, one of the four makes or the cannon, and for all of our guns of that make, wherever they are. The three are always of different kinds, and one of them of a make that is mounted. The others can be for one that isn't yet: it
-/// is free to change at the workstation. No clock and no dice.
+/// is free to change at the gun. No clock and no dice.
 namespace live
 
 /// A card is a number: 100 for each make, or 2000 for the cannon, and what it does, which is one of these. Only `MOUNT_CARD` is for one gun, and has 1000 more for the lower one.

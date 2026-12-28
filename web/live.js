@@ -136,7 +136,7 @@ class Room {
     });
   }
 
-  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, 1 at the cannon, to load it, or what the workstation makes of a gun, as in web/bench.js, or where the power goes, as in web/power.js. At the helm, it asks for a sidestep or the wormhole, as in web/helm.js. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
+  /** Pushes you to the side and down until told otherwise, both from -1 to 1. With `grab` you hold on to what is near, and with `work` you steer, shoot or repair, whatever is there to do. `pick` is which way we spray, from 1 to `WAYS` in web/hold.js, 1 at the cannon, to load it, 1 to 4 at a gun at the side, for what it should be, as in web/swap.js, or where the power goes, as in web/power.js. At the helm, it asks for a sidestep or the wormhole, as in web/helm.js. With a crate on our shoulder, it is which way we throw it, or `PUT_DOWN`, and while there are cards, our vote. */
   push(x, y, grab = false, work = false, pick = 0) {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
