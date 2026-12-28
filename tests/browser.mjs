@@ -484,7 +484,7 @@ const tests = {
     assert.equal((await places(ann)).Ann.grab, false);
   },
 
-  async "an extinguisher: E takes it, left click sprays until it is empty, and at the workstation and in the rack it fills up again"() {
+  async "an extinguisher: E takes it, left click sprays until it is empty, and in the rack it fills up again"() {
     const ann = await person("foam", "Ann"), bob = await person("foam", "Bob");
     await begin(ann);
     await until("Bob to be there", () => isStarted(bob));
@@ -510,7 +510,7 @@ const tests = {
     await wait(500);
     assert.equal(await left(bob), rest, "it goes on after the button is up");
     for (const name of ["take", "burst", "spray"]) assert.ok((await sounds(ann, name)) > 0, `no sound of ${name}`);
-    // Empty, it stays empty until somebody brings it to the workstation or hangs it up in the rack.
+    // Empty, it stays empty until somebody hangs it up in the rack.
     await ann.mouse.down();
     await until("it to run empty", async () => (await left(bob)) === 0);
     await until("it to click", async () => (await sounds(ann, "dry")) > 0);
@@ -520,18 +520,7 @@ const tests = {
     await wait(700);
     assert.equal(await left(bob), 0);
     await ann.keyboard.press("KeyE");
-    // Still in her hands, it is full again after a moment.
-    await go(ann, 36, 8);
-    await go(ann, 23, 11);
-    if (process.env.SHOT) await ann.screenshot({ path: process.env.SHOT });
-    await go(ann, 22, 16);
-    await until("it to fill up in her hands", async () => (await left(bob)) === 1);
-    assert.ok((await places(bob)).Ann.grab, "she let go of it");
-    // And the rack does it too, with nobody there.
-    await ann.mouse.down();
-    await until("it to spray again", async () => (await left(bob)) < 0.8);
-    await ann.mouse.up();
-    await toRack(ann);
+    if (process.env.SHOT) await wait(400), await ann.screenshot({ path: process.env.SHOT });
     await go(ann, 49, 3.4);
     await ann.keyboard.press("KeyE");
     await until("it to fill up in its place", async () => (await left(bob)) === 1 && (await thing(bob, CAN)).y < 1.9);
@@ -1428,9 +1417,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([60, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([61, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [60, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [61, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

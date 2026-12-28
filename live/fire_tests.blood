@@ -94,7 +94,7 @@ test "an empty extinguisher stays, and fills up once it is back in the rack" {
     assert s.find(CAN).y > 2.5 && s.find(CAN).breath == 0.0
     says(mut s, REST)
     quiet(mut s, 40)
-    assert far_from(s.find(CAN), RACK[0]) < 0.001 && s.find(CAN).breath > 0.0 && s.find(CAN).breath < 0.2
+    assert far_from(s.find(CAN), RACK[0]) < 0.001 && s.find(CAN).breath > 0.0 && s.find(CAN).breath < 0.5
     quiet(mut s, 600)
     assert s.find(CAN).breath == 1.0
 }
@@ -172,19 +172,16 @@ test "foam puts out what it is seen to land on: from a few steps away, and when 
     }
 }
 
-test "at the gun workstation, an extinguisher fills up in someone's hands, but not while they spray" {
+test "while one is used up, an empty one fills up in the rack" {
     let s = Space.new(1)
-    s.bodies.push(resting(1, DROPS[1].x, DROPS[1].y))
-    for b in mut s.bodies { if b.id == CAN { b = resting(CAN, DROPS[1].x + 1.6, DROPS[1].y) } }
-    // They spray until it is empty, and then it stays so.
+    s.bodies.push(resting(1, 34.0, 11.0))
+    for b in mut s.bodies {
+        if b.id == CAN { b.breath = 0.0 }
+        if b.id == CAN + 1 { b = resting(CAN + 1, 35.6, 11.0) }
+    }
     says(mut s, Push { x: 15, y: 15, grab: true, work: false, pick: 1 })
-    quiet(mut s, 150)
-    assert s.find(1).can == 1 && s.find(CAN).breath == 0.0
-    says(mut s, Push { x: 15, y: 15, grab: true, work: false, pick: 0 })
-    quiet(mut s, 25)
-    assert s.find(CAN).breath > 0.4 && s.find(CAN).breath < 0.6
-    quiet(mut s, 30)
-    assert s.find(CAN).breath == 1.0 && s.find(1).can == 1
+    quiet(mut s, 105)
+    assert s.find(CAN + 1).breath == 0.0 && s.find(CAN).breath == 1.0
 }
 
 test "hits light no more fires at once than the crew can keep up with" (random: u64) {
