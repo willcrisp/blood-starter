@@ -57,18 +57,19 @@ export function swarm(view, paint) {
   }
 
   return {
-    /** All of them, on our deck. */
-    draw({ swarm }, now) {
+    /** All of them, on our deck. `ship` is how fast ours flies through space, as `{ vx, vy }`. */
+    draw({ swarm, heading }, ship, now) {
       const part = 1 - Math.exp(-9 * Math.min(0.1, (now - last) / 1000)), far = view.scale < 4 ? 1.35 * Math.min(1.6, Math.max(1, Math.sqrt(2.6 / view.scale))) : 1, sin = Math.sin(view.lean), cos = Math.cos(view.lean);
       last = now;
+      const ours = Math.cos(heading), aslant = Math.sin(heading), alongX = ship.vx * ours + ship.vy * aslant, alongY = ship.vy * ours - ship.vx * aslant;
       // The pictures are nearly as large as they are drawn, so this looks the same, and is much quicker without a graphics card.
       c.imageSmoothingQuality = "low";
       const here = new Set(swarm.map(({ id }) => id));
       for (const id of seen.keys()) if (!here.has(id)) seen.delete(id);
       for (const one of swarm) {
         const { id, breed, x, y, vx, vy, hull, isDigesting, isHolding } = one, { edge, spins } = BREEDS[breed];
-        // They look where they fly, and what holds on looks at the hull. A shieldback looks where its wall is.
-        const to = breed === SHIELDBACK ? one.angle : spins ? (now / 1000) * spins + id : Math.atan2(vy, vx), state = seen.get(id) ?? { look: to, hull, hitAt: -1000 };
+        // They look where they fly through space, so those that we leave behind still look at us, and what holds on looks at the hull. A shieldback looks where its wall is.
+        const to = breed === SHIELDBACK ? one.angle : spins ? (now / 1000) * spins + id : isHolding ? Math.atan2(vy, vx) : Math.atan2(vy + alongY, vx + alongX), state = seen.get(id) ?? { look: to, hull, hitAt: -1000 };
         seen.set(id, state);
         state.look = breed === SHIELDBACK || spins ? to : turn(state.look, to, part);
         if (hull < state.hull - 0.004) state.hitAt = now;

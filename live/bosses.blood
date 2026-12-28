@@ -515,7 +515,7 @@ priv fn Space.let_out(mut s: Space, ship: Body, b: Boss) {
     for i in 0..PARTS_OF_BOSS {
         if b.parts.left(i) == 0 || (s.time + i * HATCHES / PARTS_OF_BOSS) % HATCHES != 0 { continue }
         let at = b.part_at(i)
-        s.hatch(.Tick, at.x, at.y, 1)
+        s.hatch(.Tick, at.x, at.y, b.vx, b.vy, 1)
     }
 }
 

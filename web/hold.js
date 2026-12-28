@@ -627,7 +627,7 @@ export function hold(main, room, { leave }) {
     finds.draw(space, now);
     drums.draw(space, now);
     treasure.draw(space, now);
-    pests.draw(space, now);
+    pests.draw(space, ship, now);
     bend(space, now);
     GUNS.forEach((gun, i) => arms.drawGun(gun, space.guns[i], arms.barrels[i], gunners[i], gunners[i] === me, seconds, now));
     // The floor above, and who is there. From below, one hardly sees them, the less the further up the stairs they are.
