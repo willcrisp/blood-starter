@@ -196,7 +196,7 @@ What is outside of a plate's outline is cut off, so shadows and outlines don't s
 ## Moving
 
 - Cameras and zoom **glide**. They never snap.
-- **At the helm, the camera hangs on springs** (`web/spring.js`). When the engines or brakes fire, the ship gets ahead of it, then it swings out to where the ship really flies. In a turn, the ship leans into it at once, but only by 4 degrees: the bow has to come round first, and never the camera. The faster it flies, the more of space one sees, up to 3 times as much. Hundreds of stars, most of them dim, show which way it turns, and the near ones draw longer lines the faster it is. With `prefers-reduced-motion`, only the zoom is left.
+- **At the helm, the camera hangs on a spring** (`web/spring.js`), as in Will's earlier game Space-time-space. It flies ahead of the ship, to where the ship really goes, and swings a little past. It keeps to its place in space: when only the bow turns, it stays calm. The ship leans into a turn at once, but only by 4 degrees: the bow has to come round first, and never the camera. The faster it flies, the more of space one sees, up to 3 times as much. Hundreds of stars, most of them dim, show which way it turns, and the near ones draw longer lines the faster it is. With `prefers-reduced-motion`, only the zoom is left.
 - What moves is drawn on a canvas. Pictures that don't change are drawn once for each size, such as the sheet in `drawSheet`.
 - `prefers-reduced-motion` turns the page's own transitions off.
 - `W` goes up the screen and `S` down, however the world is turned.

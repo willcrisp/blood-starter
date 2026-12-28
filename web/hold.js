@@ -568,9 +568,9 @@ export function hold(main, room, { leave }) {
     if (me) serve(me, { near, posts, people, loose, heldBy, space });
 
     // The ship swings for a moment when it is hit, and at the helm, the camera hangs on springs.
-    const home = [view.left, view.top], [swingX, swingY] = harm.swing(now), hung = camera.move(course, space.heading, seconds), much = isStill() ? 0 : steers, { lag } = skills.move(ship, space, seconds);
-    view.left += swingX + hung.x * view.width * much;
-    view.top += swingY + hung.y * view.height * much + lag * view.scale * much;
+    const home = [view.left, view.top], [swingX, swingY] = harm.swing(now), hung = camera.move(course, space.heading, seconds), much = isStill() ? 0 : steers, side = Math.min(view.width, view.height), { lag } = skills.move(ship, space, seconds);
+    view.left += swingX + hung.x * side * much;
+    view.top += swingY + hung.y * side * much + lag * view.scale * much;
     view.lean = hung.lean * much;
     // Many large pictures get very small out here, and would flicker.
     c.imageSmoothingQuality = "high";
