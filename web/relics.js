@@ -12,7 +12,7 @@ const RELICS = [
   { name: "Burning trail", line: "The engines leave fire behind the ship" },
   { name: "Living foam", line: "One more shield, charged by foam on fires" },
   { name: "Mirror plates", line: "Shells that hit us fly back" },
-  { name: "Saw ring", line: "Spin the ship to cut what is near" },
+  { name: "Saw ring", line: "Spin to cut what is near, for 2 minutes" },
   { name: "Scrap gun", line: "Scrap we pick up is shot at the swarm" },
   { name: "Storm glass", line: "In the storm, our guns do twice as much" },
 ].map((one, i) => ({ ...one, src: `relic-${i + 1}.webp`, picture: load(`relic-${i + 1}.webp`) }));
@@ -22,9 +22,9 @@ const SIZE = 13, READ = 150, POINTED = 600;
 /** So long, in milliseconds, what the ship has just found is said. */
 const SAID = 5500;
 
-/** What `put_relics` in Blood says: which one we have, or 0, whether its saws turn, those in space, with `at` for where that is, and the flames behind us, with how much is `left` of each, from 1 to 0. */
+/** What `put_relics` in Blood says: which one we have, or 0, whether its saws turn, how much of its time is left, from 1 to 0, those in space, with `at` for where that is, and the flames behind us, with how much is `left` of each, from 1 to 0. */
 export const readRelics = (next) => ({
-  relic: next(), isSawing: next() === 1,
+  relic: next(), isSawing: next() === 1, relicLeft: next(),
   relics: Array.from({ length: next() }, () => ({ what: next(), x: next(), y: next(), vx: next(), vy: next(), at: { x: next(), y: next() }, isShut: next() === 1 })),
   trails: Array.from({ length: next() }, () => ({ x: next(), y: next(), vx: next(), vy: next(), left: next() })),
 });
@@ -45,17 +45,18 @@ const RIM = (() => {
 })();
 
 export function relics(view, main, { drawRing, onfound }) {
-  const { c } = view, icon = el("img", { class: "relic gone", alt: "" }), picture = el("img", { alt: "" }), name = el("b", {}), line = el("span", {}), news = el("section", { class: "found gone", role: "status" }, picture, el("p", {}, name, line));
-  main.querySelector(".top .level").append(icon);
+  const { c } = view, icon = el("img", { alt: "" }), left = el("i", {}), box = el("div", { class: "relic gone" }, icon, left), picture = el("img", { alt: "" }), name = el("b", {}), line = el("span", {}), news = el("section", { class: "found gone", role: "status" }, picture, el("p", {}, name, line));
+  main.querySelector(".top .level").append(box);
   main.querySelector(".top").append(news);
   const drawSaws = saws(view);
   let had = null, saidAt = -Infinity;
   return {
-    /** The one that we have, at the top of the screen. Call it for every frame. */
-    update({ relic, over }, now, isMapOpen) {
+    /** The one that we have, at the top of the screen, with a line beside one that wears out. Call it for every frame. */
+    update({ relic, relicLeft, over }, now, isMapOpen) {
       if (relic !== had) {
         const one = RELICS[relic - 1];
-        icon.classList.toggle("gone", !one);
+        box.classList.toggle("gone", !one);
+        left.classList.toggle("gone", relic !== SAW);
         if (one) {
           icon.src = picture.src = one.src;
           icon.alt = icon.title = `${one.name}: ${one.line}`;
@@ -68,6 +69,7 @@ export function relics(view, main, { drawRing, onfound }) {
         }
         had = relic;
       }
+      if (relic === SAW) left.style.height = `${relicLeft * 26}px`;
       news.classList.toggle("gone", now - saidAt > SAID || over > 0 || !relic || isMapOpen);
     },
 

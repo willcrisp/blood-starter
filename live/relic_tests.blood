@@ -129,6 +129,28 @@ test "saw ring: whoever is near is cut while the ship spins, and only then" {
     assert far == 1 && cut == 1
 }
 
+test "saw ring: it wears out after two minutes on board, and then a guard can leave a new one" {
+    let s = bearing(SAW)
+    s.saw_left = 20
+    // In space, it doesn't get older.
+    s.relic = MIRROR
+    s.relics.push(Relic { what: SAW, x: 5000.0, y: 0.0, is_shut: false })
+    quiet(mut s, 5)
+    assert s.saw_left == 20 && s.relic == MIRROR
+    s.relics = []
+    s.relic = SAW
+    quiet(mut s, 19)
+    assert s.relic == SAW && s.saw_left == 1
+    quiet(mut s, 1)
+    assert s.relic == 0 && s.relics.len() == 0
+    for i in 0..8u64 {
+        s.time += 37
+        s.leave_relic(1000.0, i.to_f64() * 50.0)
+    }
+    assert s.relics.len() == RELICS && s.saw_left == SAW_LASTS
+    assert SAW_LASTS.to_f64() * MOMENT == 120.0
+}
+
 test "scrap gun: what comes on board is shot at whoever is near, and waits when nobody is" {
     let s = bearing(SCRAP_GUN)
     s.leave_scrap(0.0, 0.0, 9)

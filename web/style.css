@@ -395,7 +395,11 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .lifts i { position: absolute; inset: auto auto 0 0; height: 3px; background: linear-gradient(90deg, #c8401c, #ffb070); }
 @keyframes level { from { filter: brightness(2.6); transform: scale(1.05); } }
 /* The relic that the ship has, at the end of the bar, and for a moment what it does, when it has just been found */
-.level .relic { width: 34px; height: 34px; margin: -3px -2px -12px 2px; pointer-events: auto; }
+.level .relic { position: relative; width: 34px; height: 34px; margin: -3px -2px -12px 2px; pointer-events: auto; }
+.relic img { display: block; width: 100%; height: 100%; }
+/* How long one that wears out still works */
+.level .relic i { position: absolute; inset: auto -5px 3px auto; width: 3px; transition: none; }
+.level .relic i.gone { display: none; }
 .relic.gone { display: none; }
 .found { display: flex; gap: 10px; align-items: center; justify-self: center; margin-top: 10px; padding: 6px 14px 6px 8px; background: #0b0c0fe0; box-shadow: 0 0 0 1.5px var(--bone), 0 2px 14px #000; animation: found .5s; }
 .found img { width: 52px; height: 52px; }

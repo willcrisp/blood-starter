@@ -141,7 +141,7 @@ class Room {
     blood.live_push(this.#room, Math.round(x * 15) + 15, Math.round(y * 15) + 15, grab ? 1 : 0, work ? 1 : 0, pick);
   }
 
-  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, helm, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, lifts, boosts, bosses, places, fires, made, opened, vote, waves, trail, relic, isSawing, relics, trails, score, power }`. `over` counts the moments since the end, `still` is for how many more
+  /** The fight as `draw` last had it: `{ seconds, over, still, hull, heading, storm, fit, helm, guns, sparks, cannon, holes, shells, swarm, scrap, level, part, scraps, lifts, boosts, bosses, places, fires, made, opened, vote, waves, trail, relic, isSawing, relicLeft, relics, trails, score, power }`. `over` counts the moments since the end, `still` is for how many more
    * seconds everything stands still, `heading` is where the bow points in space, in radians, and `storm` how far the storm is from the middle. `trail` is where the radar has been. The rest is in the files that read it. */
   space = null;
 
