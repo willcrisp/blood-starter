@@ -147,6 +147,8 @@ function drawn(sign) {
 const points = (n) => `${n} point${n === 1 ? "" : "s"}`;
 const has = (mask, i) => ((mask >> i) & 1) === 1;
 const count = (mask) => Array.from({ length: 8 }, (_, i) => (mask >> i) & 1).reduce((a, b) => a + b, 0);
+/** The level that gives the last point, `MOST_LEVEL` in Blood. */
+const MOST = 8;
 const spent = (picks) => picks.reduce((all, mask) => all + count(mask), 0);
 
 /** A branch with one more talent and all that it needs, on the same side where there are two ways. */
@@ -214,6 +216,8 @@ export function talents(main, room, { close }) {
   const heads = el("div", { class: "heads" }), tree = el("div", { class: "tree-of" }), says = el("p", { class: "says", ariaHidden: "true" });
   /** The branches' names with how much of them we have, all talents, and the wires between them: `ends` are two of them, as `[branch, i]`. */
   let names = [], nodes = [], wires = [];
+  /** The one that is told about below the tree, or null before there is one. */
+  let told = null;
 
   function pick(picks) {
     ours[role] = picks;
@@ -224,14 +228,19 @@ export function talents(main, room, { close }) {
     update();
   }
 
-  function press({ branch, i, talent, node }) {
+  function press(one) {
+    const { branch, i, node } = one;
+    tell(one);
     const { picks, total } = career(), wish = clicked(picks, branch, i);
-    tell(talent);
     if (spent(wish) > total) {
-      node.classList.remove("no");
-      // So that the shake begins anew.
-      void node.offsetWidth;
-      return node.classList.add("no");
+      // The points shake too, as they are what is missing.
+      for (const one of [node, left]) {
+        one.classList.remove("no");
+        // So that the shake begins anew.
+        void one.offsetWidth;
+        one.classList.add("no");
+      }
+      return;
     }
     // The whole way there, from the top down
     const rows = wish.flatMap((mask, n) => Array.from({ length: 8 }, (_, bit) => bit).filter((bit) => has(mask, bit) && !has(picks[n], bit)).map((bit) => (n === 4 ? PLACES[MINI][1] : PLACES[bit][1])));
@@ -240,12 +249,23 @@ export function talents(main, room, { close }) {
   }
 
   /** Where there is no room for the lines, the one that was touched last is told below. */
-  function tell([name, line]) {
-    says.replaceChildren(el("b", {}, name), line);
+  function tell(one) {
+    told = one;
+    const [name, line] = one.talent, why = one.why.textContent;
+    says.replaceChildren(el("b", {}, name), line, ...(why ? [el("em", {}, why)] : []));
+  }
+
+  /** Why the points don't reach a talent, when it would take `costs` more, in a few words. Taking others back only helps while there are some that aren't on the way to it. */
+  function whyNot({ branch, i }, costs, { total, left }) {
+    const lacks = costs - left, needs = spent(clicked([0, 0, 0, 0, 0], branch, i)), spare = total + lacks - needs;
+    if (lacks <= 0) return "";
+    if (needs > total) return `Takes ${points(needs)}, you have ${total}. Reach level ${needs}${spare ? ` and take ${spare} back` : ""}`;
+    return `${points(lacks)} short. Take ${lacks} back${total + lacks > MOST ? "" : `, or reach level ${total + lacks}`}`;
   }
 
   function pickTab(to) {
     role = to;
+    told = null;
     says.textContent = "Tap a talent to pick it, and again to take it back";
     const { branches, mixed } = ROLES[role], wide = branches.length * 4;
     names = branches.map(({ name, picture }) => {
@@ -254,10 +274,10 @@ export function talents(main, room, { close }) {
       return { much, node: el("h3", {}, picked, name, much) };
     });
     const made = (branch, i, talent, x, y, kind) => {
-      const [name, line, sign] = talent, node = el("button", { type: "button", class: `talent ${kind}` }, el("i", {}, drawn(sign)), el("span", {}, el("b", {}, name), el("small", {}, line))), one = { branch, i, talent, node, x, y: y + IN_ROW };
+      const [name, line, sign] = talent, why = el("em"), at = el("u", { ariaHidden: "true" }), node = el("button", { type: "button", class: `talent ${kind}` }, el("i", {}, drawn(sign)), at, el("span", {}, el("b", {}, name), el("small", {}, line), why)), one = { branch, i, talent, node, why, at, x, y: y + IN_ROW };
       Object.assign(node.style, { left: `${(100 * x) / wide}%`, top: `${(100 * one.y) / ROWS}%` });
       node.onclick = () => press(one);
-      node.onfocus = node.onpointerenter = () => tell(talent);
+      node.onfocus = node.onpointerenter = () => tell(one);
       return one;
     };
     // In the order in which one reads them: a branch from top to bottom, and then what lies between it and the next.
@@ -303,7 +323,7 @@ export function talents(main, room, { close }) {
     });
     level.textContent = `Level ${now.level}`;
     bar.style.width = `${100 * now.next}%`;
-    left.replaceChildren(now.total ? (now.left ? `${points(now.left)} to spend` : "All points spent") : `${withCommas(now.needs)} XP to your first point`);
+    left.replaceChildren(now.total ? (now.left ? `${points(now.left)} to spend` : now.total < MOST ? `No points left, the next at level ${now.total + 1}` : "All points spent") : `${withCommas(now.needs)} XP to your first point`);
     left.classList.toggle("some", now.left > 0);
     pips.forEach((pip, i) => {
       pip.classList.toggle("spent", i < now.total - now.left);
@@ -320,9 +340,13 @@ export function talents(main, room, { close }) {
       one.node.classList.toggle("on", on);
       one.node.classList.toggle("next", costs === 1 && now.left > 0);
       one.node.classList.toggle("far", costs > now.left);
+      one.why.textContent = whyNot(one, costs, now);
+      // Only a point is missing, and nothing on the way there: the level that brings it is on its sign.
+      one.at.textContent = costs === 1 && !now.left && now.total < MOST ? `Level ${now.total + 1}` : "";
       one.node.ariaPressed = String(on);
     }
     for (const { ends, path } of wires) path.classList.toggle("on", ends.every(isOn));
+    if (told) tell(told);
   }
 
   main.append(el("section", { class: "talents", ariaLabel: "Talents" },
