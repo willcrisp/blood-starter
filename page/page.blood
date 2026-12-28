@@ -84,7 +84,7 @@ priv fn read(text: [u8]) -> str { std.bytes.to_str(text) ?? "" }
 priv fn depths(t: live.Talents) -> str { "[${t.one},${t.two},${t.three},${t.four},${t.mixed}]" }
 
 /// Readies `{"online": true, "you": 1, "started": false, "sorry": "", "people": [{"id": 1, "name": "Ann", "color": 0, "here": true, "role": 1, "level": 0, "talents": [0, 0, 0, 0, 0], "maps": 1, "isReady": false}], "map": 1, "mostMaps": 1,
-/// "stoker": {"role": 1, "maps": 1, "careers": [{"xp": 0, "level": 0, "left": 0, "next": 0.5, "talents": [0, 0, 0, 0, 0]}]}, "tally": null}`, or
+/// "stoker": {"role": 1, "maps": 1, "careers": [{"xp": 0, "level": 0, "left": 0, "next": 0.5, "needs": 500, "talents": [0, 0, 0, 0, 0]}]}, "tally": null}`, or
 /// returns 0 if that is as it was.
 @export("live_news") pub fn live_news(h: u64) -> u32 {
     let n: u32 = 0
@@ -106,7 +106,7 @@ priv fn depths(t: live.Talents) -> str { "[${t.one},${t.two},${t.three},${t.four
         for i in 0..p.view.stoker.careers.len() {
             let it = p.view.stoker.careers[i]
             if i > 0 { out.push_byte(',') }
-            out.push_str("{\"xp\":${it.xp},\"level\":${it.level()},\"left\":${it.level() - std.num.min(it.talents.spent(), it.level())},\"next\":${it.next()},\"talents\":${depths(it.talents)}}")
+            out.push_str("{\"xp\":${it.xp},\"level\":${it.level()},\"left\":${it.level() - std.num.min(it.talents.spent(), it.level())},\"next\":${it.next()},\"needs\":${it.needs()},\"talents\":${depths(it.talents)}}")
         }
         out.push_str("]},\"tally\":")
         out.push_str(if p.view.tally is .Some(it) { std.json.encode(it) } else { "null" })

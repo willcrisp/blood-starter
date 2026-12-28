@@ -38,8 +38,10 @@ pub const SCRAP_SHELLS: u64 = 0
 pub const SELF_WELDING: u64 = 1
 /// Each level is one point to spend in that role, and each point is one talent.
 pub const MOST_LEVEL: u64 = 8
-/// How many points of a run (`Tally.points`) make a level. Each level takes as many. A run that is won with a multiplier of 3 is worth about 90,000, and one that is lost near the end 30,000 (docs/survival.md, "What a run is worth").
-pub const LEVEL_POINTS: u64 = 30_000
+/// How many points of a run (`Tally.points`) make the first level. Each one after it takes so many more than the one before: 1000, 2000, 3000. So one good run alone gives three levels, and a crew that shoots ten times as much doesn't get everything at once (docs/survival.md, "What a run is worth").
+pub const LEVEL_POINTS: u64 = 1000
+/// All the XP that a level takes, from the start.
+pub fn xp_for(level: u64) -> u64 { LEVEL_POINTS * level * (level + 1) / 2 }
 
 /// What someone has of each branch, and of the mixed ones.
 @derive(Copy, Eq, Show, bind.Pack, std.Json)
@@ -99,9 +101,15 @@ pub fn Talents.now(t: Talents, role: Role) -> Talents {
 /// How far someone is in one role.
 @derive(Copy, Eq, Show, bind.Pack, std.Json)
 pub struct Career { pub xp: u64 = 0, pub talents: Talents = NO_TALENTS }
-pub fn Career.level(c: Career) -> u64 { std.num.min(c.xp / LEVEL_POINTS, MOST_LEVEL) }
+pub fn Career.level(c: Career) -> u64 {
+    let level: u64 = 0
+    while level < MOST_LEVEL && c.xp >= xp_for(level + 1) { level += 1 }
+    level
+}
+/// How much XP is missing for the next level, or 0 at the last one.
+pub fn Career.needs(c: Career) -> u64 { if c.level() == MOST_LEVEL { 0 } else { xp_for(c.level() + 1) - c.xp } }
 /// How far it is to the next level, from 0 to 1.
-pub fn Career.next(c: Career) -> f64 { if c.level() == MOST_LEVEL { 1.0 } else { (c.xp % LEVEL_POINTS).to_f64() / LEVEL_POINTS.to_f64() } }
+pub fn Career.next(c: Career) -> f64 { if c.level() == MOST_LEVEL { 1.0 } else { 1.0 - c.needs().to_f64() / ((c.level() + 1) * LEVEL_POINTS).to_f64() } }
 
 /// `role` is the one that was picked last, `maps` the highest map that is open, and there is one career for each role.
 @derive(Eq, Show, bind.Pack, std.Json)

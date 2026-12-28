@@ -4,7 +4,7 @@
 // Whoever clicks one further down gets the way there too, and whoever clicks one that is lit gets its point back, and those of all that hung on it. The rules are `Talents` in `live/stoker.blood`. What the gunner's and the engineer's do is in
 // `live/talents.blood` and `live/power.blood`, and the pilot's in `live/helm.blood`: change the lines here with the numbers there.
 
-import { el } from "./kit.js";
+import { count as withCommas, el } from "./kit.js";
 
 /** The talents of a branch, as bits in Blood: `ROOT`, `LEFT`, `RIGHT`, `MINI`, `LOW_LEFT`, `LOW_RIGHT`, `CAP_LEFT` and `CAP_RIGHT`. For each, from which ones one gets there: any of them is enough. */
 const FROM = [[], [0], [0], [1, 2], [3], [3], [4], [5]], MINI = 3, CAPSTONES = 6, WHOLE = 255;
@@ -198,8 +198,8 @@ export function talents(main, room, { close }) {
   let checking = 0;
   /** `picks` is what we have, and `total` how many points there are with those that are spent. */
   function career() {
-    const { level, left, next, talents } = room.stoker.careers[role], total = left + spent(talents), picks = ours[role] ?? talents;
-    return { level, next, total, picks, left: total - spent(picks) };
+    const { level, left, next, needs, talents } = room.stoker.careers[role], total = left + spent(talents), picks = ours[role] ?? talents;
+    return { level, next, needs, total, picks, left: total - spent(picks) };
   }
 
   const tabs = ROLES.map(({ name }, i) => {
@@ -297,7 +297,7 @@ export function talents(main, room, { close }) {
     });
     level.textContent = `Level ${now.level}`;
     bar.style.width = `${100 * now.next}%`;
-    left.replaceChildren(now.total ? (now.left ? `${points(now.left)} to spend` : "All points spent") : "Finish a run for your first point");
+    left.replaceChildren(now.total ? (now.left ? `${points(now.left)} to spend` : "All points spent") : `${withCommas(now.needs)} XP to your first point`);
     left.classList.toggle("some", now.left > 0);
     pips.forEach((pip, i) => {
       pip.classList.toggle("spent", i < now.total - now.left);
