@@ -86,6 +86,31 @@ test "a mine drifts, takes from the hull unless shields hold, and blows up other
     assert row.swarm.len() == 1 && row.score.kills == 4
 }
 
+test "a fast ship leaves them behind, but only so far, and they are back when it slows down" {
+    let s = still_at(0)
+    for i in 0..6u64 { put_small(mut s, .Tick, 38.0 + i.to_f64() * 6.0, -100.0) }
+    let slow = s.clone()
+    only_these(mut slow, 100)
+    assert slow.swarm.any({ one => one.does == .Digest }) && slow.hull < HULL
+    for _i in 0..900u64 {
+        for b in mut s.bodies {
+            if b.id != SHIP { continue }
+            b.vx = 0.0
+            b.vy = 70.0
+        }
+        only_these(mut s, 1)
+    }
+    assert s.swarm.len() == 6 && s.hull == HULL
+    let ship = s.find(SHIP)
+    for one in s.swarm {
+        let far = far_from(ship, Spot { x: one.x, y: one.y })
+        assert far > TOWED - 1.0 && far < TOWED + TOW_DEEP + 5.0
+    }
+    for b in mut s.bodies { if b.id == SHIP { b.vy = 0.0 } }
+    only_these(mut s, 300)
+    assert s.swarm.len() == 6 && s.hull < HULL
+}
+
 test "skiffs circle at a distance, and what they hit burns" {
     let s = still_at(6)
     put_small(mut s, .Skiff, 38.0, -150.0)

@@ -57,8 +57,18 @@ const EACH: u64 = 35
 /// For so many moments, most of them come from the same side, and so far to each side of it, in radians.
 const FROM_ONE_SIDE: u64 = 240
 const ABREAST: f64 = 0.7
-/// How far from us they come out of the dark, and from where on they are forgotten, so that others come nearer to us. A place is sent as far as 512. Mines don't follow, so they are forgotten sooner.
+/// How far from us they come out of the dark. At speed, that is further ahead, by how far we fly in `SEES` seconds and at most `COMES_MORE`, and within so many radians of where we fly to, as nobody from behind would ever get here.
 const COMES: f64 = 190.0
+const SEES: f64 = 2.0
+const COMES_MORE: f64 = 140.0
+const AHEAD: f64 = 1.0
+/// Whoever is further from us than `HURRIES` flies so much faster, to catch up. So a ship has to be faster than both together to leave one behind.
+const HURRIES: f64 = 90.0
+const HASTE: f64 = 14.0
+/// They fly on their own, so a fast ship leaves them behind. Whoever is so far away, which is off every screen, is towed along there and gets no further: when the ship slows down or comes back, they are on it again. Each has a place of its own in that, up to `TOW_DEEP` further out, so that they don't all come back at once.
+const TOWED: f64 = 350.0
+const TOW_DEEP: f64 = 40.0
+/// From where on they are forgotten, which only happens after a jump. A place is sent as far as 512. Mines have no engine and are never towed, so they are forgotten sooner.
 const FORGETS: f64 = 420.0
 const FORGETS_MINE: f64 = 270.0
 /// For how many moments a tick keeps away after it has bitten. Larger ones do twice as long.
@@ -175,7 +185,7 @@ pub fn Space.sweep_swarm(mut s: Space) {
         if one.breed == .Mine && one.does == .Spent { continue }
         s.score.kills += 1
         s.leave_scrap(one.x, one.y, traits_of(one.breed).worth)
-        if one.breed == .Brood && one.does != .Spent { s.hatch(.Tick, one.x, one.y, YOUNG) }
+        if one.breed == .Brood && one.does != .Spent { s.hatch(.Tick, one.x, one.y, one.vx, one.vy, YOUNG) }
     }
 }
 
@@ -197,12 +207,11 @@ pub fn Space.spawn(mut s: Space, breed: Breed, x: f64, y: f64, vx: f64, vy: f64,
     s.bred = (s.bred + 1) % 65_536
 }
 
-/// So many of a kind come out at a place in space, all around it, and first get away from there.
-pub fn Space.hatch(mut s: Space, breed: Breed, x: f64, y: f64, n: u64) {
-    let ship = s.find(SHIP)
+/// So many of a kind come out at a place in space, all around it, and first get away from there. `vx`, `vy` is how fast whoever lets them out flies.
+pub fn Space.hatch(mut s: Space, breed: Breed, x: f64, y: f64, vx: f64, vy: f64, n: u64) {
     for i in 0..n {
         let way = i.to_f64() / n.to_f64() * 6.283_185_307_179_586 + pick(s.seed + s.time, 11, 628).to_f64() / 100.0
-        s.spawn(breed, x + way.cos() * 5.0, y + way.sin() * 5.0, ship.vx + way.cos() * 24.0, ship.vy + way.sin() * 24.0, .Digest, 8 + i * 3)
+        s.spawn(breed, x + way.cos() * 5.0, y + way.sin() * 5.0, vx + way.cos() * 24.0, vy + way.sin() * 24.0, .Digest, 8 + i * 3)
     }
 }
 
@@ -238,7 +247,13 @@ priv fn Space.breed(mut s: Space, ship: Body) {
         s.spawn(breed, ship.x + way.cos() * COMES, ship.y + way.sin() * COMES, 0.0, 0.0, .Fly, 0)
         return
     }
-    s.spawn(breed, ship.x + way.cos() * COMES, ship.y + way.sin() * COMES, ship.vx, ship.vy, .Fly, if breed == .Skiff { SKIFF_LOAD } else { 0 })
+    let fast = (ship.vx * ship.vx + ship.vy * ship.vy).sqrt()
+    let out = COMES
+    if fast > traits_of(breed).flies + HASTE {
+        way = ship.vy.atan2(ship.vx) + (pick(s.seed + s.time, 7, 200).to_f64() / 100.0 - 1.0) * AHEAD
+        out += std.num.min(fast * SEES, COMES_MORE)
+    }
+    s.spawn(breed, ship.x + way.cos() * out, ship.y + way.sin() * out, 0.0, 0.0, .Fly, if breed == .Skiff { SKIFF_LOAD } else { 0 })
 }
 
 /// Where one of them comes at the hull, counted from our corner: each has a place of its own along it, on the side where it is.
@@ -316,6 +331,14 @@ priv fn Space.gnaw(mut s: Space, ship: Body, mut one: Small, is_fight: bool) {
     one.hull -= one.hull / TORN
 }
 
+/// Whether one is as far behind as they get, and would fall back further.
+priv fn is_towed(ship: Body, one: Small) -> bool {
+    let x = one.x - ship.x
+    let y = one.y - ship.y
+    let most = TOWED + (one.id * 37 % 100).to_f64() / 100.0 * TOW_DEEP
+    x * x + y * y > most * most && x * (one.vx - ship.vx) + y * (one.vy - ship.vy) > 0.0
+}
+
 /// Moves all of them on by one moment.
 pub fn Space.move_swarm(mut s: Space, ship: Body) {
     let is_fight = s.hull > 0 && s.over == 0
@@ -367,18 +390,24 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
         } else if is_fight && one.breed != .Clinger && (gap < 6.0 || kind.reach > SMALL_REACH && is_near_hull(deck, kind.reach * 0.7)) { s.bitten(mut one, if one.breed == .Tick { DIGESTS } else { DIGESTS * 2 }) }
         if one.breed == .Shieldback { face(mut one, ship) }
         let to = to_space(ship, at.x, at.y)
-        let x = to.x - one.x
-        let y = to.y - one.y
+        // They fly to where the ship will be by then, so who comes from ahead cuts it off.
+        let gone = far_from(ship, Spot { x: one.x, y: one.y })
+        let soon = if one.breed == .Mine { 0.0 } else { gone / (kind.flies + HASTE + (ship.vx * ship.vx + ship.vy * ship.vy).sqrt()) }
+        let x = to.x + ship.vx * soon - one.x
+        let y = to.y + ship.vy * soon - one.y
         let far = std.num.max((x * x + y * y).sqrt(), 0.001)
-        // Mines have no engine to follow us with: they drift through space, and all others fly along.
-        let along = if one.breed == .Mine { 0.0 } else { 1.0 }
+        let haste = if one.breed != .Mine && gone > HURRIES { HASTE } else { 0.0 }
         // Who circles slows down where it wants to be.
-        let flies = (if one.breed == .Skiff { std.num.min(kind.flies, far * 2.0) } else { kind.flies }) * one.woe.speed()
-        let dvx = x / far * flies + ship.vx * along - one.vx
-        let dvy = y / far * flies + ship.vy * along - one.vy
+        let flies = (if one.breed == .Skiff { std.num.min(kind.flies + haste, far * 2.0) } else { kind.flies + haste }) * one.woe.speed()
+        let dvx = x / far * flies - one.vx
+        let dvy = y / far * flies - one.vy
         let part = std.num.min(1.0, kind.pushes * MOMENT / std.num.max((dvx * dvx + dvy * dvy).sqrt(), 0.001))
         one.vx += dvx * part
         one.vy += dvy * part
+        if one.breed != .Mine && is_towed(ship, one) {
+            one.vx = ship.vx
+            one.vy = ship.vy
+        }
         one.x += one.vx * MOMENT
         one.y += one.vy * MOMENT
         // Whatever the ship does, they never get into it.
