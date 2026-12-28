@@ -701,7 +701,7 @@ const tests = {
     await until("the lower one too", async () => (await makes(ann)) === "1,3" && (await makes(bob)) === "1,3");
     await ann.locator(".bench .gun").first().locator("button").first().click();
     await until("the upper one to be what it was", async () => (await makes(bob)) === "0,3");
-    assert.deepEqual((await run(bob)).guns[0].paths[0], { steps: [2, 1, 0], grade: 1 });
+    assert.deepEqual((await run(bob)).arms[0].steps, [2, 1, 0]);
     assert.ok(Math.abs((await places(ann)).Ann.x - x) < 0.1, "the keys moved her");
     await ann.keyboard.press("KeyE");
     await until("it to be closed", async () => !(await ann.locator(".bench").count()));
@@ -1419,9 +1419,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([67, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([68, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [67, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [68, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");

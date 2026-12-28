@@ -44,21 +44,24 @@ const MOUNTS = [["The Choir", "choir"], ["The Emperor", "emperor"], ["The Magici
 const DECK = [...MOUNTS.map((card) => card[1]), ...[...STATS, ...PATHS.flat(), ...CANNONS].map((card) => card[1]), ...FULLS.map((card) => card[2])], BEFORE = 17;
 const picture = (art) => ({ art, number: BEFORE + DECK.indexOf(art) + 1 });
 
-/** `rank` is 0 for a common one, 1 for a rare one and 2 for full power. `place` is which gun it is for, and `sign` the picture of that. `changes` is what it makes of what: `{ from, to }`, and `of` if that isn't what the line says. `steps` is how far this path is, and `more` how far the card takes it. Those that aren't on a path have neither.
- * All of it is what the gun can do itself, without what whoever is at it has learned. */
-export function gunCard(card, { guns, cannon }) {
-  const weapon = Math.floor(card / 1000), isCannon = weapon === CANNON, make = isCannon ? MAKES.length : Math.floor(card / 100) % 10, what = card % 100;
-  const gun = isCannon ? cannon : guns[weapon], { steps: all, grade } = isCannon ? cannon : gun.paths[make], steps = sum(all), of = { stats: gun.stats, grade: { make, now: grade } };
-  const at = { place: isCannon ? "Main cannon" : `${WEAPONS[weapon]} ${MAKES[make].name.toLowerCase()}`, sign: looksOf(make, grade) }, damage = (next) => ({ of: "Damage", from: power(gun.stats.damage, grade), to: power(gun.stats.damage, next) });
+/** `rank` is 0 for a common one, 1 for a rare one and 2 for full power. `place` is which make it is for, wherever our guns of that make are, `sign` the picture of that, and `note` says if there is none now. `changes` is what it makes of what: `{ from, to }`, and `of` if that isn't what the line says.
+ * `steps` is how far this path is, and `more` how far the card takes it. Those that aren't on a path have neither. All of it is what the guns can do themselves, without what whoever is at one has learned. */
+export function gunCard(card, { guns, arms, cannon }) {
+  const isCannon = Math.floor(card / 1000) === CANNON, make = isCannon ? MAKES.length : Math.floor(card / 100) % 10, what = card % 100;
+  const arm = isCannon ? cannon : arms[make], { steps: all, grade, stats } = arm, steps = sum(all), of = { stats, grade: { make, now: grade } }, isMount = what === MOUNT;
+  // What isn't on the ship now can be mounted at the workstation.
+  const at = { place: isCannon ? "Main cannon" : MAKES[make].name, sign: looksOf(make, grade), note: isCannon || isMount || guns.some((gun) => gun.make === make) ? "" : "Not mounted now" }, damage = (next) => ({ of: "Damage", from: power(stats.damage, grade), to: power(stats.damage, next) });
   const change = (is, n) => ({ from: is(n, of), to: is(n + 1, of) });
   if (what === FULL) return { ...at, name: FULLS[make][0], line: FULLS[make][1], changes: [damage(2)], rank: 2, ...picture(FULLS[make][2]), steps, more: 0, most: FULL_AFTER };
   if (what < OWN) {
     const [name, art, line, is] = STATS[what], one = (each) => (Array.isArray(each) ? each[make] : each);
-    return { ...at, name, line: one(line), changes: [change(one(is), Object.values(gun.stats)[what])], rank: 0, ...picture(art) };
+    return { ...at, name, line: one(line), changes: [change(one(is), Object.values(stats)[what])], rank: 0, ...picture(art) };
   }
-  // A gun that becomes something else gets the first step of that path with it.
-  const isMount = what === MOUNT, k = isMount ? 0 : what - OWN, [name, art, line, is] = (isCannon ? CANNONS : PATHS[make])[k], own = change(is, all[k]);
+  // Whoever chooses what a gun becomes gets the first step of that path with it.
+  const k = isMount ? 0 : what - OWN, [name, art, line, is] = (isCannon ? CANNONS : PATHS[make])[k], own = change(is, all[k]);
   const changes = [isMount ? { of: line, ...own } : own, ...(steps + 1 === CHANGES && !grade ? [damage(1)] : [])];
   const says = isMount ? { name: MOUNTS[make][0], line: MAKES[make].line, ...picture(MOUNTS[make][1]) } : { name, line, ...picture(art) };
   return { ...at, ...says, changes, rank: 1, steps, more: 1, most: FULL_AFTER };
 }
+/** What all the cards are for: at first, what one of the guns is going to be, and later anything that shoots. */
+export const gunTitle = ([card]) => (card % 100 === MOUNT ? `${WEAPONS[Math.floor(card / 1000)]} gun` : "For the guns");

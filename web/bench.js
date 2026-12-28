@@ -1,4 +1,4 @@
-// The workstation: what each of the guns at the sides is. Changing that costs nothing, and a gun forgets none of its upgrades. The rule is `work_bench` in `live/guns.blood`.
+// The workstation: what each of the guns at the sides is. Changing that costs nothing, and upgrades are for a make, so both guns can use all of them. The rule is `work_bench` in `live/guns.blood`.
 //
 // W and S choose the gun, and A and D what it is. With a mouse or a finger, one touches it.
 
@@ -50,7 +50,7 @@ export function bench(main) {
       if (aside) choose(row, (makeOf(row) + aside + MAKES.length) % MAKES.length);
     },
     /** Call it for every frame. */
-    update({ guns }, isAt) {
+    update({ guns, arms }, isAt) {
       if (!isAt) {
         node?.remove();
         node = null;
@@ -64,7 +64,7 @@ export function bench(main) {
         if (line.textContent !== MAKES[now].line) line.textContent = MAKES[now].line;
         buttons.forEach((button, i) => {
           const { node, pips, picture } = button;
-          const { steps, grade } = guns[gun].paths[i], count = steps.reduce((a, b) => a + b, 0);
+          const { steps, grade } = arms[i], count = steps.reduce((a, b) => a + b, 0);
           node.classList.toggle("on", i === now);
           node.classList.toggle("full", grade === 2);
           // Its outside cuts off what is over its edge, so the barrels show only their first picture.

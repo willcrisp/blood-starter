@@ -56,13 +56,14 @@ const readStats = (next) => Object.fromEntries(STATS.map((name) => [name, next()
 export const BOLT = 0, BEAM = 1, CRIT = 2, WILDFIRE = 3, COLLAPSE = 4, UNDERTOW = 5, BLAST = 6;
 
 /** The numbers of the guns, in the order of `put_guns` and `put_cannon` in Blood. `next()` gives the next one. `load` is how much a rail gun has charged, up to 2 with a talent, and for the others 1 while they shoot. `reach` counts from the middle of the gun, `wide` is
- * how far flames go to each side, in radians, `isBlue` whether they are those of a Bunsen burner, `jet` how far that has made a jet of them, up to 1, and `paths` has the steps of each make and its `grade`: 0, 1 once it has changed, 2 at full power. For the cannon, `load` is how much there is still to load, and `right` between which parts of
+ * how far flames go to each side, in radians, `isBlue` whether they are those of a Bunsen burner, and `jet` how far that has made a jet of them, up to 1. `arms` is how good each make is, which goes for all guns of it: the `steps` of its path, its `grade`, which is 0, 1 once it has changed and 2 at full power, and its `stats`. Each gun has the `grade` of what it is now. For the cannon, `load` is how much there is still to load, and `right` between which parts of
  * that the right moment is, `burst` how far around it a shell goes off, and its `reach` how far they fly. */
 export function readGuns(next) {
-  const guns = GUNS.map(() => ({ aim: next(), heat: next(), isJammed: next() === 1, load: next(), make: next(), isChosen: next() === 1, reach: next(), wide: next(), isBlue: next() === 1, jet: next(), stats: readStats(next), paths: MAKES.map(() => ({ steps: [next(), next(), next()], grade: next() })) }));
+  const guns = GUNS.map(() => ({ aim: next(), heat: next(), isJammed: next() === 1, load: next(), make: next(), isChosen: next() === 1, reach: next(), wide: next(), isBlue: next() === 1, jet: next() }));
+  const arms = MAKES.map(() => ({ steps: [next(), next(), next()], grade: next(), stats: readStats(next) }));
   const sparks = Array.from({ length: next() }, () => ({ time: next(), age: next(), kind: next(), x: next(), y: next(), toX: next(), toY: next(), size: next(), crits: next() }));
   const cannon = { aim: next(), shots: next(), load: next(), right: [next(), next()], turns: next(), burst: next(), reach: next(), isMissed: next() === 1, isStrong: next() === 1, mostShots: next(), grade: next(), steps: [next(), next(), next(), next(), next()], stats: readStats(next) };
-  return { guns, sparks, cannon };
+  return { guns: guns.map((gun) => ({ ...gun, grade: arms[gun.make].grade })), arms, sparks, cannon };
 }
 export const readShells = (next) => Array.from({ length: next() }, () => ({ id: next(), x: next(), y: next(), vx: next(), vy: next(), left: next(), ours: next() === 1, isBig: next() === 1, crits: next(), burst: next(), isLast: next() === 1 }));
 
@@ -127,7 +128,7 @@ export function armory(view, { halo, jag }, { play, from }) {
 
   /** One of them. The barrels of a Gatling turn while it shoots, and glow the hotter they are. When a gun is too hot, it smokes until it is cold. `isMine` is for who is at it. */
   function drawGun(gun, one, shown, gunner, isMine, seconds, now) {
-    const { aim, heat, isJammed, load, make, reach, wide: flares, isBlue, jet } = one, { grade } = one.paths[make], pulls = Boolean(gunner?.grab && !isJammed), wasLoad = shown.load;
+    const { aim, heat, isJammed, load, make, reach, wide: flares, isBlue, jet, grade } = one, pulls = Boolean(gunner?.grab && !isJammed), wasLoad = shown.load;
     shown.aim = shown.aim === null ? aim : shown.aim + (aim - shown.aim) * (1 - Math.exp(-25 * seconds));
     const isTurning = pulls && !make;
     shown.spin += ((isTurning ? 170 : 0) - shown.spin) * (1 - Math.exp(-(isTurning ? 8 : 2) * seconds));

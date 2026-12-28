@@ -28,9 +28,9 @@ priv fn lost(s: Space, of: u64) -> u64 {
 
 test "talents only help at the make of their branch, and whoever plays that role" {
     let s = at_gun(.Gatling, NO_GUN_PATH)
-    assert s.tuned(0).stats == s.guns[0].stats && s.tuned(0).far == 100
+    assert s.tuned(0).path() == s.guns[0].path() && s.tuned(0).far == 100
     let knows = skilled(s, .Gunner, 0, ALL_LEFT)
-    assert knows.gunner(0) == ALL_LEFT && knows.gunner(1) == 0 && knows.tuned(0).stats.damage == 1 && knows.tuned(0).gatling.three == 1 && knows.tuned(0).path().steps() == 0
+    assert knows.gunner(0) == ALL_LEFT && knows.gunner(1) == 0 && knows.tuned(0).path().stats.damage == 1 && knows.tuned(0).gatling.three == 1 && knows.tuned(0).path().steps() == 0
     knows.guns[0].mount(.Rail)
     assert knows.gunner(0) == 0
     assert skilled(s, .Engineer, 0, ALL_LEFT).gunner(0) == 0
@@ -49,7 +49,7 @@ test "each make gets better with its branch" {
             // The last tiers of the flames help others, and not against one that doesn't die.
             assert now > before || make == .Flame && depth == ALL_LEFT && now == before
             before = now
-            assert it.guns[0].path() == NO_GUN_PATH && it.guns[0].stats == NO_STATS && it.guns[0].far == 100
+            assert it.guns[0].path() == NO_GUN_PATH && it.guns[0].far == 100
         }
     }
 }

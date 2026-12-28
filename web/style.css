@@ -513,6 +513,7 @@ main > .map { position: absolute; z-index: 1; top: 10px; right: 12px; }
 .card .change strong { color: #ffb070; font-weight: 400; }
 .card .change.along { margin-top: 0; font-size: 16px; }
 .card .change small { font: 12px/1.3 "IBM Plex Mono", monospace; letter-spacing: 0; white-space: normal; }
+.card .note { order: 1; color: #ff8a5c; font-size: 12px; }
 .card .path { display: flex; gap: 5px; height: 7px; }
 .card .path i { width: 16px; background: #0b0c0f; box-shadow: inset 0 0 0 1px #6d6257; }
 .card .path i.on { background: var(--bone); }
