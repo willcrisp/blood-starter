@@ -25,7 +25,7 @@ const BLINKS = 2.5;
 /** The numbers of the small ones, in the order of `put_swarm` in Blood. `hull` is how much of it is left, up to 1, and `angle` where a shieldback looks. */
 export const readSwarm = (next) => Array.from({ length: next() }, () => {
   const one = { id: next(), breed: next(), x: next(), y: next(), vx: next(), vy: next(), hull: next() }, does = next();
-  return { ...one, isDigesting: does === 1, isHolding: does === 2, angle: next(), woe: readWoe(next) };
+  return { ...one, isDigesting: does === 1, isHolding: does === 2, isComing: does === 4, angle: next(), woe: readWoe(next) };
 });
 
 /** `view` is what `hold.js` says about the screen. */
@@ -68,7 +68,7 @@ export function swarm(view, paint) {
       const here = new Set(swarm.map(({ id }) => id));
       for (const id of seen.keys()) if (!here.has(id)) seen.delete(id);
       for (const one of swarm) {
-        const { id, breed, x, y, vx, vy, hull, isDigesting, isHolding } = one, { edge, spins } = BREEDS[breed];
+        const { id, breed, x, y, vx, vy, hull, isDigesting, isHolding, isComing } = one, { edge, spins } = BREEDS[breed];
         // They look where they fly through space, so those that we leave behind still look at us, and what holds on looks at the hull. A shieldback looks where its wall is.
         const to = breed === SHIELDBACK ? one.angle : spins ? (now / 1000) * spins + id : isHolding ? Math.atan2(vy, vx) : Math.atan2(vy + alongY, vx + alongX), state = seen.get(id) ?? { look: to, hull, hitAt: -1000 };
         seen.set(id, state);
@@ -90,10 +90,11 @@ export function swarm(view, paint) {
           c.globalAlpha = hot * 0.5;
           c.drawImage(glows.white, -edge, -edge, edge * 2, edge * 2);
         }
-        // A mine that is about to hit us blinks.
-        if (breed === MINE && now % 260 < 130 && isSoon(one)) {
+        // A mine that is about to hit us blinks, and a tick that is about to hold on.
+        if (now % 260 < 130 && (isComing || (breed === MINE && isSoon(one)))) {
+          const wide = isComing ? 5 : 8;
           c.globalAlpha = 0.95;
-          c.drawImage(glows.ember, -8, -8, 16, 16);
+          c.drawImage(glows.ember, -wide, -wide, wide * 2, wide * 2);
         }
         c.restore();
         drawWoe(one.woe, x, y, edge * larger, id, now);

@@ -1,6 +1,6 @@
 /// The small ones: they come out of the storm all the time, more of them and tougher ones with each minute. They never get inside.
 ///
-/// There are seven kinds, and each asks something else of the crew. **Ticks** hook themselves to the hull and drink until somebody burns them off. **Spitters** keep away and shoot. **Mines** drift in the way of the ship and blow up, also among each other. **Skiffs** circle and shoot, and what they hit burns.
+/// There are seven kinds, and each asks something else of the crew. **Ticks** hang around beside the hull for a while, and whoever is still there then hooks itself to it and drinks until somebody burns it off. **Spitters** keep away and shoot. **Mines** drift in the way of the ship and blow up, also among each other. **Skiffs** circle and shoot, and what they hit burns.
 /// **Shieldbacks** push a wall in front of them that stops most of what our guns do, but they turn slowly. **Clingers** hold on to the bow and the stern, where no gun at the side reaches, until the ship spins. The **brood** is slow and huge, and bursts into ticks.
 /// `traits_of` has their numbers, and `COMES_AT` when each kind joins, how often it comes and how many there are at most.
 ///
@@ -15,7 +15,7 @@ pub enum Breed { Tick, Mine, Skiff, Shieldback, Clinger, Brood, Spitter }
 @derive(Copy, Eq, std.Json)
 pub enum Does { Fly, Digest, Hold, Spent }
 
-/// One of them, in space. `hull` is what it can take, in the hundredths that all our guns count in. `left` is for how many more moments it digests, how long its hooks still hold, or how long a skiff or a spitter takes to shoot again. For a tick that holds on, it is 0 on the upper side of the hull and 1 on the lower one. `angle` is where a
+/// One of them, in space. `hull` is what it can take, in the hundredths that all our guns count in. `left` is for how many more moments it digests, how long its hooks still hold, or how long a skiff or a spitter takes to shoot again. For a tick that flies, it is how long it has been hanging around, and for one that holds on, it is 0 on the upper side of the hull and 1 on the lower one. `angle` is where a
 /// shieldback looks, and 0 for all others, which look where they fly.
 @derive(Copy, std.Json)
 pub struct Small { pub id: u64, pub breed: Breed, pub x: f64, pub y: f64, pub vx: f64, pub vy: f64, pub hull: u64, pub does: Does, pub left: u64, pub angle: f64 = 0.0, pub woe: Woe = NO_WOE }
@@ -77,7 +77,12 @@ const TOW_DEEP: f64 = 40.0
 /// From where on they are forgotten, which only happens after a jump. A place is sent as far as 512. Mines have no engine and are never towed, so they are forgotten sooner.
 const FORGETS: f64 = 420.0
 const FORGETS_MINE: f64 = 270.0
-/// A tick hooks itself to the hull within `CLASPS` ahead or behind one of our guns, where a flame can reach it along the hull, but not nearer to it than `CLASPS_FROM`. There it bites every so many moments. When there is no room left, the others bite and fly on: so many hold on for each of the crew, and `CLASPED` at most.
+/// A tick first hangs around beside the hull for so many moments, between `LURKS` and `LURKS_DEEP` more from its edge, where every gun can hit it. One that we leave behind has to begin again. In the last `WARNS` of them it blinks, and then it comes.
+const LINGERS: u64 = 200
+const WARNS: u64 = 40
+const LURKS: f64 = 9.0
+const LURKS_DEEP: f64 = 11.0
+/// Then it hooks itself to the hull within `CLASPS` ahead or behind one of our guns, where a flame can reach it along the hull, but not nearer to it than `CLASPS_FROM`. There it bites every so many moments. When there is no room left, the others bite and fly on: so many hold on for each of the crew, and `CLASPED` at most.
 const CLASPS: f64 = 29.0
 const CLASPS_FROM: f64 = 5.0
 const DRINKS: u64 = 200
@@ -150,13 +155,13 @@ pub fn Space.nearest_small(s: Space, x: f64, y: f64, reach: f64) -> Option<u64> 
     found
 }
 
-/// Whether the wall of a shieldback is between it and us. All that we shoot comes from our ship, so where that is counts.
 /// Whether it is a tick with its drill in our hull.
 pub fn Small.is_clasped(one: Small) -> bool { one.breed == .Tick && one.does == .Hold }
 
 /// The same as `hurt` for flames, which ticks can't stand, and the only thing that hurts those that hold on.
 pub fn Space.sear(mut s: Space, i: u64, damage: u64) { s.take(i, if s.swarm[i].breed == .Tick { damage * TINDER / 100 } else { damage }) }
 
+/// Whether the wall of a shieldback is between it and us. All that we shoot comes from our ship, so where that is counts.
 priv fn Space.is_behind_plate(s: Space, i: u64) -> bool {
     let one = s.swarm[i]
     if one.breed != .Shieldback { return false }
@@ -301,6 +306,14 @@ priv fn clasps_at(id: u64, is_lower: bool) -> Spot {
     let edge = edge_of_hull(x, if is_lower { DEEP } else { 0.0 })
     Spot { x, y: edge.y + (if is_lower { 1.2 } else { -1.2 }) }
 }
+/// Where a tick hangs around: out from the place where it will hold on, and it drifts around there a little.
+priv fn hangs_at(id: u64, time: u64, is_lower: bool) -> Spot {
+    let at = clasps_at(id, is_lower)
+    let way = time.to_f64() * MOMENT * 0.9 + id.to_f64()
+    let out = LURKS + LURKS_DEEP * (id * 53 % 89).to_f64() / 89.0 + way.sin() * 2.0
+    Spot { x: at.x + way.cos() * 3.0, y: at.y + (if is_lower { out } else { -out }) }
+}
+priv fn Small.is_hanging(one: Small) -> bool { one.breed == .Tick && one.does == .Fly && one.left < LINGERS }
 priv fn Small.held_at(one: Small) -> Spot { if one.breed == .Tick { clasps_at(one.id, one.left == 1) } else { holds_at(one.id) } }
 
 /// The place on the edge of the hull at `x` along it, on the side that `y` is on.
@@ -410,6 +423,10 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
         let is_lower = deck.y > DEEP / 2.0
         let at = if one.breed == .Tick && clasped < most { clasps_at(one.id, is_lower) } else { bites_at(one.id, deck) }
         if one.breed == .Clinger { at = holds_at(one.id) }
+        if one.is_hanging() {
+            at = hangs_at(one.id, s.time, is_lower)
+            one.left = if far_from(ship, Spot { x: one.x, y: one.y }) > HURRIES { 0 } else if is_fight { one.left + 1 } else { one.left }
+        }
         let gap = (deck.x - at.x) * (deck.x - at.x) + (deck.y - at.y) * (deck.y - at.y)
         // A clinger flies past the end of the ship first, so that it never hangs on the wrong side of the hull.
         if one.breed == .Clinger && deck.x > HULL_LEFT && deck.x < HULL_RIGHT { at.x += if at.x > deck.x { 9.0 } else { -9.0 } }
@@ -447,11 +464,11 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
         } else if is_fight && one.breed == .Clinger && gap < 9.0 {
             one.does = .Hold
             one.left = HOOKS
-        } else if is_fight && one.breed == .Tick && clasped < most && gap < 9.0 {
+        } else if is_fight && one.breed == .Tick && !one.is_hanging() && clasped < most && gap < 9.0 {
             one.does = .Hold
             one.left = if is_lower { 1 } else { 0 }
             clasped += 1
-        } else if is_fight && one.breed != .Clinger && (gap < 6.0 || kind.reach > SMALL_REACH && is_near_hull(deck, kind.reach * 0.7)) { s.bitten(mut one, if one.breed == .Tick { DIGESTS } else { DIGESTS * 2 }) }
+        } else if is_fight && one.breed != .Clinger && !one.is_hanging() && (gap < 6.0 || kind.reach > SMALL_REACH && is_near_hull(deck, kind.reach * 0.7)) { s.bitten(mut one, if one.breed == .Tick { DIGESTS } else { DIGESTS * 2 }) }
         if one.breed == .Shieldback { face(mut one, ship) }
         let to = to_space(ship, at.x, at.y)
         // They fly to where the ship will be by then, so who comes from ahead cuts it off.
@@ -462,7 +479,7 @@ pub fn Space.move_swarm(mut s: Space, ship: Body) {
         let far = std.num.max((x * x + y * y).sqrt(), 0.001)
         let haste = if one.breed != .Mine && gone > HURRIES { HASTE } else { 0.0 }
         // Who circles slows down where it wants to be.
-        let flies = (if one.breed == .Skiff || one.breed == .Spitter { std.num.min(kind.flies + haste, far * 2.0) } else { kind.flies + haste }) * one.woe.speed()
+        let flies = (if one.breed == .Skiff || one.breed == .Spitter || one.is_hanging() { std.num.min(kind.flies + haste, far * 2.0) } else { kind.flies + haste }) * one.woe.speed()
         let dvx = x / far * flies - one.vx
         let dvy = y / far * flies - one.vy
         let part = std.num.min(1.0, kind.pushes * MOMENT / std.num.max((dvx * dvx + dvy * dvy).sqrt(), 0.001))
@@ -540,7 +557,8 @@ priv fn put_swarm(mut out: std.bytes.Bytes, s: Space, f: Frame) {
             for x in [at.x, at.y, way.x, way.y] { put(mut out, x) }
         } else { put_flying(mut out, f, one.x, one.y, one.vx, one.vy) }
         put(mut out, std.num.min(one.hull.to_f64() / hull_at(s.map, one.breed, s.time).to_f64(), 1.0))
-        put_n(mut out, number_of_does(one.does))
+        // 4 is a tick that is about to come at the hull.
+        put_n(mut out, if one.breed == .Tick && one.does == .Fly && one.left + WARNS > LINGERS { 4 } else { number_of_does(one.does) })
         put(mut out, one.angle - f.ship.angle)
         put_woe(mut out, one.woe)
     }
