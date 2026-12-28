@@ -52,6 +52,8 @@ const BELOW = 0.05;
 const LEAST = 12, LEAST_FIGHT = 2.6, LEAST_HELM = 1;
 /** From a gun, one sees at least so many units from top to bottom, or the end of its range would be off the screen when it points straight away from the ship. */
 const AIMS = 206;
+/** At all guns and the cannon, the mouse wheel shows so many times as much at most, and at least such a part of it, and how much one pixel of scrolling changes that. */
+const ZOOM = { most: 2.5, least: 0.5, pixel: 0.0015 };
 /** How far, in radians, a gun at the side still has to turn when it begins to slow down, so that it comes to rest where the mouse is. If it turns faster, it needs more: `TURN` in live/guns.blood. */
 const EASY = 0.2;
 /** With keys, a gun begins at this part of its speed, and is at all of it after so long, in milliseconds: a tap is for a little. */
@@ -67,9 +69,9 @@ const SAID = 220;
 const LATE = 700;
 
 export function hold(main, room, { leave }) {
-  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. At a gun at the side, 1 to 4 choose what it is, and it can't shoot for a moment then. M opens the map. At the helm, X turns the autobrake on and off, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
+  const canvas = el("canvas", { tabIndex: 0, ariaLabel: "The ship. Run with WASD or the arrow keys, and press E to use what is near: once to begin, and once more to stop. With a fire extinguisher, the left mouse button sprays, and with a crate, it throws. Three cards come out of a crate: 1, 2 and 3 pick one. At a gun at the side, 1 to 4 choose what it is, and it can't shoot for a moment then. The mouse wheel zooms at all guns. M opens the map. At the helm, X turns the autobrake on and off, Space throws the ship aside, and a click on the map opens a wormhole, for a pilot who has learned that. Escape leaves where you are, and then opens the menu." });
   // Only what no sign on the floor can say, and only until it was done once.
-  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", swap: "1 to 4 change the gun, but then it can't shoot for a moment", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. Put it back in the rack", ticks: "Ticks on the hull! Only flames get them off" };
+  const hints = { run: "Run with WASD, M for the map", steer: "W and S for speed, A and D to turn, X for the autobrake, E or Esc to leave", gun: "Hold left click to shoot, until it is too hot", cannon: "Click for one shot, hold for more. While it loads, press R in the bright part", fire: "Fire! Get an extinguisher", spray: "Hold left click to spray foam, E to put it down", rail: "Hold to charge, let go to shoot", crate: "A crate is in the airlock. Carry it to a station", throw: "Click to throw it, E to put it down", dash: "Click for the afterburner", step: "Space throws the ship aside, to where the mouse is, or with A or D", jump: "M, and click where the wormhole should go", swap: "1 to 4 change the gun, but then it can't shoot for a moment", zoom: "The mouse wheel shows more, or less", power: "W and S choose, A and D move the power", dark: "Something is off. Move the power in the engine room", blocked: "It burns. Get an extinguisher", refill: "Empty. Put it back in the rack", ticks: "Ticks on the hull! Only flames get them off" };
   const toDo = new Set([...Object.keys(hints), "drop"]);
   const hint = el("p", { class: "hint gone" });
   const mapButton = el("button", { class: "map", ariaPressed: "false", onclick: () => openMap() }, "Map");
@@ -328,6 +330,13 @@ export function hold(main, room, { leave }) {
     }
     isClicked = isDown;
   }
+  main.addEventListener("wheel", (event) => {
+    if (!myGun || !job || event.ctrlKey || isMapOpen || pause.isOpen || deal.isOpen) return;
+    event.preventDefault();
+    // Some mice count in lines, and not in pixels.
+    zoom = Math.max(ZOOM.least, Math.min(ZOOM.most, zoom * Math.exp(event.deltaY * (event.deltaMode ? 33 : 1) * ZOOM.pixel)));
+    toDo.delete("zoom");
+  }, { signal: listeners.signal, passive: false });
   listen(canvas, "contextmenu", (event) => event.preventDefault());
   listen(canvas, "pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
@@ -370,6 +379,8 @@ export function hold(main, room, { leave }) {
   /** The springs of the camera at the helm, and how much of them counts. */
   const camera = springs();
   let steers = 0;
+  /** How many times as much one sees at the guns, as the mouse wheel says. It stays for the next gun. */
+  let zoom = 1;
   /** How the ship flew before the sidestep that goes on, or as it does now. */
   let flown = null;
   /** How much of the room of the cannon one sees, and how much of its roof, both up to 1. */
@@ -390,7 +401,7 @@ export function hold(main, room, { leave }) {
     const part = isPlaced ? 1 - Math.exp(-7 * seconds) : 1, { width, height } = view;
     // One of the large ones is there: a step back, to have all of it on the screen.
     const isBoss = Boolean(room.space?.bosses.some(({ isTimed, hull }) => isTimed && hull > 0)), far = isBoss ? Math.max(LEAST_FIGHT, view.wide / BOSS) : view.wide;
-    view.scale += ((isHelm ? Math.max(LEAST_HELM, far / spread(ship)) : isWide ? Math.min(far, Math.max(LEAST_FIGHT, height / AIMS)) : view.base) - view.scale) * part;
+    view.scale += ((isHelm ? Math.max(LEAST_HELM, far / spread(ship)) : isWide ? Math.max(LEAST_HELM, Math.min(far, Math.max(LEAST_FIGHT, height / AIMS)) / (myGun ? zoom : 1)) : view.base) - view.scale) * part;
     steers += ((isHelm ? 1 : 0) - steers) * part;
     const { scale } = view, middle = (size, long) => (size - long * scale) / 2;
     const place = (size, from, to, at) => ((to - from) * scale <= size + 1 ? (size - (to - from) * scale) / 2 - from * scale : Math.min(-from * scale, Math.max(size - to * scale, size / 2 - at * scale)));
@@ -725,7 +736,7 @@ export function hold(main, room, { leave }) {
     // A fire is more urgent than anything else, for whoever is not at a post. The other hints are about keys.
     const isBlocked = !can && posts.some((one) => one.isBurning && one.isUp === me.isUp && near(me, one, SEAT_REACH + 1.5));
     const hasTicks = !space.guns.some(({ make }) => make === FLAMES) && space.swarm.filter(({ breed, isHolding }) => breed === TICK && isHolding).length > 2;
-    const next = space.still ? null : can && !can.breath ? "refill" : isBlocked ? "blocked" : me.load && !thumb.isTouch && toDo.has("throw") ? "throw" : post === "steer" && canDash && !thumb.isTouch && toDo.has("dash") ? "dash" : post === "steer" && !thumb.isTouch && space.helm.steps > 0 && toDo.has("step") ? "step" : post === "steer" && !thumb.isTouch && canJump(space) && toDo.has("jump") ? "jump" : !space.power.systems.every(isOn) && post !== "power" && toDo.has("dark") ? "dark" : hasTicks ? "ticks" : can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL && toDo.has("rail") ? "rail" : thumb.isTouch ? null : [post ?? "run", ...(gun ? ["swap"] : [])].find((one) => toDo.has(one));
+    const next = space.still ? null : can && !can.breath ? "refill" : isBlocked ? "blocked" : me.load && !thumb.isTouch && toDo.has("throw") ? "throw" : post === "steer" && canDash && !thumb.isTouch && toDo.has("dash") ? "dash" : post === "steer" && !thumb.isTouch && space.helm.steps > 0 && toDo.has("step") ? "step" : post === "steer" && !thumb.isTouch && canJump(space) && toDo.has("jump") ? "jump" : !space.power.systems.every(isOn) && post !== "power" && toDo.has("dark") ? "dark" : hasTicks ? "ticks" : can && !thumb.isTouch && !post && toDo.has("spray") ? "spray" : space.fires.length && !post && toDo.has("fire") ? "fire" : !post && !toDo.has("run") && toDo.has("crate") && loose.some(isCrate) ? "crate" : gun?.make === RAIL && toDo.has("rail") ? "rail" : thumb.isTouch ? null : [post ?? "run", ...(gun ? ["swap"] : []), ...(myGun ? ["zoom"] : [])].find((one) => toDo.has(one));
     if (next && hints[next] && hints[next] !== hint.textContent) hint.textContent = hints[next];
     hint.classList.toggle("gone", !next || !hints[next] || space.over > 0);
   }
