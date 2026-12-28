@@ -680,31 +680,59 @@ const tests = {
     assert.equal((await places(ann)).Ann.isUp, false);
   },
 
-  async "at the workstation, a gun becomes something else, and forgets nothing"() {
-    const ann = await person("bench", "Ann", "&lag=40"), bob = await person("bench", "Bob");
+  async "at a gun, 1 to 4 make something else of it, which takes a while and forgets nothing"() {
+    const ann = await person("swap", "Ann", "&lag=40"), bob = await person("swap", "Bob");
     await begin(ann);
     await until("Bob to be there", () => isStarted(bob));
     await change([ann, bob], (space, who) => {
       space.swarm = [];
-      Object.assign(space.guns[0], { is_chosen: true, gatling: { one: 2, two: 1, three: 0, is_full: false } });
-      Object.assign(who("Ann"), { x: 21.5, y: 16.6 });
-      Object.assign(who("Bob"), { x: 42, y: 5 });
+      Object.assign(space.guns[1], { is_chosen: true });
+      for (const gun of space.guns) gun.gatling = { ...gun.gatling, one: 2, two: 1, three: 0, is_full: false };
+      Object.assign(who("Ann"), { x: 42, y: 18.5 });
+      Object.assign(who("Bob"), { x: 21.5, y: 17.5 });
     });
     const makes = async (page) => (await run(page)).guns.map(({ make }) => make).join();
+    // At the workstation there is nothing to change any more.
+    await bob.keyboard.press("KeyE");
+    await wait(400);
+    assert.ok(!(await places(bob)).Bob.work && !(await bob.locator(".swap").count()));
     await ann.keyboard.press("KeyE");
-    await ann.waitForSelector(".bench");
-    const { x } = (await places(ann)).Ann;
-    await ann.keyboard.press("KeyD");
-    await until("the upper gun to change, for both", async () => (await makes(ann)) === "1,0" && (await makes(bob)) === "1,0");
-    await ann.keyboard.press("KeyS");
-    await ann.keyboard.press("KeyA");
-    await until("the lower one too", async () => (await makes(ann)) === "1,3" && (await makes(bob)) === "1,3");
-    await ann.locator(".bench .gun").first().locator("button").first().click();
-    await until("the upper one to be what it was", async () => (await makes(bob)) === "0,3");
+    await ann.waitForSelector(".swap");
+    await ann.keyboard.press("Digit3");
+    await until("the lower gun to change, for both", async () => (await makes(ann)) === "0,2" && (await makes(bob)) === "0,2");
+    const { swap } = (await run(ann)).guns[1], at = Date.now();
+    assert.ok(swap > 0.5, `${swap} left`);
+    await until("it to be ready, for both", async () => !(await run(ann)).guns[1].swap && !(await run(bob)).guns[1].swap);
+    assert.ok(Date.now() - at > 1200, "it was ready at once");
+    // The mouse goes through the row, so that one can aim and shoot there.
+    const { x, y, width, height } = await ann.locator(".swap button").first().boundingBox();
+    await ann.mouse.click(x + width / 2, y + height / 2);
+    await wait(400);
+    assert.equal(await makes(ann), "0,2");
+    await ann.keyboard.press("Digit1");
+    await until("it to be what it was", async () => (await makes(bob)) === "0,0");
     assert.deepEqual((await run(bob)).arms[0].steps, [2, 1, 0]);
-    assert.ok(Math.abs((await places(ann)).Ann.x - x) < 0.1, "the keys moved her");
     await ann.keyboard.press("KeyE");
-    await until("it to be closed", async () => !(await ann.locator(".bench").count()));
+    await until("it to be closed", async () => !(await ann.locator(".swap").count()));
+  },
+
+  async "a phone: at a gun, a finger changes what it is"() {
+    const { page, finger, press } = await phone("swapphone");
+    await change([page], (space, who) => {
+      space.swarm = [];
+      Object.assign(who("Ann"), { x: 42, y: 18.5 });
+    });
+    await until("the button", async () => (await page.locator(".use:not(.gone)").textContent()) === "Gun");
+    await press();
+    await page.waitForSelector(".swap");
+    // Also while the other thumb aims
+    await finger("touchStart", 1, 100, 600);
+    await finger("touchMove", 1, 130, 640);
+    await press(".swap button:nth-child(4)");
+    await until("flames", async () => (await run(page)).guns[1].make === 3);
+    await finger("touchEnd", 1);
+    await press(".away");
+    await until("it to be closed", async () => !(await page.locator(".swap").count()));
   },
 
   async "an EMP of a sentinel turns something off for a while, and everyone sees what"() {
@@ -1402,9 +1430,9 @@ const tests = {
       await once(socket, "open");
       const text = (text) => [text.length, ...Buffer.from(text)];
       const answer = once(socket, "message");
-      socket.send(Uint8Array.from([70, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
+      socket.send(Uint8Array.from([72, 0, ...text("full"), ...text(`p${i}`), ...text(`pass${i}`), ...text("")]));
       // Welcome, with a number.
-      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [70, 0, i + 1]);
+      assert.deepEqual([...new Uint8Array((await answer)[0].data)], [72, 0, i + 1]);
       all.push(socket);
     }
     const late = await open("/?name=Late#full");
