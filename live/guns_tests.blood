@@ -115,8 +115,8 @@ test "the Gatling shoots at once and for long, and its rounds fly through nobody
     let s = at_gun(.Gatling, NO_GUN_PATH)
     holds(mut s, SHOOTS, 2)
     assert s.shots == 1
-    holds(mut s, SHOOTS, 140)
-    assert s.shots > 100 && !s.guns[0].is_jammed
+    holds(mut s, SHOOTS, 90)
+    assert s.shots > 60 && !s.guns[0].is_jammed
     // Wherever someone is, each round stops there.
     for far in 10..70u64 {
         let one = at_gun(.Gatling, NO_GUN_PATH)
@@ -415,4 +415,18 @@ test "with all of it at once, what is sent and what is saved comes out as it was
     push_space(mut one, s)
     push_space(mut two, back)
     assert one.view_of() == two.view_of()
+}
+
+test "a plain gatling shoots for about 5 seconds until it is too hot, and one that has changed for much longer" {
+    for (one, least, most) in [(0u64, 90u64, 110u64), (CHANGES, 240, 290)] {
+        let s = alone(GUNNERS[0])
+        s.guns[0].gatling.one = one
+        says(mut s, Push { x: 15, y: 15, grab: true, work: true, pick: 0 })
+        let n: u64 = 0
+        while !s.guns[0].is_jammed && n < 400 {
+            quiet(mut s, 1)
+            n += 1
+        }
+        assert n >= least && n <= most
+    }
 }
