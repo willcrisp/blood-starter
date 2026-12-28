@@ -211,7 +211,7 @@ test "a big drum gets hot later, and a grinder never, as long as it stays on one
     crowd(mut plain, [Spot { x: 10.0, y: 0.0 }], MANY)
     let drum = skilled(plain, .Gunner, 0, ROOT + RIGHT)
     let grinder = skilled(plain, .Gunner, 0, CAP_RIGHT)
-    assert heat_after(drum, 140) * 100 < heat_after(plain, 140) * 80 && heat_after(grinder, 150) < heat_after(plain, 150) / 2 && heat_after(grinder, 150) == heat_after(grinder, 100)
+    assert heat_after(drum, 90) * 100 < heat_after(plain, 90) * 80 && heat_after(grinder, 150) < heat_after(plain, 90) / 2 && heat_after(grinder, 150) == heat_after(grinder, 100)
     // Nobody is there any more.
     let alone = grinder.clone()
     holds(mut alone, SHOOTS, 60)

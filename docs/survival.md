@@ -74,6 +74,7 @@ The numbers come from scripted crews of three that played whole runs, as fast as
 - On board: `MENDS` in `live/health.blood`, `BURNS_HULL` in `live/fire.blood`, `FIERY` and `SKIFF_FIERY` in `live/shells.blood`.
 
 - The side guns, in `live/guns.blood`. With both of them a Gatling from the start, a crew whose hands shake won 12 of 16 runs, and 11 of 16 with lightning. Before the Gatling got faster rounds, a higher rate and 8 seconds until it is too hot, and all guns turned faster, that was 3 of 16 and 7 of 15. The careful crew won 23 of 32 runs with this, and 17 before. The other two makes haven't been measured.
+- Since then, a plain Gatling is too hot after 5 seconds, and the raider, the nest and the maw take more: 15,000, 40,000 and 50,000, and before that 9000, 22,000 and 32,000. The same crew with shaky hands won 27 of 64 runs with this, and 26 before. Of those they beat, half of the raiders lasted longer than 21 to 27 seconds (17 to 18 before), of the nests 25 to 39 (17 to 19), and of the maws 58 to 132 (26 to 39). A few more of these crews were lost to the raider or soon after it, 11 instead of 5. Without any upgrades and with a Gatling on each side, those three take about 50 seconds, 2 minutes and 4 minutes.
 
 The calm got three times as wide after that. The same crew, which flies faster between places since then, won 9 of 16 runs, and 8 of 16 in the old size.
 

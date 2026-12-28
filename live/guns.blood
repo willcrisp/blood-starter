@@ -56,10 +56,10 @@ const CRIT_BASE: u64 = 200
 /// How much more damage a gun does that has changed, and that is at full power.
 const CHANGED_POWER: u64 = 25
 const FULL_POWER: u64 = 75
-/// The Gatling: what a round does, how much of a round it loads in a moment, and how hot each fourth moment makes it, so that it shoots for 8 seconds. It takes `SPIN` to get going, which is a tenth of a second.
+/// The Gatling: what a round does, how much of a round it loads in a moment, and how hot each fourth moment makes it, so that it shoots for 5 seconds at first, and for longer once it has changed. It takes `SPIN` to get going, which is a tenth of a second.
 const GATLING_DAMAGE: u64 = 100
 const GATLING_LOADS: u64 = 750
-const GATLING_HEAT: u64 = 5
+const GATLING_HEAT: u64 = 8
 const GATLING_HEAT_CHANGED: u64 = 3
 const SPIN: u64 = 1500
 const ROUND: u64 = 1000
