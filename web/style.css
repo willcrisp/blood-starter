@@ -423,6 +423,12 @@ main:not(.touch) :is(.stick, .pad) { display: none; }
 .threat small { margin-left: 8px; color: var(--quiet); font: 600 11px "IBM Plex Mono", monospace; letter-spacing: 0; }
 .threat div { height: 9px; padding: 2px; background: #0b0c0fe0; box-shadow: 0 0 0 1px #6b6f78; }
 .threat i { display: block; height: 100%; background: linear-gradient(var(--bright), var(--red)); transition: width .2s; }
+/* The marks between the three sections of one that came at its time. Behind its shield nothing can be taken from it, so its bar is dull and has a bright frame. */
+.threat div { position: relative; }
+.threat.large div::after { position: absolute; inset: 0; background: linear-gradient(#0b0c0f, #0b0c0f) 33.333% 0 / 3px 100% no-repeat, linear-gradient(#0b0c0f, #0b0c0f) 66.667% 0 / 3px 100% no-repeat; content: ""; }
+.threat.shut div { box-shadow: 0 0 0 2px var(--bright), 0 0 12px var(--bright); }
+.threat.shut i { background: #7a5a58; }
+.threat.weak i { background: linear-gradient(#ffe2b8, var(--hottest)); }
 .threat em { display: block; color: var(--hottest); font: 15px/1.5 Anton, Impact, sans-serif; letter-spacing: .05em; text-align: center; text-shadow: 0 1px 3px #000, 0 0 10px #000; white-space: nowrap; }
 .threat.gone { height: 0; margin: 0; overflow: hidden; opacity: 0; }
 /* The menu, over everything else in a run */
