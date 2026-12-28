@@ -385,10 +385,14 @@ test "foam boots put out fires, spare plates mend twice as much, and a bulwark s
         s.fit.up = 1
         assert s.is_shielded() && (s.swarm[0].hull == 0) == (has > 0) && s.fit.up == 0
     }
-    // One for each bar in the shields
+    // As long as the shields are on
     let welds = mixing(alone(at), .Engineer, SELF_WELDING)
     says(mut welds, REST)
     welds.hull = 600
     quiet(mut welds, 20)
-    assert welds.hull == 602
+    assert welds.hull == 603
+    welds.power.what = AT_SHIELDS
+    welds.power.out = 50
+    quiet(mut welds, 20)
+    assert welds.hull == 603
 }

@@ -2,6 +2,7 @@
 
 import { glows } from "./fire.js";
 import { isStill, load, shrink } from "./paint.js";
+import { ENGINES_RUN, isOff } from "./power.js";
 import { door as slide } from "./sound.js";
 
 export const WIDE = 76, DEEP = 22;
@@ -16,8 +17,6 @@ export const CANNON = { x: 38, y: 11, stand: { x: 38, y: 11 }, barrel: 9 };
 export const STAIRS = { x: 42.5, y: 9.95, wide: 6.5, deep: 2.1, halfway: 45.75 };
 /** Where to stand to repair the hull, and its console. */
 export const REPAIR = { x: 3.2, y: 11 }, REPAIR_DESK = { x: 0.8, y: 11 };
-/** And to spread the power, with the console for that. */
-export const POWER = { x: 10.8, y: 17.6 }, POWER_DESK = { x: 13.3, y: 17.6 };
 /** Where crates go, in the order of `Station` in live/crates.blood, and where the word for each is on the floor. */
 export const DROPS = [{ x: 11.5, y: 11, name: "Ship", at: [11.5, 13.4] }, { x: 21.5, y: 17.5, name: "Guns", at: [21.5, 15.2] }, { x: 65.3, y: 14.3, name: "Crew", at: [65.3, 16.7] }];
 /** The places in the rack where extinguishers hang and fill up, `RACK` in live/ship.blood. */
@@ -155,7 +154,7 @@ export function ship(view, { halo }, { play, from }) {
     const speed = Math.hypot(vx, vy), [sin, cos] = [Math.sin(space.heading), Math.cos(space.heading)];
     // The autobrake burns against the way the ship flies, less and less as it comes to rest. `up` and `down` are the sides of the hull that those flames come out of.
     const [along, aside] = space.helm.isStopping ? [vx * cos + vy * sin, vy * cos - vx * sin].map((v) => v / Math.max(2, speed)) : [py, 0];
-    const wanted = space.hull === 0 || space.power.systems[1].at < 1 ? {} : { ahead: Math.max(-along, Math.min(1, speed / 4) * 0.06), brakes: along, left: -px, right: px, up: -aside, down: aside, rush: space.lifts[0] > 0 ? 1 : 0 };
+    const wanted = space.hull === 0 || isOff(space.power, ENGINES_RUN) ? {} : { ahead: Math.max(-along, Math.min(1, speed / 4) * 0.06), brakes: along, left: -px, right: px, up: -aside, down: aside, rush: space.lifts[0] > 0 ? 1 : 0 };
     for (const name of Object.keys(burns)) {
       const to = Math.max(0, wanted[name] ?? 0);
       burns[name] += (to - burns[name]) * (1 - Math.exp(-seconds / (name === "ahead" ? (to > burns[name] ? 0.4 : 0.55) : 0.12)));

@@ -61,6 +61,8 @@ const SCRAPS_BACK: u64 = 15
 const BRACED: u64 = 75
 const LIVING: u64 = 3
 const OVERWELD: u64 = 60
+/// And how much of the hull self-welding shields heal in a second.
+const WELDS_ITSELF: u64 = 3
 const WELDED: u64 = 2
 /// Fires so near to who wears foam boots lose so much in a moment. A bulwark hits everyone so near to the hull for so much when a shield breaks.
 const FOAM_BOOTS: f64 = 2.8
@@ -237,8 +239,8 @@ pub fn Space.keep_hull(mut s: Space) {
     for one in s.mates {
         if one.role != .Engineer || !s.is_aboard_now(one.id) { continue }
         let has = one.talents.at(MENDER)
-        // One for each bar in the shields, when they weld by themselves
-        let heals = (if knows(has, MINI) { LIVING } else { 0 }) + (if s.mixes(one.id, .Engineer, SELF_WELDING) { s.power.at.of(AT_SHIELDS) / ARRIVES } else { 0 })
+        // Shields that weld by themselves do it as long as they are on.
+        let heals = (if knows(has, MINI) { LIVING } else { 0 }) + (if s.mixes(one.id, .Engineer, SELF_WELDING) { if s.power.is_on(AT_SHIELDS) { WELDS_ITSELF } else { 0 } } else { 0 })
         // Spread over the moments.
         s.mend((s.time + 1) * heals / 20 - s.time * heals / 20)
         if !knows(has, CAP_RIGHT) || s.weld > 0 || s.hull * WELD_BELOW >= most { continue }
