@@ -335,6 +335,8 @@ const tests = {
     const now = await talent.boundingBox();
     await ann.mouse.up();
     assert.ok(Math.abs(now.x + now.width / 2 - was.x - was.width / 2) < 2, "the talent went aside");
+    // She has no points yet, and is told what it takes.
+    assert.equal(await ann.textContent(".says em"), "Takes 1 point, you have 0. Reach level 1");
     await ann.keyboard.press("Escape");
     await ann.click("button.ready");
     for (const page of [ann, bob]) await until("the ship", () => isStarted(page));
