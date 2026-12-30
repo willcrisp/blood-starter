@@ -36,3 +36,5 @@ Read `README.md` first, then `docs/survival.md`, which says who owns which file 
 
 Checking: `blood check --all-errors` and `blood test` take seconds. `scripts/test.sh` is everything. GitHub only runs the quick ones (`scripts/test.sh quick`) by itself, on main too, and then it goes live. Merge when those pass. Don't run all the browser tests before a merge: they take minutes, and Will starts them now and then (Actions > Full test). When you change something that a browser test does, change that test too and run only that one: `scripts/build.sh`, then `node tests/browser.mjs WORDS`. More random cases: `blood test live --seeds 0:48`. A
 failed one prints a token: `blood test --replay TOKEN`.
+
+Hosting: `docs/hosting.md`. `wftl.crispydoes.dev` does not update by itself on a push; the last part of that file says how.

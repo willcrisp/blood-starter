@@ -136,3 +136,19 @@ To go back, put an older image in `compose.yaml`. Each one is also published und
 - Tokens go into Arcane's own forms, and never into the repository, a chat or a log. Give each only what it needs, and an end date.
 - Whoever gets into Arcane can do anything on that server. Keep its page off the open internet, such as behind a VPN, and put only the apps out there.
 - Arcane runs on the same Docker that it manages. Don't touch its own container or Traefik's from there while people are using the apps.
+
+## The public copy: a home server behind a Cloudflare Tunnel
+
+`https://wftl.crispydoes.dev` is served from the home server `crisphome`, through a Cloudflare Tunnel. This is apart from the copy behind Traefik, which has its own data.
+
+- **It does not deploy by itself.** A push to `main` changes nothing there until the image is built again on `crisphome`:
+
+  ```sh
+  git -C ~/games/src/blood-starter pull
+  docker build -t games/blood-starter:latest ~/games/src/blood-starter
+  cd ~/arcane/projects/games && docker compose up -d blood-starter
+  ```
+
+- It is the service `blood-starter` in the Arcane project `games` (`~/arcane/projects/games/compose.yaml` on `crisphome`), not this repository's `compose.yaml`. Arcane's Redeploy alone does not build a new image.
+- No port is published. `cloudflared` reaches it on an internal Docker network, so it cannot reach the internet, the LAN or the server itself. A feature that calls an outside service will not work there.
+- The public name is set on the tunnel `crisphome-games` in Cloudflare. Never add a wildcard name, or one that leads to Arcane or the server.
