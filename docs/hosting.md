@@ -141,14 +141,8 @@ To go back, put an older image in `compose.yaml`. Each one is also published und
 
 `https://wftl.crispydoes.dev` is served from the home server `crisphome`, through a Cloudflare Tunnel. This is apart from the copy behind Traefik, which has its own data.
 
-- **It does not deploy by itself.** A push to `main` changes nothing there until the image is built again on `crisphome`:
+- **It deploys by itself.** A push to `main` builds the image on GitHub, and Arcane on `crisphome` pulls it and restarts the service within about 5 minutes of the build finishing. It needs Arcane's `ghcr.io` login, whose token expires.
 
-  ```sh
-  git -C ~/games/src/blood-starter pull
-  docker build -t games/blood-starter:latest ~/games/src/blood-starter
-  cd ~/arcane/projects/games && docker compose up -d blood-starter
-  ```
-
-- It is the service `blood-starter` in the Arcane project `games` (`~/arcane/projects/games/compose.yaml` on `crisphome`), not this repository's `compose.yaml`. Arcane's Redeploy alone does not build a new image.
+- It is the service `blood-starter` in the Arcane project `games` (`~/arcane/projects/games/compose.yaml` on `crisphome`), not this repository's `compose.yaml`. To deploy at once, press Redeploy on that project.
 - No port is published. `cloudflared` reaches it on an internal Docker network, so it cannot reach the internet, the LAN or the server itself. A feature that calls an outside service will not work there.
 - The public name is set on the tunnel `crisphome-games` in Cloudflare. Never add a wildcard name, or one that leads to Arcane or the server.
